@@ -1,0 +1,7 @@
+{
+  "parent": "create:block/rope_pulley/block",
+  "textures": {
+    "1": "createnuclearindustrys:block/control_rod_drive",
+    "particle": "createnuclearindustrys:block/control_rod_drive"
+  }
+}

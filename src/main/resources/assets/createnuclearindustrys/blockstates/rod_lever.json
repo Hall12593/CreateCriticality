@@ -1,0 +1,163 @@
+{
+  "variants": {
+    "face=floor,facing=north,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down"
+    },
+    "face=floor,facing=north,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop"
+    },
+    "face=floor,facing=north,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up"
+    },
+    "face=floor,facing=east,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "y": 90
+    },
+    "face=floor,facing=east,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "y": 90
+    },
+    "face=floor,facing=east,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "y": 90
+    },
+    "face=floor,facing=south,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "y": 180
+    },
+    "face=floor,facing=south,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "y": 180
+    },
+    "face=floor,facing=south,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "y": 180
+    },
+    "face=floor,facing=west,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "y": 270
+    },
+    "face=floor,facing=west,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "y": 270
+    },
+    "face=floor,facing=west,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "y": 270
+    },
+    "face=wall,facing=north,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 90
+    },
+    "face=wall,facing=north,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 90
+    },
+    "face=wall,facing=north,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 90
+    },
+    "face=wall,facing=east,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=east,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=east,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=south,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=south,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=south,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=west,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 90,
+      "y": 270
+    },
+    "face=wall,facing=west,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 90,
+      "y": 270
+    },
+    "face=wall,facing=west,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 90,
+      "y": 270
+    },
+    "face=ceiling,facing=north,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=north,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=north,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=east,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=east,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=east,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=south,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 180
+    },
+    "face=ceiling,facing=south,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 180
+    },
+    "face=ceiling,facing=south,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 180
+    },
+    "face=ceiling,facing=west,position=0": {
+      "model": "createnuclearindustrys:block/rod_lever_down",
+      "x": 180,
+      "y": 90
+    },
+    "face=ceiling,facing=west,position=1": {
+      "model": "createnuclearindustrys:block/rod_lever_stop",
+      "x": 180,
+      "y": 90
+    },
+    "face=ceiling,facing=west,position=2": {
+      "model": "createnuclearindustrys:block/rod_lever_up",
+      "x": 180,
+      "y": 90
+    }
+  }
+}

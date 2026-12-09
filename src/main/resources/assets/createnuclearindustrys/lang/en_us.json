@@ -68,5 +68,12 @@
   "block.createnuclearindustrys.corium": "Corium",
   "fluid_type.createnuclearindustrys.corium": "Corium",
   "item.createnuclearindustrys.corium_bucket": "Bucket of Corium",
-  "block.createnuclearindustrys.solid_corium": "Solidified Corium"
+  "block.createnuclearindustrys.solid_corium": "Solidified Corium",
+  "block.createnuclearindustrys.control_rod_drive": "Control Rod Drive",
+  "createnuclearindustrys.drive.holding": "Electromagnet holding",
+  "createnuclearindustrys.drive.released": "No power: rods released",
+  "createnuclearindustrys.drive.depth": "Lowered %s blocks",
+  "block.createnuclearindustrys.rod_lever": "Control Rod Lever",
+  "createnuclearindustrys.frequency.up": "Raise",
+  "createnuclearindustrys.frequency.down": "Lower"
 }

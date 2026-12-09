@@ -1,5 +1,7 @@
 package com.createnuclearindustrys;
 
+import com.simibubi.create.api.stress.BlockStressValues;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -54,5 +56,11 @@ public class CommonModEvents {
                 CreateNuclearIndustrys.CONDENSER_BLOCK_ENTITY.get(),
                 (be, side) -> be.getFluidHandler()
         );
+    }
+
+    @SubscribeEvent
+    public static void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> BlockStressValues.IMPACTS.register(
+                CreateNuclearIndustrys.CONTROL_ROD_DRIVE.get(), () -> 4.0));
     }
 }

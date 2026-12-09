@@ -1,5 +1,7 @@
 package com.createnuclearindustrys;
 
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -42,6 +44,8 @@ public class RadiationManager extends SavedData {
     private final Map<BlockPos, Float> ambientHeat = new HashMap<>();
     /** Where corium lies, so its radiation can be found without scanning the world. */
     private final Set<BlockPos> corium = new HashSet<>();
+    /** Where control rods are while a contraption carries them, refreshed each tick. */
+    private final Set<BlockPos> movingBoron = new HashSet<>();
     private final RandomSource rng = RandomSource.create();
     private final List<RadiationParticle> pendingBroadcast = new ArrayList<>();
 
@@ -291,6 +295,7 @@ public class RadiationManager extends SavedData {
         for (ServerPlayer player : level.players()) {
             if (player.isAlive() && !player.isCreative() && !player.isSpectator()) targets.add(player);
         }
+        findMovingBoron(level);
         particles.values().removeIf(p -> {
             if (--p.ticksLeft <= 0) return true;
             step(p, level, targets);
@@ -299,6 +304,18 @@ public class RadiationManager extends SavedData {
 
         // Heat changes every tick; without this it would not be written on the next save
         if (!rods.isEmpty()) setDirty();
+    }
+
+    private void findMovingBoron(ServerLevel level) {
+        movingBoron.clear();
+        if (particles.isEmpty()) return;
+        for (Entity entity : level.getAllEntities()) {
+            if (!(entity instanceof AbstractContraptionEntity moving) || moving.getContraption() == null) continue;
+            moving.getContraption().getBlocks().forEach((local, info) -> {
+                if (info.state().getBlock() instanceof BoronControlRod)
+                    movingBoron.add(BlockPos.containing(moving.toGlobalVector(Vec3.atCenterOf(local), 1f)));
+            });
+        }
     }
 
     private void triggerMeltdown(BlockPos epicenter, ServerLevel level) {
@@ -430,7 +447,9 @@ public class RadiationManager extends SavedData {
 
         BlockPos hitBlock = BlockPos.containing(next);
 
-        if (rng.nextFloat() < getAbsorption(level.getBlockState(hitBlock))) {
+        BlockState hitState = movingBoron.contains(hitBlock)
+                ? CreateNuclearIndustrys.BORON_CONTROL_ROD.get().defaultBlockState() : level.getBlockState(hitBlock);
+        if (rng.nextFloat() < getAbsorption(hitState)) {
             p.ticksLeft = 0;
             return;
         }

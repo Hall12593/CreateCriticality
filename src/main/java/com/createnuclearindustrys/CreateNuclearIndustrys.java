@@ -22,6 +22,8 @@ import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.registry.CreateRegistries;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.inventory.MenuType;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 import java.util.stream.IntStream;
@@ -151,6 +153,31 @@ public class CreateNuclearIndustrys {
                 .block(() -> CORIUM_BLOCK.get()).bucket(() -> CORIUM_BUCKET.get())
                 .levelDecreasePerBlock(2).slopeFindDistance(2).tickRate(30).explosionResistance(100f);
     }
+
+    // ── Control rod drive ─────────────────────────────────────────────────────
+
+    public static final DeferredBlock<ControlRodDriveBlock> CONTROL_ROD_DRIVE = BLOCKS.registerBlock("control_rod_drive",
+            ControlRodDriveBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLUE)
+                    .strength(2.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> CONTROL_ROD_DRIVE_ITEM =
+            ITEMS.registerSimpleBlockItem("control_rod_drive", CONTROL_ROD_DRIVE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControlRodDriveBlockEntity>> CONTROL_ROD_DRIVE_BE =
+            BLOCK_ENTITY_TYPES.register("control_rod_drive", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ControlRodDriveBlockEntity(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), pos, state),
+                    CONTROL_ROD_DRIVE.get()).build(null));
+
+    public static final DeferredBlock<RodLeverBlock> ROD_LEVER = BLOCKS.registerBlock("rod_lever",
+            RodLeverBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.0f).noCollission().noOcclusion());
+    public static final DeferredItem<BlockItem> ROD_LEVER_ITEM = ITEMS.registerSimpleBlockItem("rod_lever", ROD_LEVER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RodLeverBlockEntity>> ROD_LEVER_BE =
+            BLOCK_ENTITY_TYPES.register("rod_lever", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new RodLeverBlockEntity(CreateNuclearIndustrys.ROD_LEVER_BE.get(), pos, state),
+                    ROD_LEVER.get()).build(null));
+
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
+    public static final DeferredHolder<MenuType<?>, MenuType<FrequencyMenu>> FREQUENCY_MENU =
+            MENUS.register("frequency", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new FrequencyMenu(id, inventory, data.readBlockPos())));
 
     // ── Steam particle ────────────────────────────────────────────────────────
 
@@ -284,6 +311,8 @@ public class CreateNuclearIndustrys {
                 output.accept(ENRICHED_URANIUM.get());
                 output.accept(URANIUM_FUEL_ROD_ITEM.get());
                 output.accept(BORON_CONTROL_ROD_ITEM.get());
+                output.accept(CONTROL_ROD_DRIVE_ITEM.get());
+                output.accept(ROD_LEVER_ITEM.get());
                 output.accept(HEAT_GAUGE_ITEM.get());
                 output.accept(HEAT_PIPE_ITEM.get());
                 output.accept(STEAM_TURBINE_ITEM.get());
@@ -316,6 +345,7 @@ public class CreateNuclearIndustrys {
         DATA_COMPONENTS.register(modEventBus);
         ATTACHMENTS.register(modEventBus);
         SOUNDS.register(modEventBus);
+        MENUS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
         // Register block entity types
