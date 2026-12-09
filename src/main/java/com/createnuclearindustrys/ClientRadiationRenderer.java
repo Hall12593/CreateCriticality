@@ -21,7 +21,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.*;
 
@@ -44,21 +43,14 @@ public class ClientRadiationRenderer {
         }, CreateNuclearIndustrys.URANIUM_FUEL_ROD.get());
     }
 
-    // ── Packet registration (mod bus, auto-detected via IModBusEvent) ──────────
+    // ── Packet handling (registered in CommonModEvents) ───────────────────────
 
-    @SubscribeEvent
-    public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(
-            RadiationBirthPacket.TYPE,
-            RadiationBirthPacket.STREAM_CODEC,
-            (pkt, ctx) -> ctx.enqueueWork(() -> handleBirth(pkt))
-        );
-    }
-
-    public static void handleBirth(RadiationBirthPacket pkt) {
-        particles.put(pkt.id(), new ClientParticle(pkt));
-        if (Minecraft.getInstance().level != null)
-            CherenkovGlowRenderer.onEmission(pkt.sourcePos(), Minecraft.getInstance().level.getGameTime());
+    public static void handleBirths(RadiationBirthsPacket pkt) {
+        ClientLevel level = Minecraft.getInstance().level;
+        for (RadiationBirth birth : pkt.births()) {
+            particles.put(birth.id(), new ClientParticle(birth));
+            if (level != null) CherenkovGlowRenderer.onEmission(birth.sourcePos(), level.getGameTime());
+        }
     }
 
     // ── Client tick: step physics ─────────────────────────────────────────────
@@ -187,7 +179,7 @@ public class ClientRadiationRenderer {
         int ticksLeft;
         final BlockPos source;
 
-        ClientParticle(RadiationBirthPacket pkt) {
+        ClientParticle(RadiationBirth pkt) {
             this.id        = pkt.id();
             this.pos       = new Vec3(pkt.px(), pkt.py(), pkt.pz());
             this.prevPos   = this.pos;

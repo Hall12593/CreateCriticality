@@ -2,12 +2,10 @@ package com.createnuclearindustrys;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-public record RadiationBirthPacket(
+public record RadiationBirth(
     UUID id,
     double px, double py, double pz,
     double vx, double vy, double vz,
@@ -15,12 +13,9 @@ public record RadiationBirthPacket(
     float energy,
     int lifetime,
     long sourcePos
-) implements CustomPacketPayload {
+) {
 
-    public static final CustomPacketPayload.Type<RadiationBirthPacket> TYPE =
-        new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(CreateNuclearIndustrys.MODID, "radiation_birth"));
-
-    public static final StreamCodec<FriendlyByteBuf, RadiationBirthPacket> STREAM_CODEC = StreamCodec.of(
+    public static final StreamCodec<FriendlyByteBuf, RadiationBirth> STREAM_CODEC = StreamCodec.of(
         (buf, p) -> {
             buf.writeUUID(p.id);
             buf.writeDouble(p.px); buf.writeDouble(p.py); buf.writeDouble(p.pz);
@@ -30,7 +25,7 @@ public record RadiationBirthPacket(
             buf.writeInt(p.lifetime);
             buf.writeLong(p.sourcePos);
         },
-        buf -> new RadiationBirthPacket(
+        buf -> new RadiationBirth(
             buf.readUUID(),
             buf.readDouble(), buf.readDouble(), buf.readDouble(),
             buf.readDouble(), buf.readDouble(), buf.readDouble(),
@@ -40,9 +35,4 @@ public record RadiationBirthPacket(
             buf.readLong()
         )
     );
-
-    @Override
-    public CustomPacketPayload.Type<RadiationBirthPacket> type() {
-        return TYPE;
-    }
 }

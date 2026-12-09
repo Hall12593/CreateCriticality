@@ -4,9 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -157,6 +156,8 @@ public class RadiationManager extends SavedData {
         // Dissipate heat toward ambient; uranium rods melt at 1000°C, everything else just caps
         List<BlockPos> melted = new ArrayList<>();
         for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
+            // Reading a block in an unloaded chunk would load it; those nodes stay frozen
+            if (!level.isLoaded(entry.getKey())) continue;
             float heat = entry.getValue();
             if (heat >= MELTDOWN_TEMP) {
                 if (level.getBlockState(entry.getKey()).getBlock() instanceof UraniumFuelRod)
@@ -179,6 +180,7 @@ public class RadiationManager extends SavedData {
         // Boilers drain heat while converting water to steam (no kinetic output) — only while
         // actually boiling, so a boiler whose steam has nowhere to go stops cooling the reactor
         for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
+            if (!level.isLoaded(entry.getKey())) continue;
             if (!(level.getBlockState(entry.getKey()).getBlock() instanceof BoilerBlock)) continue;
             float heat = entry.getValue();
             if (heat < 100f) continue;
@@ -190,7 +192,7 @@ public class RadiationManager extends SavedData {
         // Vertical conduction between stacked uranium rods
         for (BlockPos pos : new ArrayList<>(rods)) {
             BlockPos above = pos.above();
-            if (!rods.contains(above)) continue;
+            if (!rods.contains(above) || !level.isLoaded(pos)) continue;
             float heatHere  = rodHeat.getOrDefault(pos, 0f);
             float heatAbove = rodHeat.getOrDefault(above, 0f);
             float transfer  = (heatHere - heatAbove) * 0.20f;
@@ -202,10 +204,10 @@ public class RadiationManager extends SavedData {
         // Heat pipe block conduction: each pipe block equalizes with all 6 neighbors
         Set<Long> pipeProcessed = new HashSet<>();
         for (BlockPos pos : new ArrayList<>(rods)) {
-            if (!(level.getBlockState(pos).getBlock() instanceof HeatPipeBlock)) continue;
+            if (!level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof HeatPipeBlock)) continue;
             for (Direction dir : Direction.values()) {
                 BlockPos neighbor = pos.relative(dir);
-                if (!rods.contains(neighbor)) continue;
+                if (!rods.contains(neighbor) || !level.isLoaded(neighbor)) continue;
                 long la = pos.asLong(), lb = neighbor.asLong();
                 long key = la < lb ? la * 31L + lb : lb * 31L + la;
                 if (!pipeProcessed.add(key)) continue;
@@ -220,7 +222,8 @@ public class RadiationManager extends SavedData {
 
         // Re-pin creative heat sources after conduction so they always output their target temp
         for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
-            if (level.getBlockState(entry.getKey()).getBlock() instanceof CreativeHeatSourceBlock
+            if (level.isLoaded(entry.getKey())
+                    && level.getBlockState(entry.getKey()).getBlock() instanceof CreativeHeatSourceBlock
                     && level.getBlockEntity(entry.getKey()) instanceof CreativeHeatSourceBlockEntity cbe) {
                 entry.setValue((float) cbe.targetTemperature.value);
             }
@@ -229,6 +232,7 @@ public class RadiationManager extends SavedData {
         // Sync heat_level block state to clients (drives light + tint)
         for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
             BlockPos pos = entry.getKey();
+            if (!level.isLoaded(pos)) continue;
             float heat = entry.getValue();
             BlockState current = level.getBlockState(pos);
             if (current.getBlock() instanceof UraniumFuelRod) {
@@ -259,12 +263,20 @@ public class RadiationManager extends SavedData {
 
         }
 
-        List<UUID> dead = new ArrayList<>();
-        for (RadiationParticle p : particles.values()) {
-            if (--p.ticksLeft <= 0) { dead.add(p.id); continue; }
-            step(p, level);
+        // Looked up once per tick rather than once per particle.
+        // Creative and spectator players are immune; particles pass straight through them.
+        List<ServerPlayer> targets = new ArrayList<>();
+        for (ServerPlayer player : level.players()) {
+            if (player.isAlive() && !player.isCreative() && !player.isSpectator()) targets.add(player);
         }
-        if (!dead.isEmpty()) { dead.forEach(particles::remove); setDirty(); }
+        particles.values().removeIf(p -> {
+            if (--p.ticksLeft <= 0) return true;
+            step(p, level, targets);
+            return false;
+        });
+
+        // Heat changes every tick; without this it would not be written on the next save
+        if (!rods.isEmpty()) setDirty();
     }
 
     private void triggerMeltdown(BlockPos epicenter, ServerLevel level) {
@@ -277,7 +289,7 @@ public class RadiationManager extends SavedData {
 
         // Fling surrounding blocks outward before the explosion
         int flingRadius = 6;
-        for (int dx = -flingRadius; dx <= flingRadius; dx++) {
+        if (Config.MELTDOWN_FLING_BLOCKS.get()) for (int dx = -flingRadius; dx <= flingRadius; dx++) {
             for (int dy = -flingRadius; dy <= flingRadius; dy++) {
                 for (int dz = -flingRadius; dz <= flingRadius; dz++) {
                     if (dx*dx + dy*dy + dz*dz > flingRadius * flingRadius) continue;
@@ -308,8 +320,8 @@ public class RadiationManager extends SavedData {
         level.setBlock(epicenter, Blocks.LAVA.defaultBlockState(), 3);
 
         // Explosion power: base 7, +1.5 per nearby rod, capped at 20
-        float power = Math.min(20f, 7f + nearbyRods * 1.5f);
-        level.explode(null,
+        float power = Math.min(Config.MELTDOWN_MAX_POWER.get(), 7f + nearbyRods * 1.5f);
+        if (Config.MELTDOWN_EXPLOSIONS.get()) level.explode(null,
             epicenter.getX() + 0.5, epicenter.getY() + 0.5, epicenter.getZ() + 0.5,
             power, true, Level.ExplosionInteraction.TNT);
 
@@ -332,6 +344,7 @@ public class RadiationManager extends SavedData {
     }
 
     public void emitFromOre(BlockPos pos) {
+        if (particles.size() >= Config.MAX_PARTICLES.get()) return;
         double theta = rng.nextDouble() * Math.PI * 2;
         double phi   = Math.acos(2.0 * rng.nextDouble() - 1.0);
         double speed = 0.05 + rng.nextDouble() * 0.12;
@@ -347,10 +360,10 @@ public class RadiationManager extends SavedData {
         );
         particles.put(p.id, p);
         pendingBroadcast.add(p);
-        setDirty();
     }
 
     private void emitFromRod(BlockPos pos) {
+        if (particles.size() >= Config.MAX_PARTICLES.get()) return;
         double theta = rng.nextDouble() * Math.PI * 2;
         double phi   = Math.acos(2.0 * rng.nextDouble() - 1.0);
         double speed = 0.1 + rng.nextDouble() * 0.3;
@@ -368,25 +381,24 @@ public class RadiationManager extends SavedData {
         );
         particles.put(p.id, p);
         pendingBroadcast.add(p);
-        setDirty();
     }
 
-    private void step(RadiationParticle p, ServerLevel level) {
+    private void step(RadiationParticle p, ServerLevel level, List<ServerPlayer> targets) {
         Vec3 next = p.pos.add(p.vel);
         if (!level.isLoaded(BlockPos.containing(next))) return;
 
         if (BlockPos.containing(p.pos).equals(p.source)) { p.pos = next; return; }
 
-        // Check if the particle passes through a player — if so, give them radiation sickness.
-        // Creative and spectator players are immune; particles pass straight through them.
-        AABB particleHitbox = new AABB(next.x - 0.4, next.y - 0.4, next.z - 0.4,
-                                       next.x + 0.4, next.y + 0.4, next.z + 0.4);
-        List<Player> players = level.getEntitiesOfClass(Player.class, particleHitbox,
-                player -> !player.isCreative() && !player.isSpectator());
-        if (!players.isEmpty()) {
-            applyRadiationSickness(players.get(0));
-            p.ticksLeft = 0; // absorbed by the player's body
-            return;
+        // Check if the particle passes through a player — if so, give them radiation sickness
+        if (!targets.isEmpty()) {
+            AABB particleHitbox = new AABB(next.x - 0.4, next.y - 0.4, next.z - 0.4,
+                                           next.x + 0.4, next.y + 0.4, next.z + 0.4);
+            for (ServerPlayer player : targets) {
+                if (!player.getBoundingBox().intersects(particleHitbox)) continue;
+                applyRadiationSickness(player);
+                p.ticksLeft = 0; // absorbed by the player's body
+                return;
+            }
         }
 
         // Water slows the particle down (moderation), making the next rod it hits absorb it properly
@@ -420,7 +432,9 @@ public class RadiationManager extends SavedData {
     private static void applyRadiationSickness(LivingEntity entity) {
         var holder = CreateNuclearIndustrys.RADIATION_SICKNESS;
         MobEffectInstance existing = entity.getEffect(holder);
-        int newDuration = (existing != null ? existing.getDuration() : 0) + 20;
+        int added = Config.SICKNESS_SECONDS_PER_HIT.get() * 20;
+        if (added <= 0) return;
+        int newDuration = (existing != null ? existing.getDuration() : 0) + added;
         entity.addEffect(new MobEffectInstance(holder, newDuration, 0, false, true, true));
     }
 
@@ -455,9 +469,6 @@ public class RadiationManager extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        ListTag particleList = new ListTag();
-        for (RadiationParticle p : particles.values()) particleList.add(p.save());
-        tag.put("particles", particleList);
         tag.putLongArray("rods", rods.stream().mapToLong(BlockPos::asLong).toArray());
         CompoundTag heatTag = new CompoundTag();
         rodHeat.forEach((pos, heat) -> heatTag.putFloat(String.valueOf(pos.asLong()), heat));
@@ -466,12 +477,8 @@ public class RadiationManager extends SavedData {
     }
 
     public static RadiationManager load(CompoundTag tag, HolderLookup.Provider registries) {
+        // Particles live a few seconds, so they are deliberately not saved
         RadiationManager m = new RadiationManager();
-        ListTag list = tag.getList("particles", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            RadiationParticle p = RadiationParticle.load(list.getCompound(i));
-            m.particles.put(p.id, p);
-        }
         for (long l : tag.getLongArray("rods")) m.rods.add(BlockPos.of(l));
         CompoundTag heatTag = tag.getCompound("rodHeat");
         for (String key : heatTag.getAllKeys()) {

@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.network.chat.Component;
@@ -12,19 +11,13 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.registry.CreateRegistries;
 import java.util.List;
@@ -80,9 +73,9 @@ public class CreateNuclearIndustrys {
                             .temperature(400)));
 
     public static final DeferredHolder<Fluid, SteamFluid.Still> STEAM_STILL =
-            FLUIDS.register("steam", SteamFluid.Still::new);
+            FLUIDS.register("steam", () -> new SteamFluid.Still(SteamFluid.PROPERTIES));
     public static final DeferredHolder<Fluid, SteamFluid.Flowing> STEAM_FLOWING =
-            FLUIDS.register("flowing_steam", SteamFluid.Flowing::new);
+            FLUIDS.register("flowing_steam", () -> new SteamFluid.Flowing(SteamFluid.PROPERTIES));
 
     public static final DeferredBlock<LiquidBlock> STEAM_BLOCK =
             BLOCKS.registerBlock("steam_fluid",
@@ -93,6 +86,25 @@ public class CreateNuclearIndustrys {
     public static final DeferredItem<BucketItem> STEAM_BUCKET =
             ITEMS.register("steam_bucket",
                     () -> new BucketItem(STEAM_STILL.get(),
+                            new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    // ── Exhaust steam (turbine output) ────────────────────────────────────────
+
+    public static final DeferredHolder<FluidType, SteamFluidType> EXHAUST_STEAM_FLUID_TYPE =
+            FLUID_TYPES.register("exhaust_steam", () -> new SteamFluidType(
+                    FluidType.Properties.create().density(-100).viscosity(200).temperature(373)));
+    public static final DeferredHolder<Fluid, SteamFluid.Still> EXHAUST_STEAM_STILL =
+            FLUIDS.register("exhaust_steam", () -> new SteamFluid.Still(SteamFluid.EXHAUST_PROPERTIES));
+    public static final DeferredHolder<Fluid, SteamFluid.Flowing> EXHAUST_STEAM_FLOWING =
+            FLUIDS.register("flowing_exhaust_steam", () -> new SteamFluid.Flowing(SteamFluid.EXHAUST_PROPERTIES));
+    public static final DeferredBlock<LiquidBlock> EXHAUST_STEAM_BLOCK =
+            BLOCKS.registerBlock("exhaust_steam_fluid",
+                    p -> new SteamFluidBlock(EXHAUST_STEAM_STILL.get(), p),
+                    BlockBehaviour.Properties.of()
+                            .noCollission().strength(100f).noLootTable().replaceable());
+    public static final DeferredItem<BucketItem> EXHAUST_STEAM_BUCKET =
+            ITEMS.register("exhaust_steam_bucket",
+                    () -> new BucketItem(EXHAUST_STEAM_STILL.get(),
                             new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
 
     // ── Steam particle ────────────────────────────────────────────────────────
@@ -167,6 +179,7 @@ public class CreateNuclearIndustrys {
                 output.accept(BOILER_ITEM.get());
                 output.accept(CREATIVE_HEAT_SOURCE_ITEM.get());
                 output.accept(STEAM_BUCKET.get());
+                output.accept(EXHAUST_STEAM_BUCKET.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -193,19 +206,11 @@ public class CreateNuclearIndustrys {
         // Register display sources into Create's registry
         DISPLAY_SOURCES.register(modEventBus);
 
-        // Register ourselves for server and other game events we are interested in.
-        // Note that this is necessary if and only if we want *this* class (CreateNuclearIndustrys) to respond directly to events.
-        // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
-        NeoForge.EVENT_BUS.register(this);
-
-        // Register the item to a creative tab
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
-        LOGGER.info("HELLO FROM COMMON SETUP");
-
         // Map the registered DisplaySource instance to the Heat Gauge block entity type
         // so Create's Display Link can discover it when pointed at the gauge.
         // Must use the registered holder (.get()) so getTranslationKey() works in the GUI.
@@ -215,20 +220,5 @@ public class CreateNuclearIndustrys {
                 List.of(HEAT_GAUGE_DISPLAY_SOURCE.get())
             )
         );
-
-        if (Config.LOG_DIRT_BLOCK.getAsBoolean()) {
-            LOGGER.info("DIRT BLOCK >> {}", BuiltInRegistries.BLOCK.getKey(Blocks.DIRT));
-        }
-
-        LOGGER.info("{}{}", Config.MAGIC_NUMBER_INTRODUCTION.get(), Config.MAGIC_NUMBER.getAsInt());
-
-        Config.ITEM_STRINGS.get().forEach((item) -> LOGGER.info("ITEM >> {}", item));
-    }
-
-    // You can use SubscribeEvent and let the Event Bus discover methods to call
-    @SubscribeEvent
-    public void onServerStarting(ServerStartingEvent event) {
-        // Do something when the server starts
-        LOGGER.info("HELLO from server starting");
     }
 }

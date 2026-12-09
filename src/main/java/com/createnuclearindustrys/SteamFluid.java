@@ -27,13 +27,25 @@ public abstract class SteamFluid extends BaseFlowingFluid {
             .slopeFindDistance(2)
             .tickRate(4);               // dissipates quickly
 
-    protected SteamFluid() {
-        super(PROPERTIES);
+    /** Spent turbine steam: behaves like steam, but no turbine accepts it. */
+    static final BaseFlowingFluid.Properties EXHAUST_PROPERTIES = new BaseFlowingFluid.Properties(
+            () -> CreateNuclearIndustrys.EXHAUST_STEAM_FLUID_TYPE.get(),
+            () -> CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get(),
+            () -> CreateNuclearIndustrys.EXHAUST_STEAM_FLOWING.get())
+            .block(() -> CreateNuclearIndustrys.EXHAUST_STEAM_BLOCK.get())
+            .bucket(() -> CreateNuclearIndustrys.EXHAUST_STEAM_BUCKET.get())
+            .levelDecreasePerBlock(2)
+            .slopeFindDistance(2)
+            .tickRate(4);
+
+    protected SteamFluid(BaseFlowingFluid.Properties properties) {
+        super(properties);
     }
 
     // ── Still (source) ────────────────────────────────────────────────────────
 
     public static class Still extends SteamFluid {
+        public Still(BaseFlowingFluid.Properties properties) { super(properties); }
         @Override public boolean isSource(FluidState state) { return true; }
         @Override public int getAmount(FluidState state)    { return 8;    }
     }
@@ -41,6 +53,7 @@ public abstract class SteamFluid extends BaseFlowingFluid {
     // ── Flowing ───────────────────────────────────────────────────────────────
 
     public static class Flowing extends SteamFluid {
+        public Flowing(BaseFlowingFluid.Properties properties) { super(properties); }
         @Override
         protected void createFluidStateDefinition(StateDefinition.Builder<Fluid, FluidState> builder) {
             super.createFluidStateDefinition(builder);

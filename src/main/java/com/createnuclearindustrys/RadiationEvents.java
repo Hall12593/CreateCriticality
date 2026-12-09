@@ -1,6 +1,7 @@
 package com.createnuclearindustrys;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -8,6 +9,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @EventBusSubscriber(modid = CreateNuclearIndustrys.MODID)
@@ -20,16 +22,23 @@ public class RadiationEvents {
         manager.tick(serverLevel);
 
         List<RadiationParticle> born = manager.drainPendingBroadcast();
-        for (RadiationParticle p : born) {
-            PacketDistributor.sendToPlayersInDimension(serverLevel, new RadiationBirthPacket(
-                p.id,
-                p.pos.x, p.pos.y, p.pos.z,
-                p.vel.x, p.vel.y, p.vel.z,
-                p.r, p.g, p.b,
-                p.energy,
-                p.ticksLeft,
-                p.source.asLong()
-            ));
+        if (born.isEmpty()) return;
+        double radius = Config.PARTICLE_SYNC_RADIUS.get();
+        for (ServerPlayer player : serverLevel.players()) {
+            List<RadiationBirth> near = new ArrayList<>();
+            for (RadiationParticle p : born) {
+                if (player.position().distanceToSqr(p.pos) > radius * radius) continue;
+                near.add(new RadiationBirth(
+                    p.id,
+                    p.pos.x, p.pos.y, p.pos.z,
+                    p.vel.x, p.vel.y, p.vel.z,
+                    p.r, p.g, p.b,
+                    p.energy,
+                    p.ticksLeft,
+                    p.source.asLong()
+                ));
+            }
+            if (!near.isEmpty()) PacketDistributor.sendToPlayer(player, new RadiationBirthsPacket(near));
         }
     }
 

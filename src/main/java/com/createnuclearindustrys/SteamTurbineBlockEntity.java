@@ -15,8 +15,6 @@ import java.util.List;
 public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
 
     private static final float SPEED = 16f;
-    // Stress capacity at full steam flow (MAX_THROUGHPUT), in SU as shown on a stressometer
-    private static final float MAX_SU = 10000f;
     // Max steam processed per tick; actual throughput is pipe-limited
     private static final int MAX_THROUGHPUT = 100;
     // Fraction of steam consumed to generate power; the rest exits the output tank
@@ -36,7 +34,7 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
     private final FluidTank steamInputTank = new FluidTank(TANK_CAPACITY,
             stack -> stack.getFluid() == CreateNuclearIndustrys.STEAM_STILL.get());
 
-    /** Reduced steam pushed out to pipes. */
+    /** Spent steam pushed out to pipes. */
     private final FluidTank steamOutputTank = new FluidTank(TANK_CAPACITY);
 
     /**
@@ -105,8 +103,8 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
     @Override
     public float calculateAddedStressCapacity() {
         if (!active) return 0f;
-        // Create multiplies this by RPM, so divide by SPEED to land on MAX_SU at full flow
-        return (steamFlow / MAX_THROUGHPUT) * MAX_SU / SPEED;
+        // Create multiplies this by RPM, so divide by SPEED to land on the configured SU at full flow
+        return (steamFlow / MAX_THROUGHPUT) * Config.TURBINE_MAX_SU.get() / SPEED;
     }
 
     // ── Per-tick processing ───────────────────────────────────────────────────
@@ -131,7 +129,7 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
             steamInputTank.drain(available, IFluidHandler.FluidAction.EXECUTE);
             if (passThrough > 0)
                 steamOutputTank.fill(
-                        new FluidStack(CreateNuclearIndustrys.STEAM_STILL.get(), passThrough),
+                        new FluidStack(CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get(), passThrough),
                         IFluidHandler.FluidAction.EXECUTE);
             setChanged();
         }
@@ -185,6 +183,11 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
         super.read(tag, registries, clientPacket);
         if (tag.contains("steamIn"))  steamInputTank.readFromNBT(registries,  tag.getCompound("steamIn"));
         if (tag.contains("steamOut")) steamOutputTank.readFromNBT(registries, tag.getCompound("steamOut"));
+        // Older versions held reusable steam in the exhaust
+        FluidStack exhaust = steamOutputTank.getFluid();
+        if (exhaust.getFluid() == CreateNuclearIndustrys.STEAM_STILL.get())
+            steamOutputTank.setFluid(new FluidStack(
+                    CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get(), exhaust.getAmount()));
         if (!clientPacket && tag.contains("flowHistory")) {
             int[] saved = tag.getIntArray("flowHistory");
             if (saved.length == FLOW_WINDOW) {

@@ -40,7 +40,7 @@
 
   "block.createnuclearindustrys.steam_turbine.tooltip.summary": "Converts _steam throughput_ into _rotational force_.",
   "block.createnuclearindustrys.steam_turbine.tooltip.condition1": "When Steam Flows Through",
-  "block.createnuclearindustrys.steam_turbine.tooltip.behaviour1": "Accepts steam into its input side and expels _slightly less steam_ from its output. Always spins at _16 RPM_; the more steam flowing through, the greater the _stress capacity_ — up to _10,000 SU_.",
+  "block.createnuclearindustrys.steam_turbine.tooltip.behaviour1": "Accepts steam into its input side and expels spent _exhaust steam_, which no turbine can reuse,. Always spins at _16 RPM_; the more steam flowing through, the greater the _stress capacity_ — up to _10,000 SU_ by default.",
   "block.createnuclearindustrys.steam_turbine.tooltip.condition2": "Maximising Output",
   "block.createnuclearindustrys.steam_turbine.tooltip.behaviour2": "Pump steam in _and_ drain it out simultaneously for maximum throughput and power.",
 
@@ -50,12 +50,17 @@
 
   "fluid_type.createnuclearindustrys.steam": "Steam",
   "item.createnuclearindustrys.steam_bucket": "Bucket of Steam",
+  "fluid_type.createnuclearindustrys.exhaust_steam": "Exhaust Steam",
+  "item.createnuclearindustrys.exhaust_steam_bucket": "Bucket of Exhaust Steam",
 
   "createnuclearindustrys.configuration.title": "Create Nuclear Industrys Configs",
   "createnuclearindustrys.configuration.section.createnuclearindustrys.common.toml": "Create Nuclear Industrys Configs",
   "createnuclearindustrys.configuration.section.createnuclearindustrys.common.toml.title": "Create Nuclear Industrys Configs",
-  "createnuclearindustrys.configuration.items": "Item List",
-  "createnuclearindustrys.configuration.logDirtBlock": "Log Dirt Block",
-  "createnuclearindustrys.configuration.magicNumberIntroduction": "Magic Number Text",
-  "createnuclearindustrys.configuration.magicNumber": "Magic Number"
+  "createnuclearindustrys.configuration.maxParticles": "Max Radiation Particles",
+  "createnuclearindustrys.configuration.particleSyncRadius": "Particle Sync Radius",
+  "createnuclearindustrys.configuration.sicknessSecondsPerHit": "Sickness Seconds per Hit",
+  "createnuclearindustrys.configuration.meltdownExplosions": "Meltdown Explosions",
+  "createnuclearindustrys.configuration.meltdownMaxExplosionPower": "Max Meltdown Power",
+  "createnuclearindustrys.configuration.meltdownFlingsBlocks": "Meltdown Flings Blocks",
+  "createnuclearindustrys.configuration.turbineMaxStressUnits": "Turbine Max Stress Units"
 }

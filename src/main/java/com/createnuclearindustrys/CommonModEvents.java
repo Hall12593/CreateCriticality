@@ -6,6 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
  * Mod-bus event subscriber for common (server + client) setup that
@@ -19,6 +20,16 @@ public class CommonModEvents {
      * (and any other mod using Capabilities.FluidHandler.BLOCK) can pump water in
      * and steam out automatically.
      */
+    // Both sides must register the payload, or a dedicated server cannot send it.
+    // The client class in the handler is only loaded when a client receives one.
+    @SubscribeEvent
+    public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("2").playToClient(
+                RadiationBirthsPacket.TYPE,
+                RadiationBirthsPacket.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> ClientRadiationRenderer.handleBirths(pkt)));
+    }
+
     @SubscribeEvent
     public static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(

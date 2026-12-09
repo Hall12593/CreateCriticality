@@ -14,7 +14,7 @@
 - **Radiation Sickness** — +1 s per particle absorbed; slowness, weakness, nausea, mining fatigue, occasional damage. Milk cures it (intended, #10)
 - **Steam** — fluid, bucket, rising steam particles
 - **Boiler** — takes water by pipe, turns it into steam when at 100°C+, pulls heat out while it has water
-- **Steam Turbine** — steam in the back, spins at 16 RPM, uses 10% of the steam and passes 90% out the other faces. Capacity follows the steam flow averaged over the last 5 s: boiler heat × 10 SU (e.g. 287.6°C → ~2,876 SU), up to 10,000 SU at full flow (100 mB steam/tick)
+- **Steam Turbine** — steam in the back, spins at 16 RPM, uses 10% of the steam and passes 90% out the other faces as Exhaust Steam. Capacity follows the steam flow averaged over the last 5 s: boiler heat × 10 SU (e.g. 287.6°C → ~2,876 SU), up to 10,000 SU at full flow (100 mB steam/tick)
 - **Creative Heat Source** — holds a set temperature for testing
 - **Recipes** — fuel rod, control rod, heat pipe, heat gauge, enriched uranium, boiler, steam turbine
 - **Create-style shift tooltips** on the mod's blocks
@@ -31,6 +31,15 @@
 - **Steam Turbine exhaust** — it no longer destroys steam when the exhaust is backed up; it takes in only what the exhaust has room for, and stops when the exhaust is full
 - **#11 (part)** Fuel rods and control rods are waterloggable. Create contraptions leave the water behind when they pick a rod up and set waterlogging from wherever it lands, so a pulley hauling rods out of a reactor pool does not carry water up with it
 
+### Fixed 2026-12-08
+- **Unloaded chunks** — the heat network no longer reads (and so force-loads) blocks in unloaded chunks; those nodes stay frozen until the chunk returns
+- **Particle performance** — one player lookup per tick, one batched packet per nearby player, particles are no longer saved, and a configurable cap
+- **Dedicated servers** — the radiation packet is now registered on both sides
+- **Turbine chaining** — exhaust is now a separate Exhaust Steam fluid that turbines reject
+- **Config** — replaced the NeoForge template with real options (particles, sickness, meltdown, turbine output)
+
+Tested in game 2026-12-08: boiler and turbine run; a turbine on another's exhaust stays still; an open exhaust pipe vents steam; reactor temperature survives a world reload and (as far as observed) leaving the area; sickness applies in survival. Not tested: dedicated server, particle performance.
+
 ---
 
 ## 🔧 Needs Rework / Technically Works But...
@@ -39,7 +48,6 @@
 - **Radiation vs blocks (#5)** — iron reflects "neutrons" completely; plan is separate alpha/beta/gamma/neutron types (see NUCLEAR_RESEARCH.md)
 - **Particle colors** — rod particles get a fully random color (#11)
 - **Heat dissipation** — flat rate toward ambient; water cools 3x faster, but nothing else (air flow, snow, lava) matters
-- **Config** — `Config.java` is still the NeoForge template example (dirt block logging, magic number)
 - **Fuel rod color (#8)** — issue closed, but the promised config option to make rods grey doesn't exist yet
 
 ---

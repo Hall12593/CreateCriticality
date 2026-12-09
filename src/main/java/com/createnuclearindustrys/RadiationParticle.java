@@ -1,7 +1,6 @@
 package com.createnuclearindustrys;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
@@ -27,40 +26,5 @@ public class RadiationParticle {
         this.energy = energy;
         this.ticksLeft = ticksLeft;
         this.source = source;
-    }
-
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
-        tag.putDouble("px", pos.x);
-        tag.putDouble("py", pos.y);
-        tag.putDouble("pz", pos.z);
-        tag.putDouble("vx", vel.x);
-        tag.putDouble("vy", vel.y);
-        tag.putDouble("vz", vel.z);
-        tag.putFloat("r", r);
-        tag.putFloat("g", g);
-        tag.putFloat("b", b);
-        tag.putFloat("energy", energy);
-        tag.putInt("ticksLeft", ticksLeft);
-        tag.putLong("source", source.asLong());
-        tag.putBoolean("moderated", moderated);
-        return tag;
-    }
-
-    public static RadiationParticle load(CompoundTag tag) {
-        RadiationParticle p = new RadiationParticle(
-            tag.getUUID("id"),
-            new Vec3(tag.getDouble("px"), tag.getDouble("py"), tag.getDouble("pz")),
-            new Vec3(tag.getDouble("vx"), tag.getDouble("vy"), tag.getDouble("vz")),
-            tag.getFloat("r"),
-            tag.getFloat("g"),
-            tag.getFloat("b"),
-            tag.getFloat("energy"),
-            tag.getInt("ticksLeft"),
-            BlockPos.of(tag.getLong("source"))
-        );
-        p.moderated = tag.getBoolean("moderated");
-        return p;
     }
 }
