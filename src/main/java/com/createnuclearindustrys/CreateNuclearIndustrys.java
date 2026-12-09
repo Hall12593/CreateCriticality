@@ -22,6 +22,8 @@ import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.registry.CreateRegistries;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.minecraft.world.level.material.PushReaction;
@@ -177,7 +179,27 @@ public class CreateNuclearIndustrys {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<FrequencyMenu>> FREQUENCY_MENU =
             MENUS.register("frequency", () -> IMenuTypeExtension.create(
-                    (id, inventory, data) -> new FrequencyMenu(id, inventory, data.readBlockPos())));
+                    (id, inventory, data) -> new FrequencyMenu(id, inventory, data.readBlockPos(), data.readVarInt())));
+
+    // ── Reactor structure ─────────────────────────────────────────────────────
+
+    public static final DeferredBlock<Block> REACTOR_CASING = BLOCKS.registerSimpleBlock("reactor_casing",
+            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0f, 6.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> REACTOR_CASING_ITEM = ITEMS.registerSimpleBlockItem("reactor_casing", REACTOR_CASING);
+    public static final DeferredBlock<TransparentBlock> REACTOR_GLASS = BLOCKS.registerBlock("reactor_glass",
+            TransparentBlock::new, BlockBehaviour.Properties.of().strength(3.0f, 6.0f).requiresCorrectToolForDrops()
+                    .noOcclusion().isRedstoneConductor((s, l, p) -> false).isViewBlocking((s, l, p) -> false)
+                    .isSuffocating((s, l, p) -> false));
+    public static final DeferredItem<BlockItem> REACTOR_GLASS_ITEM = ITEMS.registerSimpleBlockItem("reactor_glass", REACTOR_GLASS);
+    public static final DeferredBlock<ReactorControllerBlock> REACTOR_CONTROLLER = BLOCKS.registerBlock("reactor_controller",
+            ReactorControllerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 6.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> REACTOR_CONTROLLER_ITEM =
+            ITEMS.registerSimpleBlockItem("reactor_controller", REACTOR_CONTROLLER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorControllerBlockEntity>> REACTOR_CONTROLLER_BE =
+            BLOCK_ENTITY_TYPES.register("reactor_controller", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ReactorControllerBlockEntity(CreateNuclearIndustrys.REACTOR_CONTROLLER_BE.get(), pos, state),
+                    REACTOR_CONTROLLER.get()).build(null));
 
     // ── Steam particle ────────────────────────────────────────────────────────
 
@@ -313,6 +335,9 @@ public class CreateNuclearIndustrys {
                 output.accept(BORON_CONTROL_ROD_ITEM.get());
                 output.accept(CONTROL_ROD_DRIVE_ITEM.get());
                 output.accept(ROD_LEVER_ITEM.get());
+                output.accept(REACTOR_CASING_ITEM.get());
+                output.accept(REACTOR_GLASS_ITEM.get());
+                output.accept(REACTOR_CONTROLLER_ITEM.get());
                 output.accept(HEAT_GAUGE_ITEM.get());
                 output.accept(HEAT_PIPE_ITEM.get());
                 output.accept(STEAM_TURBINE_ITEM.get());

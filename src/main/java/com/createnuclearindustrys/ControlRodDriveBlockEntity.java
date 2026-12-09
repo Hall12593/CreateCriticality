@@ -17,14 +17,18 @@ import java.util.List;
 
 /**
  * Moves control rods up or down on command from its two link frequencies, at the speed of its
- * shaft. It needs direct redstone power to hold them: without it they fall (SCRAM).
+ * shaft. To hold them it needs redstone power or its hold frequency: lose both and they
+ * fall (SCRAM).
  */
 public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
 
     private static final float DROP_SPEED = 256f;
     private static final int RETRY_TICKS = 5;
 
-    final RodLinks links = new RodLinks(this, null, null);
+    final RodLinks links = new RodLinks(this, null, null, null);
+
+    // Links need a moment to find each other after loading; rods must not drop meanwhile
+    private int loading = 40;
 
     private boolean powered;
     private int command; // -1 raise, 0 stop, 1 lower
@@ -52,7 +56,11 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     public void tick() {
         if (level == null) return;
         if (!level.isClientSide()) {
-            boolean nowPowered = level.hasNeighborSignal(worldPosition);
+            boolean nowPowered = level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
+            if (loading > 0) {
+                loading--;
+                nowPowered |= powered;
+            }
             boolean up = links.received(RodLinks.UP), down = links.received(RodLinks.DOWN);
             int nowCommand = up == down ? 0 : up ? -1 : 1;
             if (nowPowered != powered || nowCommand != command) {

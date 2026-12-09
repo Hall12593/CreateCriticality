@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GCG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "C": {
+      "item": "createnuclearindustrys:reactor_casing"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:reactor_glass",
+    "count": 4
+  }
+}

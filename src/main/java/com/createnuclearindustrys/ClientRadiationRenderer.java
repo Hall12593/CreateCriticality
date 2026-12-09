@@ -127,7 +127,7 @@ public class ClientRadiationRenderer {
         BlockPos hitBlock = BlockPos.containing(next);
 
         // Mirror server absorption so client particles fade at the same rate
-        if (CLIENT_RNG.nextFloat() < getAbsorption(level.getBlockState(hitBlock))) {
+        if (CLIENT_RNG.nextFloat() < RadiationManager.getAbsorption(level.getBlockState(hitBlock))) {
             p.ticksLeft = 0;
             return;
         }
@@ -140,18 +140,6 @@ public class ClientRadiationRenderer {
         p.vel = new Vec3(vx, vy, vz);
     }
 
-    private static float getAbsorption(BlockState state) {
-        Block b = state.getBlock();
-        if (b instanceof BoronControlRod) return 0.6f;
-        if (b == Blocks.IRON_BLOCK || b instanceof UraniumFuelRod || b instanceof HeatPipeBlock) return 0f;
-        if (b == Blocks.GOLD_BLOCK || b == Blocks.DIAMOND_BLOCK || b == Blocks.NETHERITE_BLOCK) return 0.05f;
-        if (b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN) return 0.4f;
-        if (b == Blocks.STONE || b == Blocks.COBBLESTONE || b == Blocks.DEEPSLATE
-                || b == Blocks.STONE_BRICKS || b == Blocks.BRICKS || b == Blocks.SANDSTONE) return 0.15f;
-        if (b == Blocks.SAND || b == Blocks.RED_SAND || b == Blocks.GRAVEL
-                || b == Blocks.DIRT || b == Blocks.GRASS_BLOCK) return 0.25f;
-        return 0.1f;
-    }
 
     static boolean isPointInSolid(ClientLevel level, Vec3 point) {
         BlockPos pos = BlockPos.containing(point);

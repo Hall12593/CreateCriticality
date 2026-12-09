@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " E ",
+    "CPC",
+    " E "
+  ],
+  "key": {
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "createnuclearindustrys:reactor_casing"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:reactor_controller",
+    "count": 1
+  }
+}

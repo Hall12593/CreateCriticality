@@ -1,10 +1,6 @@
 {
   "variants": {
-    "axis=x": {
-      "model": "createnuclearindustrys:block/control_rod_drive",
-      "y": 90
-    },
-    "axis=z": {
+    "": {
       "model": "createnuclearindustrys:block/control_rod_drive"
     }
   }

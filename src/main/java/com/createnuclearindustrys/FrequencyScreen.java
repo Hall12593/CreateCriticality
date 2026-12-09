@@ -10,8 +10,8 @@ public class FrequencyScreen extends AbstractContainerScreen<FrequencyMenu> {
 
     FrequencyScreen(FrequencyMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        imageHeight = 150;
-        inventoryLabelY = 57;
+        imageHeight = 160;
+        inventoryLabelY = 66;
     }
 
     @Override
@@ -33,7 +33,11 @@ public class FrequencyScreen extends AbstractContainerScreen<FrequencyMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         super.renderLabels(graphics, mouseX, mouseY);
-        graphics.drawString(font, Component.translatable("createnuclearindustrys.frequency.up"), 8, 30, 0x1E6B1E, false);
-        graphics.drawString(font, Component.translatable("createnuclearindustrys.frequency.down"), 78, 30, 0x8B1E1E, false);
+        String[] names = {"up", "down", "hold"};
+        int[] colors = {0x1E6B1E, 0x8B1E1E, 0x1E3C8B};
+        for (int c = 0; c < menu.channels; c++) {
+            Component label = Component.translatable("createnuclearindustrys.frequency." + names[c]);
+            graphics.drawString(font, label, FrequencyMenu.slotX(c, menu.channels) + 8 - font.width(label) / 2, 17, colors[c], false);
+        }
     }
 }

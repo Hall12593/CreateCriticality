@@ -1,13 +1,11 @@
 package com.createnuclearindustrys;
 
+import java.util.List;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.TooltipModifier;
 import net.createmod.catnip.lang.FontHelper;
 import net.minecraft.world.item.Item;
-import com.simibubi.create.content.contraptions.pulley.PulleyRenderer;
-import com.simibubi.create.content.contraptions.pulley.RopePulleyVisual;
-import dev.engine_room.flywheel.lib.visualization.SimpleBlockEntityVisualizer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -23,9 +21,6 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            SimpleBlockEntityVisualizer.builder(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get())
-                    .factory(RopePulleyVisual::new)
-                    .apply();
             ItemProperties.register(CreateNuclearIndustrys.GEIGER_COUNTER.get(),
                     ResourceLocation.fromNamespaceAndPath(CreateNuclearIndustrys.MODID, "needle"),
                     (stack, level, entity, seed) -> stack.getOrDefault(CreateNuclearIndustrys.NEEDLE, 0)
@@ -37,6 +32,15 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BOILER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
+            for (var item : List.of(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_ITEM, CreateNuclearIndustrys.ROD_LEVER_ITEM,
+                    CreateNuclearIndustrys.REACTOR_CASING_ITEM, CreateNuclearIndustrys.REACTOR_GLASS_ITEM,
+                    CreateNuclearIndustrys.REACTOR_CONTROLLER_ITEM, CreateNuclearIndustrys.GEIGER_COUNTER,
+                    CreateNuclearIndustrys.DOSIMETER, CreateNuclearIndustrys.HAZMAT_HELMET,
+                    CreateNuclearIndustrys.HAZMAT_CHESTPLATE, CreateNuclearIndustrys.HAZMAT_LEGGINGS,
+                    CreateNuclearIndustrys.HAZMAT_BOOTS, CreateNuclearIndustrys.SOLID_CORIUM_ITEM,
+                    CreateNuclearIndustrys.CORIUM_BUCKET)) {
+                registerTooltip(item.get());
+            }
         });
     }
 
@@ -52,7 +56,7 @@ public class ClientModEvents {
 
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), PulleyRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), ControlRodDriveRenderer::new);
         event.registerBlockEntityRenderer(
                 CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 SteamTurbineRenderer::new);

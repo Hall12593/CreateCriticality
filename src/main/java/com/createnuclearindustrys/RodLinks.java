@@ -15,22 +15,28 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.function.IntSupplier;
 
 /**
- * The "up" and "down" channels of a control rod block on Create's redstone link network.
- * Slots 0 and 1 are the up frequency, 2 and 3 the down one. A channel left empty is off.
+ * The channels of a control rod block on Create's redstone link network: up, down and, on a
+ * drive, hold. Each channel takes two frequency slots and is off while both are empty.
  */
 final class RodLinks {
 
-    static final int UP = 0, DOWN = 1;
+    static final int UP = 0, DOWN = 1, HOLD = 2;
 
     private final BlockEntity owner;
-    private final NonNullList<ItemStack> items = NonNullList.withSize(4, ItemStack.EMPTY);
+    private final NonNullList<ItemStack> items;
     private final Channel[] channels;
     private boolean joined;
 
-    /** A transmitter when {@code output} is given, otherwise a receiver. */
-    RodLinks(BlockEntity owner, IntSupplier upOutput, IntSupplier downOutput) {
+    /** One channel per output; a transmitter where the output is given, otherwise a receiver. */
+    RodLinks(BlockEntity owner, IntSupplier... outputs) {
         this.owner = owner;
-        channels = new Channel[]{new Channel(UP, upOutput), new Channel(DOWN, downOutput)};
+        items = NonNullList.withSize(outputs.length * 2, ItemStack.EMPTY);
+        channels = new Channel[outputs.length];
+        for (int i = 0; i < outputs.length; i++) channels[i] = new Channel(i, outputs[i]);
+    }
+
+    int channelCount() {
+        return channels.length;
     }
 
     ItemStack get(int slot) {

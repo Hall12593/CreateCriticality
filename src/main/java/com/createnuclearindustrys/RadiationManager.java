@@ -470,6 +470,8 @@ public class RadiationManager extends SavedData {
 
     static float getAbsorption(BlockState state) {
         Block b = state.getBlock();
+        // The reactor shell stops everything; a gap in it lets radiation out
+        if (ReactorStructure.isShell(b)) return 1f;
         if (b instanceof BoronControlRod) return 0.6f;
         if (b == Blocks.IRON_BLOCK || b instanceof UraniumFuelRod || b instanceof HeatPipeBlock) return 0f;
         if (b == Blocks.GOLD_BLOCK || b == Blocks.DIAMOND_BLOCK || b == Blocks.NETHERITE_BLOCK) return 0.05f;

@@ -22,8 +22,9 @@
 - **Corium** — meltdowns leave green radioactive lava (per block 900 Sv/h touching, 150 at 10, 50 at 20, 3 at 100, each solid block in between halves it; 15000 Sv/h submerged, which also strips a hazmat suit in ~12 s). Water boils off: flowing corium vanishes with it, a source solidifies only after ~20 s of steady stream. Four buckets poured on it within 10 s make a steam explosion that breaks terrain
 - **Item radiation** — uranium items (a full suit stops it) and corium buckets (only partly), carried or dropped; dropped ones never despawn
 - **Background radiation** — Geiger clicks now and then, slightly more with height
-- **Control Rod Drive** — pulley for boron rods only. Direct redstone power holds them, no power drops them (SCRAM); two link frequencies (empty hand to set) raise and lower them at shaft speed. Comparator gives blocks lowered
+- **Control Rod Drive** — pulley for boron rods only. Shaft on top. Redstone or the Hold frequency holds them, losing both drops them (SCRAM); Raise/Lower frequencies move them at shaft speed. Comparator gives blocks lowered
 - **Control Rod Lever** — up / stop / down (right-click, sneak for down), wrench sets frequencies; works on Create's redstone link network
+- **Reactor vessel (stage 1)** — casing/glass box (3-7 wide, 4-10 high inside) with a controller in a side wall and drives in the lid; controller reports problems. Shell blocks stop all radiation. Water, heat model and exchanger still to come
 - **Creative Heat Source** — holds a set temperature for testing
 - **Recipes** — fuel rod, control rod, heat pipe, heat gauge, enriched uranium, boiler, steam turbine
 - **Create-style shift tooltips** on the mod's blocks

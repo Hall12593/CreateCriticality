@@ -3,6 +3,12 @@ package com.createnuclearindustrys;
 import com.simibubi.create.content.contraptions.pulley.PulleyBlock;
 import com.simibubi.create.content.contraptions.pulley.PulleyBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -12,7 +18,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** A rope pulley with an electromagnet. Right-click with an empty hand to choose frequencies. */
+/**
+ * A rope pulley with an electromagnet that sits in a reactor lid: shaft on top, rods below.
+ * Right-click with an empty hand to choose frequencies.
+ */
 public class ControlRodDriveBlock extends PulleyBlock {
 
     public ControlRodDriveBlock(Properties properties) {
@@ -32,6 +41,21 @@ public class ControlRodDriveBlock extends PulleyBlock {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity be)
             FrequencyMenu.open(player, pos, be.links);
         return ItemInteractionResult.sidedSuccess(level.isClientSide());
+    }
+
+    @Override
+    public Direction.Axis getRotationAxis(BlockState state) {
+        return Direction.Axis.Y;
+    }
+
+    @Override
+    public boolean hasShaftTowards(LevelReader level, BlockPos pos, BlockState state, Direction face) {
+        return face == Direction.UP;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return Shapes.block();
     }
 
     @Override
