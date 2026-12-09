@@ -11,10 +11,14 @@
 - **Heat Pipe** — block that equalizes heat with all 6 neighbors
 - **Heat Gauge** — right-click readout, goggle tooltip, Create Display Link source, comparator output 0–15 over 0–1000°C
 - **Radiation particles** — travel through the world, bounce off solid blocks, get absorbed by dense materials, heat up rods they hit
-- **Radiation Sickness** — +1 s per particle absorbed; slowness, weakness, nausea, mining fatigue, occasional damage. Milk cures it (intended, #10)
+- **Radiation dose and sickness** — rate from nearby particles, walls shield; body dose in Sv (1 real s = 1 min of exposure). Sick at 1, burns from 2.5 (½ heart per 2 s, growing to 4 hearts at 6) with vomiting, no recovery past 6; recovers 5 mSv/s; milk removes 1 Sv; nausea at once above 1 Sv/h
 - **Steam** — fluid, bucket, rising steam particles
 - **Boiler** — takes water by pipe, turns it into steam when at 100°C+, pulls heat out while it has water
-- **Steam Turbine** — steam in the back, spins at 16 RPM, uses 10% of the steam and passes 90% out the other faces as Exhaust Steam. Capacity follows the steam flow averaged over the last 5 s: boiler heat × 10 SU (e.g. 287.6°C → ~2,876 SU), up to 10,000 SU at full flow (100 mB steam/tick)
+- **Steam Turbine** — steam in the back, spins at 16 RPM, uses 10% of the steam and passes all of it out the other faces as Exhaust Steam. Capacity follows the steam flow averaged over the last 5 s: boiler heat × 10 SU (e.g. 287.6°C → ~2,876 SU), up to 10,000 SU at full flow (100 mB steam/tick)
+- **Condenser** — 10 mB of steam or exhaust back into 1 mB of water, 100 mB steam/tick, no loss (closed loop)
+- **Geiger Counter** — held, shows dose rate (mSv/h, Sv/h) with a moving needle and crackle that becomes a hiss
+- **Dosimeter** — totals dose received while carried; sneak + right-click resets
+- **Hazmat suit** — keeps out up to 98% of dose (config), all radiation alike; falls off once half worn; 1 durability per 25 mSv stopped
 - **Creative Heat Source** — holds a set temperature for testing
 - **Recipes** — fuel rod, control rod, heat pipe, heat gauge, enriched uranium, boiler, steam turbine
 - **Create-style shift tooltips** on the mod's blocks
@@ -60,7 +64,6 @@ Tested in game 2026-12-08: boiler and turbine run; a turbine on another's exhaus
 - [ ] Active cooling (#6) — coolant (water, molten salt) piped through the reactor, heat exchanger
 - [ ] Multi-block turbine (#7) — plus a condenser / cooling tower, biome affects efficiency
 - [ ] Cherenkov light in water (#9) — submerged active rods glow now; not yet tied to specific radiation types
-- [ ] Hazmat suit (#11)
 - [ ] Harder recipes, higher power output (#11)
 - [ ] Lingering radiation after an explosion, ~30 min, configurable (#11)
 
@@ -73,6 +76,5 @@ Tested in game 2026-12-08: boiler and turbine run; a turbine on another's exhaus
 - **Shielding blocks** — lead/concrete with better absorption than vanilla
 - **Fuel depletion** — rods wear out and need replacing
 - **Reactor multiblock** — structured build requirement for full efficiency
-- **Geiger counter** — item that shows local radiation level
 - **Cooling tower** — multiblock that actively dissipates heat
 - **Molten core block** — proper meltdown hazard instead of plain lava

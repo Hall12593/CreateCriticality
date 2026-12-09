@@ -7,6 +7,7 @@
     "createnuclearindustrys:uranium_fuel_rod",
     "createnuclearindustrys:heat_pipe",
     "createnuclearindustrys:boiler",
-    "createnuclearindustrys:steam_turbine"
+    "createnuclearindustrys:steam_turbine",
+    "createnuclearindustrys:condenser"
   ]
 }

@@ -16,6 +16,8 @@ public class BoilerBlockEntity extends BlockEntity {
     private static final int WATER_CAPACITY = 4000;
     private static final int STEAM_CAPACITY  = 8000;
     private static final float MIN_HEAT = 100f;
+    /** mB of steam made from 1 mB of water; condensing reverses it. */
+    static final int STEAM_PER_WATER = 10;
 
     float heat = 0f;
     // Fraction of a mB of water carried between ticks so the boil rate follows heat exactly
@@ -78,7 +80,7 @@ public class BoilerBlockEntity extends BlockEntity {
         waterOwed += heat / 100f;
         // Only boil what the steam tank has room for — a backed-up boiler stops instead of
         // destroying the water whose steam wouldn't fit
-        int room = (STEAM_CAPACITY - steamTank.getFluidAmount()) / 10;
+        int room = (STEAM_CAPACITY - steamTank.getFluidAmount()) / STEAM_PER_WATER;
         int waterPerTick = Math.min((int) waterOwed, room);
         if (waterPerTick <= 0) {
             waterOwed = Math.min(waterOwed, 1f);
@@ -88,7 +90,7 @@ public class BoilerBlockEntity extends BlockEntity {
         FluidStack consumed = waterTank.drain(waterPerTick, IFluidHandler.FluidAction.EXECUTE);
         if (!consumed.isEmpty()) {
             steamTank.fill(
-                new FluidStack(CreateNuclearIndustrys.STEAM_STILL.get(), consumed.getAmount() * 10),
+                new FluidStack(CreateNuclearIndustrys.STEAM_STILL.get(), consumed.getAmount() * STEAM_PER_WATER),
                 IFluidHandler.FluidAction.EXECUTE
             );
             boiling = true;

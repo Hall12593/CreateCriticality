@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "createnuclearindustrys:block/condenser_top",
+    "side": "createnuclearindustrys:block/condenser_side"
+  }
+}

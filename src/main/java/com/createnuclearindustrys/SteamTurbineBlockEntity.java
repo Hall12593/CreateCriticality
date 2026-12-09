@@ -17,9 +17,6 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
     private static final float SPEED = 16f;
     // Max steam processed per tick; actual throughput is pipe-limited
     private static final int MAX_THROUGHPUT = 100;
-    // Fraction of steam consumed to generate power; the rest exits the output tank
-    private static final float CONSUMPTION_RATIO = 0.10f;
-
     private static final int TANK_CAPACITY = 4000;
 
     // Steam flow is averaged over the last 100 ticks (5 s) so capacity follows heat smoothly
@@ -114,23 +111,17 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
         super.tick();
         if (level == null || level.isClientSide()) return;
 
-        // Only take in as much steam as the exhaust has room to pass on, so a slow or missing
-        // exhaust pipe backs the turbine up instead of silently destroying steam
+        // All steam leaves as exhaust (a closed loop loses no water). Only take in what the
+        // exhaust has room for, so a slow or missing exhaust pipe backs the turbine up
         int exhaustRoom = TANK_CAPACITY - steamOutputTank.getFluidAmount();
-        int fitsExhaust = (int) (exhaustRoom / (1f - CONSUMPTION_RATIO));
-        if (fitsExhaust < 10) fitsExhaust = 0; // exhaust effectively blocked: stop, don't nibble
-        int available = Math.min(Math.min(MAX_THROUGHPUT, fitsExhaust), steamInputTank.getFluidAmount());
-        int processed = 0;
+        if (exhaustRoom < 10) exhaustRoom = 0; // exhaust effectively blocked: stop, don't nibble
+        int processed = Math.min(Math.min(MAX_THROUGHPUT, exhaustRoom), steamInputTank.getFluidAmount());
 
-        if (available > 0) {
-            int passThrough = (int) (available * (1f - CONSUMPTION_RATIO));
-            processed = available;
-
-            steamInputTank.drain(available, IFluidHandler.FluidAction.EXECUTE);
-            if (passThrough > 0)
-                steamOutputTank.fill(
-                        new FluidStack(CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get(), passThrough),
-                        IFluidHandler.FluidAction.EXECUTE);
+        if (processed > 0) {
+            steamInputTank.drain(processed, IFluidHandler.FluidAction.EXECUTE);
+            steamOutputTank.fill(
+                    new FluidStack(CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get(), processed),
+                    IFluidHandler.FluidAction.EXECUTE);
             setChanged();
         }
 

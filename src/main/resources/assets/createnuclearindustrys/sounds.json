@@ -1,0 +1,22 @@
+{
+  "geiger_0": {
+    "sounds": [
+      "createnuclearindustrys:geiger_0"
+    ]
+  },
+  "geiger_1": {
+    "sounds": [
+      "createnuclearindustrys:geiger_1"
+    ]
+  },
+  "geiger_2": {
+    "sounds": [
+      "createnuclearindustrys:geiger_2"
+    ]
+  },
+  "geiger_3": {
+    "sounds": [
+      "createnuclearindustrys:geiger_3"
+    ]
+  }
+}

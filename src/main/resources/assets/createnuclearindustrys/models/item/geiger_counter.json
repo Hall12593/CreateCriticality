@@ -1,0 +1,371 @@
+{
+  "textures": {
+    "front": "createnuclearindustrys:item/geiger_front_0",
+    "side": "createnuclearindustrys:item/geiger_side",
+    "particle": "createnuclearindustrys:item/geiger_side"
+  },
+  "elements": [
+    {
+      "from": [
+        3.5,
+        10,
+        7
+      ],
+      "to": [
+        12.5,
+        15,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            3.5,
+            1,
+            12.5,
+            6
+          ],
+          "texture": "#front"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        6,
+        7
+      ],
+      "to": [
+        11.5,
+        10,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            6,
+            11.5,
+            10
+          ],
+          "texture": "#front"
+        }
+      }
+    },
+    {
+      "from": [
+        3.5,
+        1,
+        7
+      ],
+      "to": [
+        12.5,
+        6,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            3.5,
+            10,
+            12.5,
+            15
+          ],
+          "texture": "#front"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        10,
+        -20,
+        0
+      ],
+      "scale": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        1
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        -10,
+        -10,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        -10,
+        10,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.0417
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_1"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.125
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_2"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.2083
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_3"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.2917
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_4"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.375
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_5"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.4583
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_6"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.5417
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_7"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.625
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_8"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.7083
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_9"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.7917
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_10"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.875
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_11"
+    },
+    {
+      "predicate": {
+        "createnuclearindustrys:needle": 0.9583
+      },
+      "model": "createnuclearindustrys:item/geiger_counter_12"
+    }
+  ]
+}

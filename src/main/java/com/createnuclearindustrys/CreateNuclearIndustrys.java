@@ -21,6 +21,19 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.registry.CreateRegistries;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+import com.mojang.serialization.Codec;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.sounds.SoundEvent;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.BucketItem;
@@ -162,6 +175,69 @@ public class CreateNuclearIndustrys {
             BLOCK_ENTITY_TYPES.register("creative_heat_source", () -> BlockEntityType.Builder.of(
                     CreativeHeatSourceBlockEntity::new, CREATIVE_HEAT_SOURCE.get()).build(null));
 
+    public static final DeferredBlock<CondenserBlock> CONDENSER = BLOCKS.registerBlock("condenser",
+            CondenserBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(3.0f, 8.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> CONDENSER_ITEM = ITEMS.registerSimpleBlockItem("condenser", CONDENSER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CondenserBlockEntity>> CONDENSER_BLOCK_ENTITY =
+            BLOCK_ENTITY_TYPES.register("condenser", () -> BlockEntityType.Builder.of(
+                    CondenserBlockEntity::new, CONDENSER.get()).build(null));
+
+    public static final DeferredItem<GeigerCounterItem> GEIGER_COUNTER =
+            ITEMS.register("geiger_counter", () -> new GeigerCounterItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<DosimeterItem> DOSIMETER =
+            ITEMS.register("dosimeter", () -> new DosimeterItem(new Item.Properties().stacksTo(1)));
+
+    // ── Radiation data ────────────────────────────────────────────────────────
+
+    public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
+            DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
+    /** Geiger needle position. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> NEEDLE =
+            DATA_COMPONENTS.register("needle", () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    /** Dose counted by a dosimeter, in mSv. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> DOSE =
+            DATA_COMPONENTS.register("dose", () -> DataComponentType.<Float>builder()
+                    .persistent(Codec.FLOAT).networkSynchronized(ByteBufCodecs.FLOAT).build());
+
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
+    /** Dose a player's body has taken, in mSv. Not kept through death. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> BODY_DOSE =
+            ATTACHMENTS.register("body_dose", () -> AttachmentType.builder(() -> 0f).serialize(Codec.FLOAT).build());
+
+    public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final List<DeferredHolder<SoundEvent, SoundEvent>> GEIGER_SOUNDS =
+            IntStream.range(0, 4).mapToObj(i -> SOUNDS.register("geiger_" + i, () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "geiger_" + i)))).toList();
+
+    // ── Hazmat suit ───────────────────────────────────────────────────────────
+
+    public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
+            DeferredRegister.create(Registries.ARMOR_MATERIAL, MODID);
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> HAZMAT_MATERIAL =
+            ARMOR_MATERIALS.register("hazmat", () -> new ArmorMaterial(
+                    Map.of(ArmorItem.Type.HELMET, 1, ArmorItem.Type.CHESTPLATE, 2,
+                            ArmorItem.Type.LEGGINGS, 1, ArmorItem.Type.BOOTS, 1),
+                    5, SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> Ingredient.of(Items.DRIED_KELP),
+                    List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(MODID, "hazmat"))),
+                    0f, 0f));
+    public static final DeferredItem<ArmorItem> HAZMAT_HELMET = hazmat("hazmat_helmet", ArmorItem.Type.HELMET);
+    public static final DeferredItem<ArmorItem> HAZMAT_CHESTPLATE = hazmat("hazmat_chestplate", ArmorItem.Type.CHESTPLATE);
+    public static final DeferredItem<ArmorItem> HAZMAT_LEGGINGS = hazmat("hazmat_leggings", ArmorItem.Type.LEGGINGS);
+    public static final DeferredItem<ArmorItem> HAZMAT_BOOTS = hazmat("hazmat_boots", ArmorItem.Type.BOOTS);
+
+    // Each point of durability soaks up a fixed dose, see RadiationDose
+    private static DeferredItem<ArmorItem> hazmat(String name, ArmorItem.Type type) {
+        return ITEMS.register(name, () -> new ArmorItem(HAZMAT_MATERIAL, type, new Item.Properties().durability(600)));
+    }
+
+    static boolean isHazmat(ItemStack stack) {
+        return stack.getItem() instanceof ArmorItem armor && armor.getMaterial().is(HAZMAT_MATERIAL.getKey());
+    }
+
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.createnuclearindustrys")) //The language key for the title of your CreativeModeTab
             .withTabsBefore(CreativeModeTabs.COMBAT)
@@ -177,6 +253,13 @@ public class CreateNuclearIndustrys {
                 output.accept(HEAT_PIPE_ITEM.get());
                 output.accept(STEAM_TURBINE_ITEM.get());
                 output.accept(BOILER_ITEM.get());
+                output.accept(CONDENSER_ITEM.get());
+                output.accept(GEIGER_COUNTER.get());
+                output.accept(DOSIMETER.get());
+                output.accept(HAZMAT_HELMET.get());
+                output.accept(HAZMAT_CHESTPLATE.get());
+                output.accept(HAZMAT_LEGGINGS.get());
+                output.accept(HAZMAT_BOOTS.get());
                 output.accept(CREATIVE_HEAT_SOURCE_ITEM.get());
                 output.accept(STEAM_BUCKET.get());
                 output.accept(EXHAUST_STEAM_BUCKET.get());
@@ -192,6 +275,10 @@ public class CreateNuclearIndustrys {
         BLOCKS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so items get registered
         ITEMS.register(modEventBus);
+        ARMOR_MATERIALS.register(modEventBus);
+        DATA_COMPONENTS.register(modEventBus);
+        ATTACHMENTS.register(modEventBus);
+        SOUNDS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
         // Register block entity types

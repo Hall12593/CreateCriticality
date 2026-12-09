@@ -4,6 +4,8 @@ import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.TooltipModifier;
 import net.createmod.catnip.lang.FontHelper;
 import net.minecraft.world.item.Item;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -17,12 +19,17 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            ItemProperties.register(CreateNuclearIndustrys.GEIGER_COUNTER.get(),
+                    ResourceLocation.fromNamespaceAndPath(CreateNuclearIndustrys.MODID, "needle"),
+                    (stack, level, entity, seed) -> stack.getOrDefault(CreateNuclearIndustrys.NEEDLE, 0)
+                            / (float) GeigerCounterItem.NEEDLE_STEPS);
             registerTooltip(CreateNuclearIndustrys.BORON_CONTROL_ROD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.HEAT_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.HEAT_PIPE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BOILER_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
         });
     }
 

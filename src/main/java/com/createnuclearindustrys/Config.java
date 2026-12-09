@@ -15,9 +15,13 @@ public class Config {
             .comment("Players only receive particles emitted within this many blocks")
             .defineInRange("particleSyncRadius", 64, 16, 256);
 
-    public static final ModConfigSpec.IntValue SICKNESS_SECONDS_PER_HIT = BUILDER
-            .comment("Radiation Sickness added per particle absorbed. 0 disables sickness.")
-            .defineInRange("sicknessSecondsPerHit", 1, 0, 60);
+    public static final ModConfigSpec.IntValue RADIATION_DOSE_PERCENT = BUILDER
+            .comment("How much dose radiation gives players. 0 disables sickness.")
+            .defineInRange("radiationDosePercent", 100, 0, 1000);
+
+    public static final ModConfigSpec.BooleanValue REALISTIC_BLOOD = BUILDER
+            .comment("Severe radiation sickness sprays red instead of coloured specks")
+            .define("realisticBlood", false);
 
     public static final ModConfigSpec.BooleanValue MELTDOWN_EXPLOSIONS = BUILDER
             .comment("Whether a melting fuel rod explodes. It turns into lava either way.")
@@ -34,6 +38,10 @@ public class Config {
     public static final ModConfigSpec.IntValue TURBINE_MAX_SU = BUILDER
             .comment("Stress capacity of a Steam Turbine at full steam flow")
             .defineInRange("turbineMaxStressUnits", 10000, 0, 1000000);
+
+    public static final ModConfigSpec.IntValue HAZMAT_PROTECTION = BUILDER
+            .comment("Percent of radiation stopped by a full, undamaged hazmat suit")
+            .defineInRange("hazmatProtectionPercent", 98, 0, 100);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 }
