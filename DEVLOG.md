@@ -19,7 +19,7 @@
 - **Geiger Counter** — held, shows dose rate (mSv/h, Sv/h) with a moving needle and crackle that becomes a hiss
 - **Dosimeter** — totals the dose around the carrier (outside the suit); sneak + right-click resets
 - **Hazmat suit** — keeps out up to 98% of dose (config), all radiation alike; falls off once half worn; 1 durability per 25 mSv stopped
-- **Corium** — meltdowns leave green radioactive lava (50 Sv/h touching, 100 µSv/h nine blocks off, 15000 Sv/h submerged, which also strips a hazmat suit in ~12 s). Water boils off: flowing corium vanishes with it, a source solidifies only after ~20 s of steady stream. Four buckets poured on it within 10 s make a steam explosion that breaks terrain
+- **Corium** — meltdowns leave green radioactive lava (per block 900 Sv/h touching, 150 at 10, 50 at 20, 3 at 100, each solid block in between halves it; 15000 Sv/h submerged, which also strips a hazmat suit in ~12 s). Water boils off: flowing corium vanishes with it, a source solidifies only after ~20 s of steady stream. Four buckets poured on it within 10 s make a steam explosion that breaks terrain
 - **Item radiation** — uranium items (a full suit stops it) and corium buckets (only partly), carried or dropped; dropped ones never despawn
 - **Background radiation** — Geiger clicks now and then, slightly more with height
 - **Creative Heat Source** — holds a set temperature for testing

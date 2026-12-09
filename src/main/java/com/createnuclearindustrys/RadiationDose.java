@@ -19,6 +19,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
@@ -96,37 +98,68 @@ public final class RadiationDose {
         return msv >= 1000f ? String.format("%.2f Sv", msv / 1000f) : String.format("%.1f mSv", msv);
     }
 
-    // Corium in mSv/h: 50 Sv/h touching one block, 100 µSv/h nine blocks away, 15000 Sv/h inside it
-    private static final double CORIUM_TOUCHING = 50_000;
-    private static final double CORIUM_FALLOFF = 5.7;
-    private static final float CORIUM_SUBMERGED = 15_000_000f;
+    // One block of liquid corium: Sv/h by distance in blocks (1 = touching), joined smoothly
+    private static final double[] CORIUM_DISTANCE = {1, 5, 10, 20, 50, 100, 160};
+    private static final double[] CORIUM_SV       = {900, 250, 150, 50, 15, 3, 0.5};
+    private static final int CORIUM_RANGE = 160;
+    private static final float CORIUM_SUBMERGED = 15_000_000f; // mSv/h
     private static final int SUBMERGED_WEAR_PER_SECOND = 50;
 
     private static boolean submerged(ServerPlayer player) {
         return player.isInFluidType(CreateNuclearIndustrys.CORIUM_FLUID_TYPE.get());
     }
 
-    /** Solid corium gives a fifth of what liquid does. */
+    private static double coriumSieverts(double distance) {
+        if (distance >= CORIUM_RANGE) return 0;
+        int i = 1;
+        while (distance > CORIUM_DISTANCE[i]) i++;
+        double t = Math.log(distance / CORIUM_DISTANCE[i - 1]) / Math.log(CORIUM_DISTANCE[i] / CORIUM_DISTANCE[i - 1]);
+        return CORIUM_SV[i - 1] * Math.pow(CORIUM_SV[i] / CORIUM_SV[i - 1], t);
+    }
+
+    /**
+     * Corium around the player in mSv/h. Blocks add as a root of squares, so a pool is worse
+     * than one block without growing without limit. Solid corium gives a fifth.
+     */
     private static float measureCorium(ServerPlayer player) {
         if (submerged(player)) return CORIUM_SUBMERGED;
         Vec3 body = body(player);
         AABB box = player.getBoundingBox();
-        double total = 0;
-        for (BlockPos pos : RadiationManager.get(player.serverLevel()).coriumNear(player.serverLevel(), body, 16)) {
-            Vec3 source = Vec3.atCenterOf(pos);
-            // A solid block would shield itself, so look from just outside it, towards the player
-            Vec3 from = source.add(body.subtract(source).normalize().scale(0.9));
-            if (blocked(player, from, body)) continue;
+        // Neighbouring blocks share one shielding ray, which keeps big pools cheap
+        Map<Long, Double> shielding = new HashMap<>();
+        double squares = 0;
+        for (BlockPos pos : RadiationManager.get(player.serverLevel())
+                .coriumNear(player.serverLevel(), body, CORIUM_RANGE)) {
             // Gap between the player and the block, so touching counts as touching from any side
             double dx = Math.max(0, Math.max(pos.getX() - box.maxX, box.minX - pos.getX() - 1));
             double dy = Math.max(0, Math.max(pos.getY() - box.maxY, box.minY - pos.getY() - 1));
             double dz = Math.max(0, Math.max(pos.getZ() - box.maxZ, box.minZ - pos.getZ() - 1));
-            double gap = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            double strength = player.level().getBlockState(pos).getBlock() instanceof SolidCoriumBlock
-                    ? CORIUM_TOUCHING / 5 : CORIUM_TOUCHING;
-            total += strength / Math.pow(1 + gap, CORIUM_FALLOFF);
+            double rate = coriumSieverts(1 + Math.sqrt(dx * dx + dy * dy + dz * dz));
+            if (player.level().getBlockState(pos).getBlock() instanceof SolidCoriumBlock) rate /= 5;
+            long cell = BlockPos.asLong(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
+            rate *= shielding.computeIfAbsent(cell, c -> shielding(player.level(), Vec3.atCenterOf(pos), body));
+            squares += rate * rate;
         }
-        return (float) total;
+        return (float) Math.min(CORIUM_SUBMERGED, Math.sqrt(squares) * 1000);
+    }
+
+    /** Fraction getting through: every solid block in the way halves it. */
+    private static double shielding(Level level, Vec3 from, Vec3 to) {
+        Vec3 line = to.subtract(from);
+        int steps = (int) Math.ceil(line.length() * 4);
+        BlockPos source = BlockPos.containing(from);
+        BlockPos last = source;
+        int layers = 0;
+        for (int i = 1; i < steps && layers < 24; i++) {
+            BlockPos pos = BlockPos.containing(from.add(line.scale((double) i / steps)));
+            if (pos.equals(last)) continue;
+            last = pos;
+            if (pos.equals(source) || !level.isLoaded(pos)) continue;
+            BlockState state = level.getBlockState(pos);
+            if (state.getBlock() instanceof SolidCoriumBlock || state.getCollisionShape(level, pos).isEmpty()) continue;
+            layers++;
+        }
+        return Math.pow(0.5, layers);
     }
 
     private static Vec3 body(ServerPlayer player) {
@@ -244,6 +277,8 @@ public final class RadiationDose {
         } else {
             r.soaked += doseOver(Math.max(0f, r.field - r.received), seconds) * scale;
         }
+        // However fierce the field, dose alone wears off at most a few points a second
+        r.soaked = Math.min(r.soaked, MSV_PER_DURABILITY);
         if (r.soaked >= MSV_PER_DURABILITY) {
             int points = (int) (r.soaked / MSV_PER_DURABILITY);
             r.soaked -= points * MSV_PER_DURABILITY;
