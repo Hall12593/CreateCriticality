@@ -30,6 +30,14 @@ final class Hazmat {
         return protection * Config.HAZMAT_PROTECTION.get() / 100f;
     }
 
+    /** Damages every worn piece at once. */
+    static void scorch(Player player, int points) {
+        for (EquipmentSlot slot : SLOTS) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (CreateNuclearIndustrys.isHazmat(stack)) stack.hurtAndBreak(points, player, slot);
+        }
+    }
+
     /** Spreads wear over the worn pieces. */
     static void wear(Player player, int points) {
         List<EquipmentSlot> worn = new ArrayList<>();

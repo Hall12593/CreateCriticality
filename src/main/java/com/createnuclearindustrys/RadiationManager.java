@@ -40,6 +40,8 @@ public class RadiationManager extends SavedData {
     private final Map<BlockPos, Float> rodHeat = new HashMap<>();
     // Biome ambient temperature per node; not saved, recomputed on demand
     private final Map<BlockPos, Float> ambientHeat = new HashMap<>();
+    /** Where corium lies, so its radiation can be found without scanning the world. */
+    private final Set<BlockPos> corium = new HashSet<>();
     private final RandomSource rng = RandomSource.create();
     private final List<RadiationParticle> pendingBroadcast = new ArrayList<>();
 
@@ -122,6 +124,28 @@ public class RadiationManager extends SavedData {
         List<RadiationParticle> out = new ArrayList<>(pendingBroadcast);
         pendingBroadcast.clear();
         return out;
+    }
+
+    public void addCorium(BlockPos pos) {
+        if (corium.add(pos.immutable())) setDirty();
+    }
+
+    /** Corium within range of a point; entries that are gone are dropped on the way. */
+    public List<BlockPos> coriumNear(ServerLevel level, Vec3 point, double range) {
+        List<BlockPos> near = new ArrayList<>();
+        for (Iterator<BlockPos> it = corium.iterator(); it.hasNext(); ) {
+            BlockPos pos = it.next();
+            if (pos.distToCenterSqr(point) > range * range || !level.isLoaded(pos)) continue;
+            Block block = level.getBlockState(pos).getBlock();
+            if (block instanceof CoriumBlock || block instanceof SolidCoriumBlock) near.add(pos);
+            else { it.remove(); setDirty(); }
+        }
+        return near;
+    }
+
+    /** A sudden release of radiation. */
+    public void burst(BlockPos pos, int count) {
+        for (int i = 0; i < count; i++) emitFromRod(pos);
     }
 
     public Collection<RadiationParticle> getParticles() {
@@ -314,8 +338,8 @@ public class RadiationManager extends SavedData {
             }
         }
 
-        // The rod itself melts down into a single lava block — the only lava a meltdown creates
-        level.setBlock(epicenter, Blocks.LAVA.defaultBlockState(), 3);
+        // The rod itself melts down into a single block of corium
+        level.setBlock(epicenter, CreateNuclearIndustrys.CORIUM_BLOCK.get().defaultBlockState(), 3);
 
         // Explosion power: base 7, +1.5 per nearby rod, capped at 20
         float power = Math.min(Config.MELTDOWN_MAX_POWER.get(), 7f + nearbyRods * 1.5f);
@@ -456,6 +480,7 @@ public class RadiationManager extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putLongArray("corium", corium.stream().mapToLong(BlockPos::asLong).toArray());
         tag.putLongArray("rods", rods.stream().mapToLong(BlockPos::asLong).toArray());
         CompoundTag heatTag = new CompoundTag();
         rodHeat.forEach((pos, heat) -> heatTag.putFloat(String.valueOf(pos.asLong()), heat));
@@ -466,6 +491,7 @@ public class RadiationManager extends SavedData {
     public static RadiationManager load(CompoundTag tag, HolderLookup.Provider registries) {
         // Particles live a few seconds, so they are deliberately not saved
         RadiationManager m = new RadiationManager();
+        for (long l : tag.getLongArray("corium")) m.corium.add(BlockPos.of(l));
         for (long l : tag.getLongArray("rods")) m.rods.add(BlockPos.of(l));
         CompoundTag heatTag = tag.getCompound("rodHeat");
         for (String key : heatTag.getAllKeys()) {

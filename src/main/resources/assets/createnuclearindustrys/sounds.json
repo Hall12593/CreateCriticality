@@ -18,5 +18,10 @@
     "sounds": [
       "createnuclearindustrys:geiger_3"
     ]
+  },
+  "geiger_click": {
+    "sounds": [
+      "createnuclearindustrys:geiger_click"
+    ]
   }
 }

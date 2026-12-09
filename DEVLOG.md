@@ -17,8 +17,11 @@
 - **Steam Turbine** — steam in the back, spins at 16 RPM, uses 10% of the steam and passes all of it out the other faces as Exhaust Steam. Capacity follows the steam flow averaged over the last 5 s: boiler heat × 10 SU (e.g. 287.6°C → ~2,876 SU), up to 10,000 SU at full flow (100 mB steam/tick)
 - **Condenser** — 10 mB of steam or exhaust back into 1 mB of water, 100 mB steam/tick, no loss (closed loop)
 - **Geiger Counter** — held, shows dose rate (mSv/h, Sv/h) with a moving needle and crackle that becomes a hiss
-- **Dosimeter** — totals dose received while carried; sneak + right-click resets
+- **Dosimeter** — totals the dose around the carrier (outside the suit); sneak + right-click resets
 - **Hazmat suit** — keeps out up to 98% of dose (config), all radiation alike; falls off once half worn; 1 durability per 25 mSv stopped
+- **Corium** — meltdowns leave green radioactive lava (50 Sv/h touching, 100 µSv/h nine blocks off, 15000 Sv/h submerged, which also strips a hazmat suit in ~12 s). Water boils off: flowing corium vanishes with it, a source solidifies only after ~20 s of steady stream. Four buckets poured on it within 10 s make a steam explosion that breaks terrain
+- **Item radiation** — uranium items (a full suit stops it) and corium buckets (only partly), carried or dropped; dropped ones never despawn
+- **Background radiation** — Geiger clicks now and then, slightly more with height
 - **Creative Heat Source** — holds a set temperature for testing
 - **Recipes** — fuel rod, control rod, heat pipe, heat gauge, enriched uranium, boiler, steam turbine
 - **Create-style shift tooltips** on the mod's blocks

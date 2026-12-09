@@ -8,6 +8,7 @@
     "createnuclearindustrys:heat_pipe",
     "createnuclearindustrys:boiler",
     "createnuclearindustrys:steam_turbine",
-    "createnuclearindustrys:condenser"
+    "createnuclearindustrys:condenser",
+    "createnuclearindustrys:solid_corium"
   ]
 }

@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** Totals the dose received while carried. Right-click reads it, sneak + right-click resets it. */
+/** Worn outside the suit: totals the dose around its carrier. Right-click reads it, sneak + right-click resets it. */
 public class DosimeterItem extends Item {
 
     public DosimeterItem(Properties properties) {
@@ -24,7 +24,7 @@ public class DosimeterItem extends Item {
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (!(entity instanceof ServerPlayer player) || level.getGameTime() % 20 != 0) return;
-        float gained = RadiationDose.doseOver(RadiationDose.receivedRate(player), 1f);
+        float gained = RadiationDose.doseOver(RadiationDose.fieldRate(player), 1f);
         if (gained > 0f)
             stack.set(CreateNuclearIndustrys.DOSE, stack.getOrDefault(CreateNuclearIndustrys.DOSE, 0f) + gained);
     }

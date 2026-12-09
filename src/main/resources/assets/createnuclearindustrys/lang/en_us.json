@@ -64,5 +64,9 @@
   "item.createnuclearindustrys.dosimeter.reading": "Total dose: %s",
   "item.createnuclearindustrys.dosimeter.hint": "Right-click to read, sneak + right-click to reset",
   "createnuclearindustrys.configuration.radiationDosePercent": "Radiation Dose (%)",
-  "createnuclearindustrys.configuration.realisticBlood": "Realistic Blood"
+  "createnuclearindustrys.configuration.realisticBlood": "Realistic Blood",
+  "block.createnuclearindustrys.corium": "Corium",
+  "fluid_type.createnuclearindustrys.corium": "Corium",
+  "item.createnuclearindustrys.corium_bucket": "Bucket of Corium",
+  "block.createnuclearindustrys.solid_corium": "Solidified Corium"
 }

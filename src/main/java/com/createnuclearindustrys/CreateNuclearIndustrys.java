@@ -22,6 +22,8 @@ import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.registry.CreateRegistries;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 import java.util.stream.IntStream;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponentType;
@@ -120,6 +122,36 @@ public class CreateNuclearIndustrys {
                     () -> new BucketItem(EXHAUST_STEAM_STILL.get(),
                             new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
 
+    // ── Corium (molten core) ──────────────────────────────────────────────────
+
+    public static final DeferredHolder<FluidType, CoriumFluidType> CORIUM_FLUID_TYPE =
+            FLUID_TYPES.register("corium", () -> new CoriumFluidType(FluidType.Properties.create()
+                    .density(3000).viscosity(6000).temperature(2800).lightLevel(15)
+                    .canSwim(false).canDrown(false)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> CORIUM_STILL =
+            FLUIDS.register("corium", () -> new BaseFlowingFluid.Source(coriumProperties()));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> CORIUM_FLOWING =
+            FLUIDS.register("flowing_corium", () -> new BaseFlowingFluid.Flowing(coriumProperties()));
+    public static final DeferredBlock<CoriumBlock> CORIUM_BLOCK =
+            BLOCKS.registerBlock("corium", p -> new CoriumBlock(CORIUM_STILL.get(), p),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_GREEN).noCollission()
+                            .strength(100f).lightLevel(s -> 15).noLootTable().replaceable()
+                            .pushReaction(PushReaction.DESTROY));
+    public static final DeferredItem<BucketItem> CORIUM_BUCKET =
+            ITEMS.register("corium_bucket", () -> new BucketItem(CORIUM_STILL.get(),
+                    new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    public static final DeferredBlock<SolidCoriumBlock> SOLID_CORIUM = BLOCKS.registerBlock("solid_corium",
+            SolidCoriumBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
+                    .strength(30f, 1200f).requiresCorrectToolForDrops().lightLevel(s -> 5));
+    public static final DeferredItem<BlockItem> SOLID_CORIUM_ITEM = ITEMS.registerSimpleBlockItem("solid_corium", SOLID_CORIUM);
+
+    private static BaseFlowingFluid.Properties coriumProperties() {
+        return new BaseFlowingFluid.Properties(() -> CORIUM_FLUID_TYPE.get(), () -> CORIUM_STILL.get(), () -> CORIUM_FLOWING.get())
+                .block(() -> CORIUM_BLOCK.get()).bucket(() -> CORIUM_BUCKET.get())
+                .levelDecreasePerBlock(2).slopeFindDistance(2).tickRate(30).explosionResistance(100f);
+    }
+
     // ── Steam particle ────────────────────────────────────────────────────────
 
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> STEAM_PARTICLE =
@@ -208,6 +240,9 @@ public class CreateNuclearIndustrys {
             ATTACHMENTS.register("body_dose", () -> AttachmentType.builder(() -> 0f).serialize(Codec.FLOAT).build());
 
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final DeferredHolder<SoundEvent, SoundEvent> GEIGER_CLICK =
+            SOUNDS.register("geiger_click", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "geiger_click")));
     public static final List<DeferredHolder<SoundEvent, SoundEvent>> GEIGER_SOUNDS =
             IntStream.range(0, 4).mapToObj(i -> SOUNDS.register("geiger_" + i, () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "geiger_" + i)))).toList();
@@ -263,6 +298,8 @@ public class CreateNuclearIndustrys {
                 output.accept(CREATIVE_HEAT_SOURCE_ITEM.get());
                 output.accept(STEAM_BUCKET.get());
                 output.accept(EXHAUST_STEAM_BUCKET.get());
+                output.accept(CORIUM_BUCKET.get());
+                output.accept(SOLID_CORIUM_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.

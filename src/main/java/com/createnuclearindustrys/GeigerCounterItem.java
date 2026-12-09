@@ -31,8 +31,15 @@ public class GeigerCounterItem extends Item {
             stack.set(CreateNuclearIndustrys.NEEDLE, needle);
         if (!held) return;
 
-        // Each sample lasts 5 ticks; the densest one sounds like a continuous hiss
-        if (level.getGameTime() % 5 == 0 && rate >= 1f) {
+        // Background radiation: the odd click, a few more up high
+        float background = RadiationDose.background(player.getY());
+        if (rate < 1f) {
+            // About one click every three seconds at sea level
+            float chance = background * 170f + rate * 0.25f;
+            if (player.getRandom().nextFloat() < chance)
+                player.playNotifySound(CreateNuclearIndustrys.GEIGER_CLICK.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
+        } else if (level.getGameTime() % 5 == 0) {
+            // Each sample lasts 5 ticks; the densest one sounds like a continuous hiss
             int density = rate < 50f ? 0 : rate < 300f ? 1 : rate < 1500f ? 2 : 3;
             player.playNotifySound(CreateNuclearIndustrys.GEIGER_SOUNDS.get(density).get(), SoundSource.PLAYERS, 0.8f, 1.0f);
         }
@@ -40,7 +47,7 @@ public class GeigerCounterItem extends Item {
             ChatFormatting color = rate < 10f ? ChatFormatting.GREEN
                     : rate < 1000f ? ChatFormatting.YELLOW : ChatFormatting.RED;
             player.displayClientMessage(
-                    Component.literal("\u2622 " + RadiationDose.formatRate(rate)).withStyle(color), true);
+                    Component.literal("\u2622 " + RadiationDose.formatRate(rate + background)).withStyle(color), true);
         }
     }
 

@@ -1,6 +1,10 @@
 package com.createnuclearindustrys;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,6 +18,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
@@ -54,6 +59,7 @@ public final class RadiationDose {
             Blocks.MAGENTA_CONCRETE, Blocks.ORANGE_CONCRETE};
 
     private static final class Reading {
+        float particles; // mSv/h from particles, smoothed
         float field;    // mSv/h around the player
         float received; // mSv/h reaching the body, after the suit
         float soaked;   // mSv the suit has stopped and not yet paid for in durability
@@ -69,24 +75,120 @@ public final class RadiationDose {
         return r == null ? 0f : r.field;
     }
 
-    static float receivedRate(ServerPlayer player) {
-        Reading r = READINGS.get(player.getUUID());
-        return r == null ? 0f : r.received;
-    }
-
     /** Dose taken over the given real time at the given rate. */
     static float doseOver(float rate, float seconds) {
         return rate * seconds * GAME_SECONDS_PER_SECOND / 3600f;
     }
 
+    /** Natural background in mSv/h: about 0.1 µSv/h at sea level, rising gently with height. */
+    static float background(double y) {
+        return 0.0001f * (1f + (float) Math.max(0, y - 63) / 256f);
+    }
+
     static String formatRate(float msvPerHour) {
         if (msvPerHour >= 1000f) return String.format("%.2f Sv/h", msvPerHour / 1000f);
         if (msvPerHour >= 1f) return String.format("%.1f mSv/h", msvPerHour);
-        return "0.1 \u00b5Sv/h"; // natural background
+        float micro = msvPerHour * 1000f;
+        return String.format(micro < 10f ? "%.2f \u00b5Sv/h" : "%.0f \u00b5Sv/h", micro);
     }
 
     static String formatDose(float msv) {
         return msv >= 1000f ? String.format("%.2f Sv", msv / 1000f) : String.format("%.1f mSv", msv);
+    }
+
+    // Corium in mSv/h: 50 Sv/h touching one block, 100 µSv/h nine blocks away, 15000 Sv/h inside it
+    private static final double CORIUM_TOUCHING = 50_000;
+    private static final double CORIUM_FALLOFF = 5.7;
+    private static final float CORIUM_SUBMERGED = 15_000_000f;
+    private static final int SUBMERGED_WEAR_PER_SECOND = 50;
+
+    private static boolean submerged(ServerPlayer player) {
+        return player.isInFluidType(CreateNuclearIndustrys.CORIUM_FLUID_TYPE.get());
+    }
+
+    /** Solid corium gives a fifth of what liquid does. */
+    private static float measureCorium(ServerPlayer player) {
+        if (submerged(player)) return CORIUM_SUBMERGED;
+        Vec3 body = body(player);
+        AABB box = player.getBoundingBox();
+        double total = 0;
+        for (BlockPos pos : RadiationManager.get(player.serverLevel()).coriumNear(player.serverLevel(), body, 16)) {
+            Vec3 source = Vec3.atCenterOf(pos);
+            // A solid block would shield itself, so look from just outside it, towards the player
+            Vec3 from = source.add(body.subtract(source).normalize().scale(0.9));
+            if (blocked(player, from, body)) continue;
+            // Gap between the player and the block, so touching counts as touching from any side
+            double dx = Math.max(0, Math.max(pos.getX() - box.maxX, box.minX - pos.getX() - 1));
+            double dy = Math.max(0, Math.max(pos.getY() - box.maxY, box.minY - pos.getY() - 1));
+            double dz = Math.max(0, Math.max(pos.getZ() - box.maxZ, box.minZ - pos.getZ() - 1));
+            double gap = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double strength = player.level().getBlockState(pos).getBlock() instanceof SolidCoriumBlock
+                    ? CORIUM_TOUCHING / 5 : CORIUM_TOUCHING;
+            total += strength / Math.pow(1 + gap, CORIUM_FALLOFF);
+        }
+        return (float) total;
+    }
+
+    private static Vec3 body(ServerPlayer player) {
+        return player.position().add(0, player.getBbHeight() * 0.6, 0);
+    }
+
+    private static boolean blocked(ServerPlayer player, Vec3 from, Vec3 to) {
+        return player.level().clip(new ClipContext(from, to,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS;
+    }
+
+    /** Dose rate of a uranium or solid corium stack in contact, in mSv/h. */
+    private static float uraniumRate(ItemStack stack) {
+        float each = stack.is(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get()) ? 20f
+                : stack.is(CreateNuclearIndustrys.ENRICHED_URANIUM.get()) ? 18f
+                : stack.is(CreateNuclearIndustrys.ENRICHED_URANIUM_NUGGET.get()) ? 2f
+                : stack.is(CreateNuclearIndustrys.SOLID_CORIUM_ITEM.get()) ? 50f
+                : stack.is(CreateNuclearIndustrys.URANIUM_ORE.get())
+                  || stack.is(CreateNuclearIndustrys.URANIUM_ORE_BLOCK_ITEM.get()) ? 1f : 0f;
+        return each * stack.getCount();
+    }
+
+    private static final float CORIUM_BUCKET_RATE = 3000f;
+
+    static boolean isRadioactive(ItemStack stack) {
+        return uraniumRate(stack) > 0f || stack.is(CreateNuclearIndustrys.CORIUM_BUCKET.get());
+    }
+
+    /** Radioactive items lying on the ground, weakening with the square of the distance. */
+    private static float measureDropped(ServerPlayer player) {
+        Vec3 body = body(player);
+        float total = 0f;
+        for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class,
+                player.getBoundingBox().inflate(8), e -> isRadioactive(e.getItem()))) {
+            Vec3 source = item.position().add(0, 0.25, 0);
+            if (blocked(player, source, body)) continue;
+            ItemStack stack = item.getItem();
+            float rate = stack.is(CreateNuclearIndustrys.CORIUM_BUCKET.get())
+                    ? CORIUM_BUCKET_RATE : Math.min(600f, uraniumRate(stack));
+            total += (float) (rate / Math.max(1.0, source.distanceToSqr(body)));
+        }
+        return total;
+    }
+
+    /** Dumped radioactive items do not simply despawn. */
+    @SubscribeEvent
+    public static void onItemEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof ItemEntity item && isRadioactive(item.getItem()))
+            item.setUnlimitedLifetime();
+    }
+
+    /** Uranium carried in the inventory. A full suit stops all of it. */
+    private static float carriedUranium(ServerPlayer player) {
+        float total = 0f;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+            total += uraniumRate(player.getInventory().getItem(i));
+        return Math.min(600f, total);
+    }
+
+    /** Buckets of corium. Even a full suit only stops part of this. */
+    private static float carriedCorium(ServerPlayer player) {
+        return Math.min(2, player.getInventory().countItem(CreateNuclearIndustrys.CORIUM_BUCKET.get())) * CORIUM_BUCKET_RATE;
     }
 
     /** Particles around the player's body, nearer ones counting more; walls shield. */
@@ -115,22 +217,33 @@ public final class RadiationDose {
         if (player.tickCount % INTERVAL != 0) return;
 
         Reading r = READINGS.computeIfAbsent(player.getUUID(), id -> new Reading());
-        // Smoothed over a couple of seconds so the needle and symptoms don't flicker
-        r.field += (measure(player) - r.field) * 0.2f;
-        if (r.field < 0.5f) r.field = 0f;
+        float protection = player.isCreative() || player.isSpectator() ? 0f : Hazmat.protection(player);
+        // How complete and sound the suit is, 0 to 1
+        float suit = Config.HAZMAT_PROTECTION.get() == 0 ? 0f
+                : protection / (Config.HAZMAT_PROTECTION.get() / 100f);
+
+        // The particle count is smoothed so the needle and symptoms don't flicker
+        r.particles += (measure(player) - r.particles) * 0.2f;
+        if (r.particles < 0.001f) r.particles = 0f;
+
+        float outside = r.particles + measureCorium(player) + measureDropped(player);
+        float uranium = carriedUranium(player);
+        float bucket = carriedCorium(player);
+        r.field = outside + uranium + bucket;
+        r.received = outside * (1f - protection) + uranium * (1f - suit) + bucket * (1f - 0.6f * suit);
 
         // Instruments still read in creative, but the body takes nothing
-        if (player.isCreative() || player.isSpectator()) {
-            r.received = r.field;
-            return;
-        }
+        if (player.isCreative() || player.isSpectator()) return;
 
         float seconds = INTERVAL / 20f;
-        float protection = Hazmat.protection(player);
-        r.received = r.field * (1f - protection);
         float scale = Config.RADIATION_DOSE_PERCENT.get() / 100f;
 
-        r.soaked += doseOver(r.field * protection, seconds) * scale;
+        if (submerged(player)) {
+            // Cooking: every piece loses durability fast, whatever the dose
+            Hazmat.scorch(player, Math.round(SUBMERGED_WEAR_PER_SECOND * seconds));
+        } else {
+            r.soaked += doseOver(Math.max(0f, r.field - r.received), seconds) * scale;
+        }
         if (r.soaked >= MSV_PER_DURABILITY) {
             int points = (int) (r.soaked / MSV_PER_DURABILITY);
             r.soaked -= points * MSV_PER_DURABILITY;
