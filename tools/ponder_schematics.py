@@ -211,7 +211,7 @@ def pipe(dirs):
 
 def piping():
     """A reactor wall with a high-flow port piping steam east to a turbine inlet, and below it a pump
-    bringing water back from condensers to a plain port."""
+    bringing condensed water back from a condenser's green port to a plain port."""
     b = {}
     plate(b, 11, 7)
     for y in range(1, 4):
@@ -226,8 +226,9 @@ def piping():
         b[(x, 2, 4)] = pipe(('east', 'west'))
     b[(5, 2, 4)] = M + 'industrial_pump[axis_along_first=false,facing=west]'
     b[(5, 2, 5)] = 'create:creative_motor[facing=north]'
+    b[(9, 2, 4)] = M + 'condenser_port[mode=water_out]'
     for y in (1, 2):
-        b[(9, y, 4)] = M + 'condenser'
+        b[(10, y, 4)] = M + 'condenser'
     write('pipes/industrial', b)
 
 

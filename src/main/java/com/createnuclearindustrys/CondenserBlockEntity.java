@@ -75,8 +75,17 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     private boolean coolantFlowing;
     /** Whether this block itself had cooling water last second; the group's answer is coolantFlowing. */
     private boolean ownCoolant;
-    /** Cooling water waiting but no room left for the warm water it would become: group, then own. */
-    private boolean backedUp, ownBackedUp;
+    /**
+     * What holds the condensing back, worst first, so the goggles can say what to fix. The group shows
+     * the worst any of its blocks has; each block works out its own once a second.
+     */
+    enum Limit {
+        KEEPING_UP, NO_STEAM, AT_LIMIT, COOLANT_SHORT, WARM_FULL, WATER_FULL;
+        String key() { return "limit." + name().toLowerCase(java.util.Locale.ROOT); }
+    }
+    private Limit limit = Limit.NO_STEAM, ownLimit = Limit.NO_STEAM;
+    /** Whether steam was left waiting in the tank at some point this second. */
+    private boolean steamWaited;
 
     /** The group's fluids, as Condenser Ports on any of its blocks see them. */
     private final IFluidHandler handler = new IFluidHandler() {
@@ -124,8 +133,12 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             Function<CondenserBlockEntity, FluidTank> which = resource.getFluid() == contaminated() ? be -> be.waterTank
                     : resource.getFluid() == CreateNuclearIndustrys.WARM_WATER_STILL.get() ? be -> be.warmTank : null;
             if (which == null || resource.isEmpty()) return FluidStack.EMPTY;
+            // Fullest first, so the blocks stay level: a block left full of warm water can't use its
+            // cooling water, and one full of condensed water stops condensing
+            List<CondenserBlockEntity> all = new ArrayList<>(members());
+            all.sort(java.util.Comparator.comparingInt(be -> -which.apply(be).getFluidAmount()));
             int got = 0;
-            for (CondenserBlockEntity be : members()) {
+            for (CondenserBlockEntity be : all) {
                 if (got >= resource.getAmount()) break;
                 FluidStack drained = which.apply(be).drain(resource.copyWithAmount(resource.getAmount() - got), action);
                 if (!drained.isEmpty() && action.execute()) be.setChanged();
@@ -219,6 +232,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         int water = Math.min((int) Math.min(budget, steamTank.getFluidAmount()) / SteamFluid.STEAM_PER_WATER,
                 WATER_CAPACITY - waterTank.getFluidAmount());
         int steam = water * SteamFluid.STEAM_PER_WATER;
+        if (steamTank.getFluidAmount() - steam >= SteamFluid.STEAM_PER_WATER) steamWaited = true;
         carry = steamTank.getFluidAmount() - steam >= SteamFluid.STEAM_PER_WATER
                 ? Math.min(budget - steam, SteamFluid.STEAM_PER_WATER) : 0f;
         if (water > 0) {
@@ -237,9 +251,10 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         if (level.getGameTime() % REPORT_TICKS == 0) {
             lastFlow = Math.round(condensedThisSecond / (float) REPORT_TICKS);
             lastCapacity = Math.round(air + byCoolant);
+            ownLimit = limit(byCoolant);
             condensedThisSecond = 0;
             ownCoolant = byCoolant > 0;
-            ownBackedUp = byCoolant == 0 && coolantTank.getFluidAmount() >= COOLANT_PER_STEAM;
+            steamWaited = false;
         }
         // A tick later, so every block of the group has finished its own second first
         if (leader && level.getGameTime() % REPORT_TICKS == 1) report(all);
@@ -274,21 +289,35 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     /** The leader adds up the group's last second and hands the totals to every block for the goggles. */
     private void report(List<CondenserBlockEntity> all) {
         int totalFlow = 0, totalCapacity = 0;
-        boolean anyCoolant = false, anyBackedUp = false;
+        boolean anyCoolant = false;
+        Limit worst = Limit.KEEPING_UP;
         for (CondenserBlockEntity be : all) {
             totalFlow += be.lastFlow;
             totalCapacity += be.lastCapacity;
             anyCoolant |= be.ownCoolant;
-            anyBackedUp |= be.ownBackedUp;
+            if (be.ownLimit.ordinal() > worst.ordinal()) worst = be.ownLimit;
         }
         for (CondenserBlockEntity be : all)
-            be.show(totalFlow, totalCapacity, fans, all.size(), anyCoolant, anyBackedUp && !anyCoolant);
+        // A group with no steam at all isn't "keeping up", it's idle
+        if (worst == Limit.KEEPING_UP && totalFlow == 0) worst = Limit.NO_STEAM;
+        for (CondenserBlockEntity be : all)
+            be.show(totalFlow, totalCapacity, fans, all.size(), anyCoolant, worst);
     }
 
-    private void show(int flow, int capacity, int fans, int size, boolean coolant, boolean backedUp) {
+    private Limit limit(int byCoolant) {
+        if (WATER_CAPACITY - waterTank.getFluidAmount() < 1) return Limit.WATER_FULL;
+        boolean coolantWaiting = coolantTank.getFluidAmount() >= COOLANT_PER_STEAM;
+        if (coolantWaiting && warmTank.getCapacity() - warmTank.getFluidAmount() < COOLANT_PER_STEAM) return Limit.WARM_FULL;
+        if (!steamWaited) return condensedThisSecond > 0 ? Limit.KEEPING_UP : Limit.NO_STEAM;
+        // Steam is waiting: the cooling is the limit, either for want of water or at its most
+        if (byCoolant < COOLANT_MAX) return Limit.COOLANT_SHORT;
+        return Limit.AT_LIMIT;
+    }
+
+    private void show(int flow, int capacity, int fans, int size, boolean coolant, Limit limit) {
         if (flow == this.flow && capacity == this.capacity && fans == this.fans && size == this.size
-                && coolant == this.coolantFlowing && backedUp == this.backedUp) return;
-        this.backedUp = backedUp;
+                && coolant == this.coolantFlowing && limit == this.limit) return;
+        this.limit = limit;
         this.flow = flow;
         this.capacity = capacity;
         this.fans = fans;
@@ -318,9 +347,14 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
                 ? "createnuclearindustrys.condenser.title_group" : "createnuclearindustrys.condenser.title", size)));
         tooltip.add(line("flow", ChatFormatting.GRAY, flow, capacity));
         tooltip.add(line(fans > 0 ? "fans" : "no_fans", fans > 0 ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY, fans));
-        if (backedUp) tooltip.add(line("backed_up", ChatFormatting.GOLD));
-        else tooltip.add(line(coolantFlowing ? "coolant" : "no_coolant",
+        tooltip.add(line(coolantFlowing ? "coolant" : "no_coolant",
                 coolantFlowing ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY, COOLANT_PER_STEAM));
+        tooltip.add(line(limit.key(), switch (limit) {
+            case KEEPING_UP -> ChatFormatting.GREEN;
+            case NO_STEAM -> ChatFormatting.DARK_GRAY;
+            case AT_LIMIT, COOLANT_SHORT -> ChatFormatting.GOLD;
+            case WARM_FULL, WATER_FULL -> ChatFormatting.RED;
+        }));
         return true;
     }
 
@@ -360,7 +394,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         tag.putInt("Fans", fans);
         tag.putInt("Size", size);
         tag.putBoolean("Coolant", coolantFlowing);
-        tag.putBoolean("BackedUp", backedUp);
+        tag.putInt("Limit", limit.ordinal());
         return tag;
     }
 
@@ -371,7 +405,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         fans = tag.getInt("Fans");
         size = Math.max(1, tag.getInt("Size"));
         coolantFlowing = tag.getBoolean("Coolant");
-        backedUp = tag.getBoolean("BackedUp");
+        limit = Limit.values()[Math.floorMod(tag.getInt("Limit"), Limit.values().length)];
     }
 
     @Override

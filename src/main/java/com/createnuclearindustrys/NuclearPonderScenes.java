@@ -273,7 +273,7 @@ public final class NuclearPonderScenes {
         scene.overlay().showBigLine(PonderPalette.WHITE, util.vector().blockSurface(turbine, Direction.EAST),
                 util.vector().blockSurface(condenser, Direction.WEST), 100);
         scene.overlay().showText(100)
-                .text("Spent exhaust steam leaves the turbine's other faces. No turbine can use it again, so send it to a Condenser.")
+                .text("Spent exhaust steam leaves the turbine's other faces. No turbine can use it again, so send it to a Condenser, through a Condenser Port.")
                 .pointAt(util.vector().topOf(condenser)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.overlay().showText(100)
@@ -283,7 +283,7 @@ public final class NuclearPonderScenes {
 
         scene.overlay().showBigLine(PonderPalette.BLUE, util.vector().topOf(condenser), util.vector().topOf(1, 3, 2), 100);
         scene.overlay().showText(90)
-                .text("Pump the condensed water back into a port to close the loop.")
+                .text("The condensed water comes out of a green Condenser Port as Contaminated Water. Pump it back into a Reactor Port to close the loop.")
                 .pointAt(util.vector().topOf(1, 3, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(110)
@@ -576,7 +576,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().topOf(inlet)).placeNearTarget();
         scene.idle(110);
 
-        scene.world().showSection(util.select().fromTo(9, 1, 4, 9, 2, 4).add(util.select().fromTo(2, 2, 4, 8, 2, 4)), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(9, 1, 4, 10, 2, 4).add(util.select().fromTo(2, 2, 4, 8, 2, 4)), Direction.DOWN);
         scene.idle(10);
         scene.world().showSection(util.select().position(1, 2, 4).add(util.select().position(5, 2, 5)), Direction.DOWN);
         scene.world().setKineticSpeed(util.select().fromTo(5, 2, 4, 5, 2, 5), 256);
@@ -675,7 +675,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().topOf(6, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.overlay().showText(80)
-                .text("Engineer's Goggles on any condenser show the group's rate, fans and cooling water.")
+                .text("Engineer's Goggles on any condenser show the group's rate, fans, cooling water, and what is holding it back.")
                 .pointAt(util.vector().topOf(4, 2, 2)).placeNearTarget();
         scene.idle(90);
     }
@@ -728,7 +728,7 @@ public final class NuclearPonderScenes {
                 .colored(PonderPalette.GREEN).pointAt(util.vector().topOf(3, 10, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.overlay().showText(90)
-                .text("2 percent of it evaporates, so top the loop up with a little water now and then.")
+                .text("2 percent of it evaporates, so top the loop up with water. A full basin spills over its overflow, so a water source can stay connected.")
                 .colored(PonderPalette.RED).pointAt(util.vector().topOf(3, 10, 2)).placeNearTarget();
         scene.idle(100);
         scene.overlay().showText(80)
