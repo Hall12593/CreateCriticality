@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TransparentBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.minecraft.world.level.material.PushReaction;
@@ -177,6 +178,12 @@ public class CreateNuclearIndustrys {
                     ROD_LEVER.get()).build(null));
 
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
+    public static final DeferredHolder<MenuType<?>, MenuType<ReactorMenu>> REACTOR_MENU =
+            MENUS.register("reactor", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ReactorMenu(id, data.readBlockPos())));
+    public static final DeferredHolder<MenuType<?>, MenuType<ReactorMenu>> REACTOR_COMPUTER_MENU =
+            MENUS.register("reactor_computer", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ReactorMenu(CreateNuclearIndustrys.REACTOR_COMPUTER_MENU.get(), id, data.readBlockPos())));
     public static final DeferredHolder<MenuType<?>, MenuType<FrequencyMenu>> FREQUENCY_MENU =
             MENUS.register("frequency", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new FrequencyMenu(id, inventory, data.readBlockPos(), data.readVarInt())));
@@ -200,6 +207,33 @@ public class CreateNuclearIndustrys {
             BLOCK_ENTITY_TYPES.register("reactor_controller", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new ReactorControllerBlockEntity(CreateNuclearIndustrys.REACTOR_CONTROLLER_BE.get(), pos, state),
                     REACTOR_CONTROLLER.get()).build(null));
+
+    public static final DeferredBlock<ReactorPortBlock> REACTOR_PORT = BLOCKS.registerBlock("reactor_port",
+            ReactorPortBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 6.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> REACTOR_PORT_ITEM = ITEMS.registerSimpleBlockItem("reactor_port", REACTOR_PORT);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorPortBlockEntity>> REACTOR_PORT_BE =
+            BLOCK_ENTITY_TYPES.register("reactor_port", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ReactorPortBlockEntity(CreateNuclearIndustrys.REACTOR_PORT_BE.get(), pos, state),
+                    REACTOR_PORT.get()).build(null));
+
+    public static final DeferredBlock<ReactorPumpBlock> REACTOR_PUMP = BLOCKS.registerBlock("reactor_pump",
+            ReactorPumpBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> REACTOR_PUMP_ITEM = ITEMS.registerSimpleBlockItem("reactor_pump", REACTOR_PUMP);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorPumpBlockEntity>> REACTOR_PUMP_BE =
+            BLOCK_ENTITY_TYPES.register("reactor_pump", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ReactorPumpBlockEntity(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), pos, state),
+                    REACTOR_PUMP.get()).build(null));
+
+    public static final DeferredBlock<ReactorComputerBlock> REACTOR_COMPUTER = BLOCKS.registerBlock("reactor_computer",
+            ReactorComputerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 6.0f).requiresCorrectToolForDrops().lightLevel(s -> 4));
+    public static final DeferredItem<BlockItem> REACTOR_COMPUTER_ITEM = ITEMS.registerSimpleBlockItem("reactor_computer", REACTOR_COMPUTER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorComputerBlockEntity>> REACTOR_COMPUTER_BE =
+            BLOCK_ENTITY_TYPES.register("reactor_computer", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ReactorComputerBlockEntity(CreateNuclearIndustrys.REACTOR_COMPUTER_BE.get(), pos, state),
+                    REACTOR_COMPUTER.get()).build(null));
 
     // ── Steam particle ────────────────────────────────────────────────────────
 
@@ -241,6 +275,43 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SteamTurbineBlockEntity>> STEAM_TURBINE_BLOCK_ENTITY =
             BLOCK_ENTITY_TYPES.register("steam_turbine", () -> BlockEntityType.Builder.of(
                     SteamTurbineBlockEntity::new, STEAM_TURBINE.get()).build(null));
+
+    // ── Big turbine ──────────────────────────────────────────────────────────
+
+    private static BlockBehaviour.Properties turbinePart() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0f, 6.0f).requiresCorrectToolForDrops();
+    }
+
+    public static final DeferredBlock<Block> TURBINE_CASING = BLOCKS.registerSimpleBlock("turbine_casing", turbinePart());
+    public static final DeferredItem<BlockItem> TURBINE_CASING_ITEM = ITEMS.registerSimpleBlockItem("turbine_casing", TURBINE_CASING);
+    public static final DeferredBlock<RotatedPillarBlock> TURBINE_SHAFT = BLOCKS.registerBlock("turbine_shaft",
+            RotatedPillarBlock::new, turbinePart());
+    public static final DeferredItem<BlockItem> TURBINE_SHAFT_ITEM = ITEMS.registerSimpleBlockItem("turbine_shaft", TURBINE_SHAFT);
+    public static final DeferredBlock<Block> TURBINE_ROTOR_BLADE = BLOCKS.registerSimpleBlock("turbine_rotor_blade",
+            turbinePart().noOcclusion());
+    public static final DeferredItem<BlockItem> TURBINE_ROTOR_BLADE_ITEM =
+            ITEMS.registerSimpleBlockItem("turbine_rotor_blade", TURBINE_ROTOR_BLADE);
+    public static final DeferredBlock<Block> TURBINE_STATOR_BLADE = BLOCKS.registerSimpleBlock("turbine_stator_blade",
+            turbinePart().noOcclusion());
+    public static final DeferredItem<BlockItem> TURBINE_STATOR_BLADE_ITEM =
+            ITEMS.registerSimpleBlockItem("turbine_stator_blade", TURBINE_STATOR_BLADE);
+    public static final DeferredBlock<TurbinePortBlock> TURBINE_STEAM_INLET = BLOCKS.registerBlock("turbine_steam_inlet",
+            p -> new TurbinePortBlock(p, false), turbinePart());
+    public static final DeferredItem<BlockItem> TURBINE_STEAM_INLET_ITEM =
+            ITEMS.registerSimpleBlockItem("turbine_steam_inlet", TURBINE_STEAM_INLET);
+    public static final DeferredBlock<TurbinePortBlock> TURBINE_EXHAUST = BLOCKS.registerBlock("turbine_exhaust",
+            p -> new TurbinePortBlock(p, true), turbinePart());
+    public static final DeferredItem<BlockItem> TURBINE_EXHAUST_ITEM = ITEMS.registerSimpleBlockItem("turbine_exhaust", TURBINE_EXHAUST);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TurbinePortBlockEntity>> TURBINE_PORT_BE =
+            BLOCK_ENTITY_TYPES.register("turbine_port", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new TurbinePortBlockEntity(CreateNuclearIndustrys.TURBINE_PORT_BE.get(), pos, state),
+                    TURBINE_STEAM_INLET.get(), TURBINE_EXHAUST.get()).build(null));
+    public static final DeferredBlock<TurbineBearingBlock> TURBINE_BEARING = BLOCKS.registerBlock("turbine_bearing",
+            TurbineBearingBlock::new, turbinePart().noOcclusion());
+    public static final DeferredItem<BlockItem> TURBINE_BEARING_ITEM = ITEMS.registerSimpleBlockItem("turbine_bearing", TURBINE_BEARING);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TurbineBearingBlockEntity>> TURBINE_BEARING_BE =
+            BLOCK_ENTITY_TYPES.register("turbine_bearing", () -> BlockEntityType.Builder.of(
+                    TurbineBearingBlockEntity::new, TURBINE_BEARING.get()).build(null));
 
     public static final DeferredBlock<BoilerBlock> BOILER = BLOCKS.registerBlock("boiler",
             BoilerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(3.0f, 8.0f).requiresCorrectToolForDrops());
@@ -338,6 +409,16 @@ public class CreateNuclearIndustrys {
                 output.accept(REACTOR_CASING_ITEM.get());
                 output.accept(REACTOR_GLASS_ITEM.get());
                 output.accept(REACTOR_CONTROLLER_ITEM.get());
+                output.accept(REACTOR_PORT_ITEM.get());
+                output.accept(REACTOR_PUMP_ITEM.get());
+                output.accept(REACTOR_COMPUTER_ITEM.get());
+                output.accept(TURBINE_CASING_ITEM.get());
+                output.accept(TURBINE_SHAFT_ITEM.get());
+                output.accept(TURBINE_ROTOR_BLADE_ITEM.get());
+                output.accept(TURBINE_STATOR_BLADE_ITEM.get());
+                output.accept(TURBINE_STEAM_INLET_ITEM.get());
+                output.accept(TURBINE_EXHAUST_ITEM.get());
+                output.accept(TURBINE_BEARING_ITEM.get());
                 output.accept(HEAT_GAUGE_ITEM.get());
                 output.accept(HEAT_PIPE_ITEM.get());
                 output.accept(STEAM_TURBINE_ITEM.get());

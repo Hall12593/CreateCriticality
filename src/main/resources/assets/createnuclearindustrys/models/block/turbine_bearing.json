@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "createnuclearindustrys:block/turbine_bearing_front",
+    "side": "createnuclearindustrys:block/turbine_casing",
+    "top": "createnuclearindustrys:block/turbine_casing",
+    "bottom": "createnuclearindustrys:block/turbine_casing"
+  }
+}

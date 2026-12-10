@@ -53,14 +53,26 @@ public class CommonModEvents {
         );
         event.registerBlockEntity(
                 Capabilities.FluidHandler.BLOCK,
+                CreateNuclearIndustrys.REACTOR_PORT_BE.get(),
+                (be, side) -> be.getFluidHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.FluidHandler.BLOCK,
                 CreateNuclearIndustrys.CONDENSER_BLOCK_ENTITY.get(),
+                (be, side) -> be.getFluidHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.FluidHandler.BLOCK,
+                CreateNuclearIndustrys.TURBINE_PORT_BE.get(),
                 (be, side) -> be.getFluidHandler()
         );
     }
 
     @SubscribeEvent
     public static void onCommonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> BlockStressValues.IMPACTS.register(
-                CreateNuclearIndustrys.CONTROL_ROD_DRIVE.get(), () -> 4.0));
+        event.enqueueWork(() -> {
+            BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.CONTROL_ROD_DRIVE.get(), () -> 4.0);
+            BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.REACTOR_PUMP.get(), () -> 4.0);
+        });
     }
 }

@@ -32,12 +32,29 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
 
     private boolean powered;
     private int command; // -1 raise, 0 stop, 1 lower
+    // Set each tick by a reactor computer that has taken this drive over; it lapses on its own
+    private int autoCommand;
+    private long autoUntil;
+    // Set each tick by a reactor computer that has tripped a SCRAM: the rods let go as if Hold were cut
+    private long scramUntil;
     private float drive;
     private boolean driving;
     private int lastExtension = -1;
+    private int orphaned;
 
     public ControlRodDriveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    /** Moves the rods as a reactor computer asks, for the next few ticks. */
+    void autoCommand(int command, long until) {
+        autoCommand = command;
+        autoUntil = until;
+    }
+
+    /** Lets the rods fall, as a reactor computer's SCRAM asks, for the next few ticks. */
+    void computerScram(long until) {
+        scramUntil = until;
     }
 
     @Override
@@ -61,8 +78,11 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                 loading--;
                 nowPowered |= powered;
             }
+            if (level.getGameTime() < scramUntil) nowPowered = false;
             boolean up = links.received(RodLinks.UP), down = links.received(RodLinks.DOWN);
-            int nowCommand = up == down ? 0 : up ? -1 : 1;
+            // A computer that has taken the drive over replaces the raise and lower frequencies,
+            // but the rods still need their hold signal: cutting it scrams them like the rest
+            int nowCommand = level.getGameTime() < autoUntil ? autoCommand : up == down ? 0 : up ? -1 : 1;
             if (nowPowered != powered || nowCommand != command) {
                 if (powered && !nowPowered)
                     level.playSound(null, worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 1f, 0.6f);
@@ -73,11 +93,33 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
             }
         }
 
+        if (!level.isClientSide()) {
+            // Create links rope pulleys sharing one load so the first drives the rest; each drive
+            // must answer to its own commands
+            if (mirrorParent != null || mirrorChildren != null) {
+                mirrorParent = null;
+                mirrorChildren = null;
+                sendData();
+            }
+            // Running with no rods attached (they were lost, say, while unloaded) would leave the
+            // drive waiting for ever: give up on them so it can pick up rods again
+            orphaned = running && movedContraption == null ? orphaned + 1 : 0;
+            if (orphaned > 100) {
+                running = false;
+                needsContraption = false;
+                orphaned = 0;
+                sendData();
+            }
+        }
+
         // The pulley moves at a speed of our choosing (see getSpeed), not the shaft's
         drive = powered ? command * Math.abs(super.getSpeed()) : DROP_SPEED;
 
-        // Start moving, or put the rods back down as blocks once told to stop
-        if (!level.isClientSide() && (running ? drive == 0f : drive != 0f && level.getGameTime() % RETRY_TICKS == 0))
+        // Start moving. Told to stop, the rods stay where they are, between blocks if need be;
+        // they only become blocks again at the end of their travel. A load that cannot move is
+        // left alone, or it would be picked up and set down again for ever.
+        if (!level.isClientSide() && !running && drive != 0f
+                && level.getGameTime() % RETRY_TICKS == 0 && canMove(drive > 0f))
             assembleNextTick = true;
 
         driving = true;
@@ -98,7 +140,11 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         // A rope pulley picks up whatever is under its rope; this one only ever takes rods
         BlockPos under = worldPosition.below(ropeLength() + 1);
         BlockState load = level.getBlockState(under);
-        if (!(load.getBlock() instanceof BoronControlRod) && !load.canBeReplaced()) return;
+        if (!(load.getBlock() instanceof BoronControlRod) && !load.canBeReplaced()) {
+            lastException = new AssemblyException(Component.translatable("createnuclearindustrys.drive.not_rod"));
+            return;
+        }
+        lastException = null;
 
         float shaft = speed;
         speed = drive;
@@ -111,7 +157,23 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         if (movedContraption != null && movedContraption.getContraption().getBlocks().values().stream()
                 .anyMatch(info -> !(info.state().getBlock() instanceof BoronControlRod))) {
             disassemble();
+            lastException = new AssemblyException(Component.translatable("createnuclearindustrys.drive.glued"));
         }
+    }
+
+    @Override
+    public void startMirroringOther(BlockPos parent) {
+        // Never follow another drive
+    }
+
+    /** Lowering needs room under the rods; raising needs rope to wind in. */
+    private boolean canMove(boolean down) {
+        int rope = ropeLength();
+        if (!down) return rope > 0;
+        BlockPos below = worldPosition.below(rope + 1);
+        while (level.getBlockState(below).getBlock() instanceof BoronControlRod) below = below.below();
+        BlockState state = level.getBlockState(below);
+        return !level.isOutsideBuildHeight(below) && (state.isAir() || state.canBeReplaced());
     }
 
     private int ropeLength() {
@@ -138,7 +200,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                         powered ? "createnuclearindustrys.drive.holding" : "createnuclearindustrys.drive.released")
                 .withStyle(powered ? ChatFormatting.GREEN : ChatFormatting.RED)));
         tooltip.add(Component.literal("    ").append(Component.translatable(
-                "createnuclearindustrys.drive.depth", Math.round(offset)).withStyle(ChatFormatting.GRAY)));
+                "createnuclearindustrys.drive.depth", String.format("%.2f", offset)).withStyle(ChatFormatting.GRAY)));
         return true;
     }
 

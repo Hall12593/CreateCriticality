@@ -32,7 +32,11 @@ public class FrequencyMenu extends AbstractContainerMenu {
         ghosts = new SimpleContainer(channels * 2);
         for (int i = 0; i < channels * 2; i++) {
             if (links != null) ghosts.setItem(i, links.get(i).copy());
-            addSlot(new Slot(ghosts, i, slotX(i / 2, channels), 28 + (i % 2) * 18));
+            addSlot(new Slot(ghosts, i, slotX(i / 2, channels), 28 + (i % 2) * 18) {
+                // Ghost copies: never taken out, or they would be free items
+                @Override public boolean mayPickup(Player player) { return false; }
+                @Override public boolean mayPlace(ItemStack stack) { return false; }
+            });
         }
         for (int row = 0; row < 3; row++)
             for (int col = 0; col < 9; col++)
@@ -62,6 +66,12 @@ public class FrequencyMenu extends AbstractContainerMenu {
             return;
         }
         super.clicked(slot, button, type, player);
+    }
+
+    /** Double-click gathering a stack must not pull from the ghost slots. */
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return slot.container != ghosts && super.canTakeItemForPickAll(stack, slot);
     }
 
     /** Shift-click puts a copy into the first empty frequency slot. */

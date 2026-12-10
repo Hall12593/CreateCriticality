@@ -1,6 +1,7 @@
 package com.createnuclearindustrys;
 
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.minecraft.ChatFormatting;
@@ -8,17 +9,98 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 
-/** Checks the reactor around it every couple of seconds and reports the result. */
+/**
+ * Runs a boiling water reactor. Water piped in through a port moderates the fuel and carries
+ * its heat away; it boils, and the steam leaves through a port.
+ *
+ * <p>Heat units (HU): one boils 1 mB of steam. Boiling water moderates less (fewer and
+ * lighter bubbles of liquid between the fuel), which lowers k: the core settles where k is 1.
+ * Without water there is no moderation, so no fission, but also no cooling.
+ */
 public class ReactorControllerBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
+
+    static final float MELTDOWN_TEMP = 1200f;
+    private static final float AMBIENT = 20f, BOILING = 100f, PRESSURISED_BOILING = 285f;
+    private static final float FUEL_HEAT_CAPACITY = 0.5f;   // HU per °C per fuel block
+    private static final float WATER_HEAT_CAPACITY = 0.0185f; // HU per °C per mB
+    private static final float TRANSFER = 0.015f;           // HU per tick per °C per wet fuel block
+    private static final float WALL_LOSS = 0.0005f;          // HU per tick per °C per face of wall
+    private static final float PUMP_FUEL = 256f;              // wet fuel blocks one pump serves at full speed
+    private static final float BUBBLES = 15f;                // steam rate per wet fuel block giving half void
+    private static final float DOPPLER = 0.00004f;           // k lost per °C of fuel
+    private static final float DELAYED_GAIN = 0.15f, PROMPT_GAIN = 0.1f, PROMPT_CRITICAL = 0.0065f;
+    private static final float DECAY_SHARE = 0.06f, DECAY_TICKS = 1200f;
+    private static final float STEAM_PER_CELL = 100f, RUPTURE = 1.25f;
 
     private String problem = "unchecked";
     private BlockPos where = BlockPos.ZERO;
-    private int width, height, depth, fuel, boron, drives;
+    private BlockPos min = BlockPos.ZERO, max = BlockPos.ZERO;
+    private int boronBlocks, movingBoron, drives;
+    int fuelBlocks;
+    private List<BlockPos> ports = List.of(), pumps = List.of();
+    /** Share of the core the pumps can push water through, 0 (natural circulation) to 1. */
+    float flow;
+    int pumpCount, pumpsRunning;
+    /** Map columns (x * depth + z) whose drives the computer moves to hold k at 1. */
+    final Set<Integer> autoRods = new LinkedHashSet<>();
+    int computers, autoCommand;
+    boolean autoStuck;
+    private List<BlockPos> computerBlocks = List.of();
+    /** Per drive column: {command, ticks left}, planned every k update by the computer. */
+    private final Map<Integer, int[]> rodPlan = new HashMap<>();
+
+    // What the computer is told to do, set on the panel
+    static final int MODE_SHUTDOWN = 0, MODE_STARTUP = 1, MODE_RUNNING = 2;
+    int mode = MODE_SHUTDOWN;
+    // Its settings, set on the computer itself
+    boolean autoControl = true, autoScram = true, tripPrompt = true, tripFuel = true, tripWater = true, tripPressure = true;
+    int fuelLimit = 900, waterLimit = 50, pressureLimit = 100;
+    /** Why the computer tripped a SCRAM, or empty while it has not. */
+    String scram = "";
+    private static final int SHUTDOWN_AUTO_TARGET = 50;
+    private static final float AUTO_DEADBAND = 0.0001f;   // k this close to 1 is left alone
+    private static final float AUTO_GAIN = 2000f;         // ticks of rod travel per unit of k off
+    private static final float AUTO_LOOKAHEAD = 3f;       // k updates ahead the computer steers for
+    private float lastAutoK = 1f;
+
+    private final List<BlockPos> fuel = new ArrayList<>();
+    private float[] share = new float[0];
+    private float kDense, kLight;
+    private int wetFuel;
+    private int waterCapacity;
+
+    float water, steam, power, decay, steamRate, k;
+
+    // Seen from above, for the panel
+    static final byte MAP_WATER = 0, MAP_FUEL = 1, MAP_ROD = 2;
+    int mapWidth, mapDepth;
+    byte[] mapKind = new byte[0], mapRod = new byte[0];
+    int[] mapTemp = new int[0];
+
+    // Client side only: the last two minutes, one sample per update
+    static final int HISTORY = 240;
+    final float[] heatHistory = new float[HISTORY], tempHistory = new float[HISTORY],
+            pressureHistory = new float[HISTORY], waterHistory = new float[HISTORY];
+    int historyCount;
+    float fuelTemp = AMBIENT, waterTemp = AMBIENT;
+    float waterHeight;
+    private int lastSignal;
 
     public ReactorControllerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -37,32 +119,536 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return problem.isEmpty();
     }
 
+    BlockPos min() { return min; }
+    BlockPos max() { return max; }
+
     void check() {
+        boolean was = formed();
         ReactorStructure.Result result = ReactorStructure.check(level, worldPosition,
                 getBlockState().getValue(ReactorControllerBlock.FACING).getOpposite());
         problem = result.problem();
         where = result.where();
-        width = result.width();
-        height = result.height();
-        depth = result.depth();
-        fuel = result.fuel();
-        boron = result.boron();
+        fuelBlocks = result.fuel();
+        boronBlocks = result.boron();
         drives = result.drives();
+        ports = result.ports();
+        computerBlocks = result.computers();
+        computers = computerBlocks.size();
+        pumps = result.pumps();
+        pumpCount = pumps.size();
+        if (formed()) {
+            if (!result.min().equals(min) || !result.max().equals(max)) {
+                waterHeight = 0;
+                autoRods.clear();
+            }
+            min = result.min();
+            max = result.max();
+            for (BlockPos port : ports)
+                if (level.getBlockEntity(port) instanceof ReactorPortBlockEntity be) be.controller = worldPosition;
+            for (BlockPos computer : computerBlocks)
+                if (level.getBlockEntity(computer) instanceof ReactorComputerBlockEntity be && !worldPosition.equals(be.controller)) {
+                    be.controller = worldPosition;
+                    be.setChanged();
+                }
+            update();
+            if (computers == 0) autoRods.clear();
+            autoRods.removeIf(column -> !(level.getBlockState(driveAt(column)).getBlock() instanceof ControlRodDriveBlock));
+            while (autoRods.size() > maxAutoRods()) autoRods.remove(autoRods.iterator().next());
+        } else if (was) {
+            // The vessel is breached: the water is lost and the fuel is left to itself
+            water = steam = power = decay = steamRate = 0;
+            waterTemp = AMBIENT;
+            waterHeight = 0;
+        }
         sendData();
     }
 
+    // ── Automatic control ────────────────────────────────────────────────────
+
+    /** One drive in eight, at least one, and only with a computer in the walls. */
+    int maxAutoRods() {
+        return computers > 0 ? Math.max(1, drives / 8) : 0;
+    }
+
+    private BlockPos driveAt(int column) {
+        int nz = max.getZ() - min.getZ() + 1;
+        return new BlockPos(min.getX() + column / nz, max.getY() + 1, min.getZ() + column % nz);
+    }
+
+    boolean hasComputer(BlockPos pos) {
+        return formed() && computerBlocks.contains(pos);
+    }
+
+    /** A button on the panel or the computer: modes 0 to 2, the settings from 10, reset at 30. */
+    void computerAction(int action) {
+        if (level == null || !formed() || computers == 0) return;
+        switch (action) {
+            case MODE_SHUTDOWN, MODE_STARTUP, MODE_RUNNING -> {
+                // Only shutdown while a SCRAM stands: reset it first
+                if (scram.isEmpty() || action == MODE_SHUTDOWN) mode = action;
+            }
+            case 10 -> autoControl = !autoControl;
+            case 11 -> autoScram = !autoScram;
+            case 12 -> tripPrompt = !tripPrompt;
+            case 13 -> tripFuel = !tripFuel;
+            case 14 -> fuelLimit = Math.max(200, fuelLimit - 50);
+            case 15 -> fuelLimit = Math.min(1150, fuelLimit + 50);
+            case 16 -> tripWater = !tripWater;
+            case 17 -> waterLimit = Math.max(10, waterLimit - 10);
+            case 18 -> waterLimit = Math.min(90, waterLimit + 10);
+            case 19 -> tripPressure = !tripPressure;
+            case 20 -> pressureLimit = Math.max(30, pressureLimit - 5);
+            case 21 -> pressureLimit = Math.min(120, pressureLimit + 5);
+            case 30 -> scram = "";
+            default -> { return; }
+        }
+        setChanged();
+        sendData();
+    }
+
+    /** The reason to trip a SCRAM right now, or null. A reactor already shutting down trips on nothing. */
+    private String tripReason() {
+        if (mode == MODE_SHUTDOWN) return null;
+        if (tripPrompt && k > 1f + PROMPT_CRITICAL) return "prompt";
+        if (tripFuel && fuelTemp >= fuelLimit) return "fuel";
+        if (tripWater && waterCapacity > 0 && water * 100f / waterCapacity <= waterLimit) return "water";
+        if (tripPressure && pressure() * 100f >= pressureLimit) return "pressure";
+        return null;
+    }
+
+    void toggleAutoRod(int column) {
+        if (level == null || !formed() || column < 0 || column >= mapKind.length) return;
+        if (autoRods.remove(column)) {
+            sendData();
+            return;
+        }
+        if (autoRods.size() >= maxAutoRods()) return;
+        if (!(level.getBlockState(driveAt(column)).getBlock() instanceof ControlRodDriveBlock)) return;
+        autoRods.add(column);
+        sendData();
+    }
+
+    /**
+     * Every k update: lower the rods while k is above 1, raise them while it is below, for a
+     * moment as long as k is far off. k answers only at the next update, so the rods move in
+     * short steps rather than running past the point where it would be 1.
+     */
+    private void planAuto() {
+        rodPlan.clear();
+        autoCommand = 0;
+        autoStuck = false;
+        if (computers == 0) return;
+
+        if (autoScram && scram.isEmpty()) {
+            String reason = tripReason();
+            if (reason != null) {
+                scram = reason;
+                mode = MODE_SHUTDOWN;
+                level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BELL_BLOCK,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.7f);
+                setChanged();
+                sendData();
+            }
+        }
+
+        if (mode == MODE_SHUTDOWN)
+            // Every other rod goes all the way in, slowly, under the drives' own power
+            for (int column = 0; column < mapKind.length; column++)
+                if (mapKind[column] == MAP_ROD && !autoRods.contains(column)) rodPlan.put(column, new int[]{1, 10});
+
+        if (!autoControl || autoRods.isEmpty()) return;
+        if (mode == MODE_RUNNING) {
+            // Steer by where k is heading, not only where it is: a k already falling back to 1
+            // needs no more rods, or they overshoot and k swings back past 1 the other way
+            float error = k - 1f + (k - lastAutoK) * AUTO_LOOKAHEAD;
+            lastAutoK = k;
+            if (wetFuel > 0 && Math.abs(error) >= AUTO_DEADBAND) {
+                autoCommand = error > 0 ? 1 : -1;
+                int pulse = Mth.clamp(Math.round(Math.abs(error) * AUTO_GAIN), 1, 10);
+                for (int column : autoRods) rodPlan.put(column, new int[]{autoCommand, pulse});
+            }
+            // Every rod already as far in or out of the fuel as it goes: the computer can do no
+            // more. A rod that cannot quite clear the fuel still counts as out
+            boolean stuck = autoCommand != 0;
+            for (int column : autoRods)
+                if (column >= mapRod.length || (autoCommand > 0 ? mapRod[column] < 98 : mapRod[column] > 5)) stuck = false;
+            autoStuck = stuck;
+        } else {
+            // Shutdown parks the auto rods half in, startup takes them all the way out
+            int target = mode == MODE_SHUTDOWN ? SHUTDOWN_AUTO_TARGET : 0;
+            for (int column : autoRods) {
+                if (column >= mapRod.length) continue;
+                int off = target - mapRod[column];
+                boolean there = mode == MODE_STARTUP ? mapRod[column] <= 2 : Math.abs(off) <= 3;
+                if (there) continue;
+                int command = off > 0 ? 1 : -1;
+                rodPlan.put(column, new int[]{command, Mth.clamp(Math.abs(off) / 4, 1, 10)});
+                autoCommand = command;
+            }
+        }
+    }
+
+    private void driveAuto() {
+        long now = level.getGameTime();
+        boolean tripped = !scram.isEmpty() && computers > 0;
+        for (int column = 0; column < mapKind.length; column++) {
+            if (mapKind[column] != MAP_ROD) continue;
+            int[] plan = rodPlan.get(column);
+            boolean auto = autoRods.contains(column) && autoControl && computers > 0;
+            if (plan == null && !auto && !tripped) continue;
+            BlockPos pos = driveAt(column);
+            if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive)) continue;
+            if (tripped) drive.computerScram(now + 5);
+            if (plan != null || auto) {
+                int command = plan != null && plan[1] > 0 ? plan[0] : 0;
+                if (plan != null && plan[1] > 0) plan[1]--;
+                drive.autoCommand(command, now + 5);
+            }
+        }
+    }
+
+    boolean hasPort(BlockPos pos) {
+        return formed() && ports.contains(pos);
+    }
+
+    // ── Simulation ───────────────────────────────────────────────────────────
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level == null || level.isClientSide() || !formed()) return;
+        if (level.getGameTime() % 10 == 0) update();
+        step();
+        if (level.getGameTime() % 10 == 0) planAuto();
+        driveAuto();
+        int signal = Math.min(15, (int) (fuelTemp / MELTDOWN_TEMP * 15));
+        if (signal != lastSignal) {
+            lastSignal = signal;
+            level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
+        }
+        if (level.getGameTime() % 10 == 0) sendData();
+    }
+
+    int comparatorSignal() {
+        return lastSignal;
+    }
+
+    /** Reads the layout, floods it to the water level and works out k for dense and light water. */
+    private void update() {
+        int nx = max.getX() - min.getX() + 1, ny = max.getY() - min.getY() + 1, nz = max.getZ() - min.getZ() + 1;
+        byte[] cells = new byte[nx * ny * nz];
+        fuel.clear();
+        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+            Block block = level.getBlockState(pos).getBlock();
+            int i = index(pos, ny, nz);
+            if (block instanceof UraniumFuelRod) {
+                cells[i] = ReactorCore.FUEL;
+                fuel.add(pos.immutable());
+            } else if (block instanceof BoronControlRod) {
+                cells[i] = ReactorCore.BORON;
+            } else {
+                cells[i] = ReactorCore.WATER;
+            }
+        }
+        // Rods held or moving by a drive are an entity, not blocks, and can stop between two
+        // cells: each cell gets the share of the rod inside it
+        float[] boron = new float[cells.length];
+        int[] carried = {0};
+        AABB inside = new AABB(Vec3.atLowerCornerOf(min), Vec3.atLowerCornerOf(max).add(1, 1, 1));
+        for (AbstractContraptionEntity moving : level.getEntitiesOfClass(AbstractContraptionEntity.class, inside.inflate(16))) {
+            if (moving.getContraption() == null) continue;
+            moving.getContraption().getBlocks().forEach((local, info) -> {
+                if (!(info.state().getBlock() instanceof BoronControlRod)) return;
+                Vec3 bottom = moving.toGlobalVector(Vec3.atLowerCornerOf(local).add(0.5, 0.01, 0.5), 1f).subtract(0, 0.01, 0);
+                int x = Mth.floor(bottom.x), y = Mth.floor(bottom.y), z = Mth.floor(bottom.z);
+                float upper = (float) (bottom.y - y);
+                boolean counted = false;
+                for (int part = 0; part < 2; part++) {
+                    BlockPos at = new BlockPos(x, y + part, z);
+                    float amount = part == 0 ? 1f - upper : upper;
+                    if (amount <= 0f || !inside.contains(Vec3.atCenterOf(at))) continue;
+                    int i = index(at, ny, nz);
+                    if (cells[i] != ReactorCore.WATER) continue;
+                    boron[i] = Math.min(1f, boron[i] + amount);
+                    counted = true;
+                }
+                if (counted) carried[0]++;
+            });
+        }
+        movingBoron = carried[0];
+        for (int i = 0; i < cells.length; i++)
+            if (boron[i] > 0.99f) {
+                cells[i] = ReactorCore.BORON;
+                boron[i] = 0f;
+            }
+
+        // Fill from the bottom: each layer holds 1000 mB per free cell, less what rods take
+        float left = water;
+        float height = 0;
+        waterCapacity = 0;
+        for (int y = 0; y < ny; y++) {
+            float free = 0;
+            for (int x = 0; x < nx; x++)
+                for (int z = 0; z < nz; z++) {
+                    int i = (x * ny + y) * nz + z;
+                    if (cells[i] == ReactorCore.WATER) free += 1f - boron[i];
+                }
+            waterCapacity += (int) (free * 1000);
+            float layer = free < 0.01f ? (left > 0 ? 1f : 0f) : Math.min(1f, left / (free * 1000f));
+            left -= free * 1000f * layer;
+            if (height == y) height += Math.max(0, layer);
+        }
+        waterHeight = height;
+        wetFuel = 0;
+        for (int i = 0; i < cells.length; i++) {
+            int y = i / nz % ny;
+            boolean flooded = y + 0.5f < height;
+            if (cells[i] == ReactorCore.WATER && !flooded) cells[i] = ReactorCore.EMPTY;
+            if (cells[i] == ReactorCore.FUEL && flooded) wetFuel++;
+        }
+        water = Math.min(water, waterCapacity);
+
+        ReactorCore.Solution dense = ReactorCore.solve(cells, boron, nx, ny, nz, 1f);
+        kDense = dense.k();
+        kLight = ReactorCore.solve(cells, boron, nx, ny, nz, 0.6f).k();
+
+        buildMap(cells, boron, nx, ny, nz);
+
+        // How the power splits between the fuel blocks, averaging 1
+        share = new float[fuel.size()];
+        float total = 0;
+        for (int i = 0; i < fuel.size(); i++) total += share[i] = dense.flux()[index(fuel.get(i), ny, nz)];
+        for (int i = 0; i < share.length; i++) share[i] = total > 0 ? share[i] * share.length / total : 0;
+
+        // Rod temperatures drive their glow and the radiation they give off
+        if (level instanceof ServerLevel server) {
+            RadiationManager radiation = RadiationManager.get(server);
+            long until = level.getGameTime() + 40;
+            for (int i = 0; i < fuel.size(); i++)
+                radiation.manage(fuel.get(i), waterTemp + (fuelTemp - waterTemp) * share[i], until, worldPosition);
+        }
+    }
+
+    /** Kind of each column seen from above, and for rod columns how far the rods are in. */
+    private void buildMap(byte[] cells, float[] boron, int nx, int ny, int nz) {
+        int low = ny, high = -1;
+        for (BlockPos pos : fuel) {
+            low = Math.min(low, pos.getY() - min.getY());
+            high = Math.max(high, pos.getY() - min.getY());
+        }
+        // Insertion is measured along the fuel; with no fuel loaded yet, along the whole vessel
+        if (high < low) {
+            low = 0;
+            high = ny - 1;
+        }
+        mapWidth = nx;
+        mapDepth = nz;
+        mapKind = new byte[nx * nz];
+        mapRod = new byte[nx * nz];
+        for (int x = 0; x < nx; x++)
+            for (int z = 0; z < nz; z++) {
+                int column = x * nz + z;
+                boolean hasFuel = false, hasRod = false;
+                float inserted = 0;
+                for (int y = 0; y < ny; y++) {
+                    int i = (x * ny + y) * nz + z;
+                    float rod = cells[i] == ReactorCore.BORON ? 1f : boron[i];
+                    hasFuel |= cells[i] == ReactorCore.FUEL;
+                    hasRod |= rod > 0f;
+                    if (y >= low && y <= high) inserted += rod;
+                }
+                BlockState lid = level.getBlockState(new BlockPos(min.getX() + x, max.getY() + 1, min.getZ() + z));
+                hasRod |= lid.getBlock() instanceof ControlRodDriveBlock;
+                mapKind[column] = (byte) (hasFuel ? MAP_FUEL : hasRod ? MAP_ROD : MAP_WATER);
+                mapRod[column] = (byte) (high < low ? 0 : Math.round(100f * inserted / (high - low + 1)));
+            }
+    }
+
+    /** Fuel temperature of each column, from how the power splits between the blocks. */
+    private int[] columnTemperatures() {
+        int[] sum = new int[mapWidth * mapDepth], count = new int[sum.length];
+        for (int i = 0; i < fuel.size() && i < share.length; i++) {
+            BlockPos pos = fuel.get(i);
+            int column = (pos.getX() - min.getX()) * mapDepth + pos.getZ() - min.getZ();
+            if (column < 0 || column >= sum.length) continue;
+            sum[column] += Math.round(waterTemp + (fuelTemp - waterTemp) * share[i]);
+            count[column]++;
+        }
+        for (int i = 0; i < sum.length; i++) if (count[i] > 0) sum[i] /= count[i];
+        return sum;
+    }
+
+    private int index(BlockPos pos, int ny, int nz) {
+        return ((pos.getX() - min.getX()) * ny + pos.getY() - min.getY()) * nz + pos.getZ() - min.getZ();
+    }
+
+    float pressure() {
+        return steam / steamCapacity();
+    }
+
+    float steamCapacity() {
+        return (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1) * (max.getZ() - min.getZ() + 1) * STEAM_PER_CELL;
+    }
+
+    private void step() {
+        int fuelCount = fuel.size();
+        if (fuelCount == 0) {
+            power = decay = 0;
+        }
+        float density = Math.max(0.5f, 1f - 0.0005f * (waterTemp - AMBIENT) - 0.0012f * Math.max(0f, waterTemp - BOILING));
+        // Pumps push water through the core: it takes heat off the fuel faster and sweeps the steam
+        // bubbles out before they build up. A pump that loses power coasts down over a few seconds.
+        float pumped = 0f;
+        int running = 0;
+        for (BlockPos pos : pumps) {
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ReactorPumpBlockEntity pump && pump.flow() > 0f) {
+                pumped += pump.flow();
+                running++;
+            }
+        }
+        pumpsRunning = running;
+        float targetFlow = wetFuel > 0 ? Math.min(1f, pumped * PUMP_FUEL / wetFuel) : 0f;
+        flow += (targetFlow - flow) * 0.02f;
+        float voidShare = wetFuel > 0 ? steamRate / (steamRate + BUBBLES * wetFuel * (1f + 3f * flow)) : 1f;
+        float moderator = density * (1f - voidShare);
+        k = wetFuel == 0 ? 0f : Math.max(0f, (kDense + (moderator - 1f) * (kDense - kLight) / 0.4f)
+                * (1f - DOPPLER * (fuelTemp - AMBIENT)));
+
+        float reactivity = k - 1f;
+        float gain = reactivity * DELAYED_GAIN + Math.max(0f, reactivity - PROMPT_CRITICAL) * PROMPT_GAIN;
+        // Spontaneous fission keeps a trace of neutrons, so a core can always start up again
+        power = Math.max(0f, power * (1f + Math.max(-0.5f, gain)) + 1e-6f * fuelCount);
+        decay += (DECAY_SHARE * power - decay) / DECAY_TICKS;
+
+        float transfer = TRANSFER * (1f + 1.5f * flow) * wetFuel * (fuelTemp - waterTemp);
+        if (fuelCount > 0) fuelTemp += (power + decay - transfer) / (FUEL_HEAT_CAPACITY * fuelCount);
+
+        float made = 0f;
+        // The walls cool the steam held in the vessel, a little at a time
+        float wallCondensed = steam * 0.0005f;
+        steam -= wallCondensed;
+        water += wallCondensed / BoilerBlockEntity.STEAM_PER_WATER;
+        if (water <= 0f) {
+            waterTemp = AMBIENT;
+        } else {
+            int nx = max.getX() - min.getX() + 1, ny = max.getY() - min.getY() + 1, nz = max.getZ() - min.getZ() + 1;
+            float walls = 2f * (nx * ny + ny * nz + nx * nz);
+            float heatCapacity = Math.max(1f, water * WATER_HEAT_CAPACITY);
+            waterTemp += (transfer - WALL_LOSS * walls * (waterTemp - AMBIENT)) / heatCapacity;
+            // Steam held in the vessel raises the pressure, and with it the boiling point. Water and
+            // steam settle together in one step: boiling cools the water and raises the boiling
+            // point, condensing warms it and lowers the boiling point, until both meet.
+            float capacity = steamCapacity();
+            float boiling = BOILING + (PRESSURISED_BOILING - BOILING) * Math.min(1f, steam / capacity);
+            float slope = steam < capacity ? (PRESSURISED_BOILING - BOILING) / capacity : 0f;
+            float change = (waterTemp - boiling) / (1f / heatCapacity + slope);
+            change = change > 0f ? Math.min(change, water * BoilerBlockEntity.STEAM_PER_WATER) : Math.max(change, -steam);
+            waterTemp -= change / heatCapacity;
+            water -= change / BoilerBlockEntity.STEAM_PER_WATER;
+            steam += change;
+            made = Math.max(0f, change);
+        }
+        steamRate += (made - steamRate) * 0.2f;
+
+        if (fuelTemp >= MELTDOWN_TEMP) meltdown();
+        else if (steam > RUPTURE * steamCapacity()) rupture();
+    }
+
+    private Vec3 centre() {
+        return Vec3.atLowerCornerOf(min).add(Vec3.atLowerCornerOf(max)).add(1, 1, 1).scale(0.5);
+    }
+
+    /** The fuel melts into corium and the steam blows the vessel apart. */
+    private void meltdown() {
+        ServerLevel server = (ServerLevel) level;
+        for (BlockPos pos : fuel) server.setBlock(pos, CreateNuclearIndustrys.CORIUM_BLOCK.get().defaultBlockState(), 3);
+        Vec3 centre = centre();
+        RadiationManager.get(server).burst(BlockPos.containing(centre), 200);
+        resetAfterAccident();
+        if (Config.MELTDOWN_EXPLOSIONS.get())
+            server.explode(null, centre.x, centre.y, centre.z,
+                    Math.min(Config.MELTDOWN_MAX_POWER.get(), 4f + fuel.size() * 0.1f), true, Level.ExplosionInteraction.TNT);
+    }
+
+    /** Steam with nowhere to go bursts the vessel. */
+    private void rupture() {
+        ServerLevel server = (ServerLevel) level;
+        Vec3 centre = centre();
+        RadiationManager.get(server).burst(BlockPos.containing(centre), 80);
+        resetAfterAccident();
+        if (Config.MELTDOWN_EXPLOSIONS.get())
+            server.explode(null, centre.x, centre.y, centre.z,
+                    Math.min(Config.MELTDOWN_MAX_POWER.get(), 5f), false, Level.ExplosionInteraction.TNT);
+    }
+
+    private void resetAfterAccident() {
+        water = steam = power = decay = steamRate = 0;
+        fuelTemp = waterTemp = AMBIENT;
+        waterHeight = 0;
+    }
+
+    // ── Ports ────────────────────────────────────────────────────────────────
+
+    int waterCapacity() {
+        return waterCapacity;
+    }
+
+    /** Cold water mixes in at the ambient temperature. */
+    int fillWater(int amount, boolean simulate) {
+        int added = Math.max(0, Math.min(amount, waterCapacity - (int) Math.ceil(water)));
+        if (!simulate && added > 0) {
+            waterTemp = (waterTemp * water + AMBIENT * added) / (water + added);
+            water += added;
+        }
+        return added;
+    }
+
+    int drainSteam(int amount, boolean simulate) {
+        int taken = Math.max(0, Math.min(amount, (int) steam));
+        if (!simulate) steam -= taken;
+        return taken;
+    }
+
+    // ── Display ──────────────────────────────────────────────────────────────
+
     Component status() {
         if (formed())
-            return Component.translatable("createnuclearindustrys.reactor.formed", width, height, depth, fuel, boron, drives)
+            return Component.translatable("createnuclearindustrys.reactor.formed",
+                            max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1,
+                            fuelBlocks, boronBlocks, drives)
                     .withStyle(ChatFormatting.GREEN);
         return Component.translatable("createnuclearindustrys.reactor." + problem,
                 where.getX(), where.getY(), where.getZ()).withStyle(ChatFormatting.RED);
     }
 
+    private static Component line(String key, ChatFormatting color, Object... args) {
+        return Component.literal("    ").append(Component.translatable("createnuclearindustrys.reactor." + key, args)
+                .withStyle(color));
+    }
+
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.literal("    ").append(status()));
+        if (!formed()) return true;
+        tooltip.add(line("k", k > 1.0065f ? ChatFormatting.RED : k >= 0.999f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
+                String.format("%.4f", k)));
+        tooltip.add(line("power", ChatFormatting.GRAY, String.format("%.1f", power + decay)));
+        tooltip.add(line("fuel_temp", fuelTemp > 800 ? ChatFormatting.RED : ChatFormatting.GRAY, Math.round(fuelTemp)));
+        tooltip.add(line("water", water <= 0 ? ChatFormatting.RED : ChatFormatting.AQUA,
+                String.format("%.1f", water / 1000f), waterCapacity / 1000, Math.round(waterTemp)));
+        float pressure = steam / steamCapacity();
+        tooltip.add(line("steam", pressure > 1f ? ChatFormatting.RED : ChatFormatting.GRAY,
+                Math.round(steamRate), Math.round(pressure * 100)));
+        if (pumpCount > 0)
+            tooltip.add(line("flow", pumpsRunning < pumpCount ? ChatFormatting.GOLD : ChatFormatting.GRAY,
+                    Math.round(flow * 100), pumpsRunning, pumpCount));
         return true;
+    }
+
+    @Override
+    protected AABB createRenderBoundingBox() {
+        return formed() ? new AABB(Vec3.atLowerCornerOf(min), Vec3.atLowerCornerOf(max).add(1, 1, 1)).minmax(new AABB(worldPosition))
+                : super.createRenderBoundingBox();
     }
 
     @Override
@@ -70,7 +656,36 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         super.write(tag, registries, clientPacket);
         tag.putString("Problem", problem);
         tag.putLong("Where", where.asLong());
-        tag.putIntArray("Counts", new int[]{width, height, depth, fuel, boron, drives});
+        tag.putLong("Min", min.asLong());
+        tag.putLong("Max", max.asLong());
+        tag.putIntArray("Counts", new int[]{fuelBlocks, boronBlocks + movingBoron, drives, waterCapacity});
+        tag.putFloat("Water", water);
+        tag.putFloat("Steam", steam);
+        tag.putFloat("Power", power);
+        tag.putFloat("Decay", decay);
+        tag.putFloat("SteamRate", steamRate);
+        tag.putFloat("Flow", flow);
+        tag.putIntArray("AutoRods", autoRods.stream().mapToInt(Integer::intValue).toArray());
+        tag.putInt("Computers", computers);
+        tag.putInt("AutoCommand", autoCommand);
+        tag.putBoolean("AutoStuck", autoStuck);
+        tag.putInt("Mode", mode);
+        tag.putString("Scram", scram);
+        tag.putIntArray("ComputerSettings", new int[]{autoControl ? 1 : 0, autoScram ? 1 : 0, tripPrompt ? 1 : 0,
+                tripFuel ? 1 : 0, tripWater ? 1 : 0, tripPressure ? 1 : 0, fuelLimit, waterLimit, pressureLimit});
+        tag.putInt("PumpCount", pumpCount);
+        tag.putInt("PumpsRunning", pumpsRunning);
+        tag.putFloat("K", k);
+        tag.putFloat("FuelTemp", fuelTemp);
+        tag.putFloat("WaterTemp", waterTemp);
+        tag.putFloat("WaterHeight", waterHeight);
+        if (clientPacket) {
+            tag.putInt("MapWidth", mapWidth);
+            tag.putInt("MapDepth", mapDepth);
+            tag.putByteArray("MapKind", mapKind);
+            tag.putByteArray("MapRod", mapRod);
+            tag.putIntArray("MapTemp", columnTemperatures());
+        }
     }
 
     @Override
@@ -78,9 +693,53 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         super.read(tag, registries, clientPacket);
         problem = tag.getString("Problem");
         where = BlockPos.of(tag.getLong("Where"));
+        min = BlockPos.of(tag.getLong("Min"));
+        max = BlockPos.of(tag.getLong("Max"));
         int[] n = tag.getIntArray("Counts");
-        if (n.length == 6) {
-            width = n[0]; height = n[1]; depth = n[2]; fuel = n[3]; boron = n[4]; drives = n[5];
+        if (n.length == 4) {
+            fuelBlocks = n[0]; boronBlocks = n[1]; drives = n[2]; waterCapacity = n[3];
+        }
+        water = tag.getFloat("Water");
+        steam = tag.getFloat("Steam");
+        power = tag.getFloat("Power");
+        decay = tag.getFloat("Decay");
+        steamRate = tag.getFloat("SteamRate");
+        flow = tag.getFloat("Flow");
+        autoRods.clear();
+        for (int column : tag.getIntArray("AutoRods")) autoRods.add(column);
+        computers = tag.getInt("Computers");
+        autoCommand = tag.getInt("AutoCommand");
+        autoStuck = tag.getBoolean("AutoStuck");
+        mode = tag.contains("Mode") ? tag.getInt("Mode") : MODE_SHUTDOWN;
+        scram = tag.getString("Scram");
+        int[] settings = tag.getIntArray("ComputerSettings");
+        if (settings.length == 9) {
+            autoControl = settings[0] != 0; autoScram = settings[1] != 0; tripPrompt = settings[2] != 0;
+            tripFuel = settings[3] != 0; tripWater = settings[4] != 0; tripPressure = settings[5] != 0;
+            fuelLimit = settings[6]; waterLimit = settings[7]; pressureLimit = settings[8];
+        }
+        pumpCount = tag.getInt("PumpCount");
+        pumpsRunning = tag.getInt("PumpsRunning");
+        k = tag.getFloat("K");
+        fuelTemp = tag.contains("FuelTemp") ? tag.getFloat("FuelTemp") : AMBIENT;
+        waterTemp = tag.contains("WaterTemp") ? tag.getFloat("WaterTemp") : AMBIENT;
+        waterHeight = tag.getFloat("WaterHeight");
+        if (clientPacket) {
+            invalidateRenderBoundingBox();
+            mapWidth = tag.getInt("MapWidth");
+            mapDepth = tag.getInt("MapDepth");
+            mapKind = tag.getByteArray("MapKind");
+            mapRod = tag.getByteArray("MapRod");
+            mapTemp = tag.getIntArray("MapTemp");
+            System.arraycopy(heatHistory, 1, heatHistory, 0, HISTORY - 1);
+            System.arraycopy(tempHistory, 1, tempHistory, 0, HISTORY - 1);
+            System.arraycopy(pressureHistory, 1, pressureHistory, 0, HISTORY - 1);
+            System.arraycopy(waterHistory, 1, waterHistory, 0, HISTORY - 1);
+            heatHistory[HISTORY - 1] = power + decay;
+            tempHistory[HISTORY - 1] = fuelTemp;
+            pressureHistory[HISTORY - 1] = pressure();
+            waterHistory[HISTORY - 1] = waterCapacity > 0 ? water / waterCapacity : 0f;
+            historyCount = Math.min(HISTORY, historyCount + 1);
         }
     }
 }

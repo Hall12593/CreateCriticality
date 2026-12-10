@@ -7,25 +7,35 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * A reactor is a closed box of casing and glass, 3 to 7 blocks wide inside and 4 to 10 high,
- * with one controller in a side wall and any number of control rod drives in the lid.
+ * A reactor is a closed box of casing, glass and ports, 3 to 19 blocks wide inside and 4 to 16
+ * high, with one controller in a side wall and any number of control rod drives in the lid.
  */
 final class ReactorStructure {
 
-    private static final int MIN_WIDTH = 3, MAX_WIDTH = 7, MIN_HEIGHT = 4, MAX_HEIGHT = 10;
+    private static final int MIN_WIDTH = 3, MAX_WIDTH = 19, MIN_HEIGHT = 4, MAX_HEIGHT = 16;
 
-    /** {@code problem} is empty when the reactor is complete; sizes are of the inside. */
-    record Result(String problem, BlockPos where, int width, int height, int depth, int fuel, int boron, int drives) {
+    /** {@code problem} is empty when the reactor is complete; min and max bound the inside. */
+    record Result(String problem, BlockPos where, BlockPos min, BlockPos max,
+                  int fuel, int boron, int drives, List<BlockPos> ports, List<BlockPos> pumps, List<BlockPos> computers) {
         static Result bad(String problem, BlockPos where) {
-            return new Result(problem, where.immutable(), 0, 0, 0, 0, 0, 0);
+            return new Result(problem, where.immutable(), BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, List.of(), List.of(), List.of());
         }
+
+        int width() { return max.getX() - min.getX() + 1; }
+        int height() { return max.getY() - min.getY() + 1; }
+        int depth() { return max.getZ() - min.getZ() + 1; }
     }
 
     private ReactorStructure() {}
 
     static boolean isWall(Block block) {
-        return block == CreateNuclearIndustrys.REACTOR_CASING.get() || block == CreateNuclearIndustrys.REACTOR_GLASS.get();
+        return block == CreateNuclearIndustrys.REACTOR_CASING.get() || block == CreateNuclearIndustrys.REACTOR_GLASS.get()
+                || block instanceof ReactorPortBlock || block instanceof ReactorPumpBlock
+                || block instanceof ReactorComputerBlock;
     }
 
     static boolean isShell(Block block) {
@@ -57,6 +67,7 @@ final class ReactorStructure {
                 || height < MIN_HEIGHT || height > MAX_HEIGHT) return Result.bad("size", start);
 
         int fuel = 0, boron = 0, drives = 0;
+        List<BlockPos> ports = new ArrayList<>(), pumps = new ArrayList<>(), computers = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(min.offset(-1, -1, -1), max.offset(1, 1, 1))) {
             BlockState state = level.getBlockState(pos);
             Block block = state.getBlock();
@@ -66,17 +77,27 @@ final class ReactorStructure {
             if (xIn && yIn && zIn) {
                 if (block instanceof UraniumFuelRod) fuel++;
                 else if (block instanceof BoronControlRod) boron++;
-                else if (!state.isAir() && !AllBlocks.ROPE.has(state) && !AllBlocks.PULLEY_MAGNET.has(state))
-                    return Result.bad("inside", pos);
+                else if (!isFree(state)) return Result.bad("inside", pos);
             } else if (block instanceof ControlRodDriveBlock) {
                 if (!(xIn && zIn && pos.getY() == max.getY() + 1)) return Result.bad("drive", pos);
                 drives++;
             } else if (block instanceof ReactorControllerBlock) {
                 if (!pos.equals(controller)) return Result.bad("two_controllers", pos);
+            } else if (block instanceof ReactorPortBlock) {
+                ports.add(pos.immutable());
+            } else if (block instanceof ReactorPumpBlock) {
+                pumps.add(pos.immutable());
+            } else if (block instanceof ReactorComputerBlock) {
+                computers.add(pos.immutable());
             } else if (!isWall(block)) {
                 return Result.bad("hole", pos);
             }
         }
-        return new Result("", BlockPos.ZERO, width, height, depth, fuel, boron, drives);
+        return new Result("", BlockPos.ZERO, min.immutable(), max.immutable(), fuel, boron, drives, ports, pumps, computers);
+    }
+
+    /** Room the water can take: air, or the rope a drive lowers. */
+    static boolean isFree(BlockState state) {
+        return state.isAir() || AllBlocks.ROPE.has(state) || AllBlocks.PULLEY_MAGNET.has(state);
     }
 }

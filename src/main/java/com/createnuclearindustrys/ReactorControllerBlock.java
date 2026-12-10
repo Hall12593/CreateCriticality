@@ -3,6 +3,9 @@ package com.createnuclearindustrys;
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -43,9 +46,20 @@ public class ReactorControllerBlock extends HorizontalDirectionalBlock implement
                                                Player player, BlockHitResult hit) {
         if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> {
             be.check();
-            player.displayClientMessage(be.status(), false);
+            ReactorMenu.open(player, pos);
         });
         return InteractionResult.sidedSuccess(level.isClientSide());
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    /** Fuel temperature: 15 at meltdown. */
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof ReactorControllerBlockEntity be ? be.comparatorSignal() : 0;
     }
 
     @Override

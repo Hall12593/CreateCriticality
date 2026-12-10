@@ -34,7 +34,12 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
             for (var item : List.of(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_ITEM, CreateNuclearIndustrys.ROD_LEVER_ITEM,
                     CreateNuclearIndustrys.REACTOR_CASING_ITEM, CreateNuclearIndustrys.REACTOR_GLASS_ITEM,
-                    CreateNuclearIndustrys.REACTOR_CONTROLLER_ITEM, CreateNuclearIndustrys.GEIGER_COUNTER,
+                    CreateNuclearIndustrys.REACTOR_CONTROLLER_ITEM, CreateNuclearIndustrys.REACTOR_PORT_ITEM,
+                    CreateNuclearIndustrys.REACTOR_PUMP_ITEM, CreateNuclearIndustrys.REACTOR_COMPUTER_ITEM,
+                    CreateNuclearIndustrys.TURBINE_STEAM_INLET_ITEM, CreateNuclearIndustrys.TURBINE_EXHAUST_ITEM,
+                    CreateNuclearIndustrys.TURBINE_BEARING_ITEM, CreateNuclearIndustrys.TURBINE_ROTOR_BLADE_ITEM,
+                    CreateNuclearIndustrys.TURBINE_STATOR_BLADE_ITEM,
+                    CreateNuclearIndustrys.GEIGER_COUNTER,
                     CreateNuclearIndustrys.DOSIMETER, CreateNuclearIndustrys.HAZMAT_HELMET,
                     CreateNuclearIndustrys.HAZMAT_CHESTPLATE, CreateNuclearIndustrys.HAZMAT_LEGGINGS,
                     CreateNuclearIndustrys.HAZMAT_BOOTS, CreateNuclearIndustrys.SOLID_CORIUM_ITEM,
@@ -57,13 +62,18 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), ControlRodDriveRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_CONTROLLER_BE.get(), ReactorControllerRenderer::new);
         event.registerBlockEntityRenderer(
                 CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(),
-                SteamTurbineRenderer::new);
+                ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), ShaftRenderer::new);
     }
 
     @SubscribeEvent
     public static void onRegisterScreens(RegisterMenuScreensEvent event) {
         event.register(CreateNuclearIndustrys.FREQUENCY_MENU.get(), FrequencyScreen::new);
+        event.register(CreateNuclearIndustrys.REACTOR_MENU.get(), ReactorScreen::new);
+        event.register(CreateNuclearIndustrys.REACTOR_COMPUTER_MENU.get(), ReactorComputerScreen::new);
     }
 }

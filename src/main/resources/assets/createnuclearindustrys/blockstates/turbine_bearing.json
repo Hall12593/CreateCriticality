@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createnuclearindustrys:block/turbine_bearing"
+    },
+    "facing=south": {
+      "model": "createnuclearindustrys:block/turbine_bearing",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "createnuclearindustrys:block/turbine_bearing",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "createnuclearindustrys:block/turbine_bearing",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "createnuclearindustrys:block/turbine_bearing",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "createnuclearindustrys:block/turbine_bearing",
+      "x": 90
+    }
+  }
+}

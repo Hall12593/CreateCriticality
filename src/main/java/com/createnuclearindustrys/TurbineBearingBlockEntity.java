@@ -1,0 +1,271 @@
+package com.createnuclearindustrys;
+
+import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Heart of a big turbine. It checks the structure, takes steam from the inlets, hands it spent
+ * to the exhausts and turns the rotor. The rotor is heavy: it takes most of a minute to come up
+ * to full speed and half a minute to run down once the steam stops.
+ */
+public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity {
+
+    static final float TOP_SPEED = 256f;
+    /** Stress units each mB of steam per tick gives at full speed through a perfect turbine. */
+    static final float ENERGY_PER_STEAM = 250f;
+    private static final float SPIN_UP_TICKS = 900f, SPIN_DOWN_TICKS = 600f;
+    /** Below this share of its steam the rotor does not come up to full speed. */
+    private static final float FULL_SPEED_LOAD = 0.25f;
+    private static final float MIN_FLOW = 0.5f;
+    /** Ticks the averaged steam takes to follow a change: slower going down, as the heavy rotor keeps turning. */
+    private static final float FLOW_RISE = 100f, FLOW_FALL = 300f;
+    private static final int SPEED_STEP = 8;
+    private static final float CAPACITY_EPSILON = 0.1f;
+
+    private String problem = "unchecked";
+    private BlockPos where = BlockPos.ZERO;
+    private int width, length;
+    private List<TurbineStructure.Stage> stages = List.of();
+    private List<BlockPos> ports = List.of();
+    float efficiency;
+    int throughput;
+
+    final FluidTank steamTank = new FluidTank(4000, stack -> stack.getFluid() == CreateNuclearIndustrys.STEAM_STILL.get()) {
+        @Override
+        protected void onContentsChanged() {
+            setChanged();
+        }
+    };
+    final FluidTank exhaustTank = new FluidTank(4000) {
+        @Override
+        protected void onContentsChanged() {
+            setChanged();
+        }
+    };
+
+    /** Steam through the blades, averaged over a few seconds, in mB per tick. */
+    float flow;
+    /** How fast the rotor really turns; the shaft outside follows it in steps. */
+    float rpm;
+    private int speed;
+    private float lastCapacity;
+
+    public TurbineBearingBlockEntity(BlockPos pos, BlockState state) {
+        super(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), pos, state);
+        setLazyTickRate(40);
+    }
+
+    @Override
+    public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
+
+    boolean formed() {
+        return problem.isEmpty();
+    }
+
+    boolean hasPort(BlockPos pos) {
+        return formed() && ports.contains(pos);
+    }
+
+    @Override
+    public void lazyTick() {
+        super.lazyTick();
+        if (level != null && !level.isClientSide()) check();
+    }
+
+    void check() {
+        Direction facing = getBlockState().getValue(BlockStateProperties.FACING);
+        TurbineStructure.Result result = TurbineStructure.check(level, worldPosition, facing);
+        problem = result.problem();
+        where = result.where();
+        width = result.width();
+        length = result.length();
+        stages = result.stages();
+        efficiency = result.efficiency();
+        throughput = result.throughput();
+        List<BlockPos> all = new ArrayList<>(result.inlets());
+        all.addAll(result.exhausts());
+        ports = all;
+        for (BlockPos port : ports)
+            if (level.getBlockEntity(port) instanceof TurbinePortBlockEntity be) be.bearing = worldPosition;
+        int capacity = Math.max(4000, throughput * 20);
+        steamTank.setCapacity(capacity);
+        exhaustTank.setCapacity(capacity);
+        sendData();
+    }
+
+    // ── Rotor ────────────────────────────────────────────────────────────────
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level == null || level.isClientSide()) return;
+
+        int used = 0;
+        if (formed()) {
+            int room = exhaustTank.getCapacity() - exhaustTank.getFluidAmount();
+            used = Math.min(Math.min(throughput, room), steamTank.getFluidAmount());
+            if (used > 0) {
+                steamTank.drain(used, IFluidHandler.FluidAction.EXECUTE);
+                exhaustTank.fill(new FluidStack(CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get(), used),
+                        IFluidHandler.FluidAction.EXECUTE);
+            }
+        }
+        flow += (used - flow) / (used > flow ? FLOW_RISE : FLOW_FALL);
+        if (flow < 0.01f) flow = 0f;
+
+        float target = target();
+        rpm = rpm < target ? Math.min(target, rpm + TOP_SPEED / SPIN_UP_TICKS)
+                : Math.max(target, rpm - TOP_SPEED / SPIN_DOWN_TICKS);
+
+        int stepped = rpm < SPEED_STEP / 2f ? 0 : Math.max(SPEED_STEP, Math.round(rpm / SPEED_STEP) * SPEED_STEP);
+        if (stepped != speed) {
+            speed = stepped;
+            lastCapacity = calculateAddedStressCapacity();
+            // A change of speed rebuilds the network, which takes the capacity along with it
+            updateGeneratedRotation();
+        } else if (speed != 0 && hasNetwork()) {
+            float capacity = calculateAddedStressCapacity();
+            if (Math.abs(capacity - lastCapacity) >= CAPACITY_EPSILON) {
+                lastCapacity = capacity;
+                notifyStressCapacityChange(capacity);
+            }
+        }
+        if (level.getGameTime() % 20 == 0) sendData();
+    }
+
+    /**
+     * The speed the steam would hold the rotor at: full speed from a quarter of its steam on, slower
+     * below that. Anything it drives slows down with it, pumps included: that is the player's to plan.
+     */
+    private float target() {
+        return !formed() || flow < MIN_FLOW || throughput == 0 ? 0f
+                : TOP_SPEED * Math.min(1f, flow / (FULL_SPEED_LOAD * throughput));
+    }
+
+    @Override
+    public float getGeneratedSpeed() {
+        return speed;
+    }
+
+    @Override
+    public float calculateAddedStressCapacity() {
+        // Create multiplies this by the speed: the rotor gives its full power only at top speed
+        return speed == 0 ? 0f : flow * ENERGY_PER_STEAM * efficiency / TOP_SPEED;
+    }
+
+    // ── Readings ─────────────────────────────────────────────────────────────
+
+    Component status() {
+        if (formed())
+            return Component.translatable("createnuclearindustrys.turbine.formed", width, width, length, stages.size())
+                    .withStyle(ChatFormatting.GREEN);
+        return Component.translatable("createnuclearindustrys.turbine." + problem, where.getX(), where.getY(), where.getZ())
+                .withStyle(ChatFormatting.RED);
+    }
+
+    private static String grade(float efficiency) {
+        return efficiency >= 0.85f ? "expert" : efficiency >= 0.5f ? "advanced" : "basic";
+    }
+
+    private static Component line(String key, ChatFormatting color, Object... args) {
+        return Component.literal("    ").append(Component.translatable("createnuclearindustrys.turbine." + key, args)
+                .withStyle(color));
+    }
+
+    @Override
+    public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+        super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+        tooltip.add(Component.literal("    ").append(status()));
+        if (!formed()) return true;
+        tooltip.add(line("efficiency", efficiency >= 0.85f ? ChatFormatting.GOLD : ChatFormatting.AQUA,
+                Math.round(efficiency * 100), Component.translatable("createnuclearindustrys.turbine.grade." + grade(efficiency)),
+                Math.round(ENERGY_PER_STEAM * efficiency)));
+        tooltip.add(line("steam", ChatFormatting.GRAY, Math.round(flow), throughput));
+        float target = target();
+        String state = rpm < 0.5f && target == 0 ? "stopped" : rpm < target - 1 ? "spinning_up"
+                : rpm > target + 1 ? "running_down" : "steady";
+        tooltip.add(line("rotor", ChatFormatting.GRAY, Math.round(rpm),
+                Component.translatable("createnuclearindustrys.turbine.rotor." + state)));
+        if (exhaustTank.getFluidAmount() >= exhaustTank.getCapacity() - throughput)
+            tooltip.add(line("exhaust_full", ChatFormatting.RED));
+        if (isPlayerSneaking) {
+            for (int i = 0; i < stages.size(); i++) {
+                TurbineStructure.Stage stage = stages.get(i);
+                tooltip.add(line("stage", stage.work() >= 0.99f ? ChatFormatting.GREEN : stage.work() >= 0.6f
+                                ? ChatFormatting.YELLOW : ChatFormatting.RED, i + 1, stage.blades(),
+                        Math.round(stage.stator() * 100), Math.round(stage.expansion() * 100)));
+            }
+        } else {
+            tooltip.add(line("sneak", ChatFormatting.DARK_GRAY));
+        }
+        return true;
+    }
+
+    // ── Saving ───────────────────────────────────────────────────────────────
+
+    @Override
+    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(tag, registries, clientPacket);
+        tag.putString("Problem", problem);
+        tag.putLong("Where", where.asLong());
+        tag.putInt("Width", width);
+        tag.putInt("Length", length);
+        tag.putFloat("Efficiency", efficiency);
+        tag.putInt("Throughput", throughput);
+        int[] blades = new int[stages.size()], stator = new int[stages.size()], expansion = new int[stages.size()];
+        for (int i = 0; i < stages.size(); i++) {
+            blades[i] = stages.get(i).blades();
+            stator[i] = Math.round(stages.get(i).stator() * 1000);
+            expansion[i] = Math.round(stages.get(i).expansion() * 1000);
+        }
+        tag.putIntArray("StageBlades", blades);
+        tag.putIntArray("StageStator", stator);
+        tag.putIntArray("StageExpansion", expansion);
+        tag.putFloat("Flow", flow);
+        tag.putFloat("Rpm", rpm);
+        // Saved so a reloaded turbine keeps turning at the speed its network was saved with
+        tag.putInt("Speed", speed);
+        tag.put("Steam", steamTank.writeToNBT(registries, new CompoundTag()));
+        tag.put("Exhaust", exhaustTank.writeToNBT(registries, new CompoundTag()));
+    }
+
+    @Override
+    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(tag, registries, clientPacket);
+        problem = tag.contains("Problem") ? tag.getString("Problem") : "unchecked";
+        where = BlockPos.of(tag.getLong("Where"));
+        width = tag.getInt("Width");
+        length = tag.getInt("Length");
+        efficiency = tag.getFloat("Efficiency");
+        throughput = tag.getInt("Throughput");
+        int[] blades = tag.getIntArray("StageBlades"), stator = tag.getIntArray("StageStator"),
+                expansion = tag.getIntArray("StageExpansion");
+        List<TurbineStructure.Stage> loaded = new ArrayList<>();
+        for (int i = 0; i < blades.length && i < stator.length && i < expansion.length; i++)
+            loaded.add(new TurbineStructure.Stage(blades[i], stator[i] / 1000f, expansion[i] / 1000f));
+        stages = loaded;
+        flow = tag.getFloat("Flow");
+        rpm = tag.getFloat("Rpm");
+        speed = tag.getInt("Speed");
+        int capacity = Math.max(4000, throughput * 20);
+        steamTank.setCapacity(capacity);
+        exhaustTank.setCapacity(capacity);
+        steamTank.readFromNBT(registries, tag.getCompound("Steam"));
+        exhaustTank.readFromNBT(registries, tag.getCompound("Exhaust"));
+        if (!clientPacket) lastCapacity = calculateAddedStressCapacity();
+    }
+}

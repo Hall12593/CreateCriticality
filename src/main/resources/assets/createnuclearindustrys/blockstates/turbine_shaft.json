@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "createnuclearindustrys:block/turbine_shaft"
+    },
+    "axis=z": {
+      "model": "createnuclearindustrys:block/turbine_shaft",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "createnuclearindustrys:block/turbine_shaft",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

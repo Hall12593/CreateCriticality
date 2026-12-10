@@ -29,8 +29,6 @@ public class RadiationManager extends SavedData {
     private static final int EMIT_INTERVAL = 10;
     private static final float MELTDOWN_TEMP = 1000f;
     // Water moderates: particles slowed by water are absorbed far more effectively than fast ones
-    private static final float MODERATED_HEAT = 2.0f;
-    private static final float UNMODERATED_HEAT = 0.5f;
     // Water also cools: a submerged rod sheds heat about 3x faster than one in air.
     // Kept mild on purpose — moderation has to win, or a submerged reactor never reaches
     // the boiler's 100C and makes no power.
@@ -46,6 +44,10 @@ public class RadiationManager extends SavedData {
     private final Set<BlockPos> corium = new HashSet<>();
     /** Where control rods are while a contraption carries them, refreshed each tick. */
     private final Set<BlockPos> movingBoron = new HashSet<>();
+    /** Rods whose heat a reactor controller works out, until the given game time. */
+    private record Claim(long until, BlockPos controller) {}
+    private final Map<BlockPos, Claim> managed = new HashMap<>();
+    private long now;
     private final RandomSource rng = RandomSource.create();
     private final List<RadiationParticle> pendingBroadcast = new ArrayList<>();
 
@@ -106,8 +108,26 @@ public class RadiationManager extends SavedData {
                 p -> (level.getBiome(p).value().getBaseTemperature() - 0.15f) * (20f / 0.65f));
     }
 
+    /**
+     * A reactor sets this rod's temperature; the free-standing rules leave it alone meanwhile.
+     * The claim lasts while the controller keeps renewing it, and for as long as the controller
+     * is unloaded: a vessel across two chunks must not have its fuel fall back to the
+     * free-standing rules because only the controller's chunk was unloaded.
+     */
+    public void manage(BlockPos pos, float heat, long until, BlockPos controller) {
+        BlockPos key = pos.immutable();
+        managed.put(key, new Claim(until, controller.immutable()));
+        setDirty();
+        if (!rods.contains(key)) registerRod(key, heat);
+        rodHeat.put(key, heat);
+    }
+
+    private boolean isManaged(BlockPos pos) {
+        return managed.containsKey(pos);
+    }
+
     public void addHeat(BlockPos pos, float amount) {
-        if (!rods.contains(pos)) return;
+        if (!rods.contains(pos) || isManaged(pos)) return;
         rodHeat.merge(pos.immutable(), amount, Float::sum);
         setDirty();
     }
@@ -157,6 +177,12 @@ public class RadiationManager extends SavedData {
     }
 
     public void tick(ServerLevel level) {
+        now = level.getGameTime();
+        // A claim ends only once its controller is running yet no longer renewing it (vessel
+        // breached, controller gone); the grace covers the first updates after loading
+        if (managed.values().removeIf(claim -> claim.until() + 100 < now
+                && level.isLoaded(claim.controller()) && level.shouldTickBlocksAt(claim.controller())))
+            setDirty();
         // Validate registered nodes still exist (handles pistons, explosions, /fill, etc.)
         List<BlockPos> gone = new ArrayList<>();
         for (BlockPos pos : rods) {
@@ -179,29 +205,19 @@ public class RadiationManager extends SavedData {
         }
         for (BlockPos pos : toRegister) registerRod(pos, level);
 
-        // Dissipate heat toward ambient; uranium rods melt at 1000°C, everything else just caps
-        List<BlockPos> melted = new ArrayList<>();
+        // Heat outside a reactor only fades toward ambient. Loose uranium is radioactive but
+        // cannot sustain a chain reaction: only a reactor (water beside the fuel, rods, the right
+        // layout) heats fuel, and only a reactor melts it down.
         for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
             // Reading a block in an unloaded chunk would load it; those nodes stay frozen
             if (!level.isLoaded(entry.getKey())) continue;
+            if (isManaged(entry.getKey())) continue;
             float heat = entry.getValue();
-            if (heat >= MELTDOWN_TEMP) {
-                if (level.getBlockState(entry.getKey()).getBlock() instanceof UraniumFuelRod)
-                    melted.add(entry.getKey());
-            } else {
-                float ambient = getAmbientHeat(level, entry.getKey());
-                float cooling = isWaterlogged(level.getBlockState(entry.getKey()))
-                        ? COOLING_IN_WATER : COOLING_IN_AIR;
-                entry.setValue(ambient + (heat - ambient) * cooling);
-            }
+            float ambient = getAmbientHeat(level, entry.getKey());
+            float cooling = isWaterlogged(level.getBlockState(entry.getKey()))
+                    ? COOLING_IN_WATER : COOLING_IN_AIR;
+            entry.setValue(ambient + (heat - ambient) * cooling);
         }
-        for (BlockPos pos : melted) {
-            triggerMeltdown(pos, level);
-            rods.remove(pos);
-            rodHeat.remove(pos);
-            ambientHeat.remove(pos);
-        }
-        if (!melted.isEmpty()) setDirty();
 
         // Boilers drain heat while converting water to steam (no kinetic output) — only while
         // actually boiling, so a boiler whose steam has nowhere to go stops cooling the reactor
@@ -218,7 +234,7 @@ public class RadiationManager extends SavedData {
         // Vertical conduction between stacked uranium rods
         for (BlockPos pos : new ArrayList<>(rods)) {
             BlockPos above = pos.above();
-            if (!rods.contains(above) || !level.isLoaded(pos)) continue;
+            if (!rods.contains(above) || !level.isLoaded(pos) || isManaged(pos) || isManaged(above)) continue;
             float heatHere  = rodHeat.getOrDefault(pos, 0f);
             float heatAbove = rodHeat.getOrDefault(above, 0f);
             float transfer  = (heatHere - heatAbove) * 0.20f;
@@ -318,60 +334,6 @@ public class RadiationManager extends SavedData {
         }
     }
 
-    private void triggerMeltdown(BlockPos epicenter, ServerLevel level) {
-        // Power scales with ALL registered rods nearby — big reactors should make bigger booms
-        int nearbyRods = 0;
-        for (BlockPos rodPos : rods) {
-            if (!rodPos.equals(epicenter) && rodPos.distSqr(epicenter) <= 100)
-                nearbyRods++;
-        }
-
-        // Fling surrounding blocks outward before the explosion
-        int flingRadius = 6;
-        if (Config.MELTDOWN_FLING_BLOCKS.get()) for (int dx = -flingRadius; dx <= flingRadius; dx++) {
-            for (int dy = -flingRadius; dy <= flingRadius; dy++) {
-                for (int dz = -flingRadius; dz <= flingRadius; dz++) {
-                    if (dx*dx + dy*dy + dz*dz > flingRadius * flingRadius) continue;
-                    if (rng.nextFloat() > 0.15f) continue;
-
-                    BlockPos scanPos = epicenter.offset(dx, dy, dz);
-                    if (!level.isLoaded(scanPos)) continue;
-
-                    BlockState state = level.getBlockState(scanPos);
-                    if (state.isAir()) continue;
-                    if (!state.getFluidState().isEmpty()) continue;
-                    if (state.getDestroySpeed(level, scanPos) < 0) continue;
-                    // Fuel rods are consumed by the meltdown. Throwing them clear used to reseed
-                    // the explosion wherever they landed.
-                    if (state.getBlock() instanceof UraniumFuelRod) continue;
-
-                    FallingBlockEntity flung = FallingBlockEntity.fall(level, scanPos, state);
-
-                    Vec3 dir = new Vec3(dx + 0.001, Math.max(dy, 0) + 0.6, dz + 0.001).normalize();
-                    double speed = 0.6 + rng.nextDouble() * 1.4;
-                    flung.setDeltaMovement(dir.scale(speed));
-                    flung.dropItem = false;
-                }
-            }
-        }
-
-        // The rod itself melts down into a single block of corium
-        level.setBlock(epicenter, CreateNuclearIndustrys.CORIUM_BLOCK.get().defaultBlockState(), 3);
-
-        // Explosion power: base 7, +1.5 per nearby rod, capped at 20
-        float power = Math.min(Config.MELTDOWN_MAX_POWER.get(), 7f + nearbyRods * 1.5f);
-        if (Config.MELTDOWN_EXPLOSIONS.get()) level.explode(null,
-            epicenter.getX() + 0.5, epicenter.getY() + 0.5, epicenter.getZ() + 0.5,
-            power, true, Level.ExplosionInteraction.TNT);
-
-        // Chain reaction: dump heat into nearby rods so they melt next tick
-        // This ensures a big reactor cascades outward rather than fizzling
-        for (BlockPos rodPos : new ArrayList<>(rods)) {
-            if (!rodPos.equals(epicenter) && rodPos.distSqr(epicenter) <= 25) // 5-block radius
-                addHeat(rodPos, MELTDOWN_TEMP * 1.2f);
-        }
-    }
-
     static boolean isWaterlogged(BlockState state) {
         return state.hasProperty(BlockStateProperties.WATERLOGGED)
                 && state.getValue(BlockStateProperties.WATERLOGGED);
@@ -454,12 +416,6 @@ public class RadiationManager extends SavedData {
             return;
         }
 
-        if (rods.contains(hitBlock) && !hitBlock.equals(p.source)
-                && !hitBlock.equals(p.source.above()) && !hitBlock.equals(p.source.below())
-                && !(level.getBlockState(hitBlock).getBlock() instanceof HeatPipeBlock)) {
-            addHeat(hitBlock, p.energy * 5f * (p.moderated ? MODERATED_HEAT : UNMODERATED_HEAT));
-        }
-
         double vx = p.vel.x, vy = p.vel.y, vz = p.vel.z;
         if (isPointInSolid(level, new Vec3(p.pos.x + p.vel.x, p.pos.y,            p.pos.z           ))) vx = -vx;
         if (isPointInSolid(level, new Vec3(p.pos.x,            p.pos.y + p.vel.y, p.pos.z           ))) vy = -vy;
@@ -502,6 +458,14 @@ public class RadiationManager extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("corium", corium.stream().mapToLong(BlockPos::asLong).toArray());
+        long[] claims = new long[managed.size() * 3];
+        int c = 0;
+        for (Map.Entry<BlockPos, Claim> e : managed.entrySet()) {
+            claims[c++] = e.getKey().asLong();
+            claims[c++] = e.getValue().controller().asLong();
+            claims[c++] = e.getValue().until();
+        }
+        tag.putLongArray("managed", claims);
         tag.putLongArray("rods", rods.stream().mapToLong(BlockPos::asLong).toArray());
         CompoundTag heatTag = new CompoundTag();
         rodHeat.forEach((pos, heat) -> heatTag.putFloat(String.valueOf(pos.asLong()), heat));
@@ -513,6 +477,9 @@ public class RadiationManager extends SavedData {
         // Particles live a few seconds, so they are deliberately not saved
         RadiationManager m = new RadiationManager();
         for (long l : tag.getLongArray("corium")) m.corium.add(BlockPos.of(l));
+        long[] claims = tag.getLongArray("managed");
+        for (int c = 0; c + 2 < claims.length; c += 3)
+            m.managed.put(BlockPos.of(claims[c]), new Claim(claims[c + 2], BlockPos.of(claims[c + 1])));
         for (long l : tag.getLongArray("rods")) m.rods.add(BlockPos.of(l));
         CompoundTag heatTag = tag.getCompound("rodHeat");
         for (String key : heatTag.getAllKeys()) {

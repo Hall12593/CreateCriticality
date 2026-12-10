@@ -2,6 +2,7 @@ package com.createnuclearindustrys;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
 import net.createmod.catnip.render.CachedBuffers;
 import net.createmod.catnip.render.SuperByteBuffer;
@@ -12,12 +13,13 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class SteamTurbineRenderer implements BlockEntityRenderer<SteamTurbineBlockEntity> {
+/** Draws the turning shaft of a directional kinetic block, on the side it faces. */
+public class ShaftRenderer<T extends KineticBlockEntity> implements BlockEntityRenderer<T> {
 
-    public SteamTurbineRenderer(BlockEntityRendererProvider.Context context) {}
+    public ShaftRenderer(BlockEntityRendererProvider.Context context) {}
 
     @Override
-    public void render(SteamTurbineBlockEntity be, float partialTick, PoseStack ms,
+    public void render(T be, float partialTick, PoseStack ms,
                        MultiBufferSource buffer, int light, int overlay) {
 
         Direction facing = be.getBlockState().getValue(DirectionalKineticBlock.FACING);
