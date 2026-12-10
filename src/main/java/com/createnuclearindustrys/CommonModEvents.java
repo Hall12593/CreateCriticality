@@ -55,11 +55,15 @@ public class CommonModEvents {
                 (be, side) -> be.getFluidHandler());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CreateNuclearIndustrys.COOLING_TOWER_BASIN_BE.get(),
                 (be, side) -> be.getFluidHandler());
-        event.registerBlockEntity(
-                Capabilities.FluidHandler.BLOCK,
+        // Pipes reach condensers only through Condenser Ports, each set to one job. Asked without a
+        // side (Jade and the like, never a pipe), a condenser shows its group's tanks, read-only
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK,
                 CreateNuclearIndustrys.CONDENSER_BLOCK_ENTITY.get(),
-                (be, side) -> be.getFluidHandler()
-        );
+                (be, side) -> side == null ? be.getReadOnlyHandler() : null);
+        // Pipes reach condensers only through Condenser Ports, each set to one job
+        event.registerBlock(Capabilities.FluidHandler.BLOCK,
+                (level, pos, state, be, side) -> CondenserPortBlock.handler(level, pos, state),
+                CreateNuclearIndustrys.CONDENSER_PORT.get());
         event.registerBlockEntity(
                 Capabilities.FluidHandler.BLOCK,
                 CreateNuclearIndustrys.TURBINE_PORT_BE.get(),

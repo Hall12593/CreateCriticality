@@ -373,6 +373,19 @@ def blocks(reactor, turbine):
         c.rect(0, 0, 0, 15, pal[3]); c.rect(15, 0, 15, 15, pal[1])
         save(c.im, name)
 
+    # Condenser ports: the condenser's copper with a pipe mouth, coloured by job; inlets have a
+    # plug in the middle, outlets an open bore
+    base = template('copper_casing')
+    for mode, colour, inlet in (('steam_in', '#d8dde3', True), ('coolant_in', '#3f76e4', True),
+                                ('warm_out', '#e08a3c', False), ('water_out', '#7fb84a', False)):
+        c = Canvas(base)
+        c.ring(8, 8, 5.5, 3.5, STEEL)
+        c.ring(8, 8, 3.5, 2.5, [colour] * 7)
+        c.disc(8, 8, 2.5, '#0b0d10')
+        if inlet:
+            c.disc(8, 8, 1.3, colour)
+        save(c.im, 'condenser_port_' + mode)
+
     # Small steam turbine: copper drum with brass bands, the top with the steam port
     c = Canvas(blank())
     c.rect(0, 0, 15, 15, COPPER[3])

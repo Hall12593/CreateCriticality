@@ -131,7 +131,9 @@ public final class CoolingTower {
 
         private Column column;
         private float lost;
-        private int cooledThisSecond;
+        private int cooledThisSecond, spilledThisSecond;
+        /** Cold water per tick going over the basin's overflow, last second. */
+        private int overflow;
         // Shown on the goggles and used for the spray on the client
         private int flow, rate, fills, gap, height;
         private String problem = "unchecked";
@@ -151,9 +153,10 @@ public final class CoolingTower {
                 cooled = Math.min(column.rate(), tank.getFluidAmount());
                 // What reaches the basin; what doesn't is carried off as vapour
                 float arriving = cooled * (1f - EVAPORATION) + lost;
-                int cold = basin.accept((int) arriving);
-                if (cold < (int) arriving) cooled = Math.round(cold / (1f - EVAPORATION));
-                lost = cold == (int) arriving ? arriving - cold : 0f;
+                lost = arriving - (int) arriving;
+                // A full basin spills over its overflow and the tower keeps going, so a top-up
+                // source can never back the warm water up into the condensers
+                spilledThisSecond += (int) arriving - basin.accept((int) arriving);
                 if (cooled > 0) {
                     tank.drain(cooled, IFluidHandler.FluidAction.EXECUTE);
                     setChanged();
@@ -162,10 +165,13 @@ public final class CoolingTower {
             cooledThisSecond += cooled;
             if (level.getGameTime() % REPORT_TICKS == 0) {
                 int nowFlow = Math.round(cooledThisSecond / (float) REPORT_TICKS);
+                int nowOverflow = Math.round(spilledThisSecond / (float) REPORT_TICKS);
                 cooledThisSecond = 0;
-                if (nowFlow != flow || column.rate() != rate || !column.problem().equals(problem)
+                spilledThisSecond = 0;
+                if (nowFlow != flow || nowOverflow != overflow || column.rate() != rate || !column.problem().equals(problem)
                         || column.fills() != fills || column.gap() != gap || column.height() != height) {
                     flow = nowFlow;
+                    overflow = nowOverflow;
                     rate = column.rate();
                     problem = column.problem();
                     fills = column.fills();
@@ -210,6 +216,7 @@ public final class CoolingTower {
             tooltip.add(line("flow", ChatFormatting.GRAY, flow, rate));
             tooltip.add(line("column", ChatFormatting.DARK_GRAY, fills, gap, height));
             tooltip.add(line("evaporation", ChatFormatting.DARK_GRAY, Math.round(EVAPORATION * 100)));
+            if (overflow > 0) tooltip.add(line("overflow", ChatFormatting.GOLD, overflow));
             return true;
         }
 
@@ -234,6 +241,7 @@ public final class CoolingTower {
         public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             CompoundTag tag = super.getUpdateTag(registries);
             tag.putInt("Flow", flow);
+            tag.putInt("Overflow", overflow);
             tag.putInt("Rate", rate);
             tag.putString("Problem", problem);
             tag.putIntArray("Column", new int[]{fills, gap, height});
@@ -243,6 +251,7 @@ public final class CoolingTower {
         @Override
         public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
             flow = tag.getInt("Flow");
+            overflow = tag.getInt("Overflow");
             rate = tag.getInt("Rate");
             problem = tag.getString("Problem");
             int[] c = tag.getIntArray("Column");

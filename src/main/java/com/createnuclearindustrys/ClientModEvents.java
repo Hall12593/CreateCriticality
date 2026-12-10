@@ -30,6 +30,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.WARM_WATER_BUCKET.get());
+            registerTooltip(CreateNuclearIndustrys.CONTAMINATED_WATER_BUCKET.get());
+            registerTooltip(CreateNuclearIndustrys.CONDENSER_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_SPRAYER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_FILL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_BASIN_ITEM.get());

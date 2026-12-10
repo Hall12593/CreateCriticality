@@ -143,6 +143,37 @@ public final class RadiationDose {
         return (float) Math.min(CORIUM_SUBMERGED, Math.sqrt(squares) * 1000);
     }
 
+    /** Standing in steam, exhaust or contaminated water from the reactor, in mSv/h. */
+    private static final float REACTOR_FLUID_SUBMERGED = 600f;
+    /** Each block of it touching the player, in mSv/h, up to the submerged rate. */
+    private static final float REACTOR_FLUID_NEARBY = 150f;
+
+    static boolean isReactorFluid(net.minecraft.world.level.material.FluidState fluid) {
+        net.minecraft.world.level.material.Fluid type = fluid.getType();
+        return !fluid.isEmpty() && (type.isSame(CreateNuclearIndustrys.STEAM_STILL.get())
+                || type.isSame(CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get())
+                || type.isSame(CreateNuclearIndustrys.CONTAMINATED_WATER_STILL.get()));
+    }
+
+    /**
+     * Fluids that have been through the reactor carry a little of its radiation: about as much as
+     * standing beside uranium. Kept in tanks and pipes they are harmless; let out, they are not.
+     */
+    private static float measureReactorFluids(ServerPlayer player) {
+        Level level = player.level();
+        AABB box = player.getBoundingBox();
+        BlockPos min = BlockPos.containing(box.minX - 1, box.minY - 1, box.minZ - 1);
+        BlockPos max = BlockPos.containing(box.maxX + 1, box.maxY + 1, box.maxZ + 1);
+        boolean inside = false;
+        int touching = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+            if (!isReactorFluid(level.getFluidState(pos))) continue;
+            if (box.intersects(new AABB(pos))) inside = true;
+            else touching++;
+        }
+        return inside ? REACTOR_FLUID_SUBMERGED : Math.min(REACTOR_FLUID_SUBMERGED, touching * REACTOR_FLUID_NEARBY);
+    }
+
     /** Fraction getting through: every solid block in the way halves it. */
     private static double shielding(Level level, Vec3 from, Vec3 to) {
         Vec3 line = to.subtract(from);
@@ -259,7 +290,7 @@ public final class RadiationDose {
         r.particles += (measure(player) - r.particles) * 0.2f;
         if (r.particles < 0.001f) r.particles = 0f;
 
-        float outside = r.particles + measureCorium(player) + measureDropped(player);
+        float outside = r.particles + measureCorium(player) + measureDropped(player) + measureReactorFluids(player);
         float uranium = carriedUranium(player);
         float bucket = carriedCorium(player);
         r.field = outside + uranium + bucket;

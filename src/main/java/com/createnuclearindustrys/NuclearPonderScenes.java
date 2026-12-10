@@ -283,7 +283,7 @@ public final class NuclearPonderScenes {
 
         scene.overlay().showBigLine(PonderPalette.BLUE, util.vector().topOf(condenser), util.vector().topOf(1, 3, 2), 100);
         scene.overlay().showText(90)
-                .text("Pump the water back into a port to close the loop.")
+                .text("Pump the condensed water back into a port to close the loop.")
                 .pointAt(util.vector().topOf(1, 3, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(110)
@@ -607,7 +607,7 @@ public final class NuclearPonderScenes {
         scene.showBasePlate();
         scene.idle(10);
 
-        BlockPos first = util.grid().at(4, 1, 2);
+        BlockPos first = util.grid().at(4, 1, 2), steamPort = util.grid().at(4, 2, 1);
         Selection group = util.select().fromTo(4, 1, 2, 5, 2, 3);
         scene.world().showSection(util.select().position(first), Direction.DOWN);
         scene.idle(15);
@@ -632,30 +632,47 @@ public final class NuclearPonderScenes {
         scene.idle(15);
         scene.overlay().showOutline(PonderPalette.GREEN, "group", group, 100);
         scene.overlay().showText(100)
-                .text("Condensers side by side join into one, like fluid tanks. Pipes on any block reach the whole group, and a fan on any side cools all of it.")
+                .text("Condensers side by side join into one, like fluid tanks. A fan on any side cools the whole group.")
                 .pointAt(util.vector().topOf(5, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
+
+        scene.world().showSection(util.select().position(steamPort), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Pipes reach the group only through Condenser Ports, on any of its blocks. Each port does one job. This white one takes exhaust steam in.")
+                .pointAt(util.vector().blockSurface(steamPort, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showControls(util.vector().blockSurface(steamPort, Direction.NORTH), Pointing.DOWN, 60)
+                .withItem(new ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
+        scene.overlay().showText(110)
+                .text("Use a wrench to change its job: exhaust steam in, cooling water in, warm water out, condensed water out. The colour shows which.")
+                .pointAt(util.vector().blockSurface(steamPort, Direction.NORTH)).placeNearTarget();
+        scene.idle(120);
 
         scene.world().showSection(util.select().fromTo(5, 3, 3, 6, 5, 3), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(110)
-                .text("Pipe cold water in for up to 200 mB of steam per tick more, per block. Each mB of steam warms 2 mB of it, which comes out as Warm Water.")
-                .pointAt(util.vector().topOf(6, 5, 3)).placeNearTarget().attachKeyFrame();
+                .text("Cold water through a blue port adds up to 200 mB of steam per tick, per block. Each mB of steam warms 2 mB of it, which becomes Warm Water.")
+                .pointAt(util.vector().topOf(5, 3, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(90)
                 .text("So a 2x2x2 group with cooling water keeps up with a whole big turbine.")
                 .colored(PonderPalette.GREEN).pointAt(util.vector().topOf(5, 2, 3)).placeNearTarget();
         scene.idle(100);
 
-        scene.world().showSection(util.select().fromTo(6, 1, 2, 7, 1, 2), Direction.WEST);
+        scene.world().showSection(util.select().fromTo(6, 1, 2, 7, 2, 3), Direction.WEST);
         scene.idle(15);
         scene.overlay().showText(110)
-                .text("Pump out both the condensed water, back to the reactor, and the warm water. A pump hands each to whatever takes it.")
-                .pointAt(util.vector().topOf(7, 1, 2)).placeNearTarget().attachKeyFrame();
+                .text("The green port gives the condensed water. It has been through the reactor, so it is Contaminated Water: pump it back into a Reactor Port.")
+                .pointAt(util.vector().blockSurface(util.grid().at(6, 1, 2), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(110)
+                .text("Steam, exhaust steam and contaminated water are radioactive to stand in or beside. Keep them in pipes and tanks.")
+                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(util.grid().at(6, 1, 2), Direction.NORTH)).placeNearTarget();
         scene.idle(120);
         scene.overlay().showText(120)
-                .text("Warm Water cools back down out in the open: poured out it turns to water after a while, at once next to a river or the sea. Tanks and pipes keep it warm. Or send it to a Cooling Tower.")
-                .pointAt(util.vector().topOf(7, 1, 2)).placeNearTarget();
+                .text("The orange port gives the warm water. It is clean: it cools down out in the open, at once next to a river or the sea, or in a Cooling Tower. Tanks and pipes keep it warm.")
+                .pointAt(util.vector().topOf(6, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.overlay().showText(80)
                 .text("Engineer's Goggles on any condenser show the group's rate, fans and cooling water.")

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "createnuclearindustrys:block/condenser_port_warm_out"
+  }
+}

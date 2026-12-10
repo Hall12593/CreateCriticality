@@ -67,13 +67,13 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
 
         @Override
         public boolean isFluidValid(int tank, FluidStack stack) {
-            return tank == 0 && stack.getFluid() == Fluids.WATER;
+            return tank == 0 && isFeedWater(stack);
         }
 
         @Override
         public int fill(FluidStack resource, FluidAction action) {
             ReactorControllerBlockEntity be = reactor();
-            if (be == null || resource.getFluid() != Fluids.WATER) return 0;
+            if (be == null || !isFeedWater(resource)) return 0;
             return be.fillWater(resource.getAmount(), action.simulate());
         }
 
@@ -91,6 +91,11 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
             return taken == 0 ? FluidStack.EMPTY : new FluidStack(CreateNuclearIndustrys.STEAM_STILL.get(), taken);
         }
     };
+
+    /** Clean water, or the water the condensers give back. */
+    static boolean isFeedWater(FluidStack stack) {
+        return stack.getFluid() == Fluids.WATER || stack.getFluid() == CreateNuclearIndustrys.CONTAMINATED_WATER_STILL.get();
+    }
 
     IFluidHandler getFluidHandler() {
         return handler;

@@ -37,9 +37,13 @@ public final class WarmWater {
 
     private WarmWater() {}
 
+    /** Water's look with its own tint; also used for contaminated water. */
     public static class Type extends FluidType {
-        public Type(Properties properties) {
+        private final int tint;
+
+        public Type(Properties properties, int tint) {
             super(properties);
+            this.tint = tint;
         }
 
         @Override
@@ -53,8 +57,7 @@ public final class WarmWater {
                 @Override public ResourceLocation getFlowingTexture() { return FLOW; }
                 @Override public ResourceLocation getOverlayTexture() { return OVERLAY; }
 
-                /** A warmer, greener blue than water. */
-                @Override public int getTintColor() { return 0xCC4FA8B8; }
+                @Override public int getTintColor() { return tint; }
             });
         }
     }

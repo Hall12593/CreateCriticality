@@ -57,7 +57,9 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     private static int clusterVersion;
 
     private final FluidTank steamTank = new FluidTank(STEAM_CAPACITY, stack -> isSteam(stack.getFluid()));
-    private final FluidTank waterTank = new FluidTank(WATER_CAPACITY);
+    /** What the steam condenses into: water that has been through the reactor. */
+    private final FluidTank waterTank = new FluidTank(WATER_CAPACITY,
+            stack -> stack.getFluid() == CreateNuclearIndustrys.CONTAMINATED_WATER_STILL.get());
     private final FluidTank coolantTank = new FluidTank(COOLANT_CAPACITY, stack -> stack.getFluid() == Fluids.WATER);
     private final FluidTank warmTank = new FluidTank(COOLANT_CAPACITY,
             stack -> stack.getFluid() == CreateNuclearIndustrys.WARM_WATER_STILL.get());
@@ -71,8 +73,12 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     // The whole group, as the goggles show it
     private int flow, capacity, fans, size = 1;
     private boolean coolantFlowing;
+    /** Whether this block itself had cooling water last second; the group's answer is coolantFlowing. */
+    private boolean ownCoolant;
+    /** Cooling water waiting but no room left for the warm water it would become: group, then own. */
+    private boolean backedUp, ownBackedUp;
 
-    /** The group's fluids, as pipes on any of its blocks see them. */
+    /** The group's fluids, as Condenser Ports on any of its blocks see them. */
     private final IFluidHandler handler = new IFluidHandler() {
         @Override public int getTanks() { return 4; }
 
@@ -115,7 +121,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         }
 
         @Override public FluidStack drain(FluidStack resource, FluidAction action) {
-            Function<CondenserBlockEntity, FluidTank> which = resource.getFluid() == Fluids.WATER ? be -> be.waterTank
+            Function<CondenserBlockEntity, FluidTank> which = resource.getFluid() == contaminated() ? be -> be.waterTank
                     : resource.getFluid() == CreateNuclearIndustrys.WARM_WATER_STILL.get() ? be -> be.warmTank : null;
             if (which == null || resource.isEmpty()) return FluidStack.EMPTY;
             int got = 0;
@@ -132,7 +138,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             // Asked for no fluid in particular, it hands out condensed water and warm water in turn
             boolean warmFirst = level != null && level.getGameTime() % 2 == 0;
             Fluid warm = CreateNuclearIndustrys.WARM_WATER_STILL.get();
-            Fluid first = warmFirst ? warm : Fluids.WATER, second = warmFirst ? Fluids.WATER : warm;
+            Fluid first = warmFirst ? warm : contaminated(), second = warmFirst ? contaminated() : warm;
             FluidStack drained = drain(new FluidStack(first, maxDrain), action);
             return drained.isEmpty() ? drain(new FluidStack(second, maxDrain), action) : drained;
         }
@@ -146,7 +152,11 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         clusterVersion++;
     }
 
-    private static boolean isSteam(Fluid fluid) {
+    private static Fluid contaminated() {
+        return CreateNuclearIndustrys.CONTAMINATED_WATER_STILL.get();
+    }
+
+    static boolean isSteam(Fluid fluid) {
         return fluid == CreateNuclearIndustrys.STEAM_STILL.get()
                 || fluid == CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get();
     }
@@ -213,7 +223,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
                 ? Math.min(budget - steam, SteamFluid.STEAM_PER_WATER) : 0f;
         if (water > 0) {
             steamTank.drain(steam, IFluidHandler.FluidAction.EXECUTE);
-            waterTank.fill(new FluidStack(Fluids.WATER, water), IFluidHandler.FluidAction.EXECUTE);
+            waterTank.fill(new FluidStack(contaminated(), water), IFluidHandler.FluidAction.EXECUTE);
             // Air takes the heat first, carried-over air included; the cooling water carries off the rest,
             // and only cooling water that was there comes out warm
             int warmed = Math.round(Math.max(0f, steam - air - Math.max(0f, budget - air - byCoolant)) * COOLANT_PER_STEAM);
@@ -228,9 +238,11 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             lastFlow = Math.round(condensedThisSecond / (float) REPORT_TICKS);
             lastCapacity = Math.round(air + byCoolant);
             condensedThisSecond = 0;
-            coolantFlowing = byCoolant > 0;
-            if (leader) report(all);
+            ownCoolant = byCoolant > 0;
+            ownBackedUp = byCoolant == 0 && coolantTank.getFluidAmount() >= COOLANT_PER_STEAM;
         }
+        // A tick later, so every block of the group has finished its own second first
+        if (leader && level.getGameTime() % REPORT_TICKS == 1) report(all);
     }
 
     /** The leader finds the fans around the whole group and gives each block an equal share. */
@@ -262,19 +274,21 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     /** The leader adds up the group's last second and hands the totals to every block for the goggles. */
     private void report(List<CondenserBlockEntity> all) {
         int totalFlow = 0, totalCapacity = 0;
-        boolean anyCoolant = false;
+        boolean anyCoolant = false, anyBackedUp = false;
         for (CondenserBlockEntity be : all) {
             totalFlow += be.lastFlow;
             totalCapacity += be.lastCapacity;
-            anyCoolant |= be.coolantFlowing;
+            anyCoolant |= be.ownCoolant;
+            anyBackedUp |= be.ownBackedUp;
         }
         for (CondenserBlockEntity be : all)
-            be.show(totalFlow, totalCapacity, fans, all.size(), anyCoolant);
+            be.show(totalFlow, totalCapacity, fans, all.size(), anyCoolant, anyBackedUp && !anyCoolant);
     }
 
-    private void show(int flow, int capacity, int fans, int size, boolean coolant) {
+    private void show(int flow, int capacity, int fans, int size, boolean coolant, boolean backedUp) {
         if (flow == this.flow && capacity == this.capacity && fans == this.fans && size == this.size
-                && coolant == this.coolantFlowing) return;
+                && coolant == this.coolantFlowing && backedUp == this.backedUp) return;
+        this.backedUp = backedUp;
         this.flow = flow;
         this.capacity = capacity;
         this.fans = fans;
@@ -285,13 +299,27 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
 
     public IFluidHandler getFluidHandler() { return handler; }
 
+    /** The group's tanks to look at, for Jade and the like: nothing goes in or out this way. */
+    public IFluidHandler getReadOnlyHandler() {
+        return new IFluidHandler() {
+            @Override public int getTanks() { return handler.getTanks(); }
+            @Override public FluidStack getFluidInTank(int tank) { return handler.getFluidInTank(tank); }
+            @Override public int getTankCapacity(int tank) { return handler.getTankCapacity(tank); }
+            @Override public boolean isFluidValid(int tank, FluidStack stack) { return false; }
+            @Override public int fill(FluidStack resource, FluidAction action) { return 0; }
+            @Override public FluidStack drain(FluidStack resource, FluidAction action) { return FluidStack.EMPTY; }
+            @Override public FluidStack drain(int maxDrain, FluidAction action) { return FluidStack.EMPTY; }
+        };
+    }
+
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.literal("    ").append(Component.translatable(size > 1
                 ? "createnuclearindustrys.condenser.title_group" : "createnuclearindustrys.condenser.title", size)));
         tooltip.add(line("flow", ChatFormatting.GRAY, flow, capacity));
         tooltip.add(line(fans > 0 ? "fans" : "no_fans", fans > 0 ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY, fans));
-        tooltip.add(line(coolantFlowing ? "coolant" : "no_coolant",
+        if (backedUp) tooltip.add(line("backed_up", ChatFormatting.GOLD));
+        else tooltip.add(line(coolantFlowing ? "coolant" : "no_coolant",
                 coolantFlowing ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY, COOLANT_PER_STEAM));
         return true;
     }
@@ -314,7 +342,12 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         if (tag.contains("steamTank")) steamTank.readFromNBT(registries, tag.getCompound("steamTank"));
-        if (tag.contains("waterTank")) waterTank.readFromNBT(registries, tag.getCompound("waterTank"));
+        if (tag.contains("waterTank")) {
+            // Condensers saved before contaminated water existed hold plain water here
+            FluidTank old = new FluidTank(WATER_CAPACITY);
+            old.readFromNBT(registries, tag.getCompound("waterTank"));
+            waterTank.setFluid(old.isEmpty() ? FluidStack.EMPTY : new FluidStack(contaminated(), old.getFluidAmount()));
+        }
         if (tag.contains("coolantTank")) coolantTank.readFromNBT(registries, tag.getCompound("coolantTank"));
         if (tag.contains("warmTank")) warmTank.readFromNBT(registries, tag.getCompound("warmTank"));
     }
@@ -327,6 +360,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         tag.putInt("Fans", fans);
         tag.putInt("Size", size);
         tag.putBoolean("Coolant", coolantFlowing);
+        tag.putBoolean("BackedUp", backedUp);
         return tag;
     }
 
@@ -337,6 +371,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         fans = tag.getInt("Fans");
         size = Math.max(1, tag.getInt("Size"));
         coolantFlowing = tag.getBoolean("Coolant");
+        backedUp = tag.getBoolean("BackedUp");
     }
 
     @Override

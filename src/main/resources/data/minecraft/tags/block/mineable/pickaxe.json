@@ -27,6 +27,7 @@
     "createnuclearindustrys:industrial_pump",
     "createnuclearindustrys:cooling_tower_sprayer",
     "createnuclearindustrys:cooling_tower_basin",
-    "createnuclearindustrys:cooling_tower_fill"
+    "createnuclearindustrys:cooling_tower_fill",
+    "createnuclearindustrys:condenser_port"
   ]
 }

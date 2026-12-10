@@ -232,7 +232,8 @@ def piping():
 
 
 def condensers():
-    """A 2x2x2 group of condensers, a fan blowing into its west side, a cooling water pipe on top."""
+    """A 2x2x2 group of condensers, a fan blowing into its west side, and a Condenser Port for each
+    job: exhaust in on the north, cooling water in on top, condensed and warm water out on the east."""
     b = {}
     plate(b, 9, 7)
     for x in (4, 5):
@@ -241,12 +242,15 @@ def condensers():
                 b[(x, y, z)] = M + 'condenser'
     b[(2, 1, 2)] = 'create:encased_fan[facing=east]'
     b[(1, 1, 2)] = 'create:creative_motor[facing=east]'
-    for y in (3, 4):
-        b[(5, y, 3)] = pipe(('up', 'down'))
+    b[(4, 2, 1)] = M + 'condenser_port[mode=steam_in]'
+    b[(5, 3, 3)] = M + 'condenser_port[mode=coolant_in]'
+    b[(5, 4, 3)] = pipe(('up', 'down'))
     b[(5, 5, 3)] = pipe(('down', 'east'))
     b[(6, 5, 3)] = pipe(('west',))
-    for x in (6, 7):
-        b[(x, 1, 2)] = pipe(('east', 'west'))
+    b[(6, 1, 2)] = M + 'condenser_port[mode=water_out]'
+    b[(7, 1, 2)] = pipe(('west',))
+    b[(6, 2, 3)] = M + 'condenser_port[mode=warm_out]'
+    b[(7, 2, 3)] = pipe(('west',))
     write('condenser/group', b)
 
 

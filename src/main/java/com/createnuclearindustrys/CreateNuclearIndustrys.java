@@ -121,7 +121,7 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<FluidType, WarmWater.Type> WARM_WATER_FLUID_TYPE =
             FLUID_TYPES.register("warm_water", () -> new WarmWater.Type(FluidType.Properties.create()
                     .density(990).viscosity(1000).temperature(320).canSwim(true).canDrown(true)
-                    .canExtinguish(true).supportsBoating(true)));
+                    .canExtinguish(true).supportsBoating(true), 0xCC4FA8B8));
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> WARM_WATER_STILL =
             FLUIDS.register("warm_water", () -> new BaseFlowingFluid.Source(warmWaterProperties()));
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> WARM_WATER_FLOWING =
@@ -138,6 +138,37 @@ public class CreateNuclearIndustrys {
         return new BaseFlowingFluid.Properties(() -> WARM_WATER_FLUID_TYPE.get(), () -> WARM_WATER_STILL.get(),
                 () -> WARM_WATER_FLOWING.get()).block(() -> WARM_WATER_BLOCK.get()).bucket(() -> WARM_WATER_BUCKET.get());
     }
+
+    // ── Contaminated water (water that has been through the reactor) ───────────
+
+    public static final DeferredHolder<FluidType, WarmWater.Type> CONTAMINATED_WATER_FLUID_TYPE =
+            FLUID_TYPES.register("contaminated_water", () -> new WarmWater.Type(FluidType.Properties.create()
+                    .density(1000).viscosity(1000).canSwim(true).canDrown(true).canExtinguish(true)
+                    .supportsBoating(true), 0xCC7FB84A));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> CONTAMINATED_WATER_STILL =
+            FLUIDS.register("contaminated_water", () -> new BaseFlowingFluid.Source(contaminatedWaterProperties()));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> CONTAMINATED_WATER_FLOWING =
+            FLUIDS.register("flowing_contaminated_water", () -> new BaseFlowingFluid.Flowing(contaminatedWaterProperties()));
+    public static final DeferredBlock<LiquidBlock> CONTAMINATED_WATER_BLOCK =
+            BLOCKS.registerBlock("contaminated_water", p -> new LiquidBlock(CONTAMINATED_WATER_STILL.get(), p),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noCollission().strength(100f)
+                            .noLootTable().replaceable().liquid().pushReaction(PushReaction.DESTROY));
+    public static final DeferredItem<BucketItem> CONTAMINATED_WATER_BUCKET =
+            ITEMS.register("contaminated_water_bucket", () -> new BucketItem(CONTAMINATED_WATER_STILL.get(),
+                    new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    private static BaseFlowingFluid.Properties contaminatedWaterProperties() {
+        return new BaseFlowingFluid.Properties(() -> CONTAMINATED_WATER_FLUID_TYPE.get(), () -> CONTAMINATED_WATER_STILL.get(),
+                () -> CONTAMINATED_WATER_FLOWING.get()).block(() -> CONTAMINATED_WATER_BLOCK.get())
+                .bucket(() -> CONTAMINATED_WATER_BUCKET.get());
+    }
+
+    // ── Condenser port ────────────────────────────────────────────────────────
+
+    public static final DeferredBlock<CondenserPortBlock> CONDENSER_PORT = BLOCKS.registerBlock("condenser_port",
+            CondenserPortBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> CONDENSER_PORT_ITEM = ITEMS.registerSimpleBlockItem("condenser_port", CONDENSER_PORT);
 
     // ── Corium (molten core) ──────────────────────────────────────────────────
 
@@ -452,7 +483,9 @@ public class CreateNuclearIndustrys {
                 output.accept(COOLING_TOWER_SPRAYER_ITEM.get());
                 output.accept(COOLING_TOWER_FILL_ITEM.get());
                 output.accept(COOLING_TOWER_BASIN_ITEM.get());
+                output.accept(CONDENSER_PORT_ITEM.get());
                 output.accept(WARM_WATER_BUCKET.get());
+                output.accept(CONTAMINATED_WATER_BUCKET.get());
                 output.accept(GEIGER_COUNTER.get());
                 output.accept(DOSIMETER.get());
                 output.accept(HAZMAT_HELMET.get());
