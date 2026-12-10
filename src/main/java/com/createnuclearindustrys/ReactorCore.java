@@ -9,6 +9,8 @@ package com.createnuclearindustrys;
 final class ReactorCore {
 
     static final byte EMPTY = 0, WATER = 1, FUEL = 2, BORON = 3;
+    /** Outside a shaped vessel's floor plan: not part of the core, and a wall to the cells beside it. */
+    static final byte OUTSIDE = 4;
 
     private static final float NU_SIGMA_F = 2.2f;
     private static final float ABSORB_FUEL = 0.8f, ABSORB_BORON = 6f, ABSORB_WATER = 0.8f;
@@ -29,19 +31,19 @@ final class ReactorCore {
     static Solution solve(byte[] cells, float[] boron, int nx, int ny, int nz, float density) {
         int n = cells.length;
         float[] fission = new float[n], absorb = new float[n], flux = new float[n], source = new float[n];
-        int[][] near = new int[n][];
+        // Six neighbours per cell, flat, in the order +x -x +y -y +z -z; -1 for a wall
+        int[] near = new int[n * 6];
         for (int i = 0; i < n; i++) {
             int x = i / (ny * nz), y = i / nz % ny, z = i % nz;
-            int[] list = new int[6];
-            int count = 0;
-            int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-            for (int[] d : dirs) {
-                int ax = x + d[0], ay = y + d[1], az = z + d[2];
-                list[count++] = ax < 0 || ay < 0 || az < 0 || ax >= nx || ay >= ny || az >= nz
-                        ? -1 : (ax * ny + ay) * nz + az;
-            }
-            near[i] = list;
-            flux[i] = 1f;
+            int b = i * 6;
+            near[b] = x + 1 < nx ? i + ny * nz : -1;
+            near[b + 1] = x > 0 ? i - ny * nz : -1;
+            near[b + 2] = y + 1 < ny ? i + nz : -1;
+            near[b + 3] = y > 0 ? i - nz : -1;
+            near[b + 4] = z + 1 < nz ? i + 1 : -1;
+            near[b + 5] = z > 0 ? i - 1 : -1;
+            for (int d = 0; d < 6; d++) if (near[b + d] >= 0 && cells[near[b + d]] == OUTSIDE) near[b + d] = -1;
+            flux[i] = cells[i] == OUTSIDE ? 0f : 1f;
         }
         for (int i = 0; i < n; i++) {
             switch (cells[i]) {
@@ -49,7 +51,10 @@ final class ReactorCore {
                 case BORON -> absorb[i] = ABSORB_BORON;
                 case FUEL -> {
                     float moderation = 0;
-                    for (int j : near[i]) if (j >= 0 && cells[j] == WATER) moderation += density * (1f - boron[j]);
+                    for (int d = 0; d < 6; d++) {
+                        int j = near[i * 6 + d];
+                        if (j >= 0 && cells[j] == WATER) moderation += density * (1f - boron[j]);
+                    }
                     fission[i] = NU_SIGMA_F * Math.min(1f, moderation / FULL_MODERATION);
                     absorb[i] = ABSORB_FUEL;
                 }
@@ -67,8 +72,12 @@ final class ReactorCore {
             if (before <= 0) return new Solution(0f, new float[n]);
             for (int sweep = 0; sweep < 3; sweep++) {
                 for (int i = 0; i < n; i++) {
+                    if (cells[i] == OUTSIDE) continue;
                     float sum = 0;
-                    for (int j : near[i]) sum += j >= 0 ? flux[j] : ALBEDO * flux[i];
+                    for (int d = i * 6, end = d + 6; d < end; d++) {
+                        int j = near[d];
+                        sum += j >= 0 ? flux[j] : ALBEDO * flux[i];
+                    }
                     flux[i] = (sum + source[i] / k) / (6f + absorb[i]);
                 }
             }

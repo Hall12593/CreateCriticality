@@ -309,6 +309,45 @@ def gauges():
     b[(2, 2, 3)] = M + 'gauge_panel[face=wall,facing=north]'
     write('reactor/gauges', b)
 
+def round_plan():
+    """The floor plan of the round vessel: a circle 7 across, centred on (5, 5)."""
+    return {(5 + dx, 5 + dz) for dx in range(-3, 4) for dz in range(-3, 4) if dx * dx + dz * dz <= 10}
+
+
+def round_vessel():
+    """A round reactor: the same circle on every layer, flat floor and lid, fuel inside, a rod
+    drive in the lid, glass on the north side and the controller on the west."""
+    b = {}
+    plate(b, 11, 11)
+    plan = round_plan()
+    sides = set()
+    for (x, z) in plan:
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, z + dz) not in plan:
+                sides.add((x + dx, z + dz))
+    # The steps' outer corners are not needed, but filled for looks
+    corners = set()
+    for (x, z) in sides:
+        for dx, dz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            p = (x + dx, z + dz)
+            if p not in plan and p not in sides and (x + dx, z) in sides | plan and (x, z + dz) in sides | plan:
+                corners.add(p)
+    for (x, z) in plan:
+        b[(x, 1, z)] = M + 'reactor_casing'
+        b[(x, 7, z)] = M + 'reactor_casing'
+        for y in range(2, 7):
+            ix, iz = x - 5, z - 5
+            if y <= 5 and (ix + iz) % 2 == 1:
+                b[(x, y, z)] = M + 'uranium_fuel_rod'
+    for (x, z) in sides | corners:
+        for y in range(2, 7):
+            b[(x, y, z)] = M + ('reactor_glass' if z <= 3 and 3 <= y <= 5 and (x, z) in sides else 'reactor_casing')
+    b[(5, 5, 5)] = M + 'boron_control_rod'
+    b[(5, 7, 5)] = M + 'control_rod_drive'
+    b[(1, 4, 5)] = M + 'reactor_controller[facing=west]'
+    write('reactor/round', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); pump(); steam(); radiation(); turbine()
-    piping(); condensers(); cooling_tower(); computer(); gauges()
+    piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()

@@ -20,6 +20,8 @@ public class NuclearPonderPlugin implements PonderPlugin {
         PonderSceneRegistrationHelper<DeferredHolder<?, ?>> h = helper.withKeyFunction(DeferredHolder::getId);
         h.forComponents(REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM, REACTOR_PORT_ITEM)
                 .addStoryBoard("reactor/vessel", NuclearPonderScenes::vessel);
+        h.forComponents(REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM)
+                .addStoryBoard("reactor/round", NuclearPonderScenes::round);
         h.forComponents(URANIUM_FUEL_ROD_ITEM, BORON_CONTROL_ROD_ITEM, REACTOR_CONTROLLER_ITEM)
                 .addStoryBoard("reactor/core", NuclearPonderScenes::core);
         h.forComponents(CONTROL_ROD_DRIVE_ITEM, ROD_LEVER_ITEM, BORON_CONTROL_ROD_ITEM)

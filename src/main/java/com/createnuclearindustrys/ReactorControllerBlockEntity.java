@@ -6,6 +6,7 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -69,6 +70,14 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private String problem = "unchecked";
     private BlockPos where = BlockPos.ZERO;
     private BlockPos min = BlockPos.ZERO, max = BlockPos.ZERO;
+    /**
+     * Null for a box. For a shaped (round) vessel, which columns of the min-max box are inside,
+     * indexed (x - min x) * depth + (z - min z). Everything that differs between the two asks
+     * {@link #shaped()} and leaves the box's own sums as they were.
+     */
+    boolean[] footprint;
+    /** For a shaped vessel: inside cells per layer, and side faces per layer, for volume and heat loss. */
+    private int footprintArea, footprintEdges;
     private int boronBlocks, movingBoron, drives;
     int fuelBlocks;
     private List<BlockPos> ports = List.of(), pumps = List.of();
@@ -100,13 +109,18 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private final List<BlockPos> fuel = new ArrayList<>();
     private float[] share = new float[0];
     private float kDense, kLight;
+    /** The last core solved, and its answers: reused while the core is unchanged. */
+    private byte[] solvedCells;
+    private float[] solvedBoron;
+    private ReactorCore.Solution solvedDense;
+    private float solvedKLight;
     private int wetFuel;
     private int waterCapacity;
 
     float water, steam, power, decay, steamRate, k;
 
     // Seen from above, for the panel
-    static final byte MAP_WATER = 0, MAP_FUEL = 1, MAP_ROD = 2;
+    static final byte MAP_WATER = 0, MAP_FUEL = 1, MAP_ROD = 2, MAP_OUTSIDE = 3;
     int mapWidth, mapDepth;
     byte[] mapKind = new byte[0], mapRod = new byte[0];
     int[] mapTemp = new int[0];
@@ -149,7 +163,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** The formed reactor whose wall, lid or floor this block is part of, or null. */
     static ReactorControllerBlockEntity around(Level level, BlockPos pos) {
         for (ReactorControllerBlockEntity be : LOADED)
-            if (be.level == level && !be.isRemoved() && be.formed() && ReactorDisplaySource.isWall(pos, be.min, be.max))
+            if (be.level == level && !be.isRemoved() && be.formed() && be.isWallBlock(pos))
                 return be;
         return null;
     }
@@ -177,6 +191,32 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return problem.isEmpty();
     }
 
+    boolean shaped() {
+        return footprint != null;
+    }
+
+    /** Whether a column of the min-max box, in box coordinates, is inside the vessel. */
+    boolean insideColumn(int x, int z) {
+        int nx = max.getX() - min.getX() + 1, nz = max.getZ() - min.getZ() + 1;
+        return footprint == null || x >= 0 && z >= 0 && x < nx && z < nz && x * nz + z < footprint.length && footprint[x * nz + z];
+    }
+
+    /** Whether pos is part of this vessel's shell: side walls, floor or lid. */
+    boolean isWallBlock(BlockPos pos) {
+        if (footprint == null) return ReactorDisplaySource.isWall(pos, min, max);
+        int x = pos.getX() - min.getX(), z = pos.getZ() - min.getZ(), y = pos.getY();
+        int nx = max.getX() - min.getX() + 1, nz = max.getZ() - min.getZ() + 1;
+        if (y < min.getY() - 1 || y > max.getY() + 1 || x < -1 || z < -1 || x > nx || z > nz) return false;
+        boolean in = x >= 0 && z >= 0 && x < nx && z < nz && insideColumn(x, z);
+        if (y == min.getY() - 1 || y == max.getY() + 1) return in;
+        if (in) return false;
+        for (Direction d : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            int ax = x + d.getStepX(), az = z + d.getStepZ();
+            if (ax >= 0 && az >= 0 && ax < nx && az < nz && insideColumn(ax, az)) return true;
+        }
+        return false;
+    }
+
     BlockPos min() { return min; }
     BlockPos max() { return max; }
 
@@ -195,12 +235,13 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         pumps = result.pumps();
         pumpCount = pumps.size();
         if (formed()) {
-            if (!result.min().equals(min) || !result.max().equals(max)) {
+            if (!result.min().equals(min) || !result.max().equals(max) || !java.util.Arrays.equals(result.footprint(), footprint)) {
                 waterHeight = 0;
                 autoRods.clear();
             }
             min = result.min();
             max = result.max();
+            setFootprint(result.footprint());
             for (BlockPos port : ports)
                 if (level.getBlockEntity(port) instanceof ReactorPortBlockEntity be) be.controller = worldPosition;
             for (BlockPos computer : computerBlocks)
@@ -226,6 +267,22 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** One drive in eight, at least one, and only with a computer in the walls. */
     int maxAutoRods() {
         return computers > 0 ? Math.max(1, drives / 8) : 0;
+    }
+
+    private void setFootprint(boolean[] plan) {
+        footprint = plan;
+        footprintArea = footprintEdges = 0;
+        if (plan == null) return;
+        int nx = max.getX() - min.getX() + 1, nz = max.getZ() - min.getZ() + 1;
+        for (int x = 0; x < nx; x++)
+            for (int z = 0; z < nz; z++) {
+                if (!insideColumn(x, z)) continue;
+                footprintArea++;
+                for (Direction d : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+                    int ax = x + d.getStepX(), az = z + d.getStepZ();
+                    if (ax < 0 || az < 0 || ax >= nx || az >= nz || !insideColumn(ax, az)) footprintEdges++;
+                }
+            }
     }
 
     private BlockPos driveAt(int column) {
@@ -414,8 +471,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         byte[] cells = new byte[nx * ny * nz];
         fuel.clear();
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-            Block block = level.getBlockState(pos).getBlock();
             int i = index(pos, ny, nz);
+            if (footprint != null && !insideColumn(pos.getX() - min.getX(), pos.getZ() - min.getZ())) {
+                cells[i] = ReactorCore.OUTSIDE;
+                continue;
+            }
+            Block block = level.getBlockState(pos).getBlock();
             if (block instanceof UraniumFuelRod) {
                 cells[i] = ReactorCore.FUEL;
                 fuel.add(pos.immutable());
@@ -483,9 +544,22 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         }
         water = Math.min(water, waterCapacity);
 
-        ReactorCore.Solution dense = ReactorCore.solve(cells, boron, nx, ny, nz, 1f);
+        // Solving is the costly part, and the core is mostly unchanged between updates: solve again
+        // only when the cells differ, with the dense and light water solves side by side
+        ReactorCore.Solution dense;
+        if (solvedCells != null && java.util.Arrays.equals(cells, solvedCells) && java.util.Arrays.equals(boron, solvedBoron)) {
+            dense = solvedDense;
+        } else {
+            java.util.concurrent.CompletableFuture<Float> light = java.util.concurrent.CompletableFuture.supplyAsync(
+                    () -> ReactorCore.solve(cells, boron, nx, ny, nz, 0.6f).k());
+            dense = ReactorCore.solve(cells, boron, nx, ny, nz, 1f);
+            solvedKLight = light.join();
+            solvedCells = cells;
+            solvedBoron = boron;
+            solvedDense = dense;
+        }
         kDense = dense.k();
-        kLight = ReactorCore.solve(cells, boron, nx, ny, nz, 0.6f).k();
+        kLight = solvedKLight;
 
         buildMap(cells, boron, nx, ny, nz);
 
@@ -523,6 +597,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         for (int x = 0; x < nx; x++)
             for (int z = 0; z < nz; z++) {
                 int column = x * nz + z;
+                if (!insideColumn(x, z)) {
+                    mapKind[column] = MAP_OUTSIDE;
+                    continue;
+                }
                 boolean hasFuel = false, hasRod = false;
                 float inserted = 0;
                 for (int y = 0; y < ny; y++) {
@@ -567,6 +645,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     }
 
     float steamCapacity() {
+        if (footprint != null) return footprintArea * (max.getY() - min.getY() + 1) * STEAM_PER_CELL;
         return (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1) * (max.getZ() - min.getZ() + 1) * STEAM_PER_CELL;
     }
 
@@ -618,7 +697,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             waterTemp = AMBIENT;
         } else {
             int nx = max.getX() - min.getX() + 1, ny = max.getY() - min.getY() + 1, nz = max.getZ() - min.getZ() + 1;
-            float walls = 2f * (nx * ny + ny * nz + nx * nz);
+            float walls = footprint != null ? footprintEdges * ny + 2f * footprintArea : 2f * (nx * ny + ny * nz + nx * nz);
             float heatCapacity = Math.max(1f, water * WATER_HEAT_CAPACITY);
             waterTemp += (transfer - WALL_LOSS * walls * (waterTemp - AMBIENT)) / heatCapacity;
             // Steam held in the vessel raises the pressure, and with it the boiling point. Water and
@@ -695,6 +774,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     // ── Display ──────────────────────────────────────────────────────────────
 
     Component status() {
+        if (formed() && footprint != null)
+            return Component.translatable("createnuclearindustrys.reactor.formed_round",
+                            max.getX() - min.getX() + 1, max.getZ() - min.getZ() + 1, max.getY() - min.getY() + 1,
+                            fuelBlocks, boronBlocks, drives)
+                    .withStyle(ChatFormatting.GREEN);
         if (formed())
             return Component.translatable("createnuclearindustrys.reactor.formed",
                             max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1,
@@ -743,6 +827,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putLong("Where", where.asLong());
         tag.putLong("Min", min.asLong());
         tag.putLong("Max", max.asLong());
+        if (footprint != null) {
+            byte[] plan = new byte[footprint.length];
+            for (int i = 0; i < plan.length; i++) plan[i] = (byte) (footprint[i] ? 1 : 0);
+            tag.putByteArray("Footprint", plan);
+        }
         tag.putIntArray("Counts", new int[]{fuelBlocks, boronBlocks + movingBoron, drives, waterCapacity});
         tag.putFloat("Water", water);
         tag.putFloat("Steam", steam);
@@ -783,6 +872,14 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         where = BlockPos.of(tag.getLong("Where"));
         min = BlockPos.of(tag.getLong("Min"));
         max = BlockPos.of(tag.getLong("Max"));
+        if (tag.contains("Footprint")) {
+            byte[] plan = tag.getByteArray("Footprint");
+            boolean[] read = new boolean[plan.length];
+            for (int i = 0; i < plan.length; i++) read[i] = plan[i] != 0;
+            setFootprint(read);
+        } else {
+            setFootprint(null);
+        }
         int[] n = tag.getIntArray("Counts");
         if (n.length == 4) {
             fuelBlocks = n[0]; boronBlocks = n[1]; drives = n[2]; waterCapacity = n[3];

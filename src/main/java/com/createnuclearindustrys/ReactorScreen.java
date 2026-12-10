@@ -105,6 +105,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
                         graphics.fill(cx, cz, x1, cz + (z1 - cz) * in / 100, ROD);
                         if (be.autoRods.contains(column)) graphics.renderOutline(cx, cz, x1 - cx, z1 - cz, AUTO);
                     }
+                    // Outside a round vessel: left as the background
+                    case ReactorControllerBlockEntity.MAP_OUTSIDE -> {}
                     default -> graphics.fill(cx, cz, x1, z1, WATER);
                 }
             }
@@ -127,7 +129,10 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
         if (!be.formed() || be.mapWidth == 0) return null;
         int size = cell(be);
         int x = Math.floorDiv(mouseX - mapX(be), size), z = Math.floorDiv(mouseY - mapY(be), size);
-        return x >= 0 && z >= 0 && x < be.mapWidth && z < be.mapDepth ? new int[]{x, z} : null;
+        if (x < 0 || z < 0 || x >= be.mapWidth || z >= be.mapDepth) return null;
+        int column = x * be.mapDepth + z;
+        if (column < be.mapKind.length && be.mapKind[column] == ReactorControllerBlockEntity.MAP_OUTSIDE) return null;
+        return new int[]{x, z};
     }
 
     // ── Modes ────────────────────────────────────────────────────────────────
@@ -200,6 +205,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
         int[] at = hovered(be, mouseX, mouseY);
         if (at == null || be.mapKind.length != be.mapWidth * be.mapDepth) return;
         int column = at[0] * be.mapDepth + at[1];
+        if (be.mapKind[column] == ReactorControllerBlockEntity.MAP_OUTSIDE) return;
         List<Component> lines = new ArrayList<>();
         switch (be.mapKind[column]) {
             case ReactorControllerBlockEntity.MAP_FUEL -> lines.add(mapOnly()

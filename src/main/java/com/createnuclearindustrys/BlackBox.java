@@ -94,7 +94,7 @@ public final class BlackBox {
         Vec3 centre = Vec3.atLowerCornerOf(min).add(Vec3.atLowerCornerOf(max)).add(1, 1, 1).scale(0.5);
         for (BoxBlockEntity box : List.copyOf(LOADED)) {
             if (box.isRemoved() || box.getLevel() != level || box.link == null
-                    || !ReactorDisplaySource.isWall(box.link, min, max)) continue;
+                    || !reactor.isWallBlock(box.link)) continue;
             box.sample(reactor);
             CompoundTag record = box.record.copy();
             writeCause(record, reactor, meltdown, pressure);

@@ -41,6 +41,11 @@ public class ReactorControllerRenderer extends SafeBlockEntityRenderer<ReactorCo
                 (min.getX() + max.getX()) / 2.0, max.getY(), (min.getZ() + max.getZ()) / 2.0));
         int packed = LightTexture.pack(Math.max(LightTexture.block(around), Math.round(glow * 15)), LightTexture.sky(around));
 
+        if (be.shaped()) {
+            renderShaped(be, ms, buffer.getBuffer(ReactorRenderTypes.WATER), sprite, color, packed);
+            return;
+        }
+
         // Drawn a hair inside the walls: on their faces it would flicker against them
         float x0 = min.getX() - origin.getX() + INSET, y0 = min.getY() - origin.getY() + INSET, z0 = min.getZ() - origin.getZ() + INSET;
         float x1 = max.getX() + 1 - origin.getX() - INSET, z1 = max.getZ() + 1 - origin.getZ() - INSET;
@@ -54,6 +59,36 @@ public class ReactorControllerRenderer extends SafeBlockEntityRenderer<ReactorCo
         face(vc, pose, sprite, color, packed, x0, y0, z1, w, 0, 0, 0, h, 0, 0, 0, 1);   // south
         face(vc, pose, sprite, color, packed, x0, y0, z0, 0, 0, d, 0, h, 0, -1, 0, 0);  // west
         face(vc, pose, sprite, color, packed, x1, y0, z0, 0, h, 0, 0, 0, d, 1, 0, 0);   // east
+    }
+
+    /**
+     * A round vessel: the water column by column, with a side face only where the next column is
+     * outside the vessel, so it follows the curve of the wall.
+     */
+    private static void renderShaped(ReactorControllerBlockEntity be, PoseStack ms, VertexConsumer vc,
+                                     TextureAtlasSprite sprite, int color, int packed) {
+        BlockPos min = be.min(), max = be.max(), origin = be.getBlockPos();
+        int nx = max.getX() - min.getX() + 1, nz = max.getZ() - min.getZ() + 1;
+        PoseStack.Pose pose = ms.last();
+        float y0 = min.getY() - origin.getY() + INSET;
+        float h = Math.min(be.waterHeight, max.getY() - min.getY() + 1) - 0.01f - INSET;
+        float y1 = y0 + h;
+        for (int x = 0; x < nx; x++)
+            for (int z = 0; z < nz; z++) {
+                if (!be.insideColumn(x, z)) continue;
+                boolean north = !be.insideColumn(x, z - 1) || z == 0, south = z == nz - 1 || !be.insideColumn(x, z + 1);
+                boolean west = x == 0 || !be.insideColumn(x - 1, z), east = x == nx - 1 || !be.insideColumn(x + 1, z);
+                // Pulled in a hair only where it meets a wall
+                float cx0 = min.getX() + x - origin.getX() + (west ? INSET : 0), cx1 = min.getX() + x + 1 - origin.getX() - (east ? INSET : 0);
+                float cz0 = min.getZ() + z - origin.getZ() + (north ? INSET : 0), cz1 = min.getZ() + z + 1 - origin.getZ() - (south ? INSET : 0);
+                float w = cx1 - cx0, d = cz1 - cz0;
+                face(vc, pose, sprite, color, packed, cx0, y1, cz0, 0, 0, d, w, 0, 0, 0, 1, 0);
+                face(vc, pose, sprite, color, packed, cx0, y0, cz0, w, 0, 0, 0, 0, d, 0, -1, 0);
+                if (north) face(vc, pose, sprite, color, packed, cx0, y0, cz0, 0, h, 0, w, 0, 0, 0, 0, -1);
+                if (south) face(vc, pose, sprite, color, packed, cx0, y0, cz1, w, 0, 0, 0, h, 0, 0, 0, 1);
+                if (west) face(vc, pose, sprite, color, packed, cx0, y0, cz0, 0, 0, d, 0, h, 0, -1, 0, 0);
+                if (east) face(vc, pose, sprite, color, packed, cx1, y0, cz0, 0, h, 0, 0, 0, d, 1, 0, 0);
+            }
     }
 
     /** A face from (x, y, z) along a then b, tiled one texture per block; a × b points outwards. */

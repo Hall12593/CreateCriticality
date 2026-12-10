@@ -46,7 +46,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(walls, Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(90)
-                .text("Build the box from Reactor Casing and Reactor Glass: 3 to 19 blocks wide and 4 to 16 high inside.")
+                .text("Build the box from Reactor Casing and Reactor Glass: 3 to 25 blocks wide and 4 to 16 high inside. It can be round too.")
                 .pointAt(util.vector().blockSurface(util.grid().at(1, 5, 2), Direction.WEST)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(70)
@@ -1012,5 +1012,50 @@ public final class NuclearPonderScenes {
                 .text("Right-click the recovered box to read why the reactor was destroyed: the cause, what led to it, the last readings and the log.")
                 .pointAt(util.vector().topOf(util.grid().at(1, 0, 3))).placeNearTarget();
         scene.idle(110);
+    }
+
+    public static void round(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("round_reactor", "Building a Round Reactor");
+        scene.scaleSceneView(0.7f);
+        scene.configureBasePlate(0, 0, 11);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos controller = util.grid().at(1, 4, 5), drive = util.grid().at(5, 7, 5);
+        scene.world().showSection(util.select().layer(1), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A reactor vessel can also be round: any floor plan, like this circle, as long as it is the same on every layer.")
+                .pointAt(util.vector().topOf(5, 1, 5)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        for (int y = 2; y <= 6; y++) {
+            scene.world().showSection(util.select().layer(y).substract(util.select().position(controller)), Direction.DOWN);
+            scene.idle(8);
+        }
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Every block beside the inside needs a wall: casing, glass, a port, a pump or the computer. Wall blocks at the outer corners of the steps are optional.")
+                .pointAt(util.vector().blockSurface(util.grid().at(3, 5, 2), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().position(controller), Direction.EAST);
+        scene.idle(15);
+        scene.overlay().showText(80)
+                .text("The controller goes in a side wall facing out, as on a box. It finds the round shape by itself.")
+                .pointAt(util.vector().blockSurface(controller, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().layer(7), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("The floor and the lid stay flat. Control rod drives go in the lid over the inside, as usual.")
+                .pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(90)
+                .text("Its water and steam room follow the real shape, and the panel map shows only the inside.")
+                .pointAt(util.vector().blockSurface(controller, Direction.WEST)).placeNearTarget();
+        scene.idle(100);
     }
 }
