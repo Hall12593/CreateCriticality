@@ -35,6 +35,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_ALARM_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.BLACK_BOX_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.BLACK_BOX_LOCATOR.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_SPRAYER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_FILL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_BASIN_ITEM.get());
@@ -89,6 +91,7 @@ public class ClientModEvents {
     public static void onRegisterScreens(RegisterMenuScreensEvent event) {
         event.register(CreateNuclearIndustrys.FREQUENCY_MENU.get(), FrequencyScreen::new);
         event.register(CreateNuclearIndustrys.ALARM_MENU.get(), AlarmScreen::new);
+        event.register(CreateNuclearIndustrys.BLACK_BOX_MENU.get(), BlackBoxScreen::new);
         event.register(CreateNuclearIndustrys.REACTOR_MENU.get(), ReactorScreen::new);
         event.register(CreateNuclearIndustrys.REACTOR_COMPUTER_MENU.get(), ReactorComputerScreen::new);
     }

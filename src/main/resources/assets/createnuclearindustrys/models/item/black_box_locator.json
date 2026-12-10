@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "createnuclearindustrys:item/black_box_locator"
+  }
+}

@@ -1,6 +1,5 @@
 package com.createnuclearindustrys;
 
-import com.simibubi.create.AllBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -96,8 +95,8 @@ final class ReactorStructure {
         return new Result("", BlockPos.ZERO, min.immutable(), max.immutable(), fuel, boron, drives, ports, pumps, computers);
     }
 
-    /** Room the water can take: air, or the rope a drive lowers. */
+    /** Room the water can take: air, or the line a drive lowers (ours, or Create rope from older worlds). */
     static boolean isFree(BlockState state) {
-        return state.isAir() || AllBlocks.ROPE.has(state) || AllBlocks.PULLEY_MAGNET.has(state);
+        return state.isAir() || RodDriveLine.isAny(state);
     }
 }

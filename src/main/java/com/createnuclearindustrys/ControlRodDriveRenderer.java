@@ -33,9 +33,9 @@ public class ControlRodDriveRenderer extends KineticBlockEntityRenderer<ControlR
 
         float offset = PulleyRenderer.getBlockEntityOffset(partialTicks, be);
         if (offset <= 0.25f) return;
-        SuperByteBuffer magnet = CachedBuffers.block(AllBlocks.PULLEY_MAGNET.getDefaultState());
+        SuperByteBuffer magnet = CachedBuffers.block(CreateNuclearIndustrys.ROD_GRIPPER.get().defaultBlockState());
         AbstractPulleyRenderer.renderAt(be.getLevel(), magnet, offset, be.getBlockPos(), ms, solid);
-        SuperByteBuffer rope = CachedBuffers.block(AllBlocks.ROPE.getDefaultState());
+        SuperByteBuffer rope = CachedBuffers.block(CreateNuclearIndustrys.ROD_DRIVE_LINE.get().defaultBlockState());
         for (float at = offset - 1; at > 0.25f; at -= 1)
             AbstractPulleyRenderer.renderAt(be.getLevel(), rope, at, be.getBlockPos(), ms, solid);
     }

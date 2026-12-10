@@ -183,6 +183,20 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new ReactorAlarm.AlarmBlockEntity(CreateNuclearIndustrys.REACTOR_ALARM_BE.get(), pos, state),
                     REACTOR_ALARM.get()).build(null));
 
+    // ── Black box ─────────────────────────────────────────────────────────────
+
+    public static final DeferredBlock<BlackBox.BoxBlock> BLACK_BOX = BLOCKS.registerBlock("black_box",
+            BlackBox.BoxBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(5f, 1200f)
+                    .noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlackBox.BoxItem> BLACK_BOX_ITEM = ITEMS.register("black_box",
+            () -> new BlackBox.BoxItem(BLACK_BOX.get(), new Item.Properties().stacksTo(1).fireResistant()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlackBox.BoxBlockEntity>> BLACK_BOX_BE =
+            BLOCK_ENTITY_TYPES.register("black_box", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new BlackBox.BoxBlockEntity(CreateNuclearIndustrys.BLACK_BOX_BE.get(), pos, state),
+                    BLACK_BOX.get()).build(null));
+    public static final DeferredItem<BlackBox.LocatorItem> BLACK_BOX_LOCATOR = ITEMS.register("black_box_locator",
+            () -> new BlackBox.LocatorItem(new Item.Properties()));
+
     // ── Control room gauges ───────────────────────────────────────────────────
 
     public static final DeferredBlock<ReactorGauge.PanelBlock> GAUGE_PANEL = BLOCKS.registerBlock("gauge_panel",
@@ -238,6 +252,12 @@ public class CreateNuclearIndustrys {
                     .strength(2.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> CONTROL_ROD_DRIVE_ITEM =
             ITEMS.registerSimpleBlockItem("control_rod_drive", CONTROL_ROD_DRIVE);
+    public static final DeferredBlock<RodDriveLine> ROD_DRIVE_LINE = BLOCKS.registerBlock("rod_drive_line",
+            p -> new RodDriveLine(p, false), BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f)
+                    .noOcclusion().noLootTable().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredBlock<RodDriveLine> ROD_GRIPPER = BLOCKS.registerBlock("rod_gripper",
+            p -> new RodDriveLine(p, true), BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f)
+                    .noOcclusion().noLootTable().sound(net.minecraft.world.level.block.SoundType.METAL));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControlRodDriveBlockEntity>> CONTROL_ROD_DRIVE_BE =
             BLOCK_ENTITY_TYPES.register("control_rod_drive", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new ControlRodDriveBlockEntity(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), pos, state),
@@ -262,6 +282,9 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<MenuType<?>, MenuType<ReactorAlarm.AlarmMenu>> ALARM_MENU =
             MENUS.register("reactor_alarm", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ReactorAlarm.AlarmMenu(id, inventory, data.readBlockPos())));
+    public static final DeferredHolder<MenuType<?>, MenuType<BlackBox.Menu>> BLACK_BOX_MENU =
+            MENUS.register("black_box", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new BlackBox.Menu(id, inventory, data.readNbt())));
     public static final DeferredHolder<MenuType<?>, MenuType<FrequencyMenu>> FREQUENCY_MENU =
             MENUS.register("frequency", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new FrequencyMenu(id, inventory, data.readBlockPos(), data.readVarInt())));
@@ -469,6 +492,9 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_RUPTURE_SOUND =
             SOUNDS.register("reactor_rupture", () -> SoundEvent.createFixedRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_rupture"), 160f));
+    public static final DeferredHolder<SoundEvent, SoundEvent> LOCATOR_BEEP_SOUND =
+            SOUNDS.register("locator_beep", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "locator_beep")));
     /** In the order of ReactorAlarm.Tone. */
     public static final List<DeferredHolder<SoundEvent, SoundEvent>> ALARM_SOUNDS =
             java.util.stream.Stream.of("klaxon", "siren", "buzzer", "bell", "whoop").map(n -> SOUNDS.register("alarm_" + n,
@@ -537,6 +563,8 @@ public class CreateNuclearIndustrys {
                 output.accept(CONDENSER_PORT_ITEM.get());
                 output.accept(REACTOR_GAUGE_ITEM.get());
                 output.accept(REACTOR_ALARM_ITEM.get());
+                output.accept(BLACK_BOX_ITEM.get());
+                output.accept(BLACK_BOX_LOCATOR.get());
                 output.accept(ROD_GAUGE_ITEM.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());

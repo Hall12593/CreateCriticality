@@ -962,4 +962,55 @@ public final class NuclearPonderScenes {
                 .pointAt(alarmFace).placeNearTarget().attachKeyFrame();
         scene.idle(110);
     }
+
+    public static void blackBox(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("black_box", "The Reactor Black Box");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos box = util.grid().at(3, 3, 3);
+        Vec3 boxFace = util.vector().blockSurface(box, Direction.WEST);
+        BlockState state = CreateNuclearIndustrys.BLACK_BOX.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE,
+                        net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACING, Direction.WEST);
+
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 8, 6, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.world().setBlock(box, state, false);
+        scene.world().showSection(util.select().position(box), Direction.EAST);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("Fix a Reactor Black Box to the outside of a reactor wall. It records the last six minutes of readings and a log of what happened.")
+                .pointAt(boxFace).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showControls(boxFace, Pointing.DOWN, 50).rightClick();
+        scene.overlay().showText(70)
+                .text("Right-click it to see the recording so far. Click a legend entry to hide or show its line.")
+                .pointAt(boxFace).placeNearTarget();
+        scene.idle(80);
+
+        scene.overlay().showText(100)
+                .text("If the reactor is destroyed, the box is torn off and thrown out of the wreck, far away and unbroken.")
+                .colored(PonderPalette.RED).pointAt(boxFace).placeNearTarget().attachKeyFrame();
+        scene.idle(30);
+        scene.world().setBlock(box, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), true);
+        scene.world().createItemEntity(util.vector().centerOf(6, 7, 3), new Vec3(-0.35, 0.6, 0.1),
+                new ItemStack(CreateNuclearIndustrys.BLACK_BOX_ITEM.get()));
+        scene.idle(80);
+
+        ItemStack locator = new ItemStack(CreateNuclearIndustrys.BLACK_BOX_LOCATOR.get());
+        scene.overlay().showControls(util.vector().topOf(util.grid().at(1, 0, 3)), Pointing.DOWN, 80).withItem(locator);
+        scene.overlay().showText(100)
+                .text("Hold a Black Box Locator to find it: it beeps faster and higher the closer you get, up to 256 blocks away.")
+                .pointAt(util.vector().topOf(util.grid().at(1, 0, 3))).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .text("Right-click the recovered box to read why the reactor was destroyed: the cause, what led to it, the last readings and the log.")
+                .pointAt(util.vector().topOf(util.grid().at(1, 0, 3))).placeNearTarget();
+        scene.idle(110);
+    }
 }

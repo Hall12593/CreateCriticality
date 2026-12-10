@@ -168,6 +168,14 @@ def whoop():
     return fade(loud(tone * env, drive=1.3) * 0.9)
 
 
+def locator_beep():
+    """The black box locator's ping: a short, clean electronic beep. 0.09 s."""
+    t = t_of(0.09)
+    tone = np.sin(2 * np.pi * 1760 * t) + 0.25 * np.sin(2 * np.pi * 3520 * t)
+    env = np.minimum(t / 0.004, 1) * np.exp(-t / 0.05)
+    return fade(tone * env / np.max(np.abs(tone * env)) * 0.8, out=0.01)
+
+
 if __name__ == '__main__':
     save('reactor_explosion', reactor_explosion())
     save('reactor_rupture', reactor_rupture())
@@ -176,3 +184,4 @@ if __name__ == '__main__':
     save('alarm_buzzer', buzzer())
     save('alarm_bell', bell())
     save('alarm_whoop', whoop())
+    save('locator_beep', locator_beep())

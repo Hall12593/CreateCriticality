@@ -8,7 +8,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Reactor panel: the core seen from above (north up), every rod with how far it is in and
@@ -20,7 +22,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
     private static final int MAP = 190, PAD = 8, SIDE = 170, MODES = 20;
     private static final int BG = 0xF0101216, FRAME = 0xFF3A3F48, TEXT = 0xFFE6E6E6, DIM = 0xFF8C929C;
     private static final int WATER = 0xFF1D3F73, ROD_EMPTY = 0xFF2A2D33, ROD = 0xFF5B4BB5, AUTO = 0xFFFF3030;
-    private static final int GRAPH_HEAT = 0xFFF0A020, GRAPH_FUEL = 0xFFE02424, GRAPH_PRESSURE = 0xFFC8CDD4, GRAPH_WATER = 0xFF3F76E4;
+    private static final int GRAPH_HEAT = 0xFFF0A020, GRAPH_FUEL = 0xFFE02424, GRAPH_PRESSURE = 0xFFC8CDD4, GRAPH_WATER = 0xFF3F76E4,
+            GRAPH_XENON = 0xFFB26CF0;
 
     ReactorScreen(ReactorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -161,6 +164,13 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         ReactorControllerBlockEntity be = reactor();
+        String line = mapOnly() || button != 0 ? null : legend.at(mouseX, mouseY);
+        if (line != null && minecraft != null) {
+            Graphs.toggle(HIDDEN, line);
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
+            return true;
+        }
         if (be != null && !mapOnly() && button == 0 && be.computers > 0 && minecraft != null && minecraft.gameMode != null) {
             int[] box = modeBox();
             for (int mode = 0; mode < 3; mode++) {
@@ -287,44 +297,29 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
         return y + 21;
     }
 
-    private void graph(GuiGraphics graphics, ReactorControllerBlockEntity be, int x, int y, int w, int h) {
-        if (h < 20) return;
-        graphics.fill(x, y, x + w, y + h, 0xFF0A0B0E);
-        int n = be.historyCount;
-        float maxHeat = 10f;
-        for (int i = ReactorControllerBlockEntity.HISTORY - n; i < ReactorControllerBlockEntity.HISTORY; i++)
-            maxHeat = Math.max(maxHeat, be.heatHistory[i]);
-        // Water against the full vessel, pressure against the point where it bursts
-        line(graphics, be.waterHistory, 1f, n, x, y, w, h, GRAPH_WATER);
-        line(graphics, be.pressureHistory, 1.25f, n, x, y, w, h, GRAPH_PRESSURE);
-        line(graphics, be.tempHistory, ReactorControllerBlockEntity.MELTDOWN_TEMP, n, x, y, w, h, GRAPH_FUEL);
-        line(graphics, be.heatHistory, maxHeat, n, x, y, w, h, GRAPH_HEAT);
-        int lx = x;
-        for (String key : new String[]{"heat", "fuel", "pressure", "water"}) {
-            Component label = Component.translatable("createnuclearindustrys.panel.graph." + key);
-            int color = switch (key) {
-                case "heat" -> GRAPH_HEAT;
-                case "fuel" -> GRAPH_FUEL;
-                case "pressure" -> GRAPH_PRESSURE;
-                default -> GRAPH_WATER;
-            };
-            graphics.drawString(font, label, lx, y + h + 2, color, false);
-            lx += font.width(label) + 8;
-        }
-        graphics.drawString(font, String.format("%.0f", maxHeat), x + 2, y + 2, GRAPH_HEAT, false);
-    }
+    /** Lines switched off by clicking their legend entry; kept while the game runs. */
+    private static final Set<String> HIDDEN = new HashSet<>();
+    private final Graphs.Legend legend = new Graphs.Legend();
 
-    private static void line(GuiGraphics graphics, float[] values, float top, int count, int x, int y, int w, int h, int color) {
-        int history = values.length;
-        int last = -1;
-        for (int px = 0; px < w; px++) {
-            int i = history - 1 - (w - 1 - px) * history / w;
-            if (i < history - count) continue;
-            int py = y + h - 1 - Math.round((h - 2) * Mth.clamp(values[i] / top, 0f, 1f));
-            int from = last < 0 ? py : last;
-            graphics.fill(x + px, Math.min(from, py), x + px + 1, Math.max(from, py) + 1, color);
-            last = py;
-        }
+    private void graph(GuiGraphics graphics, ReactorControllerBlockEntity be, int x, int y, int w, int h) {
+        int n = be.historyCount;
+        int H = ReactorControllerBlockEntity.HISTORY;
+        float maxHeat = Graphs.max(be.heatHistory, n, 10f);
+        // Water against the full vessel, pressure against the point where it bursts, xenon
+        // against 5% k or its highest
+        List<Graphs.Series> series = List.of(
+                new Graphs.Series("heat", Component.translatable("createnuclearindustrys.panel.graph.heat"), GRAPH_HEAT, be.heatHistory, n, maxHeat),
+                new Graphs.Series("fuel", Component.translatable("createnuclearindustrys.panel.graph.fuel"), GRAPH_FUEL, be.tempHistory, n, ReactorControllerBlockEntity.MELTDOWN_TEMP),
+                new Graphs.Series("pressure", Component.translatable("createnuclearindustrys.panel.graph.pressure"), GRAPH_PRESSURE, be.pressureHistory, n, 1.25f),
+                new Graphs.Series("water", Component.translatable("createnuclearindustrys.panel.graph.water"), GRAPH_WATER, be.waterHistory, n, 1f),
+                new Graphs.Series("xenon", Component.translatable("createnuclearindustrys.panel.graph.xenon"), GRAPH_XENON, be.xenonHistory, n,
+                        Graphs.max(be.xenonHistory, n, 0.05f)));
+        h -= (Graphs.legendRows(font, series, w) - 1) * 10;
+        if (h < 20) return;
+        // Drawn back to front: heat last, on top
+        List<Graphs.Series> order = List.of(series.get(3), series.get(2), series.get(4), series.get(1), series.get(0));
+        Graphs.draw(graphics, font, order, HIDDEN, legend, x, y, w, h);
+        if (!HIDDEN.contains("heat")) graphics.drawString(font, String.format("%.0f", maxHeat), x + 2, y + 2, GRAPH_HEAT, false);
     }
 
     private static int averageRod(ReactorControllerBlockEntity be) {

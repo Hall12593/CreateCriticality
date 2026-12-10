@@ -58,8 +58,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private static final float FULL_POWER_PER_FUEL = 60f;          // HU/t per fuel block counted as full power
     private static final float IODINE_DECAY = (float) (Math.log(2) / 3000);  // half-life 3000 ticks
     private static final float XENON_DECAY = (float) (Math.log(2) / 4200);   // half-life 4200 ticks
-    private static final float XENON_BURN = 2.5f * XENON_DECAY;    // burn-off at full power
-    private static final float IODINE_MADE = 0.95f * 3.5f * XENON_DECAY, XENON_MADE = 0.05f * 3.5f * XENON_DECAY;
+    // Burn-off at full power. Burning, not decay, is what keeps xenon down while running (about
+    // 7 to 1 here): cut the power and that sink is gone while the iodine keeps coming, so the
+    // xenon climbs to about twice its running worth within a few minutes, then takes most of a
+    // day to clear.
+    private static final float XENON_BURN = 7f * XENON_DECAY;
+    private static final float IODINE_MADE = 0.95f * 8f * XENON_DECAY, XENON_MADE = 0.05f * 8f * XENON_DECAY;
     private static final float XENON_WORTH = 0.03f;                // k lost at the full-power amount
 
     private String problem = "unchecked";
@@ -110,7 +114,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     // Client side only: the last two minutes, one sample per update
     static final int HISTORY = 240;
     final float[] heatHistory = new float[HISTORY], tempHistory = new float[HISTORY],
-            pressureHistory = new float[HISTORY], waterHistory = new float[HISTORY];
+            pressureHistory = new float[HISTORY], waterHistory = new float[HISTORY], xenonHistory = new float[HISTORY];
     int historyCount;
     float fuelTemp = AMBIENT, waterTemp = AMBIENT;
     float iodine, xenon;
@@ -159,6 +163,14 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                 count++;
             }
         return count == 0 ? 0 : Math.round((float) sum / count);
+    }
+
+    BlockPos minCorner() {
+        return min;
+    }
+
+    BlockPos maxCorner() {
+        return max;
     }
 
     boolean formed() {
@@ -637,6 +649,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         ServerLevel server = (ServerLevel) level;
         float pressure = steam / steamCapacity();
         List<BlockPos> melted = new ArrayList<>(fuel);
+        BlackBox.reactorDestroyed(this, true, pressure);
         resetAfterAccident();
         ReactorExplosion.meltdown(server, min, max, melted, pressure);
     }
@@ -646,6 +659,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         ServerLevel server = (ServerLevel) level;
         float pressure = steam / steamCapacity();
         int fuelCount = fuel.size();
+        BlackBox.reactorDestroyed(this, false, pressure);
         resetAfterAccident();
         ReactorExplosion.rupture(server, min, max, fuelCount, pressure);
     }
@@ -812,6 +826,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             System.arraycopy(tempHistory, 1, tempHistory, 0, HISTORY - 1);
             System.arraycopy(pressureHistory, 1, pressureHistory, 0, HISTORY - 1);
             System.arraycopy(waterHistory, 1, waterHistory, 0, HISTORY - 1);
+            System.arraycopy(xenonHistory, 1, xenonHistory, 0, HISTORY - 1);
+            xenonHistory[HISTORY - 1] = xenonWorth();
             heatHistory[HISTORY - 1] = power + decay;
             tempHistory[HISTORY - 1] = fuelTemp;
             pressureHistory[HISTORY - 1] = pressure();

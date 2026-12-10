@@ -238,6 +238,74 @@ def alarm_textures():
     return base, lenses[0], lenses[1]
 
 
+def drive_line_textures():
+    """The control rod drive line (a threaded lead screw) and the gripper at its foot."""
+    line = Image.new('RGBA', (16, 16))
+    px = line.load()
+    for y in range(16):
+        for x in range(4):
+            # A thread winding down the screw: light crest, dark root
+            phase = (y + x) % 4
+            px[x, y] = rgba([STEEL[1], STEEL[2], STEEL[3], STEEL[4]][phase])
+    rect(px, 0, 0, 4, 4, STEEL[2]); px[1, 1] = rgba(STEEL[4]); px[2, 2] = rgba(STEEL[4])
+    grip = Image.new('RGBA', (16, 16))
+    q = grip.load()
+    # Body top and bottom (10x10): steel plate with the latch slots
+    rect(q, 0, 0, 10, 10, STEEL[3])
+    rect(q, 0, 0, 10, 1, STEEL[2]); rect(q, 0, 0, 1, 10, STEEL[2])
+    rect(q, 0, 9, 10, 10, STEEL[4]); rect(q, 9, 0, 10, 10, STEEL[4])
+    rect(q, 3, 3, 7, 7, STEEL[5])
+    for x, y in ((1, 4), (8, 4), (4, 1), (4, 8)):
+        rect(q, x, y, x + 1, y + 2, STEEL[5]) if x in (1, 8) else rect(q, x, y, x + 2, y + 1, STEEL[5])
+    # Body sides (10x5): a blue coil band over dark latch fingers
+    rect(q, 0, 10, 10, 15, STEEL[3])
+    rect(q, 0, 10, 10, 11, STEEL[2])
+    rect(q, 0, 11, 10, 13, '#2d5a9a'); rect(q, 0, 11, 10, 12, '#4a7cc4')
+    for x in (0, 3, 6, 9):
+        rect(q, x, 13, x + 1, 15, STEEL[5])
+    # Collar (6x2)
+    rect(q, 10, 12, 16, 14, STEEL[2]); rect(q, 10, 13, 16, 14, STEEL[4])
+    # Stub of the screw above the collar (4x14)
+    for y in range(14):
+        for x in range(12, 16):
+            q[x, y] = rgba([STEEL[1], STEEL[2], STEEL[3], STEEL[4]][(y + x) % 4])
+    return line, grip
+
+
+def black_box_textures():
+    """The black box (orange, as real ones are, with reflective stripes) and its locator."""
+    box = Image.new('RGBA', (16, 16))
+    px = box.load()
+    rect(px, 0, 0, 16, 16, '#e8731c')
+    rect(px, 0, 0, 16, 1, '#f5994a'); rect(px, 0, 0, 1, 16, '#f5994a')
+    rect(px, 0, 15, 16, 16, '#9e4a0c'); rect(px, 15, 0, 16, 16, '#9e4a0c')
+    # Reflective stripes and a black name plate
+    rect(px, 0, 3, 16, 5, '#e9ecea'); rect(px, 0, 4, 16, 5, '#c4c8c6')
+    rect(px, 0, 11, 16, 13, '#e9ecea'); rect(px, 0, 12, 16, 13, '#c4c8c6')
+    rect(px, 3, 6, 13, 10, '#1a1a1a')
+    for x in (4, 6, 7, 9, 11):
+        rect(px, x, 7, x + 1, 9, '#e8731c')
+    for x, y in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        px[x, y] = rgba(STEEL[3])
+
+    loc = Image.new('RGBA', (16, 16))
+    q = loc.load()
+    # Antenna
+    rect(q, 10, 0, 11, 5, STEEL[2]); q[10, 0] = rgba('#e02424')
+    # Body
+    rect(q, 4, 4, 12, 15, STEEL[4])
+    rect(q, 5, 5, 11, 14, STEEL[3])
+    rect(q, 5, 5, 11, 6, STEEL[2])
+    # Screen with a signal trace
+    rect(q, 6, 7, 10, 10, '#0c1a10')
+    for x, y in ((6, 9), (7, 8), (8, 9), (9, 7)):
+        q[x, y] = rgba('#55e07a')
+    # Dial and lamp
+    rect(q, 6, 11, 8, 13, STEEL[1]); q[7, 12] = rgba(STEEL[4])
+    q[9, 12] = rgba('#e8731c')
+    return box, loc
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -248,4 +316,10 @@ if __name__ == '__main__':
     base.save(BLOCK_OUT + 'alarm_base.png')
     lens.save(BLOCK_OUT + 'alarm_lens.png')
     lens_on.save(BLOCK_OUT + 'alarm_lens_on.png')
+    line, grip = drive_line_textures()
+    line.save(BLOCK_OUT + 'rod_drive_line.png')
+    grip.save(BLOCK_OUT + 'rod_gripper.png')
+    box, loc = black_box_textures()
+    box.save(BLOCK_OUT + 'black_box.png')
+    loc.save(OUT + 'black_box_locator.png')
     gauge_item(True).save(OUT + 'rod_gauge.png')

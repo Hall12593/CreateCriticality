@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "waterlogged=false": {
+      "model": "createnuclearindustrys:block/rod_drive_line"
+    },
+    "waterlogged=true": {
+      "model": "createnuclearindustrys:block/rod_drive_line"
+    }
+  }
+}

@@ -175,6 +175,7 @@ public final class ReactorExplosion {
             openRoof();
         } else if (opened && !waved) {
             pressureWave();
+            if (waved) BlackBox.launch(level, min, max);
         }
         int burning = age - BLAST_DELAY;
         if (burning >= 0 && burning < BURN_TICKS) {

@@ -43,6 +43,14 @@ public class ControlRodDriveBlock extends PulleyBlock {
         return ItemInteractionResult.sidedSuccess(level.isClientSide());
     }
 
+    /** Create's pulley only takes its own rope down with it. */
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        super.onRemove(state, level, pos, newState, isMoving);
+        if (!state.is(newState.getBlock()) && !level.isClientSide() && RodDriveLine.isLine(level.getBlockState(pos.below())))
+            level.destroyBlock(pos.below(), false);
+    }
+
     @Override
     public Direction.Axis getRotationAxis(BlockState state) {
         return Direction.Axis.Y;

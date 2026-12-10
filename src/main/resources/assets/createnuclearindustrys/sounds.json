@@ -86,5 +86,11 @@
         "attenuation_distance": 48
       }
     ]
+  },
+  "locator_beep": {
+    "subtitle": "createnuclearindustrys.subtitle.locator_beep",
+    "sounds": [
+      "createnuclearindustrys:locator_beep"
+    ]
   }
 }

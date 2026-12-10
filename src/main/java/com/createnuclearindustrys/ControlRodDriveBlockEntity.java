@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -104,6 +105,8 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
             // Running with no rods attached (they were lost, say, while unloaded) would leave the
             // drive waiting for ever: give up on them so it can pick up rods again
             orphaned = running && movedContraption == null ? orphaned + 1 : 0;
+            // Lines left from before the drive had its own (Create rope and magnet)
+            if (!running && level.getGameTime() % 20 == 0) swapLine(false);
             if (orphaned > 100) {
                 running = false;
                 needsContraption = false;
@@ -148,10 +151,12 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
 
         float shaft = speed;
         speed = drive;
+        swapLine(true);
         try {
             super.assemble();
         } finally {
             speed = shaft;
+            if (movedContraption == null) swapLine(false);
         }
         // Super glue or sticky blocks could still drag other things along: put them straight back
         if (movedContraption != null && movedContraption.getContraption().getBlocks().values().stream()
@@ -178,10 +183,40 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
 
     private int ropeLength() {
         int length = 0;
-        BlockState below = level.getBlockState(worldPosition.below(1));
-        while (AllBlocks.ROPE.has(below) || AllBlocks.PULLEY_MAGNET.has(below))
-            below = level.getBlockState(worldPosition.below(++length + 1));
+        while (RodDriveLine.isAny(level.getBlockState(worldPosition.below(length + 1)))) length++;
         return length;
+    }
+
+    /**
+     * Swaps the line under the drive between our blocks and Create's rope and magnet: Create's
+     * pulley code only knows its own, so they stand in while it measures and picks up the rods.
+     * Flag 64 (moving) keeps the line from counting as cut.
+     */
+    private void swapLine(boolean toCreate) {
+        for (int i = 1; ; i++) {
+            BlockPos pos = worldPosition.below(i);
+            BlockState state = level.getBlockState(pos);
+            if (!RodDriveLine.isAny(state)) return;
+            if (RodDriveLine.isLine(state) == toCreate)
+                level.setBlock(pos, RodDriveLine.swap(state, toCreate), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | 64);
+        }
+    }
+
+    /** The line was cut: drop what hangs on it. */
+    void lineBroken() {
+        initialOffset = 0;
+        onLengthBroken();
+    }
+
+    @Override
+    public void disassemble() {
+        super.disassemble();
+        if (level != null && !level.isClientSide()) swapLine(false);
+    }
+
+    /** Whether the shaft turns: without it the rods can be held and dropped, but not driven. */
+    boolean shaftTurning() {
+        return super.getSpeed() != 0f;
     }
 
     @Override
@@ -199,6 +234,9 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         tooltip.add(Component.literal("    ").append(Component.translatable(
                         powered ? "createnuclearindustrys.drive.holding" : "createnuclearindustrys.drive.released")
                 .withStyle(powered ? ChatFormatting.GREEN : ChatFormatting.RED)));
+        if (!shaftTurning())
+            tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.drive.no_rotation")
+                    .withStyle(ChatFormatting.GOLD)));
         tooltip.add(Component.literal("    ").append(Component.translatable(
                 "createnuclearindustrys.drive.depth", String.format("%.2f", offset)).withStyle(ChatFormatting.GRAY)));
         return true;
