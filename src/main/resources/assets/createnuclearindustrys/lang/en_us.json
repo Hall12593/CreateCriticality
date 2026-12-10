@@ -31,7 +31,7 @@
   "createnuclearindustrys.configuration.maxParticles": "Max Radiation Particles",
   "createnuclearindustrys.configuration.particleSyncRadius": "Particle Sync Radius",
   "createnuclearindustrys.configuration.meltdownExplosions": "Meltdown Explosions",
-  "createnuclearindustrys.configuration.meltdownMaxExplosionPower": "Max Meltdown Power",
+  "createnuclearindustrys.configuration.meltdownMaxExplosionPower": "Max Corium Steam Explosion Power",
   "createnuclearindustrys.configuration.meltdownFlingsBlocks": "Meltdown Flings Blocks",
   "createnuclearindustrys.configuration.turbineMaxStressUnits": "Turbine Max Stress Units",
   "block.createnuclearindustrys.condenser": "Condenser",
@@ -527,5 +527,7 @@
   "createnuclearindustrys.ponder.reactor_gauges.text_6": "A Rod Gauge follows one control rod. Sneak and right-click that rod's Control Rod Drive to link it.",
   "createnuclearindustrys.ponder.reactor_gauges.text_7": "Its red lamp lights when the rod is fully out, 5% or less...",
   "createnuclearindustrys.ponder.reactor_gauges.text_8": "...and its green lamp when it is fully in, 95% or more. In between, neither is lit.",
-  "createnuclearindustrys.ponder.reactor_gauges.text_9": "Right-click a Rod Gauge to see the reactor's map with its rod blinking, so you know which one it is. Fill a wall with them to watch every rod."
+  "createnuclearindustrys.ponder.reactor_gauges.text_9": "Right-click a Rod Gauge to see the reactor's map with its rod blinking, so you know which one it is. Fill a wall with them to watch every rod.",
+  "createnuclearindustrys.configuration.meltdownMaxRadius": "Max Explosion Radius",
+  "createnuclearindustrys.configuration.meltdownStrengthPercent": "Explosion Strength (%)"
 }

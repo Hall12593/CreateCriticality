@@ -24,15 +24,23 @@ public class Config {
             .define("realisticBlood", false);
 
     public static final ModConfigSpec.BooleanValue MELTDOWN_EXPLOSIONS = BUILDER
-            .comment("Whether a melting fuel rod explodes. It turns into lava either way.")
+            .comment("Whether a reactor that melts down or bursts blows a crater. The fuel turns into corium either way.")
             .define("meltdownExplosions", true);
 
     public static final ModConfigSpec.IntValue MELTDOWN_MAX_POWER = BUILDER
-            .comment("Largest explosion power of a meltdown (TNT is 4)")
+            .comment("Largest explosion power of a corium steam explosion (TNT is 4)")
             .defineInRange("meltdownMaxExplosionPower", 20, 1, 20);
 
+    public static final ModConfigSpec.IntValue MELTDOWN_MAX_RADIUS = BUILDER
+            .comment("Largest crater radius, in blocks, of a reactor explosion. It grows with the reactor's fuel, size and pressure up to this.")
+            .defineInRange("meltdownMaxRadius", 32, 4, 64);
+
+    public static final ModConfigSpec.IntValue MELTDOWN_STRENGTH = BUILDER
+            .comment("Scales every reactor explosion: its crater, the hole up through the roof and how far the pressure wave breaks walls. 100 is normal, 200 twice as big (still capped by meltdownMaxRadius).")
+            .defineInRange("meltdownStrengthPercent", 100, 25, 400);
+
     public static final ModConfigSpec.BooleanValue MELTDOWN_FLING_BLOCKS = BUILDER
-            .comment("Whether a meltdown throws surrounding blocks")
+            .comment("Whether a reactor explosion throws its lid, blocks and pieces of the core")
             .define("meltdownFlingsBlocks", true);
 
     public static final ModConfigSpec.IntValue TURBINE_MAX_SU = BUILDER

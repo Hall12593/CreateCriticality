@@ -635,24 +635,19 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** The fuel melts into corium and the steam blows the vessel apart. */
     private void meltdown() {
         ServerLevel server = (ServerLevel) level;
-        for (BlockPos pos : fuel) server.setBlock(pos, CreateNuclearIndustrys.CORIUM_BLOCK.get().defaultBlockState(), 3);
-        Vec3 centre = centre();
-        RadiationManager.get(server).burst(BlockPos.containing(centre), 200);
+        float pressure = steam / steamCapacity();
+        List<BlockPos> melted = new ArrayList<>(fuel);
         resetAfterAccident();
-        if (Config.MELTDOWN_EXPLOSIONS.get())
-            server.explode(null, centre.x, centre.y, centre.z,
-                    Math.min(Config.MELTDOWN_MAX_POWER.get(), 4f + fuel.size() * 0.1f), true, Level.ExplosionInteraction.TNT);
+        ReactorExplosion.meltdown(server, min, max, melted, pressure);
     }
 
     /** Steam with nowhere to go bursts the vessel. */
     private void rupture() {
         ServerLevel server = (ServerLevel) level;
-        Vec3 centre = centre();
-        RadiationManager.get(server).burst(BlockPos.containing(centre), 80);
+        float pressure = steam / steamCapacity();
+        int fuelCount = fuel.size();
         resetAfterAccident();
-        if (Config.MELTDOWN_EXPLOSIONS.get())
-            server.explode(null, centre.x, centre.y, centre.z,
-                    Math.min(Config.MELTDOWN_MAX_POWER.get(), 5f), false, Level.ExplosionInteraction.TNT);
+        ReactorExplosion.rupture(server, min, max, fuelCount, pressure);
     }
 
     private void resetAfterAccident() {
