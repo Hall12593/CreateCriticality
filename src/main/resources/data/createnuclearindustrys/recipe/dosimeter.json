@@ -1,13 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "N",
-    "E",
-    "S"
+    "N ",
+    "QE",
+    "S "
   ],
   "key": {
     "N": {
-      "item": "minecraft:iron_nugget"
+      "item": "create:brass_nugget"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
     },
     "E": {
       "item": "create:electron_tube"

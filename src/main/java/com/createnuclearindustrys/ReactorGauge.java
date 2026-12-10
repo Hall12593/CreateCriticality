@@ -1,0 +1,542 @@
+package com.createnuclearindustrys;
+
+import com.mojang.serialization.MapCodec;
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Vector3f;
+
+import java.util.List;
+
+/**
+ * Control-room gauges: small round dials, up to four on one block face, like the panels of a real
+ * control room. They take their numbers from a reactor's computer, so a reactor needs one, and
+ * they can sit anywhere. A Reactor Gauge shows one reading, chosen by right-clicking it. A Rod
+ * Gauge shows how far one control rod is in, with a green lamp when it is fully in and a red one
+ * when it is fully out; right-click it to see the rod on the reactor's map.
+ */
+public final class ReactorGauge {
+
+    private ReactorGauge() {}
+
+    /** Rod insertion, in percent, at or above which the green lamp lights, and at or below which the red one does. */
+    static final int FULLY_IN = 95, FULLY_OUT = 5;
+    /** How far the panel stands out from what it is mounted on, in blocks. */
+    static final float THICKNESS = 1.5f / 16f;
+
+    // ── Where things are on a panel ──────────────────────────────────────────
+
+    /** The way the panel faces, and its "right" and "down" for someone reading it. */
+    record Frame(Vector3f normal, Vector3f right, Vector3f down) {
+        static Frame of(BlockState state) {
+            AttachFace face = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACE);
+            Direction facing = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING);
+            Vector3f normal, up;
+            switch (face) {
+                case FLOOR -> { normal = new Vector3f(0, 1, 0); up = facing.step(); }
+                case CEILING -> { normal = new Vector3f(0, -1, 0); up = facing.getOpposite().step(); }
+                default -> { normal = facing.step(); up = new Vector3f(0, 1, 0); }
+            }
+            return new Frame(normal, new Vector3f(normal).negate().cross(up), new Vector3f(up).negate());
+        }
+
+        /** The quarter of the face a point is over: 0 top left, 1 top right, 2 bottom left, 3 bottom right. */
+        int slotAt(BlockPos pos, Vec3 point) {
+            Vector3f local = new Vector3f((float) (point.x - pos.getX() - 0.5), (float) (point.y - pos.getY() - 0.5),
+                    (float) (point.z - pos.getZ() - 0.5));
+            return (local.dot(right) >= 0 ? 1 : 0) + (local.dot(down) >= 0 ? 2 : 0);
+        }
+    }
+
+    // ── The block ─────────────────────────────────────────────────────────────
+
+    public static class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implements EntityBlock {
+        public static final MapCodec<PanelBlock> CODEC = simpleCodec(PanelBlock::new);
+
+        public PanelBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACE, FACING);
+        }
+
+        /** A gauge only needs something to hang on; it doesn't need a full face like a lever. */
+        @Override
+        protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+            return true;
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            boolean[] used = level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.used() : new boolean[]{true, true, true, true};
+            VoxelShape shape = Shapes.empty();
+            for (int slot = 0; slot < 4; slot++)
+                if (used[slot]) shape = Shapes.or(shape, slotShape(state, slot));
+            return shape.isEmpty() ? slotShape(state, 0) : shape;
+        }
+
+        private static VoxelShape slotShape(BlockState state, int slot) {
+            Frame f = Frame.of(state);
+            // Corners of the quarter in the face's own frame, then into the block
+            float u0 = (slot & 1) == 0 ? -0.5f : 0f, v0 = (slot & 2) == 0 ? -0.5f : 0f;
+            Vector3f back = new Vector3f(f.normal()).mul(-0.5f), front = new Vector3f(f.normal()).mul(-0.5f + THICKNESS);
+            Vector3f a = new Vector3f(f.right()).mul(u0).add(new Vector3f(f.down()).mul(v0)).add(back);
+            Vector3f b = new Vector3f(f.right()).mul(u0 + 0.5f).add(new Vector3f(f.down()).mul(v0 + 0.5f)).add(front);
+            return Shapes.box(Math.min(a.x, b.x) + 0.5, Math.min(a.y, b.y) + 0.5, Math.min(a.z, b.z) + 0.5,
+                    Math.max(a.x, b.x) + 0.5, Math.max(a.y, b.y) + 0.5, Math.max(a.z, b.z) + 0.5);
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
+            Slot slot = panel.slots[Frame.of(state).slotAt(pos, hit.getLocation())];
+            if (slot == null) return InteractionResult.PASS;
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (slot.rod) {
+                // Opens the reactor's own panel with this rod picked out on the map
+                ReactorControllerBlockEntity reactor = slot.link == null ? null : ReactorControllerBlockEntity.around(level, slot.link);
+                int column = reactor == null ? -1 : reactor.columnOfDrive(slot.link);
+                if (column < 0 || reactor.computers == 0) {
+                    player.displayClientMessage(Component.translatable("createnuclearindustrys.gauge.no_signal_chat")
+                            .withStyle(ChatFormatting.RED), true);
+                    return InteractionResult.SUCCESS;
+                }
+                ReactorMenu.open(player, reactor.getBlockPos(), column);
+                return InteractionResult.SUCCESS;
+            }
+            slot.reading = ReactorReadings.of(slot.reading.ordinal() + (player.isShiftKeyDown() ? -1 : 1));
+            panel.refresh(true);
+            level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.4f);
+            player.displayClientMessage(Component.translatable("createnuclearindustrys.gauge.showing",
+                    Component.translatable(slot.reading.key())), true);
+            return InteractionResult.SUCCESS;
+        }
+
+        /** Breaking takes off only the gauge you are looking at, until it is the last one. */
+        @Override
+        public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest,
+                                           FluidState fluid) {
+            if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
+                HitResult hit = player.pick(player.blockInteractionRange(), 1f, false);
+                int index = Frame.of(state).slotAt(pos, hit.getLocation());
+                if (panel.slots[index] == null) for (int i = 0; i < 4; i++) if (panel.slots[i] != null) index = i;
+                if (panel.count() > 1) {
+                    if (!level.isClientSide()) {
+                        if (!player.isCreative()) Block.popResource(level, pos, panel.slots[index].toStack());
+                        panel.slots[index] = null;
+                        panel.refresh(true);
+                    }
+                    level.playSound(player, pos, getSoundType(state, level, pos, player).getBreakSound(), SoundSource.BLOCKS, 0.8f, 1f);
+                    return false;
+                }
+                if (player.isCreative()) java.util.Arrays.fill(panel.slots, null);
+            }
+            return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+            if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PanelBlockEntity panel)
+                for (Slot slot : panel.slots) if (slot != null) Block.popResource(level, pos, slot.toStack());
+            super.onRemove(state, level, pos, newState, moving);
+        }
+
+        @Override
+        public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
+            if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
+                Slot slot = panel.slots[Frame.of(state).slotAt(pos, target.getLocation())];
+                if (slot != null) return slot.toStack();
+            }
+            return new ItemStack(CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
+        }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new PanelBlockEntity(CreateNuclearIndustrys.GAUGE_PANEL_BE.get(), pos, state);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+            if (level.isClientSide() || type != CreateNuclearIndustrys.GAUGE_PANEL_BE.get()) return null;
+            return (BlockEntityTicker<T>) (BlockEntityTicker<PanelBlockEntity>) (l, p, s, be) -> be.tick();
+        }
+    }
+
+    // ── One gauge ─────────────────────────────────────────────────────────────
+
+    static final int OK = 0, UNLINKED = 1, NO_SIGNAL = 2, NO_COMPUTER = 3;
+
+    static class Slot {
+        boolean rod;
+        BlockPos link;
+        ReactorReadings reading = ReactorReadings.HEAT;
+        // What the client draws
+        int state = UNLINKED;
+        String title = "", value = "";
+        float fraction = -1f;
+        boolean green, red, auto;
+        /** The colour of the dial's face; 0 for the usual cream. The status gauge lights it by mode. */
+        int face;
+        /** Client only: where the needle is drawn, easing toward {@code fraction}. */
+        float shown = -1f;
+
+        ItemStack toStack() {
+            ItemStack stack = new ItemStack(rod ? CreateNuclearIndustrys.ROD_GAUGE_ITEM.get() : CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
+            if (link != null) GaugeItem.setLink(stack, link);
+            return stack;
+        }
+
+        /** Reads the reactor again; true if anything the client shows changed. */
+        boolean read(Level level) {
+            int newState;
+            String newTitle = "", newValue = "";
+            float newFraction = -1f;
+            boolean newGreen = false, newRed = false, newAuto = false;
+            int newFace = 0;
+            ReactorControllerBlockEntity reactor = link == null || !level.isLoaded(link) ? null
+                    : ReactorControllerBlockEntity.around(level, link);
+            if (link == null) newState = UNLINKED;
+            else if (reactor == null) newState = NO_SIGNAL;
+            else if (rod ? reactor.computers == 0 : !reactor.hasComputer(link)) newState = NO_COMPUTER;
+            else if (rod) {
+                int column = reactor.columnOfDrive(link);
+                if (column < 0) newState = NO_SIGNAL;
+                else {
+                    newState = OK;
+                    int in = reactor.mapRod[column];
+                    newTitle = reactor.rodName(column);
+                    newValue = in + "%";
+                    newFraction = in / 100f;
+                    newGreen = in >= FULLY_IN;
+                    newRed = in <= FULLY_OUT;
+                    newAuto = reactor.autoRods.contains(column) && reactor.autoControl;
+                }
+            } else {
+                newState = OK;
+                newTitle = reading.shortName();
+                newValue = reading.value(reactor).getString();
+                newFraction = reading.fraction(reactor);
+                if (reading == ReactorReadings.STATUS)
+                    newFace = reactor.computers > 0 && !reactor.scram.isEmpty() ? 0xFFE86A5A
+                            : reactor.mode == 0 ? 0xFF8FBDEB : reactor.mode == 1 ? 0xFFF0D060 : 0xFF84D670;
+            }
+            boolean changed = newState != state || !newTitle.equals(title) || !newValue.equals(value)
+                    || Math.abs(newFraction - fraction) > 0.002f || newGreen != green || newRed != red || newAuto != auto || newFace != face;
+            state = newState;
+            title = newTitle;
+            value = newValue;
+            fraction = newFraction;
+            green = newGreen;
+            red = newRed;
+            auto = newAuto;
+            face = newFace;
+            return changed;
+        }
+
+        CompoundTag save(boolean client) {
+            CompoundTag tag = new CompoundTag();
+            tag.putBoolean("Rod", rod);
+            if (link != null) tag.putLong("Link", link.asLong());
+            tag.putInt("Reading", reading.ordinal());
+            if (client) {
+                tag.putInt("State", state);
+                tag.putString("Title", title);
+                tag.putString("Value", value);
+                tag.putFloat("Fraction", fraction);
+                tag.putBoolean("Green", green);
+                tag.putBoolean("Red", red);
+                tag.putBoolean("Auto", auto);
+                tag.putInt("Face", face);
+            }
+            return tag;
+        }
+
+        static Slot load(CompoundTag tag) {
+            Slot slot = new Slot();
+            slot.rod = tag.getBoolean("Rod");
+            slot.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
+            slot.reading = ReactorReadings.of(tag.getInt("Reading"));
+            if (tag.contains("State")) {
+                slot.state = tag.getInt("State");
+                slot.title = tag.getString("Title");
+                slot.value = tag.getString("Value");
+                slot.fraction = tag.getFloat("Fraction");
+                slot.green = tag.getBoolean("Green");
+                slot.red = tag.getBoolean("Red");
+                slot.auto = tag.getBoolean("Auto");
+                slot.face = tag.getInt("Face");
+            }
+            return slot;
+        }
+    }
+
+    // ── The block entity ──────────────────────────────────────────────────────
+
+    public static class PanelBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+        final Slot[] slots = new Slot[4];
+
+        public PanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
+            super(type, pos, blockState);
+        }
+
+        boolean[] used() {
+            boolean[] used = new boolean[4];
+            for (int i = 0; i < 4; i++) used[i] = slots[i] != null;
+            return used;
+        }
+
+        int count() {
+            int n = 0;
+            for (Slot slot : slots) if (slot != null) n++;
+            return n;
+        }
+
+        void tick() {
+            if (level != null && level.getGameTime() % 5 == Math.floorMod(worldPosition.hashCode(), 5)) refresh(false);
+        }
+
+        /** Reads every gauge again; sends them to the clients if anything shows differently, or if told to. */
+        void refresh(boolean force) {
+            if (level == null || level.isClientSide()) return;
+            boolean changed = force;
+            for (Slot slot : slots) if (slot != null && slot.read(level)) changed = true;
+            if (!changed) return;
+            setChanged();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+
+        @Override
+        public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+            tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.gauge.title")));
+            String[] corner = {"top_left", "top_right", "bottom_left", "bottom_right"};
+            for (int i = 0; i < 4; i++) {
+                Slot slot = slots[i];
+                if (slot == null) continue;
+                Component where = Component.translatable("createnuclearindustrys.gauge.corner." + corner[i]);
+                Component line = slot.state != OK
+                        ? Component.translatable("createnuclearindustrys.gauge.goggles_off", where,
+                                Component.translatable("createnuclearindustrys.gauge." + switch (slot.state) {
+                                    case NO_SIGNAL -> "no_signal";
+                                    case NO_COMPUTER -> "screen_no_computer";
+                                    default -> "not_linked";
+                                })).withStyle(ChatFormatting.RED)
+                        : slot.rod
+                        ? Component.translatable(slot.auto ? "createnuclearindustrys.gauge.goggles_rod_auto"
+                                : "createnuclearindustrys.gauge.goggles_rod", where, slot.title, slot.value).withStyle(ChatFormatting.GRAY)
+                        : Component.translatable("createnuclearindustrys.gauge.goggles_reading", where,
+                                Component.translatable(slot.reading.key()), slot.value).withStyle(ChatFormatting.GRAY);
+                tooltip.add(Component.literal("    ").append(line));
+            }
+            return true;
+        }
+
+        @Override
+        protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
+            save(tag, false);
+        }
+
+        private void save(CompoundTag tag, boolean client) {
+            ListTag list = new ListTag();
+            for (int i = 0; i < 4; i++) {
+                if (slots[i] == null) continue;
+                CompoundTag one = slots[i].save(client);
+                one.putInt("Index", i);
+                list.add(one);
+            }
+            tag.put("Gauges", list);
+        }
+
+        @Override
+        protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
+            Slot[] old = slots.clone();
+            java.util.Arrays.fill(slots, null);
+            for (Tag t : tag.getList("Gauges", Tag.TAG_COMPOUND)) {
+                CompoundTag one = (CompoundTag) t;
+                int i = one.getInt("Index");
+                if (i < 0 || i >= 4) continue;
+                slots[i] = Slot.load(one);
+                // Keep the needle where it was drawn, so an update moves it rather than snapping it
+                if (old[i] != null && old[i].rod == slots[i].rod) slots[i].shown = old[i].shown;
+            }
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            CompoundTag tag = new CompoundTag();
+            save(tag, true);
+            return tag;
+        }
+
+        @Override
+        public Packet<ClientGamePacketListener> getUpdatePacket() {
+            return ClientboundBlockEntityDataPacket.create(this);
+        }
+
+        @Override
+        public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+            loadAdditional(packet.getTag(), registries);
+        }
+    }
+
+    // ── The items ─────────────────────────────────────────────────────────────
+
+    /**
+     * Sneak-right-click a computer (or, for a Rod Gauge, a rod's drive) to link it, then place it
+     * anywhere. Placed against a panel that has room, it goes into the quarter you clicked.
+     */
+    public static class GaugeItem extends Item {
+        final boolean rod;
+
+        public GaugeItem(boolean rod, Item.Properties properties) {
+            super(properties);
+            this.rod = rod;
+        }
+
+        static BlockPos link(ItemStack stack) {
+            CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+            return tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
+        }
+
+        static void setLink(ItemStack stack, BlockPos link) {
+            CompoundTag tag = new CompoundTag();
+            tag.putLong("Link", link.asLong());
+            CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        }
+
+        @Override
+        public InteractionResult useOn(UseOnContext context) {
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            Player player = context.getPlayer();
+            BlockState clickedState = level.getBlockState(pos);
+            Block clicked = clickedState.getBlock();
+            boolean target = rod ? clicked instanceof ControlRodDriveBlock : clicked instanceof ReactorComputerBlock;
+            if (target && player != null && player.isShiftKeyDown()) return link(context);
+
+            // Into a free quarter of a panel that faces the way we clicked: the panel itself, or the
+            // one already on the face of the block we clicked
+            Direction face = context.getClickedFace();
+            BlockPos panelPos = clicked instanceof PanelBlock ? pos : pos.relative(face);
+            BlockState panelState = level.getBlockState(panelPos);
+            if (panelState.getBlock() instanceof PanelBlock && level.getBlockEntity(panelPos) instanceof PanelBlockEntity panel) {
+                Frame frame = Frame.of(panelState);
+                pos = panelPos;
+                if (face.getStepX() == Math.round(frame.normal().x) && face.getStepY() == Math.round(frame.normal().y)
+                        && face.getStepZ() == Math.round(frame.normal().z)) {
+                    int index = frame.slotAt(pos, context.getClickLocation());
+                    if (panel.slots[index] != null) return InteractionResult.FAIL;
+                    if (!level.isClientSide()) insert(panel, index, context.getItemInHand(), player);
+                    return InteractionResult.sidedSuccess(level.isClientSide());
+                }
+                if (panelPos != context.getClickedPos()) return InteractionResult.FAIL;
+            }
+
+            // Or a new panel on the face we clicked
+            BlockPlaceContext place = new BlockPlaceContext(context);
+            if (!place.canPlace()) return InteractionResult.FAIL;
+            BlockPos at = place.getClickedPos();
+            BlockState state = CreateNuclearIndustrys.GAUGE_PANEL.get().getStateForPlacement(place);
+            if (state == null) return InteractionResult.FAIL;
+            if (!level.isClientSide()) {
+                level.setBlock(at, state, Block.UPDATE_ALL);
+                if (level.getBlockEntity(at) instanceof PanelBlockEntity panel)
+                    insert(panel, Frame.of(state).slotAt(at, context.getClickLocation()), context.getItemInHand(), player);
+                level.playSound(null, at, state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8f, 1.1f);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        private void insert(PanelBlockEntity panel, int index, ItemStack stack, Player player) {
+            Slot slot = new Slot();
+            slot.rod = rod;
+            slot.link = link(stack);
+            panel.slots[index] = slot;
+            panel.refresh(true);
+            if (player == null || !player.isCreative()) stack.shrink(1);
+            panel.getLevel().playSound(null, panel.getBlockPos(), SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.7f, 1.3f);
+        }
+
+        private InteractionResult link(UseOnContext context) {
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            Player player = context.getPlayer();
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, pos);
+            String problem = reactor == null ? "no_reactor"
+                    : rod && reactor.computers == 0 ? "no_computer"
+                    : rod && reactor.columnOfDrive(pos) < 0 ? "not_a_rod" : "";
+            if (!problem.isEmpty()) {
+                player.displayClientMessage(Component.translatable("createnuclearindustrys.gauge." + problem)
+                        .withStyle(ChatFormatting.RED), true);
+                return InteractionResult.FAIL;
+            }
+            setLink(context.getItemInHand(), pos);
+            player.displayClientMessage(rod
+                    ? Component.translatable("createnuclearindustrys.gauge.linked_rod", reactor.rodName(reactor.columnOfDrive(pos)))
+                    : Component.translatable("createnuclearindustrys.gauge.linked"), true);
+            level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, 1.6f);
+            return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+            super.appendHoverText(stack, context, tooltip, flag);
+            BlockPos link = link(stack);
+            tooltip.add(link == null
+                    ? Component.translatable(rod ? "createnuclearindustrys.gauge.unlinked_rod" : "createnuclearindustrys.gauge.unlinked")
+                            .withStyle(ChatFormatting.GOLD)
+                    : Component.translatable("createnuclearindustrys.gauge.linked_at", link.getX(), link.getY(), link.getZ())
+                            .withStyle(ChatFormatting.GREEN));
+        }
+    }
+}

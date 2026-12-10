@@ -170,6 +170,24 @@ public class CreateNuclearIndustrys {
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops());
     public static final DeferredItem<BlockItem> CONDENSER_PORT_ITEM = ITEMS.registerSimpleBlockItem("condenser_port", CONDENSER_PORT);
 
+    // ── Control room gauges ───────────────────────────────────────────────────
+
+    public static final DeferredBlock<ReactorGauge.PanelBlock> GAUGE_PANEL = BLOCKS.registerBlock("gauge_panel",
+            ReactorGauge.PanelBlock::new, gaugeProperties());
+    public static final DeferredItem<ReactorGauge.GaugeItem> REACTOR_GAUGE_ITEM = ITEMS.register("reactor_gauge",
+            () -> new ReactorGauge.GaugeItem(false, new Item.Properties()));
+    public static final DeferredItem<ReactorGauge.GaugeItem> ROD_GAUGE_ITEM = ITEMS.register("rod_gauge",
+            () -> new ReactorGauge.GaugeItem(true, new Item.Properties()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorGauge.PanelBlockEntity>> GAUGE_PANEL_BE =
+            BLOCK_ENTITY_TYPES.register("gauge_panel", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ReactorGauge.PanelBlockEntity(CreateNuclearIndustrys.GAUGE_PANEL_BE.get(), pos, state),
+                    GAUGE_PANEL.get()).build(null));
+
+    private static BlockBehaviour.Properties gaugeProperties() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).noOcclusion().noLootTable()
+                .sound(net.minecraft.world.level.block.SoundType.COPPER);
+    }
+
     // ── Corium (molten core) ──────────────────────────────────────────────────
 
     public static final DeferredHolder<FluidType, CoriumFluidType> CORIUM_FLUID_TYPE =
@@ -223,7 +241,8 @@ public class CreateNuclearIndustrys {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<ReactorMenu>> REACTOR_MENU =
             MENUS.register("reactor", () -> IMenuTypeExtension.create(
-                    (id, inventory, data) -> new ReactorMenu(id, data.readBlockPos())));
+                    (id, inventory, data) -> new ReactorMenu(id, data.readBlockPos(),
+                            data.readableBytes() > 0 ? data.readVarInt() : -1)));
     public static final DeferredHolder<MenuType<?>, MenuType<ReactorMenu>> REACTOR_COMPUTER_MENU =
             MENUS.register("reactor_computer", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ReactorMenu(CreateNuclearIndustrys.REACTOR_COMPUTER_MENU.get(), id, data.readBlockPos())));
@@ -488,6 +507,8 @@ public class CreateNuclearIndustrys {
                 output.accept(COOLING_TOWER_FILL_ITEM.get());
                 output.accept(COOLING_TOWER_BASIN_ITEM.get());
                 output.accept(CONDENSER_PORT_ITEM.get());
+                output.accept(REACTOR_GAUGE_ITEM.get());
+                output.accept(ROD_GAUGE_ITEM.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());
                 output.accept(GEIGER_COUNTER.get());

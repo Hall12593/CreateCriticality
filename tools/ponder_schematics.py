@@ -286,6 +286,29 @@ def computer():
     write('reactor/computer', b)
 
 
+
+def gauges():
+    """A small reactor with a computer and a rod drive, and a control-room wall with two empty
+    gauge panels; the scene fills the panels in."""
+    b = {}
+    plate(b, 9, 7)
+    box(b, 4, 1, 1, 8, 5, 5)
+    for y in range(2, 5):
+        for x in range(5, 8):
+            b[(x, y, 1)] = M + 'reactor_glass'
+            for z in range(2, 5):
+                b[(x, y, z)] = M + 'uranium_fuel_rod' if (x + z) % 2 == 1 else 'minecraft:water'
+    b[(6, 4, 3)] = M + 'boron_control_rod'
+    b[(6, 6, 3)] = M + 'control_rod_drive'
+    b[(4, 3, 3)] = M + 'reactor_controller[facing=west]'
+    b[(4, 2, 2)] = M + 'reactor_computer'
+    for x in range(0, 3):
+        for y in range(1, 4):
+            b[(x, y, 4)] = 'minecraft:white_concrete'
+    b[(1, 2, 3)] = M + 'gauge_panel[face=wall,facing=north]'
+    b[(2, 2, 3)] = M + 'gauge_panel[face=wall,facing=north]'
+    write('reactor/gauges', b)
+
 if __name__ == '__main__':
     vessel(); core(); rods(); pump(); steam(); radiation(); turbine()
-    piping(); condensers(); cooling_tower(); computer()
+    piping(); condensers(); cooling_tower(); computer(); gauges()

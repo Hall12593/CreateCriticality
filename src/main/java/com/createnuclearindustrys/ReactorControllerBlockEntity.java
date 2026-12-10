@@ -221,6 +221,23 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return new BlockPos(min.getX() + column / nz, max.getY() + 1, min.getZ() + column % nz);
     }
 
+    /** The rod column a drive on the lid works, or -1 if it isn't over a rod. */
+    int columnOfDrive(BlockPos drive) {
+        if (!formed() || drive.getY() != max.getY() + 1) return -1;
+        int nz = max.getZ() - min.getZ() + 1;
+        int x = drive.getX() - min.getX(), z = drive.getZ() - min.getZ();
+        if (x < 0 || z < 0 || x > max.getX() - min.getX() || z >= nz) return -1;
+        int column = x * nz + z;
+        return column < mapKind.length && mapKind[column] == MAP_ROD && column < mapRod.length ? column : -1;
+    }
+
+    /** A rod's name on the gauges: its row letter west to east, then its number north to south. */
+    String rodName(int column) {
+        int nz = max.getZ() - min.getZ() + 1;
+        int x = column / nz, z = column % nz;
+        return "ROD " + (char) ('A' + x) + (z + 1);
+    }
+
     boolean hasComputer(BlockPos pos) {
         return formed() && computerBlocks.contains(pos);
     }

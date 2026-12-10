@@ -789,4 +789,124 @@ public final class NuclearPonderScenes {
                 .colored(PonderPalette.RED).pointAt(computerFace).placeNearTarget();
         scene.idle(120);
     }
+
+    // ── Gauges ───────────────────────────────────────────────────────────────
+
+    /** One dial as the panel's block entity stores it, already showing a value. */
+    private static net.minecraft.nbt.CompoundTag dial(int index, boolean rod, int reading, String title, String value,
+                                                     float fraction, boolean green, boolean red, int face) {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("Index", index);
+        tag.putBoolean("Rod", rod);
+        tag.putInt("Reading", reading);
+        tag.putInt("State", ReactorGauge.OK);
+        tag.putString("Title", title);
+        tag.putString("Value", value);
+        tag.putFloat("Fraction", fraction);
+        tag.putBoolean("Green", green);
+        tag.putBoolean("Red", red);
+        tag.putBoolean("Auto", false);
+        tag.putInt("Face", face);
+        return tag;
+    }
+
+    private static void setDials(CreateSceneBuilder scene, Selection panel, net.minecraft.nbt.CompoundTag... dials) {
+        scene.world().modifyBlockEntityNBT(panel, ReactorGauge.PanelBlockEntity.class, nbt -> {
+            net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+            for (net.minecraft.nbt.CompoundTag d : dials) list.add(d.copy());
+            nbt.put("Gauges", list);
+        });
+    }
+
+    public static void gauges(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("reactor_gauges", "Control-Room Gauges");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos computer = util.grid().at(4, 2, 2), drive = util.grid().at(6, 6, 3);
+        BlockPos left = util.grid().at(1, 2, 3), right = util.grid().at(2, 2, 3);
+        Selection leftPanel = util.select().position(left), rightPanel = util.select().position(right);
+        Vec3 computerFace = util.vector().blockSurface(computer, Direction.WEST);
+        Vec3 driveTop = util.vector().blockSurface(drive, Direction.UP);
+        Vec3 leftFace = util.vector().blockSurface(left, Direction.NORTH).add(0, 0, 0.4);
+        Vec3 rightFace = util.vector().blockSurface(right, Direction.NORTH).add(0, 0, 0.4);
+        ItemStack reactorGauge = new ItemStack(CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
+        ItemStack rodGauge = new ItemStack(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
+
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 8, 6, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Gauges show a reactor's readings anywhere, like a real control room. They get them from the reactor's computer, so the reactor needs one.")
+                .pointAt(computerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showControls(computerFace, Pointing.DOWN, 70).rightClick().whileSneaking().withItem(reactorGauge);
+        scene.overlay().showText(80)
+                .text("Sneak and right-click the Reactor Computer with a Reactor Gauge to link it to that reactor.")
+                .pointAt(computerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 3, 2, 3, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showControls(leftFace, Pointing.DOWN, 40).rightClick().withItem(reactorGauge);
+        scene.idle(10);
+        net.minecraft.nbt.CompoundTag heat = dial(0, false, 0, "HEAT", "7580 HU/t", 0.55f, false, false, 0);
+        setDials(scene, leftPanel, heat);
+        scene.idle(20);
+        scene.overlay().showText(90)
+                .text("Then place it on a wall, a desk or a ceiling. It goes on the quarter of the face you aim at.")
+                .pointAt(leftFace).placeNearTarget();
+        scene.idle(100);
+
+        net.minecraft.nbt.CompoundTag steam = dial(1, false, 1, "STEAM", "6050 mB/t", 0.5f, false, false, 0);
+        net.minecraft.nbt.CompoundTag pressure = dial(2, false, 6, "PRESS", "31%", 0.25f, false, false, 0);
+        net.minecraft.nbt.CompoundTag state = dial(3, false, 9, "STATE", "Running", -1f, false, false, 0xFF84D670);
+        setDials(scene, leftPanel, heat, steam);
+        scene.idle(8);
+        setDials(scene, leftPanel, heat, steam, pressure);
+        scene.idle(8);
+        setDials(scene, leftPanel, heat, steam, pressure, state);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("Four gauges fit on one block face. Aim at an empty quarter to add the next one.")
+                .pointAt(leftFace).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showControls(leftFace, Pointing.DOWN, 60).rightClick();
+        scene.idle(10);
+        setDials(scene, leftPanel, dial(0, false, 3, "FUEL", "447\u00b0C", 0.37f, false, false, 0), steam, pressure, state);
+        scene.overlay().showText(100)
+                .text("Right-click a gauge to change what it shows: heat, steam, k, fuel or water temperature, water level, pressure, xenon, rods or the reactor's state. Sneak to go back.")
+                .pointAt(leftFace).placeNearTarget();
+        scene.idle(110);
+
+        scene.overlay().showControls(driveTop, Pointing.DOWN, 70).rightClick().whileSneaking().withItem(rodGauge);
+        scene.overlay().showText(90)
+                .text("A Rod Gauge follows one control rod. Sneak and right-click that rod's Control Rod Drive to link it.")
+                .pointAt(driveTop).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        setDials(scene, rightPanel, dial(0, true, 0, "ROD C2", "0%", 0f, false, true, 0));
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Its red lamp lights when the rod is fully out, 5% or less...")
+                .colored(PonderPalette.RED).pointAt(rightFace).placeNearTarget().attachKeyFrame();
+        scene.idle(60);
+        setDials(scene, rightPanel, dial(0, true, 0, "ROD C2", "50%", 0.5f, false, false, 0));
+        scene.idle(50);
+        setDials(scene, rightPanel, dial(0, true, 0, "ROD C2", "100%", 1f, true, false, 0));
+        scene.overlay().showText(80)
+                .text("...and its green lamp when it is fully in, 95% or more. In between, neither is lit.")
+                .colored(PonderPalette.GREEN).pointAt(rightFace).placeNearTarget();
+        scene.idle(90);
+
+        scene.overlay().showControls(rightFace, Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(100)
+                .text("Right-click a Rod Gauge to see the reactor's map with its rod blinking, so you know which one it is. Fill a wall with them to watch every rod.")
+                .pointAt(rightFace).placeNearTarget();
+        scene.idle(110);
+    }
 }

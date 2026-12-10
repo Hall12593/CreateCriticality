@@ -2,18 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "pattern": [
     " T ",
-    "SRS",
-    "SSS"
+    "BGB",
+    "BMB"
   ],
   "key": {
     "T": {
       "item": "create:electron_tube"
     },
-    "S": {
-      "item": "create:iron_sheet"
+    "B": {
+      "item": "create:brass_sheet"
     },
-    "R": {
-      "item": "minecraft:redstone"
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
     }
   },
   "result": {

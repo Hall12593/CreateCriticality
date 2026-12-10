@@ -1,5 +1,7 @@
 package com.createnuclearindustrys;
 
+import net.minecraft.network.chat.Component;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
@@ -10,14 +12,23 @@ import net.minecraft.world.item.ItemStack;
 public class ReactorMenu extends AbstractContainerMenu {
 
     final BlockPos pos;
+    /** A map column to pick out, from a Rod Gauge; -1 for none. */
+    final int highlight;
 
     ReactorMenu(int id, BlockPos pos) {
-        this(CreateNuclearIndustrys.REACTOR_MENU.get(), id, pos);
+        this(id, pos, -1);
+    }
+
+    ReactorMenu(int id, BlockPos pos, int highlight) {
+        super(CreateNuclearIndustrys.REACTOR_MENU.get(), id);
+        this.pos = pos;
+        this.highlight = highlight;
     }
 
     ReactorMenu(net.minecraft.world.inventory.MenuType<?> type, int id, BlockPos pos) {
         super(type, id);
         this.pos = pos;
+        this.highlight = -1;
     }
 
     /** The computer's settings, kept by the controller at {@code controller}. */
@@ -28,8 +39,18 @@ public class ReactorMenu extends AbstractContainerMenu {
     }
 
     static void open(Player player, BlockPos pos) {
-        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new ReactorMenu(id, pos),
-                player.level().getBlockState(pos).getBlock().getName()), buffer -> buffer.writeBlockPos(pos));
+        open(player, pos, -1);
+    }
+
+    /** The panel, with one rod's column picked out on the map. */
+    static void open(Player player, BlockPos pos, int highlight) {
+        Component title = highlight >= 0 && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be
+                ? Component.translatable("createnuclearindustrys.gauge.map_title", be.rodName(highlight))
+                : player.level().getBlockState(pos).getBlock().getName();
+        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new ReactorMenu(id, pos, highlight), title), buffer -> {
+            buffer.writeBlockPos(pos);
+            buffer.writeVarInt(highlight);
+        });
     }
 
     /** Buttons below ACTIONS are map columns: a click hands that rod to the computer or takes it back. */
@@ -37,7 +58,8 @@ public class ReactorMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be) {
+        // The map a Rod Gauge opens is only for looking
+        if (highlight < 0 && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be) {
             if (id < ACTIONS) be.toggleAutoRod(id);
             else be.computerAction(id - ACTIONS);
         }

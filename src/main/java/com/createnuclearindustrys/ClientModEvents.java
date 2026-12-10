@@ -32,6 +32,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.WARM_WATER_BUCKET.get());
             registerTooltip(CreateNuclearIndustrys.CONTAMINATED_WATER_BUCKET.get());
             registerTooltip(CreateNuclearIndustrys.CONDENSER_PORT_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_SPRAYER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_FILL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_BASIN_ITEM.get());
@@ -68,6 +70,7 @@ public class ClientModEvents {
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), ControlRodDriveRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_CONTROLLER_BE.get(), ReactorControllerRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.GAUGE_PANEL_BE.get(), ReactorGaugeRenderer::new);
         event.registerBlockEntityRenderer(
                 CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);

@@ -177,8 +177,41 @@ def dosimeter():
     return im
 
 
+def gauge_item(rod):
+    """A control-room dial on its steel plate, as it shows in the inventory."""
+    import math
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    rect(px, 1, 1, 15, 15, STEEL[3])
+    rect(px, 1, 1, 15, 2, STEEL[2]); rect(px, 1, 1, 2, 15, STEEL[2])
+    rect(px, 1, 14, 15, 15, STEEL[4]); rect(px, 14, 1, 15, 15, STEEL[4])
+    cx, cy, r = 7.5, (6.0 if rod else 7.5), (4.6 if rod else 5.6)
+    bezel = STEEL[1] if rod else '#26282c'
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - cx, y - cy)
+            if d <= r: px[x, y] = rgba(bezel)
+            if d <= r - 1: px[x, y] = rgba('#e6e1cf')
+    # Scale and needle
+    zones = ['#5cbf3a', '#5cbf3a', '#e0b030', '#d8402a'] if not rod else ['#8c7ce0'] * 4
+    for k in range(9):
+        a = math.radians(135 + 270 * k / 8)
+        x, y = round(cx + math.cos(a) * (r - 1.6)), round(cy + math.sin(a) * (r - 1.6))
+        px[x, y] = rgba(zones[min(3, k * 4 // 9)])
+    a = math.radians(135 + 270 * (0.62 if not rod else 0.3))
+    for t in range(0, 4):
+        px[round(cx + math.cos(a) * t), round(cy + math.sin(a) * t)] = rgba('#1e1e1e')
+    px[round(cx), round(cy)] = rgba('#2b2b2b')
+    if rod:
+        px[5, 12] = rgba('#3a3c39'); px[6, 12] = rgba('#5cff4a'); px[5, 13] = rgba('#2f8a26'); px[6, 13] = rgba('#2f8a26')
+        px[9, 12] = rgba('#3a3c39'); px[10, 12] = rgba('#ff3a2a'); px[9, 13] = rgba('#8a2018'); px[10, 13] = rgba('#8a2018')
+    return im
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
     geiger_side().save(OUT + 'geiger_side.png')
     dosimeter().save(OUT + 'dosimeter.png')
+    gauge_item(False).save(OUT + 'reactor_gauge.png')
+    gauge_item(True).save(OUT + 'rod_gauge.png')

@@ -24,8 +24,13 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
 
     ReactorScreen(ReactorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        imageWidth = PAD * 3 + MAP + SIDE;
-        imageHeight = PAD * 2 + 14 + MAP + MODES;
+        imageWidth = mapOnly() ? PAD * 2 + MAP : PAD * 3 + MAP + SIDE;
+        imageHeight = PAD * 2 + 14 + MAP + (mapOnly() ? 0 : MODES);
+    }
+
+    /** Opened from a Rod Gauge: only the layout and the rods, with that rod picked out, and nothing to click. */
+    private boolean mapOnly() {
+        return menu.highlight >= 0;
     }
 
     private ReactorControllerBlockEntity reactor() {
@@ -47,6 +52,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
         ReactorControllerBlockEntity be = reactor();
         if (be == null) return;
         drawMap(graphics, be, mouseX, mouseY);
+        if (mapOnly()) return;
         drawModes(graphics, be, mouseX, mouseY);
         drawSide(graphics, be);
     }
@@ -87,7 +93,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
                 switch (be.mapKind[column]) {
                     case ReactorControllerBlockEntity.MAP_FUEL -> {
                         int temp = column < be.mapTemp.length ? be.mapTemp[column] : 20;
-                        graphics.fill(cx, cz, x1, z1, heatColor(temp));
+                        graphics.fill(cx, cz, x1, z1, mapOnly() ? FUEL_PLAIN : heatColor(temp));
                     }
                     case ReactorControllerBlockEntity.MAP_ROD -> {
                         graphics.fill(cx, cz, x1, z1, ROD_EMPTY);
@@ -99,6 +105,13 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
                     default -> graphics.fill(cx, cz, x1, z1, WATER);
                 }
             }
+        // The rod a Rod Gauge was clicked for, blinking
+        if (menu.highlight >= 0 && menu.highlight < be.mapKind.length && (System.currentTimeMillis() / 400) % 2 == 0) {
+            int hx = menu.highlight / be.mapDepth, hz = menu.highlight % be.mapDepth;
+            int cx = mx + hx * size, cz = my + hz * size;
+            graphics.renderOutline(cx - 2, cz - 2, size + 3, size + 3, 0xFFFFE040);
+            graphics.renderOutline(cx - 1, cz - 1, size + 1, size + 1, 0xFFFFE040);
+        }
         int[] hovered = hovered(be, mouseX, mouseY);
         if (hovered != null) {
             int cx = mx + hovered[0] * size, cz = my + hovered[1] * size;
@@ -141,12 +154,14 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
         }
     }
 
+    private static final int FUEL_PLAIN = 0xFF4E7A3A;
+
     private static final int[] MODE_COLORS = {0xFF5B4BB5, 0xFFB5822B, 0xFF2E9E5B};
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         ReactorControllerBlockEntity be = reactor();
-        if (be != null && button == 0 && be.computers > 0 && minecraft != null && minecraft.gameMode != null) {
+        if (be != null && !mapOnly() && button == 0 && be.computers > 0 && minecraft != null && minecraft.gameMode != null) {
             int[] box = modeBox();
             for (int mode = 0; mode < 3; mode++) {
                 int x = box[0] + mode * (box[2] + 4);
@@ -177,15 +192,19 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
         int column = at[0] * be.mapDepth + at[1];
         List<Component> lines = new ArrayList<>();
         switch (be.mapKind[column]) {
-            case ReactorControllerBlockEntity.MAP_FUEL -> lines.add(Component.translatable(
+            case ReactorControllerBlockEntity.MAP_FUEL -> lines.add(mapOnly()
+                    ? Component.translatable("createnuclearindustrys.panel.fuel_plain").withStyle(ChatFormatting.GREEN)
+                    : Component.translatable(
                     "createnuclearindustrys.panel.fuel", column < be.mapTemp.length ? be.mapTemp[column] : 20)
                     .withStyle(ChatFormatting.GREEN));
             case ReactorControllerBlockEntity.MAP_ROD -> {
+                lines.add(Component.literal(be.rodName(column)).withStyle(ChatFormatting.WHITE));
                 lines.add(Component.translatable("createnuclearindustrys.panel.rod", be.mapRod[column], 100 - be.mapRod[column])
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
                 if (be.autoRods.contains(column))
-                    lines.add(Component.translatable("createnuclearindustrys.panel.auto_rod").withStyle(ChatFormatting.RED));
-                else if (be.computers > 0)
+                    lines.add(Component.translatable(mapOnly() ? "createnuclearindustrys.panel.auto_rod_view"
+                            : "createnuclearindustrys.panel.auto_rod").withStyle(ChatFormatting.RED));
+                else if (be.computers > 0 && !mapOnly())
                     lines.add(Component.translatable("createnuclearindustrys.panel.auto_click",
                             be.autoRods.size(), be.maxAutoRods()).withStyle(ChatFormatting.GRAY));
             }

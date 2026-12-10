@@ -1,13 +1,13 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    " B ",
-    "BSB",
-    " B "
+    " I ",
+    "ISI",
+    " I "
   ],
   "key": {
-    "B": {
-      "item": "create:brass_sheet"
+    "I": {
+      "item": "create:iron_sheet"
     },
     "S": {
       "item": "create:shaft"
