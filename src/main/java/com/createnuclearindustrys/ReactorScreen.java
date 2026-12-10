@@ -146,8 +146,10 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
     private void drawModes(GuiGraphics graphics, ReactorControllerBlockEntity be, int mouseX, int mouseY) {
         int[] box = modeBox();
         if (be.computers == 0 || !be.formed()) {
-            graphics.drawString(font, Component.translatable("createnuclearindustrys.panel.no_computer"),
-                    box[0], box[1] + 3, DIM, false);
+            // Kept under the map: wider, it runs into the graph's legend
+            Component text = Component.translatable("createnuclearindustrys.panel.no_computer");
+            int lines = font.split(text, MAP).size();
+            graphics.drawWordWrap(font, text, box[0], lines > 1 ? box[1] - 1 : box[1] + 3, MAP, DIM);
             return;
         }
         for (int mode = 0; mode < 3; mode++) {

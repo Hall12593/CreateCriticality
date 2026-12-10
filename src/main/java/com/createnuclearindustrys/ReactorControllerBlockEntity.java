@@ -784,8 +784,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                             max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1,
                             fuelBlocks, boronBlocks, drives)
                     .withStyle(ChatFormatting.GREEN);
+        // Named, since what is in the way can be invisible (a stuck moving piston, a light block)
+        Component found = level != null && level.isLoaded(where) ? level.getBlockState(where).getBlock().getName()
+                : Component.literal("?");
         return Component.translatable("createnuclearindustrys.reactor." + problem,
-                where.getX(), where.getY(), where.getZ()).withStyle(ChatFormatting.RED);
+                where.getX(), where.getY(), where.getZ(), found).withStyle(ChatFormatting.RED);
     }
 
     private static Component line(String key, ChatFormatting color, Object... args) {
