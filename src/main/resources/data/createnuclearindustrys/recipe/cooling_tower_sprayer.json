@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "createnuclearindustrys:industrial_pipe"
+    },
+    {
+      "item": "create:spout"
+    }
+  ],
+  "result": {
+    "id": "createnuclearindustrys:cooling_tower_sprayer",
+    "count": 1
+  }
+}

@@ -24,6 +24,9 @@
     "createnuclearindustrys:turbine_bearing",
     "createnuclearindustrys:high_flow_reactor_port",
     "createnuclearindustrys:industrial_pipe",
-    "createnuclearindustrys:industrial_pump"
+    "createnuclearindustrys:industrial_pump",
+    "createnuclearindustrys:cooling_tower_sprayer",
+    "createnuclearindustrys:cooling_tower_basin",
+    "createnuclearindustrys:cooling_tower_fill"
   ]
 }

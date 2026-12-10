@@ -94,6 +94,19 @@ def casings():
     glass, sheet = template('palettes/framed_glass'), template('palettes/framed_glass_connected')
     save(steel_frame(glass), 'reactor_glass')
     save(steel_frame(sheet), 'reactor_glass_connected')
+    # Condenser: Create's copper casing, so condensers side by side join like tanks, with
+    # cooling fins over the middle of every tile
+    for name, im in (('condenser', template('copper_casing')),
+                     ('condenser_connected', template('copper_casing_connected'))):
+        c = Canvas(im)
+        for ty in range(0, im.height, 16):
+            for tx in range(0, im.width, 16):
+                if im.getpixel((tx + 8, ty + 8))[3] == 0:
+                    continue
+                for x in range(4, 12, 2):
+                    c.rect(tx + x, ty + 3, tx + x, ty + 12, COPPER[1])
+                    c.set(tx + x, ty + 3, COPPER[4])
+        save(c.im, name)
     return base
 
 
@@ -255,6 +268,47 @@ def blocks(reactor, turbine):
     c.rect(2, 2, 13, 13, BLUED[2])
     save(c.im, 'industrial_pump_end')
 
+    # Cooling tower sprayer: a pipe inlet on top, a nozzle plate underneath, banded sides
+    c = t()
+    c.ring(8, 8, 5.5, 3.6, STEEL)
+    c.disc(8, 8, 3.6, '#0b0d10')
+    save(c.im, 'cooling_tower_sprayer_top')
+    c = t()
+    c.bevel(2, 2, 13, 13, LEAD, inset=True)
+    for x in range(4, 13, 3):
+        for y in range(4, 13, 3):
+            c.set(x, y, '#0b0d10'); c.set(x + 1, y, '#3f76e4')
+    save(c.im, 'cooling_tower_sprayer_bottom')
+    c = t()
+    c.rect(1, 6, 14, 9, BLUED[2])
+    c.rect(1, 6, 14, 6, BLUED[4])
+    for x in (3, 7, 11):
+        c.rect(x, 7, x + 1, 8, '#3f76e4')
+    save(c.im, 'cooling_tower_sprayer_side')
+
+    # Fill: stacked slats with gaps the water falls through
+    c = Canvas(blank())
+    for y in range(0, 16, 4):
+        c.rect(0, y, 15, y + 1, GREY[4])
+        c.rect(0, y + 1, 15, y + 1, GREY[2])
+        for x in range(0, 16, 5):
+            c.rect(x, y + 2, x, y + 3, GREY[3])
+    c.rect(0, 0, 0, 15, GREY[3]); c.rect(15, 0, 15, 15, GREY[2])
+    save(c.im, 'cooling_tower_fill')
+
+    # Basin: a concrete rim round cold water
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, GREY)
+    c.rect(2, 2, 13, 13, '#2f5fc4')
+    for x, y in [(4, 5), (5, 5), (9, 9), (10, 9), (7, 11), (11, 4)]:
+        c.set(x, y, '#5a8ae8')
+    save(c.im, 'cooling_tower_basin_top')
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, GREY)
+    for y in (5, 10):
+        c.rect(1, y, 14, y, GREY[2])
+    save(c.im, 'cooling_tower_basin_side')
+
     # Control rod drive: casing with a hazard band and a guide in the middle
     c = r()
     for x in range(2, 14):
@@ -318,22 +372,6 @@ def blocks(reactor, turbine):
         c.rect(0, 0, 15, 0, pal[3]); c.rect(0, 15, 15, 15, pal[1])
         c.rect(0, 0, 0, 15, pal[3]); c.rect(15, 0, 15, 15, pal[1])
         save(c.im, name)
-
-    # Condenser: copper cooling fins, and a grate on the ends
-    c = Canvas(blank())
-    c.rect(0, 0, 15, 15, COPPER[2])
-    for x in range(1, 16, 3):
-        c.rect(x, 1, x, 14, COPPER[4]); c.rect(x + 1, 1, x + 1, 14, COPPER[1])
-    c.rect(0, 0, 15, 0, COPPER[5]); c.rect(0, 15, 15, 15, COPPER[0])
-    c.rect(0, 0, 0, 15, COPPER[4]); c.rect(15, 0, 15, 15, COPPER[0])
-    save(c.im, 'condenser_side')
-    c = Canvas(blank())
-    c.bevel(0, 0, 15, 15, COPPER)
-    c.bevel(2, 2, 13, 13, COPPER, inset=True)
-    for y in range(3, 13, 2):
-        c.rect(3, y, 12, y, '#1a2a44')
-    c.disc(8, 8, 1.6, '#3f76e4')
-    save(c.im, 'condenser_top')
 
     # Small steam turbine: copper drum with brass bands, the top with the steam port
     c = Canvas(blank())

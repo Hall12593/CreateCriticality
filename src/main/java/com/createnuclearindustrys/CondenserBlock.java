@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Cools steam back into water. */
+/** Cools steam back into water. Condensers side by side work as one bigger condenser. */
 public class CondenserBlock extends Block implements EntityBlock {
 
     public CondenserBlock(Properties properties) {
@@ -27,5 +27,17 @@ public class CondenserBlock extends Block implements EntityBlock {
         return (l, p, s, be) -> {
             if (be instanceof CondenserBlockEntity condenser) condenser.tick();
         };
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+        super.onPlace(state, level, pos, old, moving);
+        if (!state.is(old.getBlock())) CondenserBlockEntity.clusterChanged();
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        super.onRemove(state, level, pos, newState, moving);
+        if (!state.is(newState.getBlock())) CondenserBlockEntity.clusterChanged();
     }
 }

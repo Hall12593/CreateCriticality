@@ -33,6 +33,14 @@ public class NuclearPonderPlugin implements PonderPlugin {
                 .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::bigTurbine);
         h.forComponents(TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM, TURBINE_BEARING_ITEM)
                 .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::turbineBlades);
+        h.forComponents(HIGH_FLOW_REACTOR_PORT_ITEM, INDUSTRIAL_PIPE_ITEM, INDUSTRIAL_PUMP_ITEM)
+                .addStoryBoard("pipes/industrial", NuclearPonderScenes::industrialPiping);
+        h.forComponents(CONDENSER_ITEM, WARM_WATER_BUCKET)
+                .addStoryBoard("condenser/group", NuclearPonderScenes::condensers);
+        h.forComponents(COOLING_TOWER_SPRAYER_ITEM, COOLING_TOWER_FILL_ITEM, COOLING_TOWER_BASIN_ITEM, WARM_WATER_BUCKET)
+                .addStoryBoard("cooling_tower/tower", NuclearPonderScenes::coolingTower);
+        h.forComponents(REACTOR_COMPUTER_ITEM, REACTOR_CONTROLLER_ITEM)
+                .addStoryBoard("reactor/computer", NuclearPonderScenes::computer);
         h.forComponents(GEIGER_COUNTER, DOSIMETER, HAZMAT_HELMET, HAZMAT_CHESTPLATE, HAZMAT_LEGGINGS, HAZMAT_BOOTS,
                         URANIUM_ORE_BLOCK_ITEM, SOLID_CORIUM_ITEM, CORIUM_BUCKET)
                 .addStoryBoard("radiation/basics", NuclearPonderScenes::radiation);

@@ -116,6 +116,29 @@ public class CreateNuclearIndustrys {
                     () -> new BucketItem(EXHAUST_STEAM_STILL.get(),
                             new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
 
+    // ── Warm water (a condenser's spent cooling water) ────────────────────────
+
+    public static final DeferredHolder<FluidType, WarmWater.Type> WARM_WATER_FLUID_TYPE =
+            FLUID_TYPES.register("warm_water", () -> new WarmWater.Type(FluidType.Properties.create()
+                    .density(990).viscosity(1000).temperature(320).canSwim(true).canDrown(true)
+                    .canExtinguish(true).supportsBoating(true)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> WARM_WATER_STILL =
+            FLUIDS.register("warm_water", () -> new BaseFlowingFluid.Source(warmWaterProperties()));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> WARM_WATER_FLOWING =
+            FLUIDS.register("flowing_warm_water", () -> new BaseFlowingFluid.Flowing(warmWaterProperties()));
+    public static final DeferredBlock<WarmWater.Block> WARM_WATER_BLOCK =
+            BLOCKS.registerBlock("warm_water", p -> new WarmWater.Block(WARM_WATER_STILL.get(), p),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noCollission().strength(100f)
+                            .noLootTable().replaceable().liquid().pushReaction(PushReaction.DESTROY).randomTicks());
+    public static final DeferredItem<WarmWater.Bucket> WARM_WATER_BUCKET =
+            ITEMS.register("warm_water_bucket", () -> new WarmWater.Bucket(WARM_WATER_STILL.get(),
+                    new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    private static BaseFlowingFluid.Properties warmWaterProperties() {
+        return new BaseFlowingFluid.Properties(() -> WARM_WATER_FLUID_TYPE.get(), () -> WARM_WATER_STILL.get(),
+                () -> WARM_WATER_FLOWING.get()).block(() -> WARM_WATER_BLOCK.get()).bucket(() -> WARM_WATER_BUCKET.get());
+    }
+
     // ── Corium (molten core) ──────────────────────────────────────────────────
 
     public static final DeferredHolder<FluidType, CoriumFluidType> CORIUM_FLUID_TYPE =
@@ -210,6 +233,27 @@ public class CreateNuclearIndustrys {
             IndustrialPipeBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> INDUSTRIAL_PIPE_ITEM = ITEMS.registerSimpleBlockItem("industrial_pipe", INDUSTRIAL_PIPE);
+    public static final DeferredBlock<CoolingTower.SprayerBlock> COOLING_TOWER_SPRAYER = BLOCKS.registerBlock(
+            "cooling_tower_sprayer", CoolingTower.SprayerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> COOLING_TOWER_SPRAYER_ITEM =
+            ITEMS.registerSimpleBlockItem("cooling_tower_sprayer", COOLING_TOWER_SPRAYER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoolingTower.SprayerBlockEntity>> COOLING_TOWER_SPRAYER_BE =
+            BLOCK_ENTITY_TYPES.register("cooling_tower_sprayer", () -> BlockEntityType.Builder.of(
+                    CoolingTower.SprayerBlockEntity::new, COOLING_TOWER_SPRAYER.get()).build(null));
+    public static final DeferredBlock<CoolingTower.Fill> COOLING_TOWER_FILL = BLOCKS.registerBlock(
+            "cooling_tower_fill", CoolingTower.Fill::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                    .strength(1.5f).sound(net.minecraft.world.level.block.SoundType.SCAFFOLDING).noOcclusion());
+    public static final DeferredItem<BlockItem> COOLING_TOWER_FILL_ITEM =
+            ITEMS.registerSimpleBlockItem("cooling_tower_fill", COOLING_TOWER_FILL);
+    public static final DeferredBlock<CoolingTower.BasinBlock> COOLING_TOWER_BASIN = BLOCKS.registerBlock(
+            "cooling_tower_basin", CoolingTower.BasinBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.STONE)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> COOLING_TOWER_BASIN_ITEM =
+            ITEMS.registerSimpleBlockItem("cooling_tower_basin", COOLING_TOWER_BASIN);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoolingTower.BasinBlockEntity>> COOLING_TOWER_BASIN_BE =
+            BLOCK_ENTITY_TYPES.register("cooling_tower_basin", () -> BlockEntityType.Builder.of(
+                    CoolingTower.BasinBlockEntity::new, COOLING_TOWER_BASIN.get()).build(null));
     public static final DeferredBlock<IndustrialPumpBlock> INDUSTRIAL_PUMP = BLOCKS.registerBlock("industrial_pump",
             IndustrialPumpBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
@@ -405,6 +449,10 @@ public class CreateNuclearIndustrys {
                 output.accept(TURBINE_BEARING_ITEM.get());
                 output.accept(STEAM_TURBINE_ITEM.get());
                 output.accept(CONDENSER_ITEM.get());
+                output.accept(COOLING_TOWER_SPRAYER_ITEM.get());
+                output.accept(COOLING_TOWER_FILL_ITEM.get());
+                output.accept(COOLING_TOWER_BASIN_ITEM.get());
+                output.accept(WARM_WATER_BUCKET.get());
                 output.accept(GEIGER_COUNTER.get());
                 output.accept(DOSIMETER.get());
                 output.accept(HAZMAT_HELMET.get());

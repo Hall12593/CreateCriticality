@@ -51,6 +51,10 @@ public class CommonModEvents {
                 CreateNuclearIndustrys.REACTOR_PORT_BE.get(),
                 (be, side) -> be.getFluidHandler()
         );
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CreateNuclearIndustrys.COOLING_TOWER_SPRAYER_BE.get(),
+                (be, side) -> be.getFluidHandler());
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CreateNuclearIndustrys.COOLING_TOWER_BASIN_BE.get(),
+                (be, side) -> be.getFluidHandler());
         event.registerBlockEntity(
                 Capabilities.FluidHandler.BLOCK,
                 CreateNuclearIndustrys.CONDENSER_BLOCK_ENTITY.get(),

@@ -48,7 +48,7 @@ def write(name, blocks):
     path = os.path.join(OUT, name + '.nbt')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'wb') as f:
-        f.write(gzip.compress(bytes([10]) + _s('') + _payload(10, root)))
+        f.write(gzip.compress(bytes([10]) + _s('') + _payload(10, root), mtime=0))
     print(path, size, len(entries), 'blocks')
 
 
@@ -204,5 +204,83 @@ def turbine():
     write('turbine/big_turbine', b)
 
 
+def pipe(dirs):
+    return M + 'industrial_pipe[' + ','.join(
+        f'{d}={"true" if d in dirs else "false"}' for d in ('down', 'east', 'north', 'south', 'up', 'west')) + ']'
+
+
+def piping():
+    """A reactor wall with a high-flow port piping steam east to a turbine inlet, and below it a pump
+    bringing water back from condensers to a plain port."""
+    b = {}
+    plate(b, 11, 7)
+    for y in range(1, 4):
+        for z in range(1, 6):
+            b[(1, y, z)] = M + 'reactor_casing'
+    b[(1, 2, 2)] = M + 'high_flow_reactor_port'
+    for x in range(2, 9):
+        b[(x, 2, 2)] = pipe(('east', 'west'))
+    b[(9, 2, 2)] = M + 'turbine_steam_inlet'
+    b[(1, 2, 4)] = M + 'reactor_port'
+    for x in (2, 3, 4, 6, 7, 8):
+        b[(x, 2, 4)] = pipe(('east', 'west'))
+    b[(5, 2, 4)] = M + 'industrial_pump[axis_along_first=false,facing=west]'
+    b[(5, 2, 5)] = 'create:creative_motor[facing=north]'
+    for y in (1, 2):
+        b[(9, y, 4)] = M + 'condenser'
+    write('pipes/industrial', b)
+
+
+def condensers():
+    """A 2x2x2 group of condensers, a fan blowing into its west side, a cooling water pipe on top."""
+    b = {}
+    plate(b, 9, 7)
+    for x in (4, 5):
+        for y in (1, 2):
+            for z in (2, 3):
+                b[(x, y, z)] = M + 'condenser'
+    b[(2, 1, 2)] = 'create:encased_fan[facing=east]'
+    b[(1, 1, 2)] = 'create:creative_motor[facing=east]'
+    for y in (3, 4):
+        b[(5, y, 3)] = pipe(('up', 'down'))
+    b[(5, 5, 3)] = pipe(('down', 'east'))
+    b[(6, 5, 3)] = pipe(('west',))
+    for x in (6, 7):
+        b[(x, 1, 2)] = pipe(('east', 'west'))
+    write('condenser/group', b)
+
+
+def cooling_tower():
+    """Three columns side by side: basin, four blocks of air, three of fill, sprayer; a back wall."""
+    b = {}
+    plate(b, 7, 6)
+    for x in range(2, 5):
+        b[(x, 1, 2)] = M + 'cooling_tower_basin'
+        for y in range(6, 9):
+            b[(x, y, 2)] = M + 'cooling_tower_fill'
+        b[(x, 9, 2)] = M + 'cooling_tower_sprayer'
+        b[(x, 10, 2)] = pipe(('down', 'east', 'west') if x == 3 else (('down', 'east') if x == 2 else ('down', 'west')))
+    for x in range(1, 6):
+        for y in range(1, 11):
+            if not (2 <= y <= 5 and 2 <= x <= 4):
+                b[(x, y, 3)] = 'minecraft:light_gray_concrete'
+    write('cooling_tower/tower', b)
+
+
+def computer():
+    b = {}
+    plate(b, 7, 7)
+    box(b, 1, 1, 1, 5, 6, 5)
+    for y in range(2, 6):
+        for x in range(2, 5):
+            b[(x, y, 1)] = M + 'reactor_glass'
+            for z in range(2, 5):
+                b[(x, y, z)] = M + 'uranium_fuel_rod' if (x + z) % 2 == 1 else 'minecraft:water'
+    b[(1, 4, 3)] = M + 'reactor_controller[facing=west]'
+    b[(1, 3, 2)] = M + 'reactor_computer'
+    write('reactor/computer', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); pump(); steam(); radiation(); turbine()
+    piping(); condensers(); cooling_tower(); computer()

@@ -111,10 +111,28 @@ public final class IndustrialPipes {
         return push(level, outlets(level, source), from, max);
     }
 
-    /** As above, into the given outlets. */
+    /**
+     * As above, into the given outlets. A source holding several fluids (a condenser's water and
+     * warm water) has each tried in turn, so one nobody takes doesn't hold up the others.
+     */
     static int push(Level level, List<Outlet> outlets, IFluidHandler from, int max) {
         if (max <= 0) return 0;
-        FluidStack offer = from.drain(max, IFluidHandler.FluidAction.SIMULATE);
+        List<FluidStack> held = new ArrayList<>();
+        for (int t = 0; t < from.getTanks(); t++) {
+            FluidStack in = from.getFluidInTank(t);
+            if (!in.isEmpty() && held.stream().noneMatch(f -> FluidStack.isSameFluidSameComponents(f, in))) held.add(in);
+        }
+        if (held.isEmpty()) return pushOne(level, outlets, from, from.drain(max, IFluidHandler.FluidAction.SIMULATE));
+        int moved = 0;
+        for (FluidStack fluid : held) {
+            if (moved >= max) break;
+            moved += pushOne(level, outlets, from,
+                    from.drain(fluid.copyWithAmount(max - moved), IFluidHandler.FluidAction.SIMULATE));
+        }
+        return moved;
+    }
+
+    private static int pushOne(Level level, List<Outlet> outlets, IFluidHandler from, FluidStack offer) {
         if (offer.isEmpty()) return 0;
         List<IFluidHandler> targets = new ArrayList<>();
         for (Outlet o : outlets) {

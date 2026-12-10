@@ -29,6 +29,10 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.WARM_WATER_BUCKET.get());
+            registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_SPRAYER_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_FILL_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.COOLING_TOWER_BASIN_ITEM.get());
             for (var item : List.of(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_ITEM, CreateNuclearIndustrys.ROD_LEVER_ITEM,
                     CreateNuclearIndustrys.REACTOR_CASING_ITEM, CreateNuclearIndustrys.REACTOR_GLASS_ITEM,
                     CreateNuclearIndustrys.REACTOR_CONTROLLER_ITEM, CreateNuclearIndustrys.REACTOR_PORT_ITEM,

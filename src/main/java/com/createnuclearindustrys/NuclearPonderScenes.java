@@ -276,10 +276,10 @@ public final class NuclearPonderScenes {
                 .text("Spent exhaust steam leaves the turbine's other faces. No turbine can use it again, so send it to a Condenser.")
                 .pointAt(util.vector().topOf(condenser)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
-        scene.overlay().showText(80)
-                .text("The condenser turns 10 mB of steam into 1 mB of water, up to 100 mB of steam per tick.")
+        scene.overlay().showText(100)
+                .text("The condenser turns 10 mB of steam into 1 mB of water. On its own it is slow: give it fans or cooling water, as the Condenser scene shows.")
                 .pointAt(util.vector().topOf(condenser)).placeNearTarget();
-        scene.idle(90);
+        scene.idle(110);
 
         scene.overlay().showBigLine(PonderPalette.BLUE, util.vector().topOf(condenser), util.vector().topOf(1, 3, 2), 100);
         scene.overlay().showText(90)
@@ -542,9 +542,222 @@ public final class NuclearPonderScenes {
                 .text("The biggest rotor ring sets how much steam the turbine takes: 50 mB per tick for each of its blades.")
                 .pointAt(util.vector().blockSurface(util.grid().at(15, 2, 8), Direction.UP)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
-        scene.overlay().showText(100)
-                .text("Engineer's Goggles on the bearing show the score. Sneak to see how every stage does.")
+        scene.overlay().showText(110)
+                .text("Engineer's Goggles on the bearing show the score. Sneak to see every stage: one short of 100 percent says how many blades it wants.")
                 .pointAt(util.vector().blockSurface(util.grid().at(1, 4, 8), Direction.WEST)).placeNearTarget();
+        scene.idle(120);
+    }
+
+    public static void industrialPiping(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("industrial_piping", "Industrial Pipes and Pumps");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 11);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos highFlow = util.grid().at(1, 2, 2), pump = util.grid().at(5, 2, 4), inlet = util.grid().at(9, 2, 2);
+        Vec3 portFace = util.vector().blockSurface(highFlow, Direction.EAST);
+        scene.world().showSection(util.select().fromTo(1, 1, 1, 1, 3, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A Create pipe moves only about 120 mB per tick. A big reactor boils thousands, so the plant has its own Industrial Pipes.")
+                .pointAt(util.vector().topOf(1, 3, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
+
+        scene.world().showSection(util.select().fromTo(2, 2, 2, 9, 2, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("A High-Flow Reactor Port pushes steam into them by itself: up to 4000 mB per tick at full pressure, less as the pressure falls.")
+                .pointAt(portFace).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("Industrial Pipes join each other and any block that holds fluid. Everything on the network that takes the steam gets an even share.")
+                .pointAt(util.vector().topOf(inlet)).placeNearTarget();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().fromTo(9, 1, 4, 9, 2, 4).add(util.select().fromTo(2, 2, 4, 8, 2, 4)), Direction.DOWN);
+        scene.idle(10);
+        scene.world().showSection(util.select().position(1, 2, 4).add(util.select().position(5, 2, 5)), Direction.DOWN);
+        scene.world().setKineticSpeed(util.select().fromTo(5, 2, 4, 5, 2, 5), 256);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Anything else needs an Industrial Pump: water, exhaust, or steam at low pressure. It pulls from the pipes behind it and pushes into the pipes in front, the way its arrows point.")
+                .pointAt(util.vector().topOf(pump)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("It moves 4000 mB per tick at 256 RPM, and takes 8 stress units per RPM. The shaft goes in at the sides.")
+                .pointAt(util.vector().blockSurface(pump, Direction.SOUTH)).placeNearTarget();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .text("Keep steam, exhaust and water on separate networks: a pipe touching a block hands it whatever it takes.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(util.grid().at(7, 2, 4))).placeNearTarget();
+        scene.idle(110);
+        scene.overlay().showText(90)
+                .text("Engineer's Goggles on the port or the pump show how much is flowing.")
+                .pointAt(portFace).placeNearTarget();
+        scene.idle(100);
+    }
+
+    public static void condensers(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("condensers", "Condensers");
+        scene.scaleSceneView(0.9f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos first = util.grid().at(4, 1, 2);
+        Selection group = util.select().fromTo(4, 1, 2, 5, 2, 3);
+        scene.world().showSection(util.select().position(first), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A Condenser turns exhaust steam back into the water it was boiled from: 10 mB of steam into 1 mB of water.")
+                .pointAt(util.vector().blockSurface(first, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(90)
+                .text("On its own it manages only 10 mB of steam per tick. It needs something to carry the heat away.")
+                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(first, Direction.WEST)).placeNearTarget();
+        scene.idle(100);
+
+        scene.world().showSection(util.select().fromTo(1, 1, 2, 2, 1, 2), Direction.EAST);
+        scene.world().setKineticSpeed(util.select().fromTo(1, 1, 2, 2, 1, 2), 256);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("An Encased Fan in line with it, up to 4 blocks away, adds 100 mB per tick at 256 RPM. Blowing or sucking, either works.")
+                .pointAt(util.vector().topOf(2, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(group.substract(util.select().position(first)), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showOutline(PonderPalette.GREEN, "group", group, 100);
+        scene.overlay().showText(100)
+                .text("Condensers side by side join into one, like fluid tanks. Pipes on any block reach the whole group, and a fan on any side cools all of it.")
+                .pointAt(util.vector().topOf(5, 2, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().fromTo(5, 3, 3, 6, 5, 3), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Pipe cold water in for up to 200 mB of steam per tick more, per block. Each mB of steam warms 2 mB of it, which comes out as Warm Water.")
+                .pointAt(util.vector().topOf(6, 5, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(90)
+                .text("So a 2x2x2 group with cooling water keeps up with a whole big turbine.")
+                .colored(PonderPalette.GREEN).pointAt(util.vector().topOf(5, 2, 3)).placeNearTarget();
+        scene.idle(100);
+
+        scene.world().showSection(util.select().fromTo(6, 1, 2, 7, 1, 2), Direction.WEST);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Pump out both the condensed water, back to the reactor, and the warm water. A pump hands each to whatever takes it.")
+                .pointAt(util.vector().topOf(7, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(120)
+                .text("Warm Water cools back down out in the open: poured out it turns to water after a while, at once next to a river or the sea. Tanks and pipes keep it warm. Or send it to a Cooling Tower.")
+                .pointAt(util.vector().topOf(7, 1, 2)).placeNearTarget();
+        scene.idle(130);
+        scene.overlay().showText(80)
+                .text("Engineer's Goggles on any condenser show the group's rate, fans and cooling water.")
+                .pointAt(util.vector().topOf(4, 2, 2)).placeNearTarget();
+        scene.idle(90);
+    }
+
+    public static void coolingTower(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("cooling_tower", "Cooling Towers");
+        scene.scaleSceneView(0.75f);
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        Selection basins = util.select().fromTo(2, 1, 2, 4, 1, 2), fill = util.select().fromTo(2, 6, 2, 4, 8, 2);
+        Selection sprayers = util.select().fromTo(2, 9, 2, 4, 9, 2), gap = util.select().fromTo(2, 2, 2, 4, 5, 2);
+        scene.world().showSection(util.select().fromTo(1, 1, 3, 5, 10, 3), Direction.UP);
+        scene.idle(10);
+        scene.world().showSection(basins, Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("A cooling tower turns Warm Water back into cold water for the condensers. It is built as columns, any number side by side; the walls can be anything.")
+                .pointAt(util.vector().topOf(3, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(sprayers, Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(2, 10, 2, 4, 10, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A Cooling Tower Sprayer on top takes warm water from pipes and rains it down.")
+                .pointAt(util.vector().blockSurface(util.grid().at(2, 9, 2), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().showSection(fill, Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Cooling Tower Fill goes right under it and spreads the water out. Three layers work best.")
+                .pointAt(util.vector().blockSurface(util.grid().at(2, 7, 2), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showOutline(PonderPalette.BLUE, "gap", gap, 100);
+        scene.overlay().showText(100)
+                .text("Leave at least 3 blocks of open air under the fill. The air drawn in there does the cooling.")
+                .pointAt(util.vector().blockSurface(util.grid().at(2, 4, 2), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .text("A Cooling Tower Basin on the floor catches the cold water: pump it from there. It must be at least 8 blocks below the sprayer.")
+                .pointAt(util.vector().blockSurface(util.grid().at(2, 1, 2), Direction.NORTH)).placeNearTarget();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .text("Each column cools 200 mB of warm water per tick at 10 tall, and up to twice that at 20 tall.")
+                .colored(PonderPalette.GREEN).pointAt(util.vector().topOf(3, 10, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(90)
+                .text("2 percent of it evaporates, so top the loop up with a little water now and then.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(3, 10, 2)).placeNearTarget();
+        scene.idle(100);
+        scene.overlay().showText(80)
+                .text("Engineer's Goggles on a sprayer show its rate, or what is wrong with its column.")
+                .pointAt(util.vector().blockSurface(util.grid().at(2, 9, 2), Direction.NORTH)).placeNearTarget();
+        scene.idle(90);
+    }
+
+    public static void computer(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("reactor_computer", "The Reactor Computer");
+        scene.scaleSceneView(0.85f);
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos computer = util.grid().at(1, 3, 2), controller = util.grid().at(1, 4, 3);
+        Vec3 computerFace = util.vector().blockSurface(computer, Direction.WEST);
+        Vec3 controllerFace = util.vector().blockSurface(controller, Direction.WEST);
+        scene.world().showSection(util.select().fromTo(1, 1, 1, 5, 6, 5).substract(util.select().position(computer)), Direction.DOWN);
+        scene.idle(15);
+        scene.world().showSection(util.select().position(computer), Direction.EAST);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A Reactor Computer is part of the vessel wall. It moves control rods for you and trips the reactor when something goes wrong.")
+                .pointAt(computerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showControls(controllerFace, Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(110)
+                .text("On the controller's panel, click a rod column on the map to hand its drive to the computer. Click it again to take it back.")
+                .pointAt(controllerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(120)
+                .text("The panel's three modes: Shutdown drives the other rods in and parks the computer's halfway. Startup pulls the computer's rods out to bring the reactor up. Running moves them to hold k at 1.")
+                .pointAt(controllerFace).placeNearTarget();
+        scene.idle(130);
+
+        scene.overlay().showControls(computerFace, Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(110)
+                .text("Right-click the computer for its settings: automatic rod control, and the automatic SCRAM with its limits for fuel temperature, water and pressure.")
+                .pointAt(computerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(110)
+                .text("Past a limit, or if the reaction runs away, it SCRAMs: every rod drops in and the reactor goes to Shutdown. Reset it on the computer once it is safe.")
+                .colored(PonderPalette.RED).pointAt(computerFace).placeNearTarget();
+        scene.idle(120);
     }
 }

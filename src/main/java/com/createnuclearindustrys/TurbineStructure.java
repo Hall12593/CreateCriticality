@@ -52,12 +52,15 @@ public final class TurbineStructure {
     }
 
     /** How well a rotor ring of {@code ratio} times the blades of the one before it suits the swelling steam. */
+    /** The range of blade growth from one rotor ring to the next that gives full expansion. */
+    static final float MIN_GROWTH = 1.2f, MAX_GROWTH = 1.8f;
+
     static float expansion(float ratio) {
         if (ratio <= 0.8f) return 0.4f;
         if (ratio < 1f) return 0.4f + (ratio - 0.8f) / 0.2f * 0.3f;
-        if (ratio < 1.2f) return 0.7f + (ratio - 1f) / 0.2f * 0.3f;
-        if (ratio <= 1.8f) return 1f;
-        if (ratio <= 3f) return 1f - (ratio - 1.8f) / 1.2f * 0.3f;
+        if (ratio < MIN_GROWTH) return 0.7f + (ratio - 1f) / 0.2f * 0.3f;
+        if (ratio <= MAX_GROWTH) return 1f;
+        if (ratio <= 3f) return 1f - (ratio - MAX_GROWTH) / 1.2f * 0.3f;
         return 0.7f;
     }
 

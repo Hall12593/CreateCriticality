@@ -181,6 +181,15 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity {
         return efficiency >= 0.85f ? "expert" : efficiency >= 0.5f ? "advanced" : "basic";
     }
 
+    /** What a stage short of full expansion should change, from the blades of the stage before it. */
+    private static Component expansionHint(int previous, int blades) {
+        int min = (int) Math.ceil(previous * TurbineStructure.MIN_GROWTH - 1e-4);
+        int max = (int) Math.floor(previous * TurbineStructure.MAX_GROWTH + 1e-4);
+        String key = blades < min ? "stage_hint_more" : "stage_hint_fewer";
+        return Component.literal("      ").append(Component.translatable("createnuclearindustrys.turbine." + key,
+                min, max, blades, previous).withStyle(ChatFormatting.GRAY));
+    }
+
     private static Component line(String key, ChatFormatting color, Object... args) {
         return Component.literal("    ").append(Component.translatable("createnuclearindustrys.turbine." + key, args)
                 .withStyle(color));
@@ -208,6 +217,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity {
                 tooltip.add(line("stage", stage.work() >= 0.99f ? ChatFormatting.GREEN : stage.work() >= 0.6f
                                 ? ChatFormatting.YELLOW : ChatFormatting.RED, i + 1, stage.blades(),
                         Math.round(stage.stator() * 100), Math.round(stage.expansion() * 100)));
+                if (stage.expansion() < 0.99f && i > 0) tooltip.add(expansionHint(stages.get(i - 1).blades(), stage.blades()));
             }
         } else {
             tooltip.add(line("sneak", ChatFormatting.DARK_GRAY));

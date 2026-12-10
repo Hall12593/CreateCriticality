@@ -1,8 +1,19 @@
 package com.createnuclearindustrys;
 
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
+import com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
@@ -11,41 +22,119 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
-/** Turns steam (live or exhaust) back into exactly the water it was boiled from. */
-public class CondenserBlockEntity extends BlockEntity {
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
 
-    private static final int STEAM_CAPACITY = 8000;
-    private static final int WATER_CAPACITY = 4000;
-    // Enough for one turbine at full flow
-    private static final int MAX_STEAM_PER_TICK = 100;
+/**
+ * Turns steam (live or exhaust) back into exactly the water it was boiled from. On its own it barely
+ * manages; it needs something to carry the heat away: air from Create fans blowing through it, or
+ * cooling water, which leaves warm.
+ *
+ * <p>Condensers touching each other work as one, like Create's tanks: pipes on any of them reach all
+ * of them, and a fan on any side of the group cools the whole group. Each block still keeps its own
+ * share of the fluids, so breaking one loses only that block's share.
+ */
+public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+
+    private static final int STEAM_CAPACITY = 8000, WATER_CAPACITY = 4000, COOLANT_CAPACITY = 8000;
+    /** Steam per tick condensed by still air alone, per block. */
+    private static final int BARE = 10;
+    /** Steam per tick each fan at full speed adds. */
+    private static final int PER_FAN = 100;
+    /** Fans count from up to this many blocks away, with nothing but air between. */
+    private static final int FAN_REACH = 4;
+    private static final float FAN_FULL_SPEED = 256f;
+    /** Steam per tick the cooling water can take at most, per block, and the cooling water each mB of steam warms. */
+    private static final int COOLANT_MAX = 200, COOLANT_PER_STEAM = 2;
+    /** The most condensers that join into one. */
+    private static final int MAX_CLUSTER = 216;
+    private static final int REPORT_TICKS = 20;
+
+    private static int clusterVersion;
 
     private final FluidTank steamTank = new FluidTank(STEAM_CAPACITY, stack -> isSteam(stack.getFluid()));
     private final FluidTank waterTank = new FluidTank(WATER_CAPACITY);
+    private final FluidTank coolantTank = new FluidTank(COOLANT_CAPACITY, stack -> stack.getFluid() == Fluids.WATER);
+    private final FluidTank warmTank = new FluidTank(COOLANT_CAPACITY,
+            stack -> stack.getFluid() == CreateNuclearIndustrys.WARM_WATER_STILL.get());
 
-    /** Pipes fill steam and drain water, on any face. */
+    private List<BlockPos> cluster = List.of();
+    private int cachedVersion = -1;
+
+    /** This block's share of the group's fans. */
+    private float fanCooling, carry;
+    private int condensedThisSecond, lastFlow, lastCapacity;
+    // The whole group, as the goggles show it
+    private int flow, capacity, fans, size = 1;
+    private boolean coolantFlowing;
+
+    /** The group's fluids, as pipes on any of its blocks see them. */
     private final IFluidHandler handler = new IFluidHandler() {
-        @Override public int getTanks() { return 2; }
+        @Override public int getTanks() { return 4; }
+
         @Override public FluidStack getFluidInTank(int tank) {
-            return tank == 0 ? steamTank.getFluid() : waterTank.getFluid();
+            FluidStack total = FluidStack.EMPTY;
+            for (CondenserBlockEntity be : members()) {
+                FluidStack in = be.tank(tank).getFluid();
+                if (in.isEmpty()) continue;
+                if (total.isEmpty()) total = in.copy();
+                else if (FluidStack.isSameFluidSameComponents(total, in)) total.grow(in.getAmount());
+            }
+            return total;
         }
-        @Override public int getTankCapacity(int tank) { return tank == 0 ? STEAM_CAPACITY : WATER_CAPACITY; }
+
+        @Override public int getTankCapacity(int tank) {
+            return members().size() * tank(tank).getCapacity();
+        }
+
         @Override public boolean isFluidValid(int tank, FluidStack stack) {
-            return tank == 0 && steamTank.isFluidValid(stack);
+            return tank == 0 ? steamTank.isFluidValid(stack) : tank == 2 && coolantTank.isFluidValid(stack);
         }
+
         @Override public int fill(FluidStack resource, FluidAction action) {
-            int filled = steamTank.fill(resource, action);
-            if (filled > 0 && action.execute()) setChanged();
-            return filled;
+            Function<CondenserBlockEntity, FluidTank> which = isSteam(resource.getFluid()) ? be -> be.steamTank
+                    : resource.getFluid() == Fluids.WATER ? be -> be.coolantTank : null;
+            if (which == null || resource.isEmpty()) return 0;
+            // Spread evenly, so every block gets its share to work on
+            List<CondenserBlockEntity> all = members();
+            int left = resource.getAmount();
+            for (int round = 0; round < 2 && left > 0; round++) {
+                for (int i = 0; i < all.size() && left > 0; i++) {
+                    int share = Math.max(1, Math.ceilDiv(left, all.size() - i));
+                    CondenserBlockEntity be = all.get(i);
+                    int filled = which.apply(be).fill(resource.copyWithAmount(Math.min(share, left)), action);
+                    if (filled > 0 && action.execute()) be.setChanged();
+                    left -= filled;
+                }
+            }
+            return resource.getAmount() - left;
         }
+
         @Override public FluidStack drain(FluidStack resource, FluidAction action) {
-            FluidStack drained = waterTank.drain(resource, action);
-            if (!drained.isEmpty() && action.execute()) setChanged();
-            return drained;
+            Function<CondenserBlockEntity, FluidTank> which = resource.getFluid() == Fluids.WATER ? be -> be.waterTank
+                    : resource.getFluid() == CreateNuclearIndustrys.WARM_WATER_STILL.get() ? be -> be.warmTank : null;
+            if (which == null || resource.isEmpty()) return FluidStack.EMPTY;
+            int got = 0;
+            for (CondenserBlockEntity be : members()) {
+                if (got >= resource.getAmount()) break;
+                FluidStack drained = which.apply(be).drain(resource.copyWithAmount(resource.getAmount() - got), action);
+                if (!drained.isEmpty() && action.execute()) be.setChanged();
+                got += drained.getAmount();
+            }
+            return got == 0 ? FluidStack.EMPTY : resource.copyWithAmount(got);
         }
+
         @Override public FluidStack drain(int maxDrain, FluidAction action) {
-            FluidStack drained = waterTank.drain(maxDrain, action);
-            if (!drained.isEmpty() && action.execute()) setChanged();
-            return drained;
+            // Asked for no fluid in particular, it hands out condensed water and warm water in turn
+            boolean warmFirst = level != null && level.getGameTime() % 2 == 0;
+            Fluid warm = CreateNuclearIndustrys.WARM_WATER_STILL.get();
+            Fluid first = warmFirst ? warm : Fluids.WATER, second = warmFirst ? Fluids.WATER : warm;
+            FluidStack drained = drain(new FluidStack(first, maxDrain), action);
+            return drained.isEmpty() ? drain(new FluidStack(second, maxDrain), action) : drained;
         }
     };
 
@@ -53,28 +142,172 @@ public class CondenserBlockEntity extends BlockEntity {
         super(CreateNuclearIndustrys.CONDENSER_BLOCK_ENTITY.get(), pos, state);
     }
 
+    static void clusterChanged() {
+        clusterVersion++;
+    }
+
     private static boolean isSteam(Fluid fluid) {
         return fluid == CreateNuclearIndustrys.STEAM_STILL.get()
                 || fluid == CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get();
     }
 
+    private FluidTank tank(int index) {
+        return switch (index) {
+            case 0 -> steamTank;
+            case 1 -> waterTank;
+            case 2 -> coolantTank;
+            default -> warmTank;
+        };
+    }
+
+    /** Every condenser joined to this one, this one included, lowest first. */
+    private List<CondenserBlockEntity> members() {
+        if (level == null) return List.of(this);
+        if (cachedVersion != clusterVersion) {
+            cachedVersion = clusterVersion;
+            cluster = search();
+        }
+        List<CondenserBlockEntity> out = new ArrayList<>(cluster.size());
+        for (BlockPos pos : cluster)
+            if (level.getBlockEntity(pos) instanceof CondenserBlockEntity be) out.add(be);
+        return out.isEmpty() ? List.of(this) : out;
+    }
+
+    private List<BlockPos> search() {
+        Set<BlockPos> seen = new HashSet<>();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        seen.add(worldPosition);
+        queue.add(worldPosition);
+        while (!queue.isEmpty() && seen.size() < MAX_CLUSTER) {
+            BlockPos at = queue.poll();
+            for (Direction d : Direction.values()) {
+                BlockPos next = at.relative(d);
+                if (seen.size() < MAX_CLUSTER && !seen.contains(next)
+                        && level.getBlockState(next).getBlock() instanceof CondenserBlock) {
+                    seen.add(next);
+                    queue.add(next);
+                }
+            }
+        }
+        List<BlockPos> sorted = new ArrayList<>(seen);
+        sorted.sort(BlockPos::compareTo);
+        return sorted;
+    }
+
     public void tick() {
-        // Only whole mB of water are made; leftover steam waits in the tank, so nothing is lost
-        int water = Math.min(Math.min(MAX_STEAM_PER_TICK, steamTank.getFluidAmount()) / SteamFluid.STEAM_PER_WATER,
+        if (level == null) return;
+        List<CondenserBlockEntity> all = members();
+        boolean leader = all.get(0) == this;
+        if (leader && level.getGameTime() % REPORT_TICKS == 0) shareFans(all);
+
+        float air = BARE + fanCooling;
+        int byCoolant = Math.min(COOLANT_MAX, Math.min(coolantTank.getFluidAmount(),
+                warmTank.getCapacity() - warmTank.getFluidAmount()) / COOLANT_PER_STEAM);
+        // Only whole mB of water are made, ten steam each: what the cooling could do but didn't fill a
+        // whole one carries over to the next tick, and leftover steam waits in the tank
+        float budget = air + byCoolant + carry;
+        int water = Math.min((int) Math.min(budget, steamTank.getFluidAmount()) / SteamFluid.STEAM_PER_WATER,
                 WATER_CAPACITY - waterTank.getFluidAmount());
-        if (water <= 0) return;
-        steamTank.drain(water * SteamFluid.STEAM_PER_WATER, IFluidHandler.FluidAction.EXECUTE);
-        waterTank.fill(new FluidStack(Fluids.WATER, water), IFluidHandler.FluidAction.EXECUTE);
-        setChanged();
+        int steam = water * SteamFluid.STEAM_PER_WATER;
+        carry = steamTank.getFluidAmount() - steam >= SteamFluid.STEAM_PER_WATER
+                ? Math.min(budget - steam, SteamFluid.STEAM_PER_WATER) : 0f;
+        if (water > 0) {
+            steamTank.drain(steam, IFluidHandler.FluidAction.EXECUTE);
+            waterTank.fill(new FluidStack(Fluids.WATER, water), IFluidHandler.FluidAction.EXECUTE);
+            // Air takes the heat first, carried-over air included; the cooling water carries off the rest,
+            // and only cooling water that was there comes out warm
+            int warmed = Math.round(Math.max(0f, steam - air - Math.max(0f, budget - air - byCoolant)) * COOLANT_PER_STEAM);
+            int used = coolantTank.drain(Math.min(warmed, byCoolant * COOLANT_PER_STEAM), IFluidHandler.FluidAction.EXECUTE).getAmount();
+            if (used > 0)
+                warmTank.fill(new FluidStack(CreateNuclearIndustrys.WARM_WATER_STILL.get(), used), IFluidHandler.FluidAction.EXECUTE);
+            condensedThisSecond += steam;
+            setChanged();
+        }
+
+        if (level.getGameTime() % REPORT_TICKS == 0) {
+            lastFlow = Math.round(condensedThisSecond / (float) REPORT_TICKS);
+            lastCapacity = Math.round(air + byCoolant);
+            condensedThisSecond = 0;
+            coolantFlowing = byCoolant > 0;
+            if (leader) report(all);
+        }
+    }
+
+    /** The leader finds the fans around the whole group and gives each block an equal share. */
+    private void shareFans(List<CondenserBlockEntity> all) {
+        Set<BlockPos> inGroup = new HashSet<>();
+        for (CondenserBlockEntity be : all) inGroup.add(be.worldPosition);
+        Set<BlockPos> counted = new HashSet<>();
+        float cooling = 0;
+        for (CondenserBlockEntity be : all) {
+            for (Direction d : Direction.values()) {
+                if (inGroup.contains(be.worldPosition.relative(d))) continue;
+                for (int i = 1; i <= FAN_REACH; i++) {
+                    BlockPos at = be.worldPosition.relative(d, i);
+                    BlockState state = level.getBlockState(at);
+                    if (level.getBlockEntity(at) instanceof EncasedFanBlockEntity fan) {
+                        if (state.getValue(DirectionalKineticBlock.FACING).getAxis() == d.getAxis()
+                                && fan.getSpeed() != 0 && counted.add(at))
+                            cooling += PER_FAN * Math.min(1f, Math.abs(fan.getSpeed()) / FAN_FULL_SPEED);
+                        break;
+                    }
+                    if (!state.isAir()) break;
+                }
+            }
+        }
+        for (CondenserBlockEntity be : all) be.fanCooling = cooling / all.size();
+        fans = counted.size();
+    }
+
+    /** The leader adds up the group's last second and hands the totals to every block for the goggles. */
+    private void report(List<CondenserBlockEntity> all) {
+        int totalFlow = 0, totalCapacity = 0;
+        boolean anyCoolant = false;
+        for (CondenserBlockEntity be : all) {
+            totalFlow += be.lastFlow;
+            totalCapacity += be.lastCapacity;
+            anyCoolant |= be.coolantFlowing;
+        }
+        for (CondenserBlockEntity be : all)
+            be.show(totalFlow, totalCapacity, fans, all.size(), anyCoolant);
+    }
+
+    private void show(int flow, int capacity, int fans, int size, boolean coolant) {
+        if (flow == this.flow && capacity == this.capacity && fans == this.fans && size == this.size
+                && coolant == this.coolantFlowing) return;
+        this.flow = flow;
+        this.capacity = capacity;
+        this.fans = fans;
+        this.size = size;
+        this.coolantFlowing = coolant;
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
     public IFluidHandler getFluidHandler() { return handler; }
+
+    @Override
+    public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+        tooltip.add(Component.literal("    ").append(Component.translatable(size > 1
+                ? "createnuclearindustrys.condenser.title_group" : "createnuclearindustrys.condenser.title", size)));
+        tooltip.add(line("flow", ChatFormatting.GRAY, flow, capacity));
+        tooltip.add(line(fans > 0 ? "fans" : "no_fans", fans > 0 ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY, fans));
+        tooltip.add(line(coolantFlowing ? "coolant" : "no_coolant",
+                coolantFlowing ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY, COOLANT_PER_STEAM));
+        return true;
+    }
+
+    private static Component line(String key, ChatFormatting color, Object... args) {
+        return Component.literal("    ").append(Component.translatable("createnuclearindustrys.condenser." + key, args)
+                .withStyle(color));
+    }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("steamTank", steamTank.writeToNBT(registries, new CompoundTag()));
         tag.put("waterTank", waterTank.writeToNBT(registries, new CompoundTag()));
+        tag.put("coolantTank", coolantTank.writeToNBT(registries, new CompoundTag()));
+        tag.put("warmTank", warmTank.writeToNBT(registries, new CompoundTag()));
     }
 
     @Override
@@ -82,5 +315,37 @@ public class CondenserBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         if (tag.contains("steamTank")) steamTank.readFromNBT(registries, tag.getCompound("steamTank"));
         if (tag.contains("waterTank")) waterTank.readFromNBT(registries, tag.getCompound("waterTank"));
+        if (tag.contains("coolantTank")) coolantTank.readFromNBT(registries, tag.getCompound("coolantTank"));
+        if (tag.contains("warmTank")) warmTank.readFromNBT(registries, tag.getCompound("warmTank"));
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.putInt("Flow", flow);
+        tag.putInt("Capacity", capacity);
+        tag.putInt("Fans", fans);
+        tag.putInt("Size", size);
+        tag.putBoolean("Coolant", coolantFlowing);
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        flow = tag.getInt("Flow");
+        capacity = tag.getInt("Capacity");
+        fans = tag.getInt("Fans");
+        size = Math.max(1, tag.getInt("Size"));
+        coolantFlowing = tag.getBoolean("Coolant");
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+        handleUpdateTag(packet.getTag(), registries);
     }
 }

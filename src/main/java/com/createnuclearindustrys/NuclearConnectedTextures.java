@@ -25,6 +25,7 @@ final class NuclearConnectedTextures {
     private static final CTSpriteShiftEntry REACTOR_CASING = omni("reactor_casing");
     private static final CTSpriteShiftEntry REACTOR_GLASS = omni("reactor_glass");
     private static final CTSpriteShiftEntry TURBINE_CASING = omni("turbine_casing");
+    private static final CTSpriteShiftEntry CONDENSER = omni("condenser");
 
     private NuclearConnectedTextures() {}
 
@@ -39,6 +40,7 @@ final class NuclearConnectedTextures {
         wrap(models, CreateNuclearIndustrys.REACTOR_CASING, REACTOR_CASING);
         wrap(models, CreateNuclearIndustrys.REACTOR_GLASS, REACTOR_GLASS);
         wrap(models, CreateNuclearIndustrys.TURBINE_CASING, TURBINE_CASING);
+        wrap(models, CreateNuclearIndustrys.CONDENSER, CONDENSER);
     }
 
     private static void wrap(Map<ModelResourceLocation, BakedModel> models, Supplier<? extends Block> block,
