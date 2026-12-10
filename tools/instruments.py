@@ -208,10 +208,44 @@ def gauge_item(rod):
     return im
 
 
+BLOCK_OUT = 'src/main/resources/assets/createnuclearindustrys/textures/block/'
+
+
+def alarm_textures():
+    """The reactor alarm: a steel base, and a red lens, dark or lit, with a cage over it."""
+    base = Image.new('RGBA', (16, 16))
+    px = base.load()
+    rect(px, 0, 0, 16, 16, STEEL[3])
+    rect(px, 0, 0, 16, 1, STEEL[2]); rect(px, 0, 0, 1, 16, STEEL[2])
+    rect(px, 0, 15, 16, 16, STEEL[4]); rect(px, 15, 0, 16, 16, STEEL[4])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        px[x, y] = rgba(STEEL[1])
+    lenses = []
+    for lit in (False, True):
+        im = Image.new('RGBA', (16, 16))
+        q = im.load()
+        shades = ['#ff8a70', '#ff3a22', '#d81e10', '#a01208'] if lit else ['#9a3a30', '#6e2018', '#561610', '#3e0e0a']
+        for y in range(16):
+            for x in range(16):
+                q[x, y] = rgba(shades[min(3, (abs(x - 5) + abs(y - 4)) // 4)])
+        # The cage bars
+        for x in (0, 5, 10, 15):
+            rect(q, x, 0, x + 1, 16, STEEL[4])
+        rect(q, 0, 0, 16, 1, STEEL[4])
+        if lit:
+            q[6, 3] = rgba('#ffe0d0'); q[7, 3] = rgba('#ffe0d0'); q[6, 4] = rgba('#ffc0a8')
+        lenses.append(im)
+    return base, lenses[0], lenses[1]
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
     geiger_side().save(OUT + 'geiger_side.png')
     dosimeter().save(OUT + 'dosimeter.png')
     gauge_item(False).save(OUT + 'reactor_gauge.png')
+    base, lens, lens_on = alarm_textures()
+    base.save(BLOCK_OUT + 'alarm_base.png')
+    lens.save(BLOCK_OUT + 'alarm_lens.png')
+    lens_on.save(BLOCK_OUT + 'alarm_lens_on.png')
     gauge_item(True).save(OUT + 'rod_gauge.png')

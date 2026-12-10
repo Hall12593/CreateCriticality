@@ -43,6 +43,8 @@ public class NuclearPonderPlugin implements PonderPlugin {
                 .addStoryBoard("reactor/computer", NuclearPonderScenes::computer);
         h.forComponents(REACTOR_GAUGE_ITEM, ROD_GAUGE_ITEM)
                 .addStoryBoard("reactor/gauges", NuclearPonderScenes::gauges);
+        h.forComponents(REACTOR_ALARM_ITEM)
+                .addStoryBoard("reactor/gauges", NuclearPonderScenes::alarm);
         h.forComponents(GEIGER_COUNTER, DOSIMETER, HAZMAT_HELMET, HAZMAT_CHESTPLATE, HAZMAT_LEGGINGS, HAZMAT_BOOTS,
                         URANIUM_ORE_BLOCK_ITEM, SOLID_CORIUM_ITEM, CORIUM_BUCKET)
                 .addStoryBoard("radiation/basics", NuclearPonderScenes::radiation);

@@ -909,4 +909,57 @@ public final class NuclearPonderScenes {
                 .pointAt(rightFace).placeNearTarget();
         scene.idle(110);
     }
+
+    public static void alarm(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("reactor_alarm", "The Reactor Alarm");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos computer = util.grid().at(4, 2, 2), alarm = util.grid().at(1, 2, 3);
+        Vec3 computerFace = util.vector().blockSurface(computer, Direction.WEST);
+        Vec3 alarmFace = util.vector().blockSurface(alarm, Direction.NORTH).add(0, 0, 0.3);
+        BlockState off = CreateNuclearIndustrys.REACTOR_ALARM.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE,
+                        net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACING, Direction.NORTH);
+        BlockState on = off.setValue(ReactorAlarm.LIT, true);
+        ItemStack item = new ItemStack(CreateNuclearIndustrys.REACTOR_ALARM_ITEM.get());
+
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 8, 6, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showControls(computerFace, Pointing.DOWN, 70).rightClick().whileSneaking().withItem(item);
+        scene.overlay().showText(90)
+                .text("A Reactor Alarm sounds while something is wrong with a reactor. Sneak and right-click the reactor's computer with it to link them.")
+                .pointAt(computerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 4, 2, 3, 4), Direction.DOWN);
+        scene.world().setBlock(alarm, off, false);
+        scene.world().showSection(util.select().position(alarm), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showControls(alarmFace, Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(110)
+                .text("Right-click it to choose what it watches (low water, high pressure, hot fuel, a SCRAM, the reactor being destroyed, or any of them) and which of five sounds it plays.")
+                .pointAt(alarmFace).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().setBlock(alarm, on, false);
+        scene.overlay().showText(100)
+                .text("It goes off a little before the computer's SCRAM limits, and keeps sounding until things are back in range or someone presses Silence.")
+                .colored(PonderPalette.RED).pointAt(alarmFace).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(90)
+                .text("If the reactor blows apart, an alarm watching for it latches on, and stays on until silenced.")
+                .colored(PonderPalette.RED).pointAt(alarmFace).placeNearTarget();
+        scene.idle(100);
+
+        scene.world().setBlock(alarm, off, false);
+        scene.overlay().showText(100)
+                .text("An alarm with no link sounds on redstone instead: a signal next to it, or the redstone link frequency set in its screen.")
+                .pointAt(alarmFace).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
 }

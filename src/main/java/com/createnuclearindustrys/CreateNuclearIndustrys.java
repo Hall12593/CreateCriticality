@@ -170,6 +170,19 @@ public class CreateNuclearIndustrys {
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops());
     public static final DeferredItem<BlockItem> CONDENSER_PORT_ITEM = ITEMS.registerSimpleBlockItem("condenser_port", CONDENSER_PORT);
 
+    // ── Reactor alarm ─────────────────────────────────────────────────────────
+
+    public static final DeferredBlock<ReactorAlarm.AlarmBlock> REACTOR_ALARM = BLOCKS.registerBlock("reactor_alarm",
+            ReactorAlarm.AlarmBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).strength(1.5f)
+                    .noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL)
+                    .lightLevel(state -> state.getValue(ReactorAlarm.LIT) ? 12 : 0));
+    public static final DeferredItem<ReactorAlarm.AlarmItem> REACTOR_ALARM_ITEM = ITEMS.register("reactor_alarm",
+            () -> new ReactorAlarm.AlarmItem(REACTOR_ALARM.get(), new Item.Properties()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorAlarm.AlarmBlockEntity>> REACTOR_ALARM_BE =
+            BLOCK_ENTITY_TYPES.register("reactor_alarm", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ReactorAlarm.AlarmBlockEntity(CreateNuclearIndustrys.REACTOR_ALARM_BE.get(), pos, state),
+                    REACTOR_ALARM.get()).build(null));
+
     // ── Control room gauges ───────────────────────────────────────────────────
 
     public static final DeferredBlock<ReactorGauge.PanelBlock> GAUGE_PANEL = BLOCKS.registerBlock("gauge_panel",
@@ -246,6 +259,9 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<MenuType<?>, MenuType<ReactorMenu>> REACTOR_COMPUTER_MENU =
             MENUS.register("reactor_computer", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ReactorMenu(CreateNuclearIndustrys.REACTOR_COMPUTER_MENU.get(), id, data.readBlockPos())));
+    public static final DeferredHolder<MenuType<?>, MenuType<ReactorAlarm.AlarmMenu>> ALARM_MENU =
+            MENUS.register("reactor_alarm", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ReactorAlarm.AlarmMenu(id, inventory, data.readBlockPos())));
     public static final DeferredHolder<MenuType<?>, MenuType<FrequencyMenu>> FREQUENCY_MENU =
             MENUS.register("frequency", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new FrequencyMenu(id, inventory, data.readBlockPos(), data.readVarInt())));
@@ -446,6 +462,18 @@ public class CreateNuclearIndustrys {
             IntStream.range(0, 4).mapToObj(i -> SOUNDS.register("geiger_" + i, () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "geiger_" + i)))).toList();
 
+    /** Heard across a base: the explosion is meant to be. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_EXPLOSION_SOUND =
+            SOUNDS.register("reactor_explosion", () -> SoundEvent.createFixedRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "reactor_explosion"), 256f));
+    public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_RUPTURE_SOUND =
+            SOUNDS.register("reactor_rupture", () -> SoundEvent.createFixedRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "reactor_rupture"), 160f));
+    /** In the order of ReactorAlarm.Tone. */
+    public static final List<DeferredHolder<SoundEvent, SoundEvent>> ALARM_SOUNDS =
+            java.util.stream.Stream.of("klaxon", "siren", "buzzer", "bell", "whoop").map(n -> SOUNDS.register("alarm_" + n,
+                    () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "alarm_" + n), 64f))).toList();
+
     // ── Hazmat suit ───────────────────────────────────────────────────────────
 
     public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
@@ -508,6 +536,7 @@ public class CreateNuclearIndustrys {
                 output.accept(COOLING_TOWER_BASIN_ITEM.get());
                 output.accept(CONDENSER_PORT_ITEM.get());
                 output.accept(REACTOR_GAUGE_ITEM.get());
+                output.accept(REACTOR_ALARM_ITEM.get());
                 output.accept(ROD_GAUGE_ITEM.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());

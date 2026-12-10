@@ -29,6 +29,7 @@
     "createnuclearindustrys:cooling_tower_basin",
     "createnuclearindustrys:cooling_tower_fill",
     "createnuclearindustrys:condenser_port",
-    "createnuclearindustrys:gauge_panel"
+    "createnuclearindustrys:gauge_panel",
+    "createnuclearindustrys:reactor_alarm"
   ]
 }

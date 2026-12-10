@@ -60,6 +60,7 @@ public final class ReactorExplosion {
     private static final float DOWNWARD = 0.6f;
 
     private final ServerLevel level;
+    private final BlockPos min, max;
     private final Vec3 centre;
     private final BlockPos origin;
     private final float radius, strength;
@@ -88,6 +89,8 @@ public final class ReactorExplosion {
     private ReactorExplosion(ServerLevel level, BlockPos min, BlockPos max, List<BlockPos> fuel, float radius,
                              float strength, boolean meltdown) {
         this.level = level;
+        this.min = min;
+        this.max = max;
         this.centre = Vec3.atLowerCornerOf(min).add(Vec3.atLowerCornerOf(max)).add(1, 1, 1).scale(0.5);
         this.origin = BlockPos.containing(centre);
         this.radius = radius;
@@ -137,6 +140,7 @@ public final class ReactorExplosion {
     }
 
     private static void start(ReactorExplosion explosion) {
+        ReactorAlarm.reactorDestroyed(explosion.level, explosion.min, explosion.max);
         if (!Config.MELTDOWN_EXPLOSIONS.get()) {
             // No damage wanted: the corium is still made, just where the fuel was
             explosion.carved = true;
@@ -182,8 +186,9 @@ public final class ReactorExplosion {
 
     /** The lid goes up on the steam, and a cloud bursts out of the vessel. */
     private void steamBurst() {
-        level.playSound(null, origin, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, radius / 3f, 0.55f);
-        level.playSound(null, origin, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, radius / 4f, 0.5f);
+        // The steam goes first: the vessel bursting (a rupture is all this)
+        level.playSound(null, origin, CreateNuclearIndustrys.REACTOR_RUPTURE_SOUND.get(), SoundSource.BLOCKS, 4f,
+                meltdown ? 0.9f : 1f);
         particles(ParticleTypes.CLOUD, centre.x, lidMax.getY() + 0.5, centre.z, 150, radius / 3f, 1.5f, radius / 3f, 0.25f);
         if (debrisCap == 0) return;
         List<BlockPos> lid = new ArrayList<>();
@@ -204,8 +209,11 @@ public final class ReactorExplosion {
 
     /** The main blast: everything near is hurt and thrown, and the crater starts. */
     private void blast() {
-        level.playSound(null, origin, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, radius, 0.45f);
-        level.playSound(null, origin, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, radius, 0.6f);
+        if (meltdown) {
+            level.playSound(null, origin, CreateNuclearIndustrys.REACTOR_EXPLOSION_SOUND.get(), SoundSource.BLOCKS, 4f, 1f);
+            // A second, lower copy under it for more weight
+            level.playSound(null, origin, CreateNuclearIndustrys.REACTOR_EXPLOSION_SOUND.get(), SoundSource.BLOCKS, 4f, 0.7f);
+        }
         for (int i = 0; i < 4 + radius / 4; i++)
             particles(ParticleTypes.EXPLOSION_EMITTER, centre.x + (random.nextDouble() - 0.5) * radius,
                     centre.y + random.nextDouble() * radius * 0.5, centre.z + (random.nextDouble() - 0.5) * radius,

@@ -23,5 +23,68 @@
     "sounds": [
       "createnuclearindustrys:geiger_click"
     ]
+  },
+  "reactor_explosion": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_explosion",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_explosion",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "reactor_rupture": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_rupture",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_rupture",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "alarm_klaxon": {
+    "subtitle": "createnuclearindustrys.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:alarm_klaxon",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_siren": {
+    "subtitle": "createnuclearindustrys.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:alarm_siren",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_buzzer": {
+    "subtitle": "createnuclearindustrys.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:alarm_buzzer",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_bell": {
+    "subtitle": "createnuclearindustrys.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:alarm_bell",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_whoop": {
+    "subtitle": "createnuclearindustrys.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:alarm_whoop",
+        "attenuation_distance": 48
+      }
+    ]
   }
 }
