@@ -123,6 +123,18 @@ public final class NuclearPonderScenes {
                 .text("Hotter fuel and boiling water both pull k back down, so a reactor settles once it warms up.")
                 .pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget();
         scene.idle(100);
+        scene.overlay().showText(120)
+                .text("Running fuel also makes xenon, which soaks up neutrons and takes up to 3 percent off k. The panel shows how much.")
+                .pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+        scene.overlay().showText(140)
+                .text("Cut the power and the xenon keeps growing for a few minutes, then takes most of a day to clear. A poisoned core may not restart until it does.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget();
+        scene.idle(150);
+        scene.overlay().showText(130)
+                .text("Pull the rods to climb out of it and the xenon burns off as the power comes back, so k keeps rising after the rods stop. Be ready to push them back in.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget();
+        scene.idle(140);
     }
 
     public static void rods(SceneBuilder builder, SceneBuildingUtil util) {

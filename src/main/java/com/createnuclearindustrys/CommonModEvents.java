@@ -74,6 +74,13 @@ public class CommonModEvents {
     @SubscribeEvent
     public static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            // A Display Link on any part of a reactor's walls, lid or floor reads the reactor
+            for (var block : java.util.List.of(CreateNuclearIndustrys.REACTOR_CASING, CreateNuclearIndustrys.REACTOR_GLASS,
+                    CreateNuclearIndustrys.REACTOR_CONTROLLER, CreateNuclearIndustrys.REACTOR_PORT,
+                    CreateNuclearIndustrys.HIGH_FLOW_REACTOR_PORT, CreateNuclearIndustrys.REACTOR_PUMP,
+                    CreateNuclearIndustrys.REACTOR_COMPUTER, CreateNuclearIndustrys.CONTROL_ROD_DRIVE))
+                com.simibubi.create.api.behaviour.display.DisplaySource.BY_BLOCK.add(block.get(),
+                        CreateNuclearIndustrys.REACTOR_DISPLAY_SOURCE.get());
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.CONTROL_ROD_DRIVE.get(), () -> 4.0);
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.REACTOR_PUMP.get(), () -> 4.0);
             // Twice a Create pump's load: it moves ten times the fluid

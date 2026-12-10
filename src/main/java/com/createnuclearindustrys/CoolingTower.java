@@ -204,6 +204,11 @@ public final class CoolingTower {
                         z + 0.1 + random.nextDouble() * 0.8, 0, 0, 0);
             if (random.nextFloat() < 0.01f * busy)
                 level.addParticle(CreateNuclearIndustrys.STEAM_PARTICLE.get(), x + 0.5, y + 1.1, z + 0.5, 0, 0.02, 0);
+            // The sound of rain inside the tower. Only one column in four plays it, so a big tower
+            // sounds like a downpour rather than a wall of noise
+            if ((worldPosition.getX() & 1) == 0 && (worldPosition.getZ() & 1) == 0 && random.nextFloat() < 0.04f * busy)
+                level.playLocalSound(x + 0.5, fillBottom - gap / 2.0, z + 0.5, net.minecraft.sounds.SoundEvents.WEATHER_RAIN,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 0.25f + 0.15f * busy, 0.9f + random.nextFloat() * 0.2f, false);
         }
 
         @Override

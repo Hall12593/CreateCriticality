@@ -225,6 +225,11 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
 
         graphics.drawString(font, Component.translatable("createnuclearindustrys.reactor.flow", Math.round(be.flow * 100),
                 be.pumpsRunning, be.pumpCount), x, y + 44, be.pumpsRunning < be.pumpCount ? 0xFFFFAA00 : DIM, false);
+        float xenon = be.xenonWorth() * 100f;
+        graphics.drawString(font, Component.translatable("createnuclearindustrys.panel.xenon", String.format("%.2f", xenon),
+                Component.translatable("createnuclearindustrys.panel.xenon." + (be.xenonTrend > 0 ? "rising" : be.xenonTrend < 0 ? "falling" : "steady"))),
+                x, y + 55, xenon >= 4f ? 0xFFFF5555 : xenon >= 2f ? 0xFFFFAA00 : DIM, false);
+        y += 11;
         if (be.computers > 0 && !be.scram.isEmpty()) {
             graphics.drawString(font, Component.translatable("createnuclearindustrys.panel.scram",
                             Component.translatable("createnuclearindustrys.scram." + be.scram)), x, y + 55, 0xFFFF5555, false);

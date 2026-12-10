@@ -56,6 +56,29 @@ public class CoriumBlock extends LiquidBlock {
         if (wet) Corium.waterContact(level, pos, state.getFluidState().isSource());
     }
 
+    /*
+     * Decay heat keeps corium molten a long time, but left alone a source does set: on average after
+     * a few days, the edges of a pool first, since corium all round keeps the middle hot.
+     */
+    private static final int COOLING_CHANCE = 50;
+
+    @Override
+    protected boolean isRandomlyTicking(BlockState state) {
+        return state.getFluidState().isSource();
+    }
+
+    @Override
+    protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!state.getFluidState().isSource()) return;
+        int hot = 0;
+        for (Direction dir : Direction.values())
+            if (level.getBlockState(pos.relative(dir)).getBlock() instanceof CoriumBlock) hot++;
+        if (random.nextInt(COOLING_CHANCE * (1 + hot)) != 0) return;
+        level.setBlock(pos, CreateNuclearIndustrys.SOLID_CORIUM.get().defaultBlockState(), 3);
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LAVA_EXTINGUISH,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.4f, 0.5f);
+    }
+
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         entity.lavaHurt();

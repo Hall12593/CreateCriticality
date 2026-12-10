@@ -47,6 +47,20 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private static final float DELAYED_GAIN = 0.15f, PROMPT_GAIN = 0.1f, PROMPT_CRITICAL = 0.0065f;
     private static final float DECAY_SHARE = 0.06f, DECAY_TICKS = 1200f;
     private static final float STEAM_PER_CELL = 100f, RUPTURE = 1.25f;
+    /*
+     * Xenon-135, the strongest neutron absorber there is. Fission makes iodine, which decays into
+     * xenon; xenon decays away slowly and is burnt off by the neutrons themselves. Running, the two
+     * settle; cut the power and the burning stops while the iodine keeps turning into xenon, so the
+     * core is poisoned for most of a day: the xenon pit. Pull the rods to climb out and the xenon
+     * burns off as power comes back, so k keeps climbing after the rods stop.
+     * Amounts are in units of the xenon a core holds at full power, settled.
+     */
+    private static final float FULL_POWER_PER_FUEL = 60f;          // HU/t per fuel block counted as full power
+    private static final float IODINE_DECAY = (float) (Math.log(2) / 3000);  // half-life 3000 ticks
+    private static final float XENON_DECAY = (float) (Math.log(2) / 4200);   // half-life 4200 ticks
+    private static final float XENON_BURN = 2.5f * XENON_DECAY;    // burn-off at full power
+    private static final float IODINE_MADE = 0.95f * 3.5f * XENON_DECAY, XENON_MADE = 0.05f * 3.5f * XENON_DECAY;
+    private static final float XENON_WORTH = 0.03f;                // k lost at the full-power amount
 
     private String problem = "unchecked";
     private BlockPos where = BlockPos.ZERO;
@@ -99,6 +113,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             pressureHistory = new float[HISTORY], waterHistory = new float[HISTORY];
     int historyCount;
     float fuelTemp = AMBIENT, waterTemp = AMBIENT;
+    float iodine, xenon;
+    /** Which way the xenon is heading, for the panel: 1 up, -1 down, 0 steady. */
+    int xenonTrend;
     float waterHeight;
     private int lastSignal;
 
@@ -113,6 +130,35 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     @Override
     public void lazyTick() {
         if (level != null && !level.isClientSide()) check();
+    }
+
+    /** Reactors loaded on the server, so a wall block can find the one it belongs to; unloaded ones drop out. */
+    private static final java.util.Set<ReactorControllerBlockEntity> LOADED =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide()) LOADED.add(this);
+    }
+
+    /** The formed reactor whose wall, lid or floor this block is part of, or null. */
+    static ReactorControllerBlockEntity around(Level level, BlockPos pos) {
+        for (ReactorControllerBlockEntity be : LOADED)
+            if (be.level == level && !be.isRemoved() && be.formed() && ReactorDisplaySource.isWall(pos, be.min, be.max))
+                return be;
+        return null;
+    }
+
+    /** How far in the control rods are, on average, in percent. */
+    int averageRod() {
+        int sum = 0, count = 0;
+        for (int i = 0; i < mapKind.length && i < mapRod.length; i++)
+            if (mapKind[i] == MAP_ROD) {
+                sum += mapRod[i];
+                count++;
+            }
+        return count == 0 ? 0 : Math.round((float) sum / count);
     }
 
     boolean formed() {
@@ -482,6 +528,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return ((pos.getX() - min.getX()) * ny + pos.getY() - min.getY()) * nz + pos.getZ() - min.getZ();
     }
 
+    /** k the xenon is taking away right now. */
+    float xenonWorth() {
+        return XENON_WORTH * xenon;
+    }
+
     float pressure() {
         return steam / steamCapacity();
     }
@@ -511,8 +562,14 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         flow += (targetFlow - flow) * 0.02f;
         float voidShare = wetFuel > 0 ? steamRate / (steamRate + BUBBLES * wetFuel * (1f + 3f * flow)) : 1f;
         float moderator = density * (1f - voidShare);
+        float load = fuelCount > 0 ? power / (FULL_POWER_PER_FUEL * fuelCount) : 0f;
+        iodine += IODINE_MADE * load - IODINE_DECAY * iodine;
+        xenon += XENON_MADE * load + IODINE_DECAY * iodine - (XENON_DECAY + XENON_BURN * load) * xenon;
+        float xenonChange = IODINE_DECAY * iodine + XENON_MADE * load - (XENON_DECAY + XENON_BURN * load) * xenon;
+        xenonTrend = Math.abs(xenonChange) < 2e-6f ? 0 : xenonChange > 0 ? 1 : -1;
+        xenon = Math.max(0f, xenon);
         k = wetFuel == 0 ? 0f : Math.max(0f, (kDense + (moderator - 1f) * (kDense - kLight) / 0.4f)
-                * (1f - DOPPLER * (fuelTemp - AMBIENT)));
+                * (1f - DOPPLER * (fuelTemp - AMBIENT)) - xenonWorth());
 
         float reactivity = k - 1f;
         float gain = reactivity * DELAYED_GAIN + Math.max(0f, reactivity - PROMPT_CRITICAL) * PROMPT_GAIN;
@@ -633,6 +690,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tooltip.add(line("k", k > 1.0065f ? ChatFormatting.RED : k >= 0.999f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
                 String.format("%.4f", k)));
         tooltip.add(line("power", ChatFormatting.GRAY, String.format("%.1f", power + decay)));
+        tooltip.add(line("xenon", xenonWorth() >= 0.04f ? ChatFormatting.RED : xenonWorth() >= 0.02f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
+                String.format("%.2f", xenonWorth() * 100f)));
         tooltip.add(line("fuel_temp", fuelTemp > 800 ? ChatFormatting.RED : ChatFormatting.GRAY, Math.round(fuelTemp)));
         tooltip.add(line("water", water <= 0 ? ChatFormatting.RED : ChatFormatting.AQUA,
                 String.format("%.1f", water / 1000f), waterCapacity / 1000, Math.round(waterTemp)));
@@ -677,6 +736,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putInt("PumpsRunning", pumpsRunning);
         tag.putFloat("K", k);
         tag.putFloat("FuelTemp", fuelTemp);
+        tag.putFloat("Iodine", iodine);
+        tag.putFloat("Xenon", xenon);
+        tag.putInt("XenonTrend", xenonTrend);
         tag.putFloat("WaterTemp", waterTemp);
         tag.putFloat("WaterHeight", waterHeight);
         if (clientPacket) {
@@ -722,6 +784,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         pumpsRunning = tag.getInt("PumpsRunning");
         k = tag.getFloat("K");
         fuelTemp = tag.contains("FuelTemp") ? tag.getFloat("FuelTemp") : AMBIENT;
+        iodine = tag.getFloat("Iodine");
+        xenon = tag.getFloat("Xenon");
+        xenonTrend = tag.getInt("XenonTrend");
         waterTemp = tag.contains("WaterTemp") ? tag.getFloat("WaterTemp") : AMBIENT;
         waterHeight = tag.getFloat("WaterHeight");
         if (clientPacket) {

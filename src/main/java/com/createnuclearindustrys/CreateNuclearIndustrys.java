@@ -416,6 +416,10 @@ public class CreateNuclearIndustrys {
             ATTACHMENTS.register("body_dose", () -> AttachmentType.builder(() -> 0f).serialize(Codec.FLOAT).build());
 
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final DeferredRegister<com.simibubi.create.api.behaviour.display.DisplaySource> DISPLAY_SOURCES =
+            DeferredRegister.create(com.simibubi.create.api.registry.CreateRegistries.DISPLAY_SOURCE, MODID);
+    public static final DeferredHolder<com.simibubi.create.api.behaviour.display.DisplaySource, ReactorDisplaySource> REACTOR_DISPLAY_SOURCE =
+            DISPLAY_SOURCES.register("reactor", ReactorDisplaySource::new);
     public static final DeferredHolder<SoundEvent, SoundEvent> GEIGER_CLICK =
             SOUNDS.register("geiger_click", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "geiger_click")));
@@ -512,6 +516,7 @@ public class CreateNuclearIndustrys {
         DATA_COMPONENTS.register(modEventBus);
         ATTACHMENTS.register(modEventBus);
         SOUNDS.register(modEventBus);
+        DISPLAY_SOURCES.register(modEventBus);
         MENUS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);

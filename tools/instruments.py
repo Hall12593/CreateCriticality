@@ -1,0 +1,184 @@
+"""Draws the Geiger counter (13 front frames, one per needle position, plus the side) and the
+dosimeter item textures. Run from the repository root: python3 tools/instruments.py"""
+import math
+from PIL import Image
+
+OUT = 'src/main/resources/assets/createnuclearindustrys/textures/item/'
+# Create's brass and andesite-steel ramps, light to dark
+BRASS = ['#fff1a8', '#f6d57a', '#e0b050', '#b98235', '#7d5222', '#4a2f14']
+STEEL = ['#d9dcd6', '#aeb2ad', '#83877f', '#5c5f5a', '#3a3c39', '#222321']
+CREAM, CREAM_DARK = '#f4ecd2', '#d8ccab'
+GREEN, AMBER, RED = '#5cbf3a', '#f0b429', '#d83a2a'
+LCD_BG, LCD_OFF, LCD_ON = '#17261a', '#22392a', '#8af26a'
+
+
+def rgba(c):
+    c = c.lstrip('#')
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+
+
+def rect(px, x0, y0, x1, y1, c):
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            px[x, y] = rgba(c)
+
+
+def bevel(px, x0, y0, x1, y1, light, mid, dark, edge):
+    """A raised panel: light top-left, dark bottom-right, outlined."""
+    rect(px, x0, y0, x1, y1, mid)
+    rect(px, x0, y0, x1, y0 + 1, light)
+    rect(px, x0, y0, x0 + 1, y1, light)
+    rect(px, x0, y1 - 1, x1, y1, dark)
+    rect(px, x1 - 1, y0, x1, y1, dark)
+    for x in range(x0 - 1, x1 + 1):
+        px[x, y0 - 1] = px[x, y1] = rgba(edge)
+    for y in range(y0 - 1, y1 + 1):
+        px[x0 - 1, y] = px[x1, y] = rgba(edge)
+
+
+# The radiation sign, placed by hand: at this size a drawn one only reads as a blot
+TREFOIL = [
+    '...........',
+    '.XXX...XXX.',
+    'XXXXX.XXXXX',
+    '.XXXX.XXXX.',
+    '..XX...XX..',
+    '.....X.....',
+    '...........',
+    '....XXX....',
+    '...XXXXX...',
+    '...XXXXX...',
+    '....XXX....',
+]
+
+
+def trefoil(px, x0, y0, fg):
+    for y, row in enumerate(TREFOIL):
+        for x, ch in enumerate(row):
+            if ch == 'X':
+                px[x0 + x, y0 + y] = rgba(fg)
+
+
+def geiger_front(frame):
+    im = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    px = im.load()
+    # The three faces of the model, as laid out on the texture: dial 14-50 x 4-24,
+    # screen 18-46 x 24-40, grille 14-50 x 40-60
+    bevel(px, 15, 5, 49, 23, BRASS[1], BRASS[2], BRASS[4], BRASS[5])
+    bevel(px, 19, 24, 45, 39, BRASS[1], BRASS[2], BRASS[4], BRASS[5])
+    bevel(px, 15, 41, 49, 59, BRASS[1], BRASS[2], BRASS[4], BRASS[5])
+
+    # Dial: a cream half-moon with a green, amber and red scale and a dark needle
+    cx, cy, r = 32, 21, 14
+    for y in range(7, 22):
+        for x in range(17, 48):
+            d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if d <= r and y + 0.5 <= cy:
+                px[x, y] = rgba(CREAM)
+                if d > r - 0.9:
+                    px[x, y] = rgba(STEEL[4])
+                elif r - 3.2 < d <= r - 1.6:
+                    ang = math.degrees(math.atan2(cy - y - 0.5, x + 0.5 - cx))  # 180 left .. 0 right
+                    t = 1 - ang / 180
+                    px[x, y] = rgba(GREEN if t < 0.5 else AMBER if t < 0.78 else RED)
+    for i in range(0, 11):
+        ang = math.radians(180 - i * 18)
+        for d in (r - 4.2, r - 3.6):
+            px[int(cx + d * math.cos(ang)), int(cy - d * math.sin(ang))] = rgba(STEEL[4])
+    t = frame / 12
+    # The needle rests a little off the stop, so it shows even at zero
+    ang = math.radians(170 - t * 160)
+    for s in range(0, 23):
+        d = s * 0.5
+        x, y = cx + d * math.cos(ang), cy - 0.5 - d * math.sin(ang)
+        if 7 <= y < 21:
+            px[int(x), int(y)] = rgba('#1c1c1c' if frame < 10 else RED)
+    rect(px, cx - 2, cy - 2, cx + 2, cy, STEEL[4])
+    rect(px, cx - 1, cy - 2, cx + 1, cy - 1, STEEL[1])
+
+    # Screen: a dark LCD; the bars fill with the count
+    rect(px, 21, 26, 43, 37, STEEL[5])
+    rect(px, 22, 27, 42, 36, LCD_BG)
+    bars = 9
+    lit = round(t * bars)
+    for i in range(bars):
+        x = 23 + i * 2
+        h = 2 + i * 6 // bars
+        rect(px, x, 35 - h, x + 1, 35, LCD_ON if i < lit else LCD_OFF)
+    # a small "power" lamp
+    rect(px, 39, 28, 41, 30, LCD_ON if frame > 0 else LCD_OFF)
+
+    # Grille: speaker slots on the left, the trefoil badge on the right
+    for row in range(5):
+        y = 44 + row * 3
+        rect(px, 18, y, 33, y + 2, STEEL[5])
+        rect(px, 18, y, 33, y + 1, STEEL[4])
+    rect(px, 35, 43, 48, 57, BRASS[4])
+    rect(px, 36, 44, 47, 56, AMBER)
+    trefoil(px, 36, 44, '#1c1c1c')
+    # screws in the corners
+    for x, y in ((16, 6), (47, 6), (16, 57), (47, 57)):
+        px[x, y] = rgba(STEEL[2])
+    return im
+
+
+def geiger_side():
+    im = Image.new('RGBA', (16, 16))
+    px = im.load()
+    rect(px, 0, 0, 16, 16, BRASS[2])
+    for i in range(16):
+        px[i, 0] = px[0, i] = rgba(BRASS[1])
+        px[i, 15] = px[15, i] = rgba(BRASS[4])
+    for x in range(2, 14, 3):
+        rect(px, x, 3, x + 1, 13, BRASS[3])
+    return im
+
+
+def dosimeter():
+    """A pocket pen dosimeter, held at an angle like a tool: brass caps, a steel barrel with a
+    glass window and its scale, and a pocket clip."""
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    px = im.load()
+
+    def put(x, y, c):
+        if 0 <= x < 16 and 0 <= y < 16:
+            px[x, y] = rgba(c)
+
+    # Walk the barrel from the eyepiece (bottom left) to the charging end (top right)
+    for i in range(12):
+        x, y = 2 + i, 13 - i
+        if i < 2:
+            body = (BRASS[1], BRASS[2], BRASS[4])          # eyepiece cap
+        elif i >= 10:
+            body = (BRASS[1], BRASS[2], BRASS[4])          # charging cap
+        elif 4 <= i <= 7:
+            body = ('#e8f6ff', '#bfe3f2', '#6f9fb3')       # glass window
+        else:
+            body = (STEEL[1], STEEL[2], STEEL[4])
+        put(x - 1, y, body[0])
+        put(x, y, body[1])
+        put(x, y + 1, body[1])
+        put(x + 1, y + 1, body[2])
+        # outline
+        put(x - 1, y - 1, STEEL[5])
+        put(x - 2, y, STEEL[5])
+        put(x + 2, y + 1, STEEL[5])
+        put(x + 1, y + 2, STEEL[5])
+    # the quartz fibre against the scale inside the window
+    put(7, 8, '#1c1c1c')
+    put(8, 7, RED)
+    # cap ends
+    put(0, 14, STEEL[5]); put(1, 15, STEEL[5]); put(0, 15, STEEL[5])
+    put(15, 1, STEEL[5]); put(14, 0, STEEL[5]); put(15, 0, STEEL[5])
+    put(14, 1, BRASS[3])
+    # pocket clip along the top edge
+    for x, y, c in ((8, 3, STEEL[3]), (9, 2, STEEL[1]), (10, 1, STEEL[1]), (11, 0, STEEL[2])):
+        put(x, y, c)
+    return im
+
+
+if __name__ == '__main__':
+    for frame in range(13):
+        geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
+    geiger_side().save(OUT + 'geiger_side.png')
+    dosimeter().save(OUT + 'dosimeter.png')
