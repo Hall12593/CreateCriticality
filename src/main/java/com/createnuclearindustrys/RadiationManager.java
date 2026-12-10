@@ -30,8 +30,6 @@ public class RadiationManager extends SavedData {
     private static final float MELTDOWN_TEMP = 1000f;
     // Water moderates: particles slowed by water are absorbed far more effectively than fast ones
     // Water also cools: a submerged rod sheds heat about 3x faster than one in air.
-    // Kept mild on purpose — moderation has to win, or a submerged reactor never reaches
-    // the boiler's 100C and makes no power.
     private static final float COOLING_IN_AIR = 0.999f;
     private static final float COOLING_IN_WATER = 0.997f;
 
@@ -70,7 +68,7 @@ public class RadiationManager extends SavedData {
 
     /**
      * Registers a heat node that arrived here by being moved (piston, contraption, falling block,
-     * /setblock). Gauges and boilers get their heat back from the network on the next tick.
+     * /setblock).
      */
     public void registerMovedNode(ServerLevel level, BlockPos pos) {
         if (rods.contains(pos)) return;
@@ -219,18 +217,6 @@ public class RadiationManager extends SavedData {
             entry.setValue(ambient + (heat - ambient) * cooling);
         }
 
-        // Boilers drain heat while converting water to steam (no kinetic output) — only while
-        // actually boiling, so a boiler whose steam has nowhere to go stops cooling the reactor
-        for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
-            if (!level.isLoaded(entry.getKey())) continue;
-            if (!(level.getBlockState(entry.getKey()).getBlock() instanceof BoilerBlock)) continue;
-            float heat = entry.getValue();
-            if (heat < 100f) continue;
-            if (!(level.getBlockEntity(entry.getKey()) instanceof BoilerBlockEntity bbe)
-                    || !bbe.isBoiling()) continue;
-            entry.setValue(Math.max(0f, heat - heat * 0.005f));
-        }
-
         // Vertical conduction between stacked uranium rods
         for (BlockPos pos : new ArrayList<>(rods)) {
             BlockPos above = pos.above();
@@ -243,34 +229,6 @@ public class RadiationManager extends SavedData {
             rodHeat.put(above.immutable(), heatAbove + transfer);
         }
 
-        // Heat pipe block conduction: each pipe block equalizes with all 6 neighbors
-        Set<Long> pipeProcessed = new HashSet<>();
-        for (BlockPos pos : new ArrayList<>(rods)) {
-            if (!level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof HeatPipeBlock)) continue;
-            for (Direction dir : Direction.values()) {
-                BlockPos neighbor = pos.relative(dir);
-                if (!rods.contains(neighbor) || !level.isLoaded(neighbor)) continue;
-                long la = pos.asLong(), lb = neighbor.asLong();
-                long key = la < lb ? la * 31L + lb : lb * 31L + la;
-                if (!pipeProcessed.add(key)) continue;
-                float heatA = rodHeat.getOrDefault(pos, 0f);
-                float heatB = rodHeat.getOrDefault(neighbor, 0f);
-                float transfer = (heatA - heatB) * 0.25f;
-                if (Math.abs(transfer) < 0.01f) continue;
-                rodHeat.put(pos, heatA - transfer);
-                rodHeat.put(neighbor.immutable(), heatB + transfer);
-            }
-        }
-
-        // Re-pin creative heat sources after conduction so they always output their target temp
-        for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
-            if (level.isLoaded(entry.getKey())
-                    && level.getBlockState(entry.getKey()).getBlock() instanceof CreativeHeatSourceBlock
-                    && level.getBlockEntity(entry.getKey()) instanceof CreativeHeatSourceBlockEntity cbe) {
-                entry.setValue((float) cbe.targetTemperature.value);
-            }
-        }
-
         // Sync heat_level block state to clients (drives light + tint)
         for (Map.Entry<BlockPos, Float> entry : rodHeat.entrySet()) {
             BlockPos pos = entry.getKey();
@@ -281,12 +239,6 @@ public class RadiationManager extends SavedData {
                 int newLevel = Math.max(0, Math.min(15, (int)(heat / MELTDOWN_TEMP * 15)));
                 if (current.getValue(UraniumFuelRod.HEAT_LEVEL) != newLevel)
                     level.setBlock(pos, current.setValue(UraniumFuelRod.HEAT_LEVEL, newLevel), 2);
-            } else if (current.getBlock() instanceof HeatGaugeBlock
-                    && level.getBlockEntity(pos) instanceof HeatGaugeBlockEntity be) {
-                be.setHeat(heat);
-            } else if (current.getBlock() instanceof BoilerBlock
-                    && level.getBlockEntity(pos) instanceof BoilerBlockEntity bbe) {
-                bbe.setHeat(heat);
             }
         }
 
@@ -340,8 +292,7 @@ public class RadiationManager extends SavedData {
     }
 
     private static boolean isHeatNode(Block b) {
-        return b instanceof UraniumFuelRod || b instanceof HeatGaugeBlock
-                || b instanceof HeatPipeBlock || b instanceof BoilerBlock || b instanceof CreativeHeatSourceBlock;
+        return b instanceof UraniumFuelRod;
     }
 
     public void emitFromOre(BlockPos pos) {
@@ -429,7 +380,7 @@ public class RadiationManager extends SavedData {
         // The reactor shell stops everything; a gap in it lets radiation out
         if (ReactorStructure.isShell(b)) return 1f;
         if (b instanceof BoronControlRod) return 0.6f;
-        if (b == Blocks.IRON_BLOCK || b instanceof UraniumFuelRod || b instanceof HeatPipeBlock) return 0f;
+        if (b == Blocks.IRON_BLOCK || b instanceof UraniumFuelRod) return 0f;
         if (b == Blocks.GOLD_BLOCK || b == Blocks.DIAMOND_BLOCK || b == Blocks.NETHERITE_BLOCK) return 0.05f;
         if (b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN) return 0.4f;
         if (b == Blocks.STONE || b == Blocks.COBBLESTONE || b == Blocks.DEEPSLATE

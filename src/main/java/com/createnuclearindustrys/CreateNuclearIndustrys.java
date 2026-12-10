@@ -18,8 +18,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import com.simibubi.create.api.behaviour.display.DisplaySource;
-import com.simibubi.create.api.registry.CreateRegistries;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.world.level.block.Block;
@@ -70,15 +68,6 @@ public class CreateNuclearIndustrys {
     public static final DeferredRegister<Fluid> FLUIDS = DeferredRegister.create(Registries.FLUID, MODID);
     public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLE_TYPES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, MODID);
-
-    // ── Create Display Sources ─────────────────────────────────────────────────
-    // Must be in CreateBuiltInRegistries.DISPLAY_SOURCE so Create's Display Link
-    // can find the source by its ResourceLocation and generate a translation key.
-    public static final DeferredRegister<DisplaySource> DISPLAY_SOURCES =
-            DeferredRegister.create(CreateRegistries.DISPLAY_SOURCE, MODID);
-
-    public static final DeferredHolder<DisplaySource, HeatGaugeDisplaySource> HEAT_GAUGE_DISPLAY_SOURCE =
-            DISPLAY_SOURCES.register("heat_gauge_temperature", HeatGaugeDisplaySource::new);
 
     public static final DeferredHolder<MobEffect, RadiationSicknessEffect> RADIATION_SICKNESS =
             MOB_EFFECTS.register("radiation_sickness", RadiationSicknessEffect::new);
@@ -209,13 +198,30 @@ public class CreateNuclearIndustrys {
                     REACTOR_CONTROLLER.get()).build(null));
 
     public static final DeferredBlock<ReactorPortBlock> REACTOR_PORT = BLOCKS.registerBlock("reactor_port",
-            ReactorPortBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+            p -> new ReactorPortBlock(p, false), BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4.0f, 6.0f).requiresCorrectToolForDrops());
     public static final DeferredItem<BlockItem> REACTOR_PORT_ITEM = ITEMS.registerSimpleBlockItem("reactor_port", REACTOR_PORT);
+    public static final DeferredBlock<ReactorPortBlock> HIGH_FLOW_REACTOR_PORT = BLOCKS.registerBlock("high_flow_reactor_port",
+            p -> new ReactorPortBlock(p, true), BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 6.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> HIGH_FLOW_REACTOR_PORT_ITEM =
+            ITEMS.registerSimpleBlockItem("high_flow_reactor_port", HIGH_FLOW_REACTOR_PORT);
+    public static final DeferredBlock<IndustrialPipeBlock> INDUSTRIAL_PIPE = BLOCKS.registerBlock("industrial_pipe",
+            IndustrialPipeBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> INDUSTRIAL_PIPE_ITEM = ITEMS.registerSimpleBlockItem("industrial_pipe", INDUSTRIAL_PIPE);
+    public static final DeferredBlock<IndustrialPumpBlock> INDUSTRIAL_PUMP = BLOCKS.registerBlock("industrial_pump",
+            IndustrialPumpBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> INDUSTRIAL_PUMP_ITEM = ITEMS.registerSimpleBlockItem("industrial_pump", INDUSTRIAL_PUMP);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IndustrialPumpBlockEntity>> INDUSTRIAL_PUMP_BE =
+            BLOCK_ENTITY_TYPES.register("industrial_pump", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new IndustrialPumpBlockEntity(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), pos, state),
+                    INDUSTRIAL_PUMP.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorPortBlockEntity>> REACTOR_PORT_BE =
             BLOCK_ENTITY_TYPES.register("reactor_port", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new ReactorPortBlockEntity(CreateNuclearIndustrys.REACTOR_PORT_BE.get(), pos, state),
-                    REACTOR_PORT.get()).build(null));
+                    REACTOR_PORT.get(), HIGH_FLOW_REACTOR_PORT.get()).build(null));
 
     public static final DeferredBlock<ReactorPumpBlock> REACTOR_PUMP = BLOCKS.registerBlock("reactor_pump",
             ReactorPumpBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
@@ -240,13 +246,6 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> STEAM_PARTICLE =
             PARTICLE_TYPES.register("steam", () -> new SimpleParticleType(false));
 
-    public static final DeferredBlock<HeatGaugeBlock> HEAT_GAUGE = BLOCKS.registerBlock("heat_gauge",
-            HeatGaugeBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0f, 6.0f).requiresCorrectToolForDrops());
-    public static final DeferredItem<BlockItem> HEAT_GAUGE_ITEM = ITEMS.registerSimpleBlockItem("heat_gauge", HEAT_GAUGE);
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HeatGaugeBlockEntity>> HEAT_GAUGE_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register("heat_gauge", () -> BlockEntityType.Builder.of(
-                    HeatGaugeBlockEntity::new, HEAT_GAUGE.get()).build(null));
-
     public static final DeferredBlock<BoronControlRod> BORON_CONTROL_ROD = BLOCKS.registerBlock("boron_control_rod",
             BoronControlRod::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLUE).strength(2.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> BORON_CONTROL_ROD_ITEM = ITEMS.registerSimpleBlockItem("boron_control_rod", BORON_CONTROL_ROD);
@@ -255,10 +254,6 @@ public class CreateNuclearIndustrys {
             UraniumFuelRod::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GREEN).strength(1.5f, 6.0f).requiresCorrectToolForDrops().noOcclusion()
                     .lightLevel(UraniumFuelRod::lightLevel));
     public static final DeferredItem<BlockItem> URANIUM_FUEL_ROD_ITEM = ITEMS.registerSimpleBlockItem("uranium_fuel_rod", URANIUM_FUEL_ROD);
-
-    public static final DeferredBlock<HeatPipeBlock> HEAT_PIPE = BLOCKS.registerBlock("heat_pipe",
-            HeatPipeBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(1.5f, 6.0f).requiresCorrectToolForDrops());
-    public static final DeferredItem<BlockItem> HEAT_PIPE_ITEM = ITEMS.registerSimpleBlockItem("heat_pipe", HEAT_PIPE);
 
     public static final DeferredBlock<UraniumOreBlock> URANIUM_ORE_BLOCK = BLOCKS.registerBlock("uranium_ore_block",
             UraniumOreBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.STONE)
@@ -312,20 +307,6 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TurbineBearingBlockEntity>> TURBINE_BEARING_BE =
             BLOCK_ENTITY_TYPES.register("turbine_bearing", () -> BlockEntityType.Builder.of(
                     TurbineBearingBlockEntity::new, TURBINE_BEARING.get()).build(null));
-
-    public static final DeferredBlock<BoilerBlock> BOILER = BLOCKS.registerBlock("boiler",
-            BoilerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(3.0f, 8.0f).requiresCorrectToolForDrops());
-    public static final DeferredItem<BlockItem> BOILER_ITEM = ITEMS.registerSimpleBlockItem("boiler", BOILER);
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BoilerBlockEntity>> BOILER_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register("boiler", () -> BlockEntityType.Builder.of(
-                    BoilerBlockEntity::new, BOILER.get()).build(null));
-
-    public static final DeferredBlock<CreativeHeatSourceBlock> CREATIVE_HEAT_SOURCE = BLOCKS.registerBlock("creative_heat_source",
-            CreativeHeatSourceBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(-1.0f, 3600000.0f).requiresCorrectToolForDrops());
-    public static final DeferredItem<BlockItem> CREATIVE_HEAT_SOURCE_ITEM = ITEMS.registerSimpleBlockItem("creative_heat_source", CREATIVE_HEAT_SOURCE);
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CreativeHeatSourceBlockEntity>> CREATIVE_HEAT_SOURCE_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register("creative_heat_source", () -> BlockEntityType.Builder.of(
-                    CreativeHeatSourceBlockEntity::new, CREATIVE_HEAT_SOURCE.get()).build(null));
 
     public static final DeferredBlock<CondenserBlock> CONDENSER = BLOCKS.registerBlock("condenser",
             CondenserBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(3.0f, 8.0f).requiresCorrectToolForDrops());
@@ -410,6 +391,9 @@ public class CreateNuclearIndustrys {
                 output.accept(REACTOR_GLASS_ITEM.get());
                 output.accept(REACTOR_CONTROLLER_ITEM.get());
                 output.accept(REACTOR_PORT_ITEM.get());
+                output.accept(HIGH_FLOW_REACTOR_PORT_ITEM.get());
+                output.accept(INDUSTRIAL_PIPE_ITEM.get());
+                output.accept(INDUSTRIAL_PUMP_ITEM.get());
                 output.accept(REACTOR_PUMP_ITEM.get());
                 output.accept(REACTOR_COMPUTER_ITEM.get());
                 output.accept(TURBINE_CASING_ITEM.get());
@@ -419,10 +403,7 @@ public class CreateNuclearIndustrys {
                 output.accept(TURBINE_STEAM_INLET_ITEM.get());
                 output.accept(TURBINE_EXHAUST_ITEM.get());
                 output.accept(TURBINE_BEARING_ITEM.get());
-                output.accept(HEAT_GAUGE_ITEM.get());
-                output.accept(HEAT_PIPE_ITEM.get());
                 output.accept(STEAM_TURBINE_ITEM.get());
-                output.accept(BOILER_ITEM.get());
                 output.accept(CONDENSER_ITEM.get());
                 output.accept(GEIGER_COUNTER.get());
                 output.accept(DOSIMETER.get());
@@ -430,7 +411,6 @@ public class CreateNuclearIndustrys {
                 output.accept(HAZMAT_CHESTPLATE.get());
                 output.accept(HAZMAT_LEGGINGS.get());
                 output.accept(HAZMAT_BOOTS.get());
-                output.accept(CREATIVE_HEAT_SOURCE_ITEM.get());
                 output.accept(STEAM_BUCKET.get());
                 output.accept(EXHAUST_STEAM_BUCKET.get());
                 output.accept(CORIUM_BUCKET.get());
@@ -463,22 +443,11 @@ public class CreateNuclearIndustrys {
         FLUIDS.register(modEventBus);
         // Register particle types
         PARTICLE_TYPES.register(modEventBus);
-        // Register display sources into Create's registry
-        DISPLAY_SOURCES.register(modEventBus);
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
-        // Map the registered DisplaySource instance to the Heat Gauge block entity type
-        // so Create's Display Link can discover it when pointed at the gauge.
-        // Must use the registered holder (.get()) so getTranslationKey() works in the GUI.
-        event.enqueueWork(() ->
-            DisplaySource.BY_BLOCK_ENTITY.register(
-                HEAT_GAUGE_BLOCK_ENTITY.get(),
-                List.of(HEAT_GAUGE_DISPLAY_SOURCE.get())
-            )
-        );
     }
 }

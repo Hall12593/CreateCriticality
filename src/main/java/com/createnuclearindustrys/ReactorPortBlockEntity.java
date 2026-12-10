@@ -1,6 +1,16 @@
 package com.createnuclearindustrys;
 
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -8,11 +18,25 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
+import java.util.List;
+
 /** Water goes in, steam comes out, both through the reactor's controller. */
-public class ReactorPortBlockEntity extends BlockEntity {
+public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+
+    /**
+     * The most steam a high-flow port pushes into its industrial pipes each tick, at full pressure.
+     * Below that it pushes less, with the square root of the pressure, as flow through a nozzle
+     * does; an Industrial Pump makes up the rest.
+     */
+    static final int HIGH_FLOW = 4000;
+    private static final int REPORT_TICKS = 20;
 
     /** Set by the controller each time it checks the structure. */
     BlockPos controller;
+
+    private int movedThisSecond, outlets, rate;
+    /** Steam pushed per tick over the last second, as the goggles show it. */
+    private int flow;
 
     public ReactorPortBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -70,5 +94,72 @@ public class ReactorPortBlockEntity extends BlockEntity {
 
     IFluidHandler getFluidHandler() {
         return handler;
+    }
+
+    /** High-flow ports only: push the reactor's steam into the industrial pipes on this port. */
+    void tick() {
+        if (level == null) return;
+        ReactorControllerBlockEntity reactor = reactor();
+        if (reactor != null && IndustrialPipes.attached(level, worldPosition))
+            movedThisSecond += IndustrialPipes.push(level, worldPosition, handler, pushRate(reactor));
+        if (level.getGameTime() % REPORT_TICKS == 0) {
+            int nowFlow = Math.round(movedThisSecond / (float) REPORT_TICKS);
+            int nowOutlets = IndustrialPipes.attached(level, worldPosition)
+                    ? IndustrialPipes.outlets(level, worldPosition).size() : 0;
+            movedThisSecond = 0;
+            int nowRate = reactor == null ? 0 : pushRate(reactor);
+            if (nowFlow != flow || nowOutlets != outlets || nowRate != rate) {
+                flow = nowFlow;
+                outlets = nowOutlets;
+                rate = nowRate;
+                setChanged();
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    static int pushRate(ReactorControllerBlockEntity reactor) {
+        return Math.round(HIGH_FLOW * (float) Math.sqrt(Math.min(1f, Math.max(0f, reactor.pressure()))));
+    }
+
+    private boolean highFlow() {
+        return getBlockState().getBlock() instanceof ReactorPortBlock port && port.highFlow;
+    }
+
+    @Override
+    public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+        if (!highFlow()) return false;
+        tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.high_flow_port.title")));
+        tooltip.add(Component.literal("    ").append(outlets == 0
+                ? Component.translatable("createnuclearindustrys.high_flow_port.no_pipes").withStyle(ChatFormatting.RED)
+                : Component.translatable("createnuclearindustrys.high_flow_port.flow", flow, rate, outlets)
+                        .withStyle(ChatFormatting.GRAY)));
+        return true;
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.putInt("Flow", flow);
+        tag.putInt("Outlets", outlets);
+        tag.putInt("Rate", rate);
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        flow = tag.getInt("Flow");
+        outlets = tag.getInt("Outlets");
+        rate = tag.getInt("Rate");
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+        handleUpdateTag(packet.getTag(), registries);
     }
 }

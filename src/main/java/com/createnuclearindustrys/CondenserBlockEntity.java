@@ -60,10 +60,10 @@ public class CondenserBlockEntity extends BlockEntity {
 
     public void tick() {
         // Only whole mB of water are made; leftover steam waits in the tank, so nothing is lost
-        int water = Math.min(Math.min(MAX_STEAM_PER_TICK, steamTank.getFluidAmount()) / BoilerBlockEntity.STEAM_PER_WATER,
+        int water = Math.min(Math.min(MAX_STEAM_PER_TICK, steamTank.getFluidAmount()) / SteamFluid.STEAM_PER_WATER,
                 WATER_CAPACITY - waterTank.getFluidAmount());
         if (water <= 0) return;
-        steamTank.drain(water * BoilerBlockEntity.STEAM_PER_WATER, IFluidHandler.FluidAction.EXECUTE);
+        steamTank.drain(water * SteamFluid.STEAM_PER_WATER, IFluidHandler.FluidAction.EXECUTE);
         waterTank.fill(new FluidStack(Fluids.WATER, water), IFluidHandler.FluidAction.EXECUTE);
         setChanged();
     }

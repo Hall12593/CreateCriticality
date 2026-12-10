@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public class CommonModEvents {
 
     /**
-     * Register the Steam Turbine's and Boiler's fluid handler capabilities so Create pipes
+     * Register the fluid handler capabilities so Create pipes
      * (and any other mod using Capabilities.FluidHandler.BLOCK) can pump water in
      * and steam out automatically.
      */
@@ -48,11 +48,6 @@ public class CommonModEvents {
         );
         event.registerBlockEntity(
                 Capabilities.FluidHandler.BLOCK,
-                CreateNuclearIndustrys.BOILER_BLOCK_ENTITY.get(),
-                (be, side) -> be.getFluidHandler()
-        );
-        event.registerBlockEntity(
-                Capabilities.FluidHandler.BLOCK,
                 CreateNuclearIndustrys.REACTOR_PORT_BE.get(),
                 (be, side) -> be.getFluidHandler()
         );
@@ -73,6 +68,8 @@ public class CommonModEvents {
         event.enqueueWork(() -> {
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.CONTROL_ROD_DRIVE.get(), () -> 4.0);
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.REACTOR_PUMP.get(), () -> 4.0);
+            // Twice a Create pump's load: it moves ten times the fluid
+            BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.INDUSTRIAL_PUMP.get(), () -> 8.0);
         });
     }
 }

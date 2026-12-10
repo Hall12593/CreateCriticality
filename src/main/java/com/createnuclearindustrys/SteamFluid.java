@@ -12,6 +12,9 @@ import net.neoforged.neoforge.fluids.BaseFlowingFluid;
  */
 public abstract class SteamFluid extends BaseFlowingFluid {
 
+    /** Steam made from one mB of water, and water given back by condensing that much steam. */
+    public static final int STEAM_PER_WATER = 10;
+
     /**
      * Circular-dependency-safe properties: all suppliers are lambdas that
      * capture static fields lazily, evaluated only when the fluid is

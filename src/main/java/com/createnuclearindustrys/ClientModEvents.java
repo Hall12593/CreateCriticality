@@ -27,14 +27,13 @@ public class ClientModEvents {
                             / (float) GeigerCounterItem.NEEDLE_STEPS);
             registerTooltip(CreateNuclearIndustrys.BORON_CONTROL_ROD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
-            registerTooltip(CreateNuclearIndustrys.HEAT_GAUGE_ITEM.get());
-            registerTooltip(CreateNuclearIndustrys.HEAT_PIPE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());
-            registerTooltip(CreateNuclearIndustrys.BOILER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
             for (var item : List.of(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_ITEM, CreateNuclearIndustrys.ROD_LEVER_ITEM,
                     CreateNuclearIndustrys.REACTOR_CASING_ITEM, CreateNuclearIndustrys.REACTOR_GLASS_ITEM,
                     CreateNuclearIndustrys.REACTOR_CONTROLLER_ITEM, CreateNuclearIndustrys.REACTOR_PORT_ITEM,
+                    CreateNuclearIndustrys.HIGH_FLOW_REACTOR_PORT_ITEM, CreateNuclearIndustrys.INDUSTRIAL_PIPE_ITEM,
+                    CreateNuclearIndustrys.INDUSTRIAL_PUMP_ITEM,
                     CreateNuclearIndustrys.REACTOR_PUMP_ITEM, CreateNuclearIndustrys.REACTOR_COMPUTER_ITEM,
                     CreateNuclearIndustrys.TURBINE_STEAM_INLET_ITEM, CreateNuclearIndustrys.TURBINE_EXHAUST_ITEM,
                     CreateNuclearIndustrys.TURBINE_BEARING_ITEM, CreateNuclearIndustrys.TURBINE_ROTOR_BLADE_ITEM,
@@ -67,7 +66,13 @@ public class ClientModEvents {
                 CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), ShaftRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void onModifyBakingResult(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult event) {
+        NuclearConnectedTextures.wrap(event);
     }
 
     @SubscribeEvent

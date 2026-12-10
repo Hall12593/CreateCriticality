@@ -46,9 +46,7 @@ public class RadiationEvents {
     public static void onBlockPlaced(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
         Block placed = event.getPlacedBlock().getBlock();
-        if (placed instanceof UraniumFuelRod || placed instanceof HeatGaugeBlock
-                || placed instanceof HeatPipeBlock
-                || placed instanceof BoilerBlock || placed instanceof CreativeHeatSourceBlock) {
+        if (placed instanceof UraniumFuelRod) {
             RadiationManager.get(serverLevel).registerRod(event.getPos(), serverLevel);
         }
     }
@@ -57,9 +55,7 @@ public class RadiationEvents {
     public static void onBlockBroken(BlockEvent.BreakEvent event) {
         if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
         Block broken = event.getState().getBlock();
-        if (broken instanceof UraniumFuelRod || broken instanceof HeatGaugeBlock
-                || broken instanceof HeatPipeBlock
-                || broken instanceof BoilerBlock || broken instanceof CreativeHeatSourceBlock) {
+        if (broken instanceof UraniumFuelRod) {
             RadiationManager.get(serverLevel).removeRod(event.getPos(), serverLevel);
         }
     }

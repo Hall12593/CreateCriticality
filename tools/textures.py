@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+"""
+Builds the mod's block textures in Create's style.
+
+The casings are Create's own casing textures (and their connected-texture sheets) recoloured:
+every colour of a template is put in a group (its saturated accent, such as brass or copper,
+or its grey body) and ranked by brightness, and takes the colour of the same rank in our
+palette for that group. Create is MIT licensed. The other blocks are drawn on top of those
+casings, so they share one look.
+
+    python3 tools/textures.py <create jar>    # writes into src/main/resources
+"""
+import colorsys
+import io
+import os
+import sys
+import zipfile
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/block')
+
+# Palettes, dark to light
+STEEL = ['#23272d', '#363c44', '#4c535c', '#68707a', '#8a939d', '#b0b8c1', '#d3d9df']
+LEAD = ['#20252c', '#282e36', '#313840', '#3a424b', '#454e58', '#525c67', '#616c78']
+BLUED = ['#1f2833', '#2b3847', '#3a4b5e', '#4d6177', '#647b93', '#8199b2', '#a6bbd0']
+PLATE = ['#4e565f', '#59616b', '#636c76', '#6d7680', '#78818b']
+GREY = ['#2b2d30', '#3d4044', '#53575c', '#6b7076', '#878c92', '#a5aaaf', '#c4c8cc']
+GLASS = ['#9fd8e8', '#c4ecf5', '#e6fbff']
+
+jar = None
+
+
+def template(name):
+    with jar.open(f'assets/create/textures/block/{name}.png') as f:
+        return Image.open(io.BytesIO(f.read())).convert('RGBA')
+
+
+def hex_rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def lum(c):
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+
+def accent(c):
+    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in c[:3]))
+    return s > 0.28 and l > 0.12
+
+
+def recolour(images, accent_palette, body_palette, glass=False):
+    """Recolours images that share one template's colours (a texture and its connected sheet)."""
+    colours = {}
+    for im in images:
+        for c in im.getdata():
+            if c[3]:
+                colours[c] = colours.get(c, 0) + 1
+    groups = {True: [], False: []}
+    for c in colours:
+        groups[accent(c)].append(c)
+    mapping = {}
+    for is_accent, cs in groups.items():
+        palette = [hex_rgb(p) for p in (accent_palette if is_accent else body_palette)]
+        cs.sort(key=lum)
+        if not cs:
+            continue
+        lo, hi = lum(cs[0]), lum(cs[-1])
+        for c in cs:
+            t = 0 if hi == lo else (lum(c) - lo) / (hi - lo)
+            mapping[c] = palette[round(t * (len(palette) - 1))] + (c[3],)
+    out = []
+    for im in images:
+        o = Image.new('RGBA', im.size)
+        o.putdata([mapping.get(c, c) if c[3] else c for c in im.getdata()])
+        out.append(o)
+    return out
+
+
+def save(im, name):
+    im.save(os.path.join(OUT, name + '.png'))
+
+
+def casings():
+    base, sheet = recolour([template('railway_casing'), template('railway_casing_connected')], STEEL, LEAD)
+    save(base, 'reactor_casing')
+    save(sheet, 'reactor_casing_connected')
+    # Andesite casing: its planks (the saturated part) become steel plates, its stone frame blued steel
+    base, sheet = recolour([template('andesite_casing'), template('andesite_casing_connected')], PLATE, BLUED)
+    save(base, 'turbine_casing')
+    save(sheet, 'turbine_casing_connected')
+    # Framed glass: the frame takes the reactor steel, the glass stays
+    glass, sheet = template('palettes/framed_glass'), template('palettes/framed_glass_connected')
+    save(steel_frame(glass), 'reactor_glass')
+    save(steel_frame(sheet), 'reactor_glass_connected')
+    return base
+
+
+def steel_frame(im):
+    out = im.copy()
+    px = out.load()
+    steel = [hex_rgb(p) for p in STEEL]
+    for y in range(im.height):
+        for x in range(im.width):
+            c = px[x, y]
+            if c[3] == 255:  # the frame is opaque, the glass is not
+                t = lum(c) / 255
+                px[x, y] = steel[min(len(steel) - 1, round(t * (len(steel) - 1)) + 1)] + (255,)
+    return out
+
+
+# ── Drawing ─────────────────────────────────────────────────────────────────
+
+COPPER = ['#4f2517', '#743a24', '#9c5133', '#c06a40', '#db8a5a', '#efb084', '#fbd3b4']
+BRASS = ['#5a3c19', '#805524', '#a8732f', '#c99540', '#e6b955', '#f6d877', '#fff0b0']
+GREEN = ['#0e2a12', '#18521e', '#2a8a2e', '#48c24a', '#86ef6a', '#c8ffb0']
+AMBER = ['#3a2408', '#7a4a10', '#d08a20', '#ffc040']
+HAZARD = ['#e6b42a', '#1d1f22']
+
+
+class Canvas:
+    def __init__(self, im):
+        self.im = im.copy()
+        self.px = self.im.load()
+
+    def set(self, x, y, c):
+        if 0 <= x < self.im.width and 0 <= y < self.im.height:
+            self.px[x, y] = (hex_rgb(c) + (255,)) if isinstance(c, str) else c
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.set(x, y, c)
+
+    def bevel(self, x0, y0, x1, y1, pal, inset=False):
+        """A plate with a light top-left edge and a dark bottom-right one (reversed when inset)."""
+        light, mid, dark = pal[-2], pal[len(pal) // 2], pal[1]
+        if inset:
+            light, dark = dark, light
+        self.rect(x0, y0, x1, y1, mid)
+        self.rect(x0, y0, x1, y0, light)
+        self.rect(x0, y0, x0, y1, light)
+        self.rect(x0, y1, x1, y1, dark)
+        self.rect(x1, y0, x1, y1, dark)
+
+    def ring(self, cx, cy, r_out, r_in, pal):
+        """A round rim, lit from the top left, around (cx, cy) in pixel centres."""
+        for y in range(16):
+            for x in range(16):
+                d = ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2) ** .5
+                if r_in <= d <= r_out:
+                    shade = (cx - x - .5 + cy - y - .5) / (2 * r_out)  # >0 toward top left
+                    # The ends of the palette are kept for edges: a rim in full black and white looks harsh
+                    i = max(1, min(len(pal) - 2, round((shade + .5) * (len(pal) - 1))))
+                    self.set(x, y, pal[i])
+
+    def disc(self, cx, cy, r, c):
+        for y in range(16):
+            for x in range(16):
+                if ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2) ** .5 <= r:
+                    self.set(x, y, c)
+
+    def clear(self, x0, y0, x1, y1):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.px[x, y] = (0, 0, 0, 0)
+
+    def rivets(self, pal, at=((2, 2), (13, 2), (2, 13), (13, 13))):
+        for x, y in at:
+            self.set(x, y, pal[-1])
+            self.set(x + 1, y + 1, pal[1])
+
+
+def blank():
+    return Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+
+
+def blocks(reactor, turbine):
+    r = lambda: Canvas(reactor)
+    t = lambda: Canvas(turbine)
+
+    # Reactor controller: a screen with the core map and a trace, and three lamps
+    c = r()
+    c.bevel(3, 3, 12, 10, LEAD, inset=True)
+    c.rect(4, 4, 11, 9, '#071a0c')
+    for x, y in [(4, 8), (5, 7), (6, 7), (7, 5), (8, 6), (9, 4), (10, 6), (11, 5)]:
+        c.set(x, y, GREEN[4])
+        c.set(x, min(9, y + 1), GREEN[2])
+    for x, col in zip((4, 7, 10), ('#d23c3c', '#e6b42a', '#48c24a')):
+        c.rect(x, 12, x + 1, 12, col)
+        c.set(x, 13, LEAD[1]); c.set(x + 1, 13, LEAD[1])
+    save(c.im, 'reactor_controller_front')
+
+    # Computer: amber terminal lines over a vent grille
+    c = r()
+    c.bevel(3, 3, 12, 9, LEAD, inset=True)
+    c.rect(4, 4, 11, 8, '#140c02')
+    for y, w in ((4, 6), (6, 4), (8, 7)):
+        c.rect(5, y, 4 + w, y, AMBER[3])
+    c.set(11, 4, '#ff5040')
+    for y in (11, 13):
+        c.rect(4, y, 11, y, LEAD[0])
+        c.rect(4, y + 1, 11, y + 1, STEEL[4])
+    save(c.im, 'reactor_computer')
+
+    # Port: a pipe mouth in the casing
+    c = r()
+    c.ring(8, 8, 6, 4.2, STEEL)
+    c.disc(8, 8, 4.2, LEAD[0])
+    c.ring(8, 8, 4.2, 3.2, LEAD[2:])
+    save(c.im, 'reactor_port')
+
+    # High-flow port: a wide flanged mouth with bolts and a hazard rim
+    c = r()
+    c.ring(8, 8, 7.5, 5.5, BLUED)
+    c.ring(8, 8, 5.5, 4.5, HAZARD)
+    c.disc(8, 8, 4.5, '#0b0d10')
+    c.ring(8, 8, 3.5, 2.5, LEAD[1:4])
+    for x, y in [(8, 1), (14, 8), (8, 14), (1, 8)]:
+        c.set(x, y, STEEL[6]); c.set(x, y + 1, STEEL[2])
+    save(c.im, 'high_flow_reactor_port')
+
+    # Industrial pipe: blued steel with a lit edge; the flange is a bolted steel ring
+    c = Canvas(blank())
+    c.rect(0, 0, 15, 15, BLUED[3])
+    for x in range(16):
+        c.set(x, 3, BLUED[5]); c.set(x, 4, BLUED[4])
+        c.set(x, 11, BLUED[2]); c.set(x, 12, BLUED[1])
+    for x in range(0, 16, 4):
+        c.set(x, 7, BLUED[2]); c.set(x + 1, 8, BLUED[4])
+    save(c.im, 'industrial_pipe')
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, STEEL)
+    c.ring(8, 8, 5.2, 3.6, STEEL[1:5])
+    c.disc(8, 8, 3.6, '#0b0d10')
+    for x, y in [(3, 3), (12, 3), (3, 12), (12, 12)]:
+        c.set(x, y, STEEL[6]); c.set(x + 1, y + 1, STEEL[1])
+    save(c.im, 'industrial_pipe_flange')
+
+    # Industrial pump: blued housing with a hazard band and an arrow along the flow (texture up)
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, BLUED)
+    c.rect(2, 2, 13, 13, BLUED[2])
+    for x in range(2, 14):
+        c.set(x, 13, HAZARD[(x // 2) % 2]); c.set(x, 2, HAZARD[(x // 2) % 2])
+    c.rect(7, 5, 8, 11, '#e6b42a')
+    for i in range(3):
+        c.rect(7 - i - 1, 5 + i + 1, 7 - i - 1, 5 + i + 1, '#e6b42a')
+        c.rect(8 + i + 1, 5 + i + 1, 8 + i + 1, 5 + i + 1, '#e6b42a')
+    c.rect(7, 4, 8, 4, '#e6b42a')
+    save(c.im, 'industrial_pump_side')
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, BLUED)
+    c.rect(2, 2, 13, 13, BLUED[2])
+    save(c.im, 'industrial_pump_end')
+
+    # Control rod drive: casing with a hazard band and a guide in the middle
+    c = r()
+    for x in range(2, 14):
+        for y in (11, 12, 13):
+            c.set(x, y, HAZARD[((x + y) // 2) % 2])
+    c.rect(2, 10, 13, 10, STEEL[5]); c.rect(2, 14, 13, 14, STEEL[1])
+    c.bevel(6, 2, 9, 9, STEEL)
+    c.rect(7, 3, 8, 8, STEEL[2])
+    save(c.im, 'control_rod_drive')
+    c = r()
+    c.ring(8, 8, 5.5, 2.5, STEEL)
+    c.disc(8, 8, 2.5, '#0b0d10')
+    save(c.im, 'control_rod_drive_bottom')
+    # The top is open in the middle for the half shaft, which would flicker against a face there
+    c.clear(6, 6, 9, 9)
+    save(c.im, 'control_rod_drive_top')
+
+    # Pump: steel housing, the side with a flow arrow, the end with an impeller
+    c = r()
+    c.rect(2, 5, 13, 8, LEAD[1])
+    c.rect(3, 6, 10, 7, '#3f76e4'); c.rect(11, 5, 11, 8, '#3f76e4'); c.rect(12, 6, 12, 7, '#3f76e4')
+    c.rect(3, 6, 10, 6, '#7aa6f0')
+    save(c.im, 'reactor_pump_side')
+    c = r()
+    c.ring(8, 8, 6, 4.5, STEEL)
+    c.disc(8, 8, 4.5, LEAD[1])
+    for x, y in [(8, 5), (8, 6), (10, 8), (11, 8), (7, 10), (6, 11), (5, 7), (6, 7)]:
+        c.set(x, y, STEEL[5])
+    c.disc(8, 8, 1.2, BRASS[4])
+    save(c.im, 'reactor_pump_end')
+
+    # Turbine bearing: a brass bearing ring; the middle is open for the shaft
+    c = t()
+    c.ring(8, 8, 6.5, 3.2, BRASS)
+    c.ring(8, 8, 3.2, 2.2, STEEL[:4])
+    c.clear(6, 6, 9, 9)
+    save(c.im, 'turbine_bearing_front')
+
+    # Steam inlet: copper mouth; exhaust: a grille
+    c = t()
+    c.ring(8, 8, 6, 4, COPPER)
+    c.disc(8, 8, 4, '#16120f')
+    c.rect(7, 5, 8, 10, COPPER[1]); c.rect(5, 7, 10, 8, COPPER[1])
+    c.disc(8, 8, 1.5, COPPER[4])
+    save(c.im, 'turbine_steam_inlet')
+    c = t()
+    c.bevel(3, 3, 12, 12, BLUED, inset=True)
+    for y in range(4, 12, 2):
+        c.rect(4, y, 11, y, '#101418')
+        c.rect(4, y + 1, 11, y + 1, BLUED[4])
+    save(c.im, 'turbine_exhaust')
+
+    # Blades, see-through between them: rotor steel leaning one way, stator blued the other
+    for name, pal, lean in (('turbine_rotor_blade', STEEL, 1), ('turbine_stator_blade', BLUED, -1)):
+        c = Canvas(blank())
+        for y in range(16):
+            for x in range(16):
+                k = (x + lean * y) % 6 if lean > 0 else (x - y) % 6
+                if k in (0, 1, 2):
+                    c.set(x, y, pal[[5, 4, 2][k]])
+        c.rect(0, 0, 15, 0, pal[3]); c.rect(0, 15, 15, 15, pal[1])
+        c.rect(0, 0, 0, 15, pal[3]); c.rect(15, 0, 15, 15, pal[1])
+        save(c.im, name)
+
+    # Condenser: copper cooling fins, and a grate on the ends
+    c = Canvas(blank())
+    c.rect(0, 0, 15, 15, COPPER[2])
+    for x in range(1, 16, 3):
+        c.rect(x, 1, x, 14, COPPER[4]); c.rect(x + 1, 1, x + 1, 14, COPPER[1])
+    c.rect(0, 0, 15, 0, COPPER[5]); c.rect(0, 15, 15, 15, COPPER[0])
+    c.rect(0, 0, 0, 15, COPPER[4]); c.rect(15, 0, 15, 15, COPPER[0])
+    save(c.im, 'condenser_side')
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, COPPER)
+    c.bevel(2, 2, 13, 13, COPPER, inset=True)
+    for y in range(3, 13, 2):
+        c.rect(3, y, 12, y, '#1a2a44')
+    c.disc(8, 8, 1.6, '#3f76e4')
+    save(c.im, 'condenser_top')
+
+    # Small steam turbine: copper drum with brass bands, the top with the steam port
+    c = Canvas(blank())
+    c.rect(0, 0, 15, 15, COPPER[3])
+    for x in range(16):
+        c.set(x, 0, COPPER[5]); c.set(x, 1, COPPER[4])
+        for y in (5, 6, 11, 12):
+            c.set(x, y, BRASS[4] if y in (5, 11) else BRASS[2])
+    for y in range(16):
+        c.set(0, y, COPPER[5]); c.set(15, y, COPPER[1])
+    c.rect(0, 13, 15, 15, STEEL[2])
+    save(c.im, 'steam_turbine_side')
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, COPPER)
+    c.ring(8, 8, 6, 3.5, BRASS)
+    c.disc(8, 8, 3.5, '#1a1410')
+    c.rivets(COPPER)
+    save(c.im, 'steam_turbine_top')
+
+    # Fuel and control rods (the model uses the middle 8 pixels): cladding with pellets showing
+    c = Canvas(blank())
+    c.rect(4, 0, 11, 15, '#9aa3a8')
+    for y in range(0, 16, 4):
+        c.rect(5, y + 1, 10, y + 2, GREEN[3]); c.rect(5, y + 1, 10, y + 1, GREEN[4])
+        c.rect(4, y, 11, y, '#c6ced2')
+    c.rect(4, 0, 4, 15, '#c6ced2'); c.rect(11, 0, 11, 15, '#6c7478')
+    save(c.im, 'uranium_fuel_rod')
+    c = Canvas(blank())
+    c.rect(4, 0, 11, 15, LEAD[2])
+    for y in range(0, 16, 4):
+        c.rect(5, y + 1, 10, y + 2, '#151618'); c.rect(4, y, 11, y, LEAD[5])
+    c.rect(4, 0, 4, 15, LEAD[5]); c.rect(11, 0, 11, 15, LEAD[0])
+    save(c.im, 'boron_control_rod')
+
+    # Rod lever: steel base with the three marks, a dark handle
+    c = Canvas(blank())
+    c.bevel(0, 0, 15, 15, STEEL)
+    c.rect(6, 2, 9, 13, LEAD[0])
+    c.rect(2, 2, 4, 4, '#48c24a'); c.rect(2, 7, 4, 8, '#e6b42a'); c.rect(2, 11, 4, 13, '#d23c3c')
+    save(c.im, 'rod_lever_base')
+    c = Canvas(blank())
+    c.rect(0, 0, 15, 15, LEAD[3]); c.rect(0, 0, 15, 1, LEAD[5]); c.rect(0, 14, 15, 15, LEAD[1])
+    c.rect(0, 0, 15, 3, '#d23c3c'); c.rect(0, 0, 15, 0, '#ff7070')
+    save(c.im, 'rod_lever_handle')
+
+
+def main():
+    global jar
+    jar = zipfile.ZipFile(sys.argv[1])
+    os.makedirs(OUT, exist_ok=True)
+    reactor = recolour([template('railway_casing')], STEEL, LEAD)[0]
+    casings()
+    turbine = Image.open(os.path.join(OUT, 'turbine_casing.png')).convert('RGBA')
+    blocks(reactor, turbine)
+
+
+if __name__ == '__main__':
+    main()

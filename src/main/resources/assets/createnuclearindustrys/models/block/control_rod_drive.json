@@ -1,8 +1,9 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
+  "render_type": "minecraft:cutout",
   "textures": {
     "side": "createnuclearindustrys:block/control_rod_drive",
     "top": "createnuclearindustrys:block/control_rod_drive_top",
-    "bottom": "createnuclearindustrys:block/control_rod_drive_top"
+    "bottom": "createnuclearindustrys:block/control_rod_drive_bottom"
   }
 }

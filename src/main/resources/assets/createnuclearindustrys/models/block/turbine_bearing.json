@@ -1,5 +1,6 @@
 {
   "parent": "minecraft:block/orientable_with_bottom",
+  "render_type": "minecraft:cutout",
   "textures": {
     "front": "createnuclearindustrys:block/turbine_bearing_front",
     "side": "createnuclearindustrys:block/turbine_casing",

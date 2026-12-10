@@ -24,6 +24,8 @@ public class ReactorControllerRenderer extends SafeBlockEntityRenderer<ReactorCo
 
     public ReactorControllerRenderer(BlockEntityRendererProvider.Context context) {}
 
+    private static final float INSET = 0.004f;
+
     @Override
     protected void renderSafe(ReactorControllerBlockEntity be, float partialTicks, PoseStack ms,
                               MultiBufferSource buffer, int light, int overlay) {
@@ -39,8 +41,9 @@ public class ReactorControllerRenderer extends SafeBlockEntityRenderer<ReactorCo
                 (min.getX() + max.getX()) / 2.0, max.getY(), (min.getZ() + max.getZ()) / 2.0));
         int packed = LightTexture.pack(Math.max(LightTexture.block(around), Math.round(glow * 15)), LightTexture.sky(around));
 
-        float x0 = min.getX() - origin.getX(), y0 = min.getY() - origin.getY(), z0 = min.getZ() - origin.getZ();
-        float x1 = max.getX() + 1 - origin.getX(), z1 = max.getZ() + 1 - origin.getZ();
+        // Drawn a hair inside the walls: on their faces it would flicker against them
+        float x0 = min.getX() - origin.getX() + INSET, y0 = min.getY() - origin.getY() + INSET, z0 = min.getZ() - origin.getZ() + INSET;
+        float x1 = max.getX() + 1 - origin.getX() - INSET, z1 = max.getZ() + 1 - origin.getZ() - INSET;
         float y1 = y0 + Math.min(be.waterHeight, max.getY() - min.getY() + 1) - 0.01f;
         VertexConsumer vc = buffer.getBuffer(ReactorRenderTypes.WATER);
         PoseStack.Pose pose = ms.last();

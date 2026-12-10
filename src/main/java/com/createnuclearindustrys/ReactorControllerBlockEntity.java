@@ -527,7 +527,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         // The walls cool the steam held in the vessel, a little at a time
         float wallCondensed = steam * 0.0005f;
         steam -= wallCondensed;
-        water += wallCondensed / BoilerBlockEntity.STEAM_PER_WATER;
+        water += wallCondensed / SteamFluid.STEAM_PER_WATER;
         if (water <= 0f) {
             waterTemp = AMBIENT;
         } else {
@@ -542,9 +542,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             float boiling = BOILING + (PRESSURISED_BOILING - BOILING) * Math.min(1f, steam / capacity);
             float slope = steam < capacity ? (PRESSURISED_BOILING - BOILING) / capacity : 0f;
             float change = (waterTemp - boiling) / (1f / heatCapacity + slope);
-            change = change > 0f ? Math.min(change, water * BoilerBlockEntity.STEAM_PER_WATER) : Math.max(change, -steam);
+            change = change > 0f ? Math.min(change, water * SteamFluid.STEAM_PER_WATER) : Math.max(change, -steam);
             waterTemp -= change / heatCapacity;
-            water -= change / BoilerBlockEntity.STEAM_PER_WATER;
+            water -= change / SteamFluid.STEAM_PER_WATER;
             steam += change;
             made = Math.max(0f, change);
         }
