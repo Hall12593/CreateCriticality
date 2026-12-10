@@ -170,7 +170,7 @@
   "createnuclearindustrys.panel.auto.limit": "at their limit!",
   "createnuclearindustrys.panel.auto_rod": "Auto-control rod: click to take it back",
   "createnuclearindustrys.panel.auto_click": "Click to hand it to the computer (%s/%s)",
-  "createnuclearindustrys.panel.rods_no_fuel": "Rods: %s%% of vessel height (no fuel yet)",
+  "createnuclearindustrys.panel.rods_no_fuel": "Rods: %s%% in (no fuel yet)",
   "createnuclearindustrys.panel.fuel_temp": "Fuel %s°C (melts at 1200)",
   "createnuclearindustrys.panel.water_level": "Water %s / %s B at %s°C",
   "createnuclearindustrys.panel.pressure": "Pressure %s%% (bursts at 125)",

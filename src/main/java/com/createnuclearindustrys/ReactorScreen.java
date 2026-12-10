@@ -252,23 +252,23 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
         int x = leftPos + PAD * 2 + MAP, y = topPos + PAD + 14;
         if (!be.formed()) return;
         int kColor = be.k > 1.0065f ? 0xFFFF5555 : be.k >= 0.999f ? 0xFFFFAA00 : TEXT;
-        graphics.drawString(font, Component.translatable("createnuclearindustrys.reactor.k", String.format("%.4f", be.k)), x, y, kColor, false);
-        graphics.drawString(font, Component.translatable("createnuclearindustrys.reactor.power",
+        fit(graphics, Component.translatable("createnuclearindustrys.reactor.k", String.format("%.4f", be.k)), x, y, kColor, false);
+        fit(graphics, Component.translatable("createnuclearindustrys.reactor.power",
                 String.format("%.1f", be.power + be.decay)), x, y + 11, TEXT, false);
-        graphics.drawString(font, Component.translatable("createnuclearindustrys.panel.boiling",
+        fit(graphics, Component.translatable("createnuclearindustrys.panel.boiling",
                 Math.round(be.steamRate)), x, y + 22, TEXT, false);
-        graphics.drawString(font, Component.translatable(be.fuelBlocks > 0 ? "createnuclearindustrys.panel.rods"
+        fit(graphics, Component.translatable(be.fuelBlocks > 0 ? "createnuclearindustrys.panel.rods"
                 : "createnuclearindustrys.panel.rods_no_fuel", averageRod(be)), x, y + 33, be.fuelBlocks > 0 ? DIM : 0xFFFFAA00, false);
 
-        graphics.drawString(font, Component.translatable("createnuclearindustrys.reactor.flow", Math.round(be.flow * 100),
+        fit(graphics, Component.translatable("createnuclearindustrys.reactor.flow", Math.round(be.flow * 100),
                 be.pumpsRunning, be.pumpCount), x, y + 44, be.pumpsRunning < be.pumpCount ? 0xFFFFAA00 : DIM, false);
         float xenon = be.xenonWorth() * 100f;
-        graphics.drawString(font, Component.translatable("createnuclearindustrys.panel.xenon", String.format("%.2f", xenon),
+        fit(graphics, Component.translatable("createnuclearindustrys.panel.xenon", String.format("%.2f", xenon),
                 Component.translatable("createnuclearindustrys.panel.xenon." + (be.xenonTrend > 0 ? "rising" : be.xenonTrend < 0 ? "falling" : "steady"))),
                 x, y + 55, xenon >= 4f ? 0xFFFF5555 : xenon >= 2f ? 0xFFFFAA00 : DIM, false);
         y += 11;
         if (be.computers > 0 && !be.scram.isEmpty()) {
-            graphics.drawString(font, Component.translatable("createnuclearindustrys.panel.scram",
+            fit(graphics, Component.translatable("createnuclearindustrys.panel.scram",
                             Component.translatable("createnuclearindustrys.scram." + be.scram)), x, y + 55, 0xFFFF5555, false);
             y += 11;
         } else if (be.computers > 0) {
@@ -278,7 +278,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
                         case ReactorControllerBlockEntity.MODE_STARTUP -> be.autoCommand != 0 ? "withdrawing" : "withdrawn";
                         default -> be.autoCommand > 0 ? "lowering" : be.autoCommand < 0 ? "raising" : "holding";
                     };
-            graphics.drawString(font, Component.translatable("createnuclearindustrys.panel.auto",
+            fit(graphics, Component.translatable("createnuclearindustrys.panel.auto",
                             be.autoRods.size(), be.maxAutoRods(), Component.translatable("createnuclearindustrys.panel.auto." + state)),
                     x, y + 55, be.autoStuck ? 0xFFFF5555 : be.autoRods.isEmpty() || !be.autoControl ? DIM : 0xFFFF7070, false);
             y += 11;
@@ -298,11 +298,26 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
     }
 
     private int gauge(GuiGraphics graphics, int x, int y, Component label, float fraction, int color) {
-        graphics.drawString(font, label, x, y, TEXT, false);
+        fit(graphics, label, x, y, TEXT, false);
         int w = SIDE - 4;
         graphics.fill(x, y + 10, x + w, y + 15, 0xFF24272D);
         graphics.fill(x, y + 10, x + Math.round(w * Mth.clamp(fraction, 0f, 1f)), y + 15, color);
         return y + 21;
+    }
+
+    /** A line of the readings column, shrunk to fit its width when it would run past the panel. */
+    private void fit(GuiGraphics graphics, Component text, int x, int y, int color, boolean shadow) {
+        int width = font.width(text);
+        if (width <= SIDE) {
+            graphics.drawString(font, text, x, y, color, shadow);
+            return;
+        }
+        float scale = (float) SIDE / width;
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y + (1f - scale) * font.lineHeight / 2f, 0);
+        graphics.pose().scale(scale, scale, 1f);
+        graphics.drawString(font, text, 0, 0, color, shadow);
+        graphics.pose().popPose();
     }
 
     /** Lines switched off by clicking their legend entry; kept while the game runs. */
