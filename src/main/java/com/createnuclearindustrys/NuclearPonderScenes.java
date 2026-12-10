@@ -1,0 +1,550 @@
+package com.createnuclearindustrys;
+
+import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
+import net.createmod.catnip.math.Pointing;
+import net.createmod.ponder.api.PonderPalette;
+import net.createmod.ponder.api.element.ElementLink;
+import net.createmod.ponder.api.element.WorldSectionElement;
+import net.createmod.ponder.api.scene.SceneBuilder;
+import net.createmod.ponder.api.scene.SceneBuildingUtil;
+import net.createmod.ponder.api.scene.Selection;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The Ponder scenes. Their text is also in en_us.json under createnuclearindustrys.ponder.*:
+ * after changing a line here, run tools/ponder_lang.py to copy it over.
+ */
+public final class NuclearPonderScenes {
+
+    private NuclearPonderScenes() {}
+
+    public static void vessel(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("reactor_vessel", "Building a Reactor Vessel");
+        scene.scaleSceneView(0.85f);
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos controller = util.grid().at(1, 4, 3), port = util.grid().at(1, 2, 4);
+        Selection inside = util.select().fromTo(2, 2, 2, 4, 5, 4);
+        Selection walls = util.select().fromTo(1, 1, 1, 5, 6, 5).substract(inside)
+                .substract(util.select().position(controller)).substract(util.select().position(port));
+
+        scene.world().showSection(inside, Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(80)
+                .text("Fuel and control rods sit inside a closed vessel. Water piped in fills the room around them.")
+                .pointAt(util.vector().topOf(3, 5, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(walls, Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Build the box from Reactor Casing and Reactor Glass: 3 to 19 blocks wide and 4 to 16 high inside.")
+                .pointAt(util.vector().blockSurface(util.grid().at(1, 5, 2), Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(70)
+                .text("Glass is a window. Like casing, it stops all radiation.")
+                .pointAt(util.vector().blockSurface(util.grid().at(3, 4, 1), Direction.NORTH)).placeNearTarget();
+        scene.idle(80);
+
+        scene.world().showSection(util.select().position(controller), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(70)
+                .text("The Reactor Controller goes in a side wall, facing out.")
+                .pointAt(util.vector().blockSurface(controller, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(80);
+        scene.overlay().showControls(util.vector().blockSurface(controller, Direction.WEST), Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(90)
+                .text("Right-click it for the control panel: a map of the core, k, heat, temperatures, water and pressure.")
+                .pointAt(util.vector().blockSurface(controller, Direction.WEST)).placeNearTarget();
+        scene.idle(100);
+        scene.overlay().showText(80)
+                .text("A comparator on the controller reads the fuel temperature. 15 means meltdown.")
+                .pointAt(util.vector().blockSurface(controller, Direction.WEST)).placeNearTarget();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().position(port), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Reactor Ports take water in and let steam out. Any port does both.")
+                .pointAt(util.vector().blockSurface(port, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+    }
+
+    public static void core(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("reactor_core", "Laying Out the Core");
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+        scene.world().showSection(util.select().layer(1), Direction.DOWN);
+        scene.idle(20);
+
+        BlockPos fuel = util.grid().at(4, 1, 3);
+        scene.overlay().showText(90)
+                .text("Uranium only fissions with water beside it. The water slows the neutrons down so the fuel can catch them.")
+                .pointAt(util.vector().topOf(fuel)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showOutline(PonderPalette.GREEN, "fuel", util.select().position(fuel), 100);
+        scene.overlay().showOutline(PonderPalette.BLUE, "water", util.select().position(3, 1, 3).add(util.select().position(5, 1, 3)), 100);
+        scene.overlay().showOutline(PonderPalette.RED, "rods", util.select().position(4, 1, 2).add(util.select().position(4, 1, 4)), 100);
+        scene.overlay().showText(100)
+                .text("Fuel runs at full power with water on three sides. In this checkerboard each block has two waters and two control rods.")
+                .pointAt(util.vector().topOf(fuel)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        BlockPos rod = util.grid().at(4, 1, 4);
+        scene.overlay().showText(100)
+                .text("Boron Control Rods soak up neutrons. Pull one out and water takes its place, so the fuel beside it speeds up.")
+                .pointAt(util.vector().topOf(rod)).placeNearTarget().attachKeyFrame();
+        scene.idle(30);
+        scene.world().setBlock(rod, Blocks.WATER.defaultBlockState(), false);
+        scene.idle(60);
+        scene.world().setBlock(rod, CreateNuclearIndustrys.BORON_CONTROL_ROD.get().defaultBlockState(), false);
+        scene.idle(20);
+
+        scene.overlay().showText(90)
+                .text("Small cores leak too many neutrons. A checkerboard like this one needs at least 7 by 7 blocks to go critical.")
+                .pointAt(util.vector().topOf(1, 1, 1)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(110)
+                .text("The panel shows k. Below 1 the reaction dies down, at 1 it holds, above 1 it grows. Past 1.0065 it grows within seconds, so raise rods slowly.")
+                .pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(90)
+                .text("Hotter fuel and boiling water both pull k back down, so a reactor settles once it warms up.")
+                .pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget();
+        scene.idle(100);
+    }
+
+    public static void rods(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("control_rods", "Moving Control Rods");
+        scene.scaleSceneView(0.55f);
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos drive = util.grid().at(3, 9, 1), lever = util.grid().at(0, 1, 1);
+        Selection rods = util.select().fromTo(3, 2, 1, 3, 5, 1);
+        Selection kinetics = util.select().fromTo(3, 9, 1, 3, 11, 1);
+        scene.world().showSection(util.select().fromTo(1, 1, 1, 5, 9, 3).substract(rods).substract(util.select().position(drive)), Direction.DOWN);
+        ElementLink<WorldSectionElement> rodLink = scene.world().showIndependentSection(rods, Direction.DOWN);
+        scene.idle(15);
+        scene.world().showSection(util.select().position(drive), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("The Control Rod Drive moves Boron Control Rods. Build it into the lid of the vessel, right above a rod column.")
+                .pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showOutline(PonderPalette.GREEN, "rods", rods, 80);
+        scene.overlay().showText(80)
+                .text("Stick the rods together with Super Glue, hanging below the drive.")
+                .pointAt(util.vector().blockSurface(util.grid().at(3, 4, 1), Direction.NORTH)).placeNearTarget();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().fromTo(3, 10, 1, 3, 11, 1), Direction.DOWN);
+        scene.idle(10);
+        scene.world().setKineticSpeed(kinetics, 32);
+        scene.overlay().showText(80)
+                .text("Give the drive rotation from above. Faster rotation moves the rods faster.")
+                .pointAt(util.vector().topOf(3, 10, 1)).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+        scene.overlay().showControls(util.vector().blockSurface(drive, Direction.NORTH), Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(90)
+                .text("Right-click the drive with an empty hand to choose its Raise, Lower and Hold frequencies.")
+                .pointAt(util.vector().blockSurface(drive, Direction.NORTH)).placeNearTarget();
+        scene.idle(100);
+
+        scene.world().showSection(util.select().position(lever), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(110)
+                .text("A Rod Lever sends those signals. Set the same frequencies on it with a wrench, then right-click to step up, or sneak and right-click to step down.")
+                .pointAt(util.vector().topOf(lever)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().modifyBlock(lever, s -> s.setValue(RodLeverBlock.POSITION, 0), false);
+        scene.world().moveSection(rodLink, new Vec3(0, 3, 0), 60);
+        scene.overlay().showText(70)
+                .text("Raise pulls the rods up...")
+                .pointAt(util.vector().topOf(lever)).placeNearTarget();
+        scene.idle(70);
+        scene.world().modifyBlock(lever, s -> s.setValue(RodLeverBlock.POSITION, 1), false);
+        scene.overlay().showText(70)
+                .text("...and the middle position holds them where they are.")
+                .pointAt(util.vector().topOf(lever)).placeNearTarget();
+        scene.idle(80);
+
+        scene.world().destroyBlock(lever);
+        scene.idle(5);
+        scene.world().moveSection(rodLink, new Vec3(0, -3, 0), 10);
+        scene.overlay().showText(110)
+                .text("Without a Hold signal, or without redstone at all, the rods drop back in by themselves. That is the SCRAM.")
+                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(util.grid().at(3, 3, 1), Direction.NORTH))
+                .placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
+    public static void pump(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("reactor_pump", "Circulation Pumps");
+        scene.scaleSceneView(0.85f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos pump = util.grid().at(3, 3, 3);
+        Selection kinetics = util.select().fromTo(1, 3, 3, 3, 3, 3);
+        scene.world().showSection(util.select().fromTo(3, 1, 1, 7, 5, 5).substract(util.select().position(pump)), Direction.DOWN);
+        scene.idle(15);
+        scene.world().showSection(util.select().position(pump), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(80)
+                .text("The Reactor Circulation Pump is part of the vessel wall. Its shaft faces out.")
+                .pointAt(util.vector().blockSurface(pump, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().fromTo(1, 3, 3, 2, 3, 3), Direction.DOWN);
+        scene.idle(10);
+        scene.world().setKineticSpeed(kinetics, 64);
+        scene.overlay().showText(90)
+                .text("Give it rotation. It drives water through the core and takes 4 stress units per RPM.")
+                .pointAt(util.vector().topOf(2, 3, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().setKineticSpeed(kinetics, 256);
+        scene.overlay().showText(110)
+                .text("More flow takes heat off the fuel faster and sweeps the steam bubbles away. One pump at 256 RPM serves 256 fuel blocks; bigger cores need more pumps.")
+                .pointAt(util.vector().blockSurface(pump, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("Fewer bubbles leave more water around the fuel, so power rises a little. Pump speed works as a fine power control.")
+                .pointAt(util.vector().topOf(5, 5, 3)).placeNearTarget();
+        scene.idle(110);
+
+        scene.world().setKineticSpeed(kinetics, 0);
+        scene.overlay().showText(100)
+                .text("If a pump stops, the flow fades within seconds and the fuel heats up fast. Lower the rods.")
+                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(pump, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(80)
+                .text("The controller's panel shows the flow and how many pumps are running.")
+                .pointAt(util.vector().topOf(5, 5, 3)).placeNearTarget();
+        scene.idle(90);
+    }
+
+    public static void steam(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("steam_cycle", "The Steam Cycle");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 11);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos port = util.grid().at(1, 2, 2), turbine = util.grid().at(5, 1, 2), condenser = util.grid().at(8, 1, 2);
+        Vec3 portFace = util.vector().blockSurface(port, Direction.EAST);
+        scene.world().showSection(util.select().fromTo(1, 1, 1, 1, 3, 3), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(80)
+                .text("Steam leaves the reactor through any Reactor Port. Pull it out with pipes and a Mechanical Pump.")
+                .pointAt(portFace).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().fromTo(5, 1, 1, 5, 1, 2), Direction.DOWN);
+        scene.idle(10);
+        Vec3 turbineBack = util.vector().blockSurface(turbine, Direction.SOUTH);
+        scene.overlay().showBigLine(PonderPalette.WHITE, portFace, turbineBack, 100);
+        scene.world().setKineticSpeed(util.select().fromTo(5, 1, 1, 5, 1, 2), 16);
+        scene.overlay().showText(100)
+                .text("Feed it into the back of a Steam Turbine. The turbine spins at 16 RPM; the more steam flows through, the more stress it carries, up to 10,000 SU.")
+                .pointAt(turbineBack).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().position(condenser), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showBigLine(PonderPalette.WHITE, util.vector().blockSurface(turbine, Direction.EAST),
+                util.vector().blockSurface(condenser, Direction.WEST), 100);
+        scene.overlay().showText(100)
+                .text("Spent exhaust steam leaves the turbine's other faces. No turbine can use it again, so send it to a Condenser.")
+                .pointAt(util.vector().topOf(condenser)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(80)
+                .text("The condenser turns 10 mB of steam into 1 mB of water, up to 100 mB of steam per tick.")
+                .pointAt(util.vector().topOf(condenser)).placeNearTarget();
+        scene.idle(90);
+
+        scene.overlay().showBigLine(PonderPalette.BLUE, util.vector().topOf(condenser), util.vector().topOf(1, 3, 2), 100);
+        scene.overlay().showText(90)
+                .text("Pump the water back into a port to close the loop.")
+                .pointAt(util.vector().topOf(1, 3, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(110)
+                .text("Let out less steam than the reactor makes and the pressure climbs. The boiling point climbs with it, up to 285°C, and at 125 percent the vessel bursts.")
+                .colored(PonderPalette.RED).pointAt(portFace).placeNearTarget();
+        scene.idle(120);
+    }
+
+    public static void radiation(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("radiation", "Radiation and Protection");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos ore = util.grid().at(3, 1, 2);
+        scene.world().showSection(util.select().position(ore), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("Uranium ore, fuel and corium give off radiation that hurts nearby players.")
+                .pointAt(util.vector().topOf(ore)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().fromTo(5, 1, 1, 5, 2, 3), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("Solid blocks weaken it. Reactor Casing and Reactor Glass stop it completely.")
+                .pointAt(util.vector().topOf(5, 2, 2)).placeNearTarget();
+        scene.idle(100);
+
+        Vec3 above = util.vector().topOf(ore).add(0, 0.5, 0);
+        scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(CreateNuclearIndustrys.GEIGER_COUNTER.get()));
+        scene.overlay().showText(90)
+                .text("Hold a Geiger Counter: its needle and its clicking rise with the radiation around you.")
+                .pointAt(above).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(CreateNuclearIndustrys.DOSIMETER.get())).rightClick();
+        scene.overlay().showText(100)
+                .text("A Dosimeter adds up the dose you take while you carry it. Right-click to read it, or sneak and right-click to reset it.")
+                .pointAt(above).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(CreateNuclearIndustrys.HAZMAT_CHESTPLATE.get()));
+        scene.overlay().showText(100)
+                .text("A full Hazmat Suit keeps most of it out. It wears down; repair it with dried kelp.")
+                .pointAt(above).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(80)
+                .text("Too large a dose brings radiation sickness.")
+                .colored(PonderPalette.RED).pointAt(above).placeNearTarget();
+        scene.idle(90);
+    }
+
+    // ── Big turbine: 7x7x16 along x, bearing at x = 1, rings in slices x = 2..15 ──
+
+    /** Rotor rings of the expert layout, one per odd slice, as in tools/ponder_schematics.py. */
+    private static final int[] EXPERT_RINGS = {5, 7, 9, 11, 14, 18, 24};
+
+    /** (dy, dz) around the shaft in the order blades go in, matching ring_cells in the schematic script. */
+    private static java.util.List<int[]> ringCells(boolean rotor) {
+        java.util.List<int[]> out = new java.util.ArrayList<>(), queue = new java.util.ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        seen.add(0L);
+        for (int i = -2; i <= 2; i++)
+            for (int j = -2; j <= 2; j++)
+                if (rotor ? Math.abs(i) + Math.abs(j) == 1 : Math.max(Math.abs(i), Math.abs(j)) == 2) {
+                    queue.add(new int[]{i, j});
+                    seen.add(i * 16L + j);
+                }
+        while (!queue.isEmpty()) {
+            int[] c = queue.remove(0);
+            out.add(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int a = c[0] + d[0], b = c[1] + d[1];
+                if (Math.max(Math.abs(a), Math.abs(b)) <= 2 && seen.add(a * 16L + b)) queue.add(new int[]{a, b});
+            }
+        }
+        return out;
+    }
+
+    private static Selection slice(SceneBuildingUtil util, int x) {
+        return util.select().fromTo(x, 2, 6, x, 6, 10).substract(util.select().position(x, 4, 8));
+    }
+
+    private static Selection rotorSlices(SceneBuildingUtil util) {
+        Selection all = slice(util, 3);
+        for (int x = 5; x <= 15; x += 2) all = all.add(slice(util, x));
+        return all;
+    }
+
+    private static Selection statorSlices(SceneBuildingUtil util) {
+        Selection all = slice(util, 2);
+        for (int x = 4; x <= 14; x += 2) all = all.add(slice(util, x));
+        return all;
+    }
+
+    /** Degrees the rotor turns in 30 ticks at {@code rpm}, so it keeps pace with the shaft outside. */
+    private static double turn(int rpm) {
+        return rpm * 360 / 1200.0 * 30;
+    }
+
+    public static void bigTurbine(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("big_turbine", "Building a Big Turbine");
+        scene.scaleSceneView(0.5f);
+        scene.configureBasePlate(0, 0, 17);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos bearing = util.grid().at(1, 4, 8), inlet = util.grid().at(2, 7, 8), exhaust = util.grid().at(15, 7, 8);
+        Selection shaft = util.select().fromTo(2, 4, 8, 15, 4, 8);
+        Selection rotors = rotorSlices(util), stators = statorSlices(util);
+        Selection walls = util.select().fromTo(1, 1, 5, 16, 7, 11).substract(util.select().fromTo(2, 2, 6, 15, 6, 10))
+                .substract(util.select().position(bearing)).substract(util.select().position(inlet))
+                .substract(util.select().position(exhaust));
+        Selection bottom = util.select().fromTo(1, 1, 5, 16, 1, 11);
+
+        scene.world().showSection(bottom, Direction.UP);
+        scene.idle(10);
+        scene.world().showSection(util.select().position(bearing).add(shaft), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A Big Turbine gets far more out of steam than the small one. The Turbine Bearing sits in the middle of one end, and a line of Turbine Rotor Shaft runs from its back to the far end.")
+                .pointAt(util.vector().blockSurface(bearing, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().showSection(stators, Direction.DOWN);
+        ElementLink<WorldSectionElement> rotor = scene.world().showIndependentSection(rotors, Direction.DOWN);
+        scene.world().configureCenterOfRotation(rotor, util.vector().centerOf(8, 4, 8));
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Rings of blades go around the shaft. See the Rotor and Stator Blade scene for how to lay them out.")
+                .pointAt(util.vector().topOf(5, 6, 8)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().showSection(walls.substract(bottom), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Close it in Turbine Casing: 5 to 9 blocks across and 5 to 16 long. Reactor Glass works as a window.")
+                .pointAt(util.vector().blockSurface(util.grid().at(8, 5, 5), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().showSection(util.select().position(inlet), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(80)
+                .text("Pipe steam into a Turbine Steam Inlet at one end...")
+                .pointAt(util.vector().topOf(inlet)).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+        scene.world().showSection(util.select().position(exhaust), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("...and pump the spent steam out of a Turbine Exhaust at the other end, to Condensers. With the exhaust full, the turbine stops taking steam.")
+                .pointAt(util.vector().topOf(exhaust)).placeNearTarget();
+        scene.idle(110);
+
+        Selection output = util.select().position(bearing).add(util.select().position(0, 4, 8));
+        scene.world().showSection(util.select().position(0, 4, 8), Direction.EAST);
+        scene.idle(10);
+        scene.overlay().showText(110)
+                .text("The bearing turns whatever is attached to its front. The rotor is heavy: it takes most of a minute to come up to 256 RPM, and its power grows with its speed.")
+                .pointAt(util.vector().blockSurface(bearing, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        // Spinning up: each step a little faster
+        int[] speeds = {32, 96, 160, 256};
+        for (int speed : speeds) {
+            scene.world().setKineticSpeed(output, speed);
+            scene.world().rotateSection(rotor, turn(speed), 0, 0, 30);
+            scene.idle(30);
+        }
+        scene.overlay().showText(100)
+                .text("It needs a quarter of its steam to reach full speed. Cut the steam and it keeps turning for about half a minute as it runs down.")
+                .pointAt(util.vector().blockSurface(bearing, Direction.WEST)).placeNearTarget();
+        for (int i = 0; i < 4; i++) {
+            scene.world().rotateSection(rotor, turn(256), 0, 0, 30);
+            scene.idle(30);
+        }
+        scene.overlay().showText(90)
+                .text("Engineer's Goggles on the bearing show its size, efficiency score, steam flow and rotor speed.")
+                .pointAt(util.vector().blockSurface(bearing, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        for (int i = 0; i < 3; i++) {
+            scene.world().rotateSection(rotor, turn(256), 0, 0, 30);
+            scene.idle(30);
+        }
+    }
+
+    public static void turbineBlades(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("turbine_blades", "Laying Out Turbine Blades");
+        scene.scaleSceneView(0.5f);
+        scene.configureBasePlate(0, 0, 17);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        // Cut away: no north wall and no roof, so the rings show
+        Selection inside = util.select().fromTo(2, 2, 6, 15, 6, 10).substract(util.select().fromTo(2, 4, 8, 15, 4, 8));
+        Selection frame = util.select().fromTo(1, 1, 6, 16, 6, 11).substract(inside);
+        BlockState rotorBlade = CreateNuclearIndustrys.TURBINE_ROTOR_BLADE.get().defaultBlockState();
+        // Start from rings that are all the same size
+        for (int x = 3; x <= 15; x += 2) scene.world().setBlocks(slice(util, x), rotorBlade, false);
+
+        scene.world().showSection(frame, Direction.UP);
+        scene.idle(15);
+        scene.overlay().showText(80)
+                .text("The walls are cut away here to show the rings. Each slice across the shaft is one ring.")
+                .pointAt(util.vector().topOf(8, 4, 8)).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(slice(util, 3), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showOutline(PonderPalette.GREEN, "rotor", slice(util, 3), 90);
+        scene.overlay().showText(90)
+                .text("Rotor Blades hold on to the shaft, or to a rotor blade that does, and turn with it. Each rotor ring is a stage that takes energy from the steam.")
+                .pointAt(util.vector().topOf(3, 6, 8)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().showSection(slice(util, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showOutline(PonderPalette.BLUE, "stator", slice(util, 2), 100);
+        scene.overlay().showText(100)
+                .text("Stator Blades hold on to the casing and stand still. A stator ring just before a rotor ring aims the steam at its blades: that stage does over three times the work.")
+                .pointAt(util.vector().topOf(2, 6, 7)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(80)
+                .text("A stator ring needs at least half as many blades as the rotor ring after it.")
+                .pointAt(util.vector().topOf(2, 6, 7)).placeNearTarget();
+        scene.idle(90);
+
+        Selection rest = statorSlices(util).add(rotorSlices(util)).substract(slice(util, 2)).substract(slice(util, 3));
+        scene.world().showSection(rest, Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Alternate stator and rotor rings along the shaft. With every ring the same size this turbine scores about 74 percent, Advanced: 186 SU per mB of steam each tick.")
+                .pointAt(util.vector().topOf(9, 6, 8)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("It takes seven stator and rotor pairs to use all of the steam, so build it 16 long. Shorter turbines score less.")
+                .pointAt(util.vector().topOf(9, 6, 8)).placeNearTarget();
+        scene.idle(110);
+
+        scene.overlay().showText(110)
+                .text("But steam swells as it gives up its energy. Make each rotor ring 20 to 80 percent bigger than the one before it.")
+                .pointAt(util.vector().topOf(5, 6, 8)).placeNearTarget().attachKeyFrame();
+        scene.idle(30);
+        java.util.List<int[]> cells = ringCells(true);
+        for (int n = 0; n < EXPERT_RINGS.length; n++) {
+            int x = 3 + 2 * n;
+            scene.world().setBlocks(slice(util, x), Blocks.AIR.defaultBlockState(), true);
+            for (int k = 0; k < EXPERT_RINGS[n]; k++)
+                scene.world().setBlock(util.grid().at(x, 4 + cells.get(k)[0], 8 + cells.get(k)[1]), rotorBlade, false);
+            scene.idle(8);
+        }
+        scene.idle(30);
+        scene.overlay().showText(120)
+                .text("Here the rotor rings have 5, 7, 9, 11, 14, 18 and 24 blades. Every stage scores 100 percent: Expert, 250 SU per mB of steam each tick.")
+                .colored(PonderPalette.GREEN).pointAt(util.vector().topOf(15, 6, 8)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+        scene.overlay().showOutline(PonderPalette.WHITE, "last", slice(util, 15), 100);
+        scene.overlay().showText(100)
+                .text("The biggest rotor ring sets how much steam the turbine takes: 50 mB per tick for each of its blades.")
+                .pointAt(util.vector().blockSurface(util.grid().at(15, 2, 8), Direction.UP)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .text("Engineer's Goggles on the bearing show the score. Sneak to see how every stage does.")
+                .pointAt(util.vector().blockSurface(util.grid().at(1, 4, 8), Direction.WEST)).placeNearTarget();
+        scene.idle(110);
+    }
+}

@@ -1,0 +1,208 @@
+"""Writes the structure files the Ponder scenes are built on.
+
+Run from the repository root: python3 tools/ponder_schematics.py
+Each scene is a dict of (x, y, z) -> block state string, e.g. "minecraft:water" or
+"createnuclearindustrys:reactor_pump[facing=east]". Layer y = 0 is the base plate.
+"""
+import gzip
+import os
+import struct
+
+M = "createnuclearindustrys:"
+OUT = "src/main/resources/assets/createnuclearindustrys/ponder"
+
+
+def _s(x):
+    b = x.encode()
+    return struct.pack('>H', len(b)) + b
+
+
+def _payload(t, v):
+    if t == 3:
+        return struct.pack('>i', v)
+    if t == 8:
+        return _s(v)
+    if t == 9:
+        kind, items = v
+        return bytes([kind]) + struct.pack('>i', len(items)) + b''.join(_payload(kind, i) for i in items)
+    if t == 10:
+        return b''.join(bytes([ct]) + _s(n) + _payload(ct, cv) for n, (ct, cv) in v.items()) + b'\0'
+    raise ValueError(t)
+
+
+def write(name, blocks):
+    xs, ys, zs = zip(*blocks)
+    size = (max(xs) + 1, max(ys) + 1, max(zs) + 1)
+    palette, index, entries = [], {}, []
+    for pos, state in sorted(blocks.items()):
+        if state not in index:
+            index[state] = len(palette)
+            block, _, props = state.partition('[')
+            tag = {'Name': (8, block)}
+            if props:
+                tag['Properties'] = (10, {k: (8, v) for k, v in (p.split('=') for p in props.rstrip(']').split(','))})
+            palette.append(tag)
+        entries.append({'pos': (9, (3, list(pos))), 'state': (3, index[state])})
+    root = {'DataVersion': (3, 3955), 'size': (9, (3, list(size))), 'palette': (9, (10, palette)),
+            'blocks': (9, (10, entries)), 'entities': (9, (10, []))}
+    path = os.path.join(OUT, name + '.nbt')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f:
+        f.write(gzip.compress(bytes([10]) + _s('') + _payload(10, root)))
+    print(path, size, len(entries), 'blocks')
+
+
+def plate(blocks, w, d, block='minecraft:smooth_stone'):
+    for x in range(w):
+        for z in range(d):
+            blocks[(x, 0, z)] = block
+
+
+def box(blocks, x0, y0, z0, x1, y1, z1, wall=M + 'reactor_casing'):
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            for z in range(z0, z1 + 1):
+                if x in (x0, x1) or y in (y0, y1) or z in (z0, z1):
+                    blocks[(x, y, z)] = wall
+
+
+# Ponder looks from the north-west: windows and parts to see go on the north (z = 1) and
+# west (x = 1) sides.
+def vessel():
+    b = {}
+    plate(b, 7, 7)
+    box(b, 1, 1, 1, 5, 6, 5)
+    for y in range(2, 6):
+        for x in range(2, 5):
+            b[(x, y, 1)] = M + 'reactor_glass'
+            for z in range(2, 5):
+                b[(x, y, z)] = M + 'uranium_fuel_rod' if (x, z) == (3, 3) else 'minecraft:water'
+    b[(1, 4, 3)] = M + 'reactor_controller[facing=west]'
+    b[(1, 2, 4)] = M + 'reactor_port'
+    write('reactor/vessel', b)
+
+
+def core():
+    b = {}
+    plate(b, 9, 9)
+    for x in range(1, 8):
+        for z in range(1, 8):
+            ix, iz = x - 1, z - 1
+            if (ix + iz) % 2 == 1:
+                b[(x, 1, z)] = M + 'uranium_fuel_rod'
+            elif ix % 2 == 1:
+                b[(x, 1, z)] = M + 'boron_control_rod'
+            else:
+                b[(x, 1, z)] = 'minecraft:water'
+    write('reactor/core', b)
+
+
+def rods():
+    b = {}
+    plate(b, 7, 5)
+    # A slice of a vessel, open towards the viewer: floor, far wall and lid, fuel and a rod column in water
+    for x in range(1, 6):
+        for z in range(1, 4):
+            b[(x, 1, z)] = M + 'reactor_casing'
+            b[(x, 9, z)] = M + 'reactor_casing'
+        for y in range(1, 10):
+            b[(x, y, 3)] = M + 'reactor_casing'
+    for x in range(2, 5):
+        for y in range(2, 9):
+            for z in range(1, 3):
+                b[(x, y, z)] = 'minecraft:water'
+    for y in range(2, 6):
+        b[(2, y, 1)] = M + 'uranium_fuel_rod'
+        b[(4, y, 1)] = M + 'uranium_fuel_rod'
+        b[(3, y, 1)] = M + 'boron_control_rod'
+    b[(3, 9, 1)] = M + 'control_rod_drive[horizontal_axis=x]'
+    b[(3, 10, 1)] = 'create:shaft[axis=y]'
+    b[(3, 11, 1)] = 'create:creative_motor[facing=down]'
+    b[(0, 1, 1)] = M + 'rod_lever[face=floor,facing=west,position=1]'
+    write('reactor/rods', b)
+
+
+def pump():
+    b = {}
+    plate(b, 9, 7)
+    box(b, 3, 1, 1, 7, 5, 5)
+    for x in range(4, 7):
+        for y in range(2, 5):
+            b[(x, y, 1)] = M + 'reactor_glass'
+            for z in range(2, 5):
+                b[(x, y, z)] = M + 'uranium_fuel_rod' if (x + z) % 2 == 1 else 'minecraft:water'
+    b[(3, 3, 3)] = M + 'reactor_pump[facing=west]'
+    b[(2, 3, 3)] = 'create:shaft[axis=x]'
+    b[(1, 3, 3)] = 'create:creative_motor[facing=east]'
+    write('reactor/pump', b)
+
+
+def steam():
+    b = {}
+    plate(b, 11, 5)
+    for y in range(1, 4):
+        for z in range(1, 4):
+            b[(1, y, z)] = M + 'reactor_casing'
+    b[(1, 2, 2)] = M + 'reactor_port'
+    b[(5, 1, 2)] = M + 'steam_turbine[facing=north]'
+    b[(5, 1, 1)] = 'create:shaft[axis=z]'
+    b[(8, 1, 2)] = M + 'condenser'
+    write('reactor/steam', b)
+
+
+def radiation():
+    b = {}
+    plate(b, 7, 5)
+    b[(3, 1, 2)] = M + 'uranium_ore_block'
+    for z in range(1, 4):
+        for y in range(1, 3):
+            b[(5, y, z)] = M + 'reactor_casing'
+    write('radiation/basics', b)
+
+
+# Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
+# Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
+EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
+
+
+def ring_cells(rotor):
+    """(dy, dz) around the shaft of a 5x5 interior, in the order blades are added: outwards from
+    the shaft for rotors, inwards from the casing for stators, so every prefix holds together."""
+    seen = {(0, 0)}
+    queue = [(i, j) for i in range(-2, 3) for j in range(-2, 3)
+             if (abs(i) + abs(j) == 1 if rotor else max(abs(i), abs(j)) == 2)]
+    seen.update(queue)
+    out = []
+    while queue:
+        c = queue.pop(0)
+        out.append(c)
+        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (c[0] + d[0], c[1] + d[1])
+            if max(abs(n[0]), abs(n[1])) <= 2 and n not in seen:
+                seen.add(n)
+                queue.append(n)
+    return out
+
+
+def turbine():
+    """A 7x7x16 big turbine along x, bearing at the west end, glass on the north side."""
+    b = {}
+    plate(b, 17, 17)
+    box(b, 1, 1, 5, 16, 7, 11, M + 'turbine_casing')
+    for x in range(2, 16):
+        for y in range(2, 7):
+            b[(x, y, 5)] = M + 'reactor_glass'
+        b[(x, 4, 8)] = M + 'turbine_shaft[axis=x]'
+        rotor = (x - 2) % 2 == 1
+        count = EXPERT_RINGS[(x - 3) // 2] if rotor else 16
+        for dy, dz in ring_cells(rotor)[:count]:
+            b[(x, 4 + dy, 8 + dz)] = M + ('turbine_rotor_blade' if rotor else 'turbine_stator_blade')
+    b[(1, 4, 8)] = M + 'turbine_bearing[facing=west]'
+    b[(0, 4, 8)] = 'create:shaft[axis=x]'
+    b[(2, 7, 8)] = M + 'turbine_steam_inlet'
+    b[(15, 7, 8)] = M + 'turbine_exhaust'
+    write('turbine/big_turbine', b)
+
+
+if __name__ == '__main__':
+    vessel(); core(); rods(); pump(); steam(); radiation(); turbine()

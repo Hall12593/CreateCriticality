@@ -1,0 +1,40 @@
+package com.createnuclearindustrys;
+
+import net.createmod.ponder.api.registration.PonderPlugin;
+import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.registries.DeferredHolder;
+
+import static com.createnuclearindustrys.CreateNuclearIndustrys.*;
+
+/** Hold W over any of the mod's blocks or items to see how it works. */
+public class NuclearPonderPlugin implements PonderPlugin {
+
+    @Override
+    public String getModId() {
+        return MODID;
+    }
+
+    @Override
+    public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
+        PonderSceneRegistrationHelper<DeferredHolder<?, ?>> h = helper.withKeyFunction(DeferredHolder::getId);
+        h.forComponents(REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM, REACTOR_PORT_ITEM)
+                .addStoryBoard("reactor/vessel", NuclearPonderScenes::vessel);
+        h.forComponents(URANIUM_FUEL_ROD_ITEM, BORON_CONTROL_ROD_ITEM, REACTOR_CONTROLLER_ITEM)
+                .addStoryBoard("reactor/core", NuclearPonderScenes::core);
+        h.forComponents(CONTROL_ROD_DRIVE_ITEM, ROD_LEVER_ITEM, BORON_CONTROL_ROD_ITEM)
+                .addStoryBoard("reactor/rods", NuclearPonderScenes::rods);
+        h.forComponents(REACTOR_PUMP_ITEM)
+                .addStoryBoard("reactor/pump", NuclearPonderScenes::pump);
+        h.forComponents(STEAM_TURBINE_ITEM, CONDENSER_ITEM, REACTOR_PORT_ITEM)
+                .addStoryBoard("reactor/steam", NuclearPonderScenes::steam);
+        h.forComponents(TURBINE_BEARING_ITEM, TURBINE_CASING_ITEM, TURBINE_SHAFT_ITEM, TURBINE_STEAM_INLET_ITEM,
+                        TURBINE_EXHAUST_ITEM, TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM)
+                .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::bigTurbine);
+        h.forComponents(TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM, TURBINE_BEARING_ITEM)
+                .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::turbineBlades);
+        h.forComponents(GEIGER_COUNTER, DOSIMETER, HAZMAT_HELMET, HAZMAT_CHESTPLATE, HAZMAT_LEGGINGS, HAZMAT_BOOTS,
+                        URANIUM_ORE_BLOCK_ITEM, SOLID_CORIUM_ITEM, CORIUM_BUCKET)
+                .addStoryBoard("radiation/basics", NuclearPonderScenes::radiation);
+    }
+}

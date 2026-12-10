@@ -15,6 +15,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public class CreateNuclearIndustrysClient {
     public CreateNuclearIndustrysClient(ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        net.createmod.ponder.foundation.PonderIndex.addPlugin(new NuclearPonderPlugin());
     }
 
     @SubscribeEvent
