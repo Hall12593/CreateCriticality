@@ -26,6 +26,8 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity {
     private int movedThisSecond;
     /** Moved per tick over the last second, as the goggles show it. */
     private int flow;
+    // Outlets at either end outside the simulation distance, of all it reaches, for the goggles
+    private int asleep, reached;
 
     public IndustrialPumpBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -43,8 +45,14 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity {
         if (level.getGameTime() % REPORT_TICKS == 0) {
             int now = Math.round(movedThisSecond / (float) REPORT_TICKS);
             movedThisSecond = 0;
-            if (now != flow) {
+            Direction out = getBlockState().getValue(DirectionalKineticBlock.FACING);
+            java.util.Set<IndustrialPipes.Outlet> ends = new java.util.LinkedHashSet<>(IndustrialPipes.outlets(level, worldPosition, out));
+            ends.addAll(IndustrialPipes.outlets(level, worldPosition, out.getOpposite()));
+            int nowAsleep = IndustrialPipes.asleep(level, ends);
+            if (now != flow || nowAsleep != asleep || ends.size() != reached) {
                 flow = now;
+                asleep = nowAsleep;
+                reached = ends.size();
                 sendData();
             }
         }
@@ -70,18 +78,29 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity {
         super.addToGoggleTooltip(tooltip, isPlayerSneaking);
         tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.industrial_pump.flow",
                 flow, capacity()).withStyle(ChatFormatting.GRAY)));
+        if (asleep > 0)
+            tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.pipes.asleep",
+                    asleep, reached).withStyle(ChatFormatting.GOLD)));
         return true;
     }
 
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
-        if (clientPacket) tag.putInt("Flow", flow);
+        if (clientPacket) {
+            tag.putInt("Flow", flow);
+            tag.putInt("Asleep", asleep);
+            tag.putInt("Reached", reached);
+        }
     }
 
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
-        if (clientPacket) flow = tag.getInt("Flow");
+        if (clientPacket) {
+            flow = tag.getInt("Flow");
+            asleep = tag.getInt("Asleep");
+            reached = tag.getInt("Reached");
+        }
     }
 }

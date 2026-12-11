@@ -35,6 +35,7 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.HEAT_DISPLAY_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.PLANT_ANCHOR_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_ALARM_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_LOCATOR.get());
@@ -80,6 +81,7 @@ public class ClientModEvents {
                 CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), ShaftRenderer::new);
     }

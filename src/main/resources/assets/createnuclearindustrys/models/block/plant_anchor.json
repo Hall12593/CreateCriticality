@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "createnuclearindustrys:block/plant_anchor_side",
+    "up": "createnuclearindustrys:block/plant_anchor_end",
+    "down": "createnuclearindustrys:block/plant_anchor_end",
+    "north": "createnuclearindustrys:block/plant_anchor_side",
+    "south": "createnuclearindustrys:block/plant_anchor_side",
+    "east": "createnuclearindustrys:block/plant_anchor_side",
+    "west": "createnuclearindustrys:block/plant_anchor_side"
+  }
+}

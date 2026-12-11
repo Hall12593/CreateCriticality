@@ -368,6 +368,14 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new ReactorPortBlockEntity(CreateNuclearIndustrys.REACTOR_PORT_BE.get(), pos, state),
                     REACTOR_PORT.get(), HIGH_FLOW_REACTOR_PORT.get()).build(null));
 
+    public static final DeferredBlock<PlantAnchor.AnchorBlock> PLANT_ANCHOR = BLOCKS.registerBlock("plant_anchor",
+            PlantAnchor.AnchorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> PLANT_ANCHOR_ITEM = ITEMS.registerSimpleBlockItem("plant_anchor", PLANT_ANCHOR);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PlantAnchor.AnchorBlockEntity>> PLANT_ANCHOR_BE =
+            BLOCK_ENTITY_TYPES.register("plant_anchor", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new PlantAnchor.AnchorBlockEntity(CreateNuclearIndustrys.PLANT_ANCHOR_BE.get(), pos, state),
+                    PLANT_ANCHOR.get()).build(null));
     public static final DeferredBlock<ReactorPumpBlock> REACTOR_PUMP = BLOCKS.registerBlock("reactor_pump",
             ReactorPumpBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
@@ -559,6 +567,7 @@ public class CreateNuclearIndustrys {
                 output.accept(INDUSTRIAL_PIPE_ITEM.get());
                 output.accept(INDUSTRIAL_PUMP_ITEM.get());
                 output.accept(REACTOR_PUMP_ITEM.get());
+                output.accept(PLANT_ANCHOR_ITEM.get());
                 output.accept(REACTOR_COMPUTER_ITEM.get());
                 output.accept(TURBINE_CASING_ITEM.get());
                 output.accept(TURBINE_SHAFT_ITEM.get());
@@ -598,6 +607,8 @@ public class CreateNuclearIndustrys {
     public CreateNuclearIndustrys(IEventBus modEventBus, ModContainer modContainer) {
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
+        modEventBus.addListener((net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent event) ->
+                event.register(PlantAnchor.TICKETS));
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);

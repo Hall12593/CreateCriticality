@@ -45,6 +45,16 @@ public final class IndustrialPipes {
         version++;
     }
 
+    /**
+     * How many of these outlets lie outside the simulation distance: loaded, so fluid still goes
+     * in, but not running, so a sprayer there never sprays and a pump there never pumps.
+     */
+    static int asleep(Level level, java.util.Collection<Outlet> outlets) {
+        int count = 0;
+        for (Outlet o : outlets) if (!level.shouldTickBlocksAt(o.pos())) count++;
+        return count;
+    }
+
     /** True when an industrial pipe touches this block. */
     static boolean attached(Level level, BlockPos pos) {
         for (Direction d : Direction.values())

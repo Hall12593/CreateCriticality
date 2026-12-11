@@ -80,7 +80,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
      * the worst any of its blocks has; each block works out its own once a second.
      */
     enum Limit {
-        KEEPING_UP, NO_STEAM, AT_LIMIT, COOLANT_SHORT, WARM_FULL, WATER_FULL;
+        KEEPING_UP, NO_STEAM, AT_LIMIT, COOLANT_SHORT, WARM_FULL, WATER_FULL, COOLANT_FAR;
         String key() { return "limit." + name().toLowerCase(java.util.Locale.ROOT); }
     }
     private Limit limit = Limit.NO_STEAM, ownLimit = Limit.NO_STEAM;
@@ -260,6 +260,26 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         if (leader && level.getGameTime() % REPORT_TICKS == 1) report(all);
     }
 
+    /**
+     * Whether an Industrial Pump on a pipe line into one of the group's cooling water ports stands
+     * outside the simulation distance, and so pumps nothing.
+     */
+    private boolean pumpAsleep(List<CondenserBlockEntity> all) {
+        Set<BlockPos> ports = new HashSet<>();
+        for (CondenserBlockEntity be : all)
+            for (Direction d : Direction.values()) {
+                BlockPos at = be.worldPosition.relative(d);
+                BlockState state = level.getBlockState(at);
+                if (state.getBlock() instanceof CondenserPortBlock && state.getValue(CondenserPortBlock.MODE) == CondenserPortBlock.Mode.COOLANT_IN)
+                    ports.add(at);
+            }
+        for (BlockPos port : ports)
+            for (IndustrialPipes.Outlet o : IndustrialPipes.outlets(level, port))
+                if (level.getBlockState(o.pos()).getBlock() instanceof IndustrialPumpBlock && !level.shouldTickBlocksAt(o.pos()))
+                    return true;
+        return false;
+    }
+
     /** The leader finds the fans around the whole group and gives each block an equal share. */
     private void shareFans(List<CondenserBlockEntity> all) {
         Set<BlockPos> inGroup = new HashSet<>();
@@ -297,9 +317,10 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             anyCoolant |= be.ownCoolant;
             if (be.ownLimit.ordinal() > worst.ordinal()) worst = be.ownLimit;
         }
-        for (CondenserBlockEntity be : all)
         // A group with no steam at all isn't "keeping up", it's idle
         if (worst == Limit.KEEPING_UP && totalFlow == 0) worst = Limit.NO_STEAM;
+        // Short of cooling water with a pump on its line that isn't running: that is likely why
+        if (worst == Limit.COOLANT_SHORT && pumpAsleep(all)) worst = Limit.COOLANT_FAR;
         for (CondenserBlockEntity be : all)
             be.show(totalFlow, totalCapacity, fans, all.size(), anyCoolant, worst);
     }
@@ -352,7 +373,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         tooltip.add(line(limit.key(), switch (limit) {
             case KEEPING_UP -> ChatFormatting.GREEN;
             case NO_STEAM -> ChatFormatting.DARK_GRAY;
-            case AT_LIMIT, COOLANT_SHORT -> ChatFormatting.GOLD;
+            case AT_LIMIT, COOLANT_SHORT, COOLANT_FAR -> ChatFormatting.GOLD;
             case WARM_FULL, WATER_FULL -> ChatFormatting.RED;
         }));
         return true;

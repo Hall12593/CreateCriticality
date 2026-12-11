@@ -324,6 +324,27 @@ def heat_display_textures():
     return front, side
 
 
+def plant_anchor_textures():
+    """The Plant Anchor: a heavy steel drum with brass bands and a green ender lens on each side,
+    and a shaft socket on its ends."""
+    side = Image.new('RGBA', (16, 16))
+    px = side.load()
+    bevel(px, 1, 1, 15, 15, STEEL[2], STEEL[3], STEEL[4], STEEL[5])
+    rect(px, 1, 3, 15, 5, BRASS[2]); rect(px, 1, 4, 15, 5, BRASS[3])
+    rect(px, 1, 11, 15, 13, BRASS[2]); rect(px, 1, 12, 15, 13, BRASS[3])
+    # The lens
+    rect(px, 5, 6, 11, 10, STEEL[5])
+    rect(px, 6, 6, 10, 10, '#1f6b4f'); rect(px, 7, 7, 9, 9, '#4fe0a0'); px[7, 7] = rgba('#c8ffe6')
+    end = Image.new('RGBA', (16, 16))
+    q = end.load()
+    bevel(q, 1, 1, 15, 15, STEEL[1], STEEL[3], STEEL[4], STEEL[5])
+    rect(q, 4, 4, 12, 12, BRASS[3]); rect(q, 5, 5, 11, 11, BRASS[2])
+    rect(q, 6, 6, 10, 10, STEEL[5])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        q[x, y] = rgba(STEEL[0])
+    return side, end
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -344,3 +365,7 @@ if __name__ == '__main__':
     screen, frame_side = heat_display_textures()
     screen.save(BLOCK_OUT + 'core_heat_display.png')
     frame_side.save(BLOCK_OUT + 'core_heat_display_side.png')
+
+    anchor_side, anchor_end = plant_anchor_textures()
+    anchor_side.save(BLOCK_OUT + 'plant_anchor_side.png')
+    anchor_end.save(BLOCK_OUT + 'plant_anchor_end.png')

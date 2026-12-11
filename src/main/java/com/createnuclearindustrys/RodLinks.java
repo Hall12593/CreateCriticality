@@ -1,5 +1,7 @@
 package com.createnuclearindustrys;
 
+import net.minecraft.world.level.Level;
+
 import com.simibubi.create.Create;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
@@ -19,6 +21,33 @@ import java.util.function.IntSupplier;
  * drive, hold. Each channel takes two frequency slots and is off while both are empty.
  */
 final class RodLinks {
+
+    /**
+     * The rod channels also form a network of their own, with a range of our choosing: Create's
+     * redstone links stop at linkRange (256 blocks by default), and a control room is often
+     * further from its reactor than that. A channel takes the stronger of the two.
+     */
+    private static final java.util.Map<Level, java.util.Map<Couple<Frequency>, java.util.Set<Channel>>> OWN =
+            new java.util.WeakHashMap<>();
+
+    private static java.util.Set<Channel> group(Level level, Couple<Frequency> key) {
+        return OWN.computeIfAbsent(level, l -> new java.util.HashMap<>()).computeIfAbsent(key, k -> new java.util.HashSet<>());
+    }
+
+    /** Hands every listener on this frequency the strongest signal sent within range of it. */
+    private static void refresh(Level level, Couple<Frequency> key) {
+        java.util.Set<Channel> members = group(level, key);
+        members.removeIf(c -> !c.isAlive());
+        int range = Config.ROD_LINK_RANGE.get();
+        for (Channel listener : members) {
+            if (!listener.isListening()) continue;
+            int power = 0;
+            for (Channel sender : members)
+                if (!sender.isListening() && (range == 0 || sender.getLocation().closerThan(listener.getLocation(), range)))
+                    power = Math.max(power, sender.getTransmittedStrength());
+            listener.ownStrength = power;
+        }
+    }
 
     static final int UP = 0, DOWN = 1, HOLD = 2;
 
@@ -52,22 +81,33 @@ final class RodLinks {
     }
 
     boolean received(int channel) {
-        return channels[channel].strength > 0;
+        return Math.max(channels[channel].strength, channels[channel].ownStrength) > 0;
     }
 
     void join() {
         if (joined || owner.getLevel() == null || owner.getLevel().isClientSide()) return;
         joined = true;
         for (Channel c : channels)
-            if (c.configured()) Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(owner.getLevel(), c);
+            if (c.configured()) {
+                Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(owner.getLevel(), c);
+                Couple<Frequency> key = c.getNetworkKey();
+                group(owner.getLevel(), key).add(c);
+                refresh(owner.getLevel(), key);
+            }
     }
 
     void leave() {
         if (!joined) return;
         joined = false;
         for (Channel c : channels) {
-            if (c.configured()) Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(owner.getLevel(), c);
+            if (c.configured()) {
+                Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(owner.getLevel(), c);
+                Couple<Frequency> key = c.getNetworkKey();
+                group(owner.getLevel(), key).remove(c);
+                refresh(owner.getLevel(), key);
+            }
             c.strength = 0;
+            c.ownStrength = 0;
         }
     }
 
@@ -75,7 +115,10 @@ final class RodLinks {
     void transmit() {
         if (!joined) return;
         for (Channel c : channels)
-            if (c.configured()) Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(owner.getLevel(), c);
+            if (c.configured()) {
+                Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(owner.getLevel(), c);
+                refresh(owner.getLevel(), c.getNetworkKey());
+            }
     }
 
     void save(CompoundTag tag, HolderLookup.Provider registries) {
@@ -90,7 +133,7 @@ final class RodLinks {
     private final class Channel implements IRedstoneLinkable {
         private final int index;
         private final IntSupplier output;
-        private int strength;
+        private int strength, ownStrength;
 
         private Channel(int index, IntSupplier output) {
             this.index = index;

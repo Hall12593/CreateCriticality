@@ -85,6 +85,8 @@ public class CommonModEvents {
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.REACTOR_PUMP.get(), () -> 4.0);
             // Twice a Create pump's load: it moves ten times the fluid
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.INDUSTRIAL_PUMP.get(), () -> 8.0);
+            // Holding chunks is heavy: 4096 SU at 256 RPM, 512 at 32
+            BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.PLANT_ANCHOR.get(), () -> 16.0);
         });
     }
 }

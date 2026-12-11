@@ -51,5 +51,19 @@ public class Config {
             .comment("Percent of radiation stopped by a full, undamaged hazmat suit")
             .defineInRange("hazmatProtectionPercent", 98, 0, 100);
 
+    public static final ModConfigSpec.IntValue ROD_LINK_RANGE = BUILDER
+            .comment("How far, in blocks, Rod Levers and Control Rod Drives reach each other on their frequencies.",
+                    "Create's own Redstone Links stop at its linkRange; rod channels use the longer of the two. 0 is the whole dimension.",
+                    "Both ends must still be in loaded, ticking chunks.")
+            .defineInRange("rodLinkRange", 1024, 0, 100000);
+
+    public static final ModConfigSpec.BooleanValue PLANT_ANCHOR_ENABLED = BUILDER
+            .comment("Whether a turning Plant Anchor keeps the chunks around it running with no player near")
+            .define("plantAnchorEnabled", true);
+
+    public static final ModConfigSpec.IntValue PLANT_ANCHOR_RADIUS = BUILDER
+            .comment("Chunks a Plant Anchor keeps running around its own, each way: 1 is 3 x 3 chunks, 2 is 5 x 5")
+            .defineInRange("plantAnchorRadius", 1, 0, 4);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }

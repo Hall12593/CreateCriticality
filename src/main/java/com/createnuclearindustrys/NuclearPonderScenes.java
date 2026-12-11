@@ -1028,6 +1028,45 @@ public final class NuclearPonderScenes {
         scene.idle(100);
     }
 
+    public static void plantAnchor(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("plant_anchor", "Keeping a Plant Running");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos anchor = util.grid().at(3, 1, 3), motor = util.grid().at(3, 2, 3);
+        Vec3 side = util.vector().blockSurface(anchor, Direction.WEST);
+        scene.overlay().showText(110)
+                .text("Machines only run near a player, within the simulation distance. Further away they stay loaded but stand still: a cooling tower takes warm water and never cools it.")
+                .pointAt(util.vector().topOf(3, 0, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().position(anchor), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(80)
+                .text("A Plant Anchor keeps the chunks around it running, as if a player stood there.")
+                .pointAt(side).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().position(motor), Direction.DOWN);
+        scene.world().setKineticSpeed(util.select().position(anchor), 32);
+        scene.world().setKineticSpeed(util.select().position(motor), 32);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("It only does so while it turns, and it is heavy on stress. Its shaft goes in on the face it was placed against.")
+                .pointAt(util.vector().blockSurface(motor, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(90)
+                .text("It holds 3 by 3 chunks around its own. Stopped for five seconds, it lets them go.")
+                .pointAt(side).placeNearTarget();
+        scene.idle(100);
+        scene.overlay().showText(90)
+                .text("Pumps and high-flow ports warn on the goggles when the pipes reach blocks that are not running.")
+                .colored(PonderPalette.BLUE).pointAt(side).placeNearTarget();
+        scene.idle(100);
+    }
+
     public static void alarm(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("reactor_alarm", "The Reactor Alarm");

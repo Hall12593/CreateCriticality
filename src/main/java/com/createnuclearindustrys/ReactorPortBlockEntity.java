@@ -34,7 +34,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
     /** Set by the controller each time it checks the structure. */
     BlockPos controller;
 
-    private int movedThisSecond, outlets, rate;
+    private int movedThisSecond, outlets, rate, asleep;
     /** Steam pushed per tick over the last second, as the goggles show it. */
     private int flow;
 
@@ -113,8 +113,10 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
                     ? IndustrialPipes.outlets(level, worldPosition).size() : 0;
             movedThisSecond = 0;
             int nowRate = reactor == null ? 0 : pushRate(reactor);
-            if (nowFlow != flow || nowOutlets != outlets || nowRate != rate) {
+            int nowAsleep = nowOutlets == 0 ? 0 : IndustrialPipes.asleep(level, IndustrialPipes.outlets(level, worldPosition));
+            if (nowFlow != flow || nowOutlets != outlets || nowRate != rate || nowAsleep != asleep) {
                 flow = nowFlow;
+                asleep = nowAsleep;
                 outlets = nowOutlets;
                 rate = nowRate;
                 setChanged();
@@ -139,6 +141,9 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
                 ? Component.translatable("createnuclearindustrys.high_flow_port.no_pipes").withStyle(ChatFormatting.RED)
                 : Component.translatable("createnuclearindustrys.high_flow_port.flow", flow, rate, outlets)
                         .withStyle(ChatFormatting.GRAY)));
+        if (asleep > 0)
+            tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.pipes.asleep",
+                    asleep, outlets).withStyle(ChatFormatting.GOLD)));
         return true;
     }
 
@@ -148,6 +153,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         tag.putInt("Flow", flow);
         tag.putInt("Outlets", outlets);
         tag.putInt("Rate", rate);
+        tag.putInt("Asleep", asleep);
         return tag;
     }
 
@@ -156,6 +162,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         flow = tag.getInt("Flow");
         outlets = tag.getInt("Outlets");
         rate = tag.getInt("Rate");
+        asleep = tag.getInt("Asleep");
     }
 
     @Override
