@@ -85,6 +85,8 @@ public final class SignalNetwork extends SavedData {
     private final Set<Wire> wires = new LinkedHashSet<>();
     /** Every hub, with the faces (bit per Direction) where an instrument or another hub touches it. */
     private final Map<BlockPos, Integer> hubs = new HashMap<>();
+    /** Working radio masts, as their bases report them each second; not saved. */
+    private final Map<BlockPos, Radio.Station> stations = new HashMap<>();
     // Which network each position is on, worked out again after any change
     private Map<BlockPos, Integer> component;
     private Map<Integer, List<BlockPos>> members;
@@ -134,7 +136,7 @@ public final class SignalNetwork extends SavedData {
 
     /** A block a cable may run to from an instrument: a hub, or a reactor's Data Port. */
     static boolean isJunction(BlockState state) {
-        return isHub(state) || state.getBlock() instanceof DataPortBlock;
+        return isHub(state) || state.getBlock() instanceof DataPortBlock || state.getBlock() instanceof Radio.BaseBlock;
     }
 
     /** Where a reactor talks to the network: a Data Port in its wall, or one of its computers. */
@@ -216,6 +218,43 @@ public final class SignalNetwork extends SavedData {
         if (old == null || old != touching) changed();
     }
 
+    /** Sets or (null) clears what the radio mast standing on pos reaches. */
+    void station(BlockPos pos, Radio.Station station) {
+        Radio.Station old = station == null ? stations.remove(pos) : stations.put(pos.immutable(), station);
+        if (!java.util.Objects.equals(old, station)) changed();
+    }
+
+    /** Whether two masts hear each other: one channel, and each within the other's range. */
+    private static boolean hear(BlockPos a, Radio.Station x, BlockPos b, Radio.Station y) {
+        if (a.equals(b) || x.channel() != y.channel()) return false;
+        double r = Math.min(x.range(), y.range());
+        return a.distSqr(b) <= r * r;
+    }
+
+    /**
+     * Whether a receiver on channel at pos picks up a mast's broadcast that carries target's
+     * signal: a working mast on that channel within its range of pos, whose network reaches target.
+     */
+    static boolean hears(Level level, BlockPos pos, int channel, BlockPos target) {
+        if (!required()) return true;
+        if (!(level instanceof ServerLevel server) || target == null) return false;
+        for (var e : of(server).stations.entrySet()) {
+            Radio.Station s = e.getValue();
+            if (s.channel() == channel && e.getKey().distSqr(pos) <= (double) s.range() * s.range()
+                    && reaches(level, e.getKey(), target)) return true;
+        }
+        return false;
+    }
+
+    /** How many other masts the one on pos hears. */
+    int radioLinks(BlockPos pos) {
+        Radio.Station self = stations.get(pos);
+        if (self == null) return 0;
+        int n = 0;
+        for (var e : stations.entrySet()) if (hear(pos, self, e.getKey(), e.getValue())) n++;
+        return n;
+    }
+
     void unhub(BlockPos pos) {
         if (hubs.remove(pos) != null) changed();
     }
@@ -240,6 +279,13 @@ public final class SignalNetwork extends SavedData {
             for (Direction d : Direction.values())
                 if ((touching & (1 << d.ordinal())) != 0) union(parent, hub, hub.relative(d));
         });
+        List<Map.Entry<BlockPos, Radio.Station>> masts = List.copyOf(stations.entrySet());
+        for (int i = 0; i < masts.size(); i++) {
+            find(parent, masts.get(i).getKey());
+            for (int j = i + 1; j < masts.size(); j++)
+                if (hear(masts.get(i).getKey(), masts.get(i).getValue(), masts.get(j).getKey(), masts.get(j).getValue()))
+                    union(parent, masts.get(i).getKey(), masts.get(j).getKey());
+        }
         Map<BlockPos, Integer> ids = new HashMap<>();
         Map<Integer, List<BlockPos>> groups = new HashMap<>();
         Map<BlockPos, Integer> rootIds = new HashMap<>();
@@ -288,6 +334,8 @@ public final class SignalNetwork extends SavedData {
         for (BlockPos end : gone) drop(level, end, cut(end));
         for (BlockPos hub : List.copyOf(hubs.keySet()))
             if (level.isLoaded(hub) && !isHub(level.getBlockState(hub))) unhub(hub);
+        for (BlockPos mast : List.copyOf(stations.keySet()))
+            if (!level.isLoaded(mast) || !(level.getBlockState(mast).getBlock() instanceof Radio.BaseBlock)) station(mast, null);
     }
 
     static void drop(Level level, BlockPos at, int items) {
@@ -376,7 +424,7 @@ public final class SignalNetwork extends SavedData {
         public static void onLevelTick(LevelTickEvent.Post event) {
             if (event.getLevel() instanceof ServerLevel level && level.getGameTime() % 40 == 0) {
                 SignalNetwork net = of(level);
-                if (!net.wires.isEmpty() || !net.hubs.isEmpty()) {
+                if (!net.wires.isEmpty() || !net.hubs.isEmpty() || !net.stations.isEmpty()) {
                     net.validate();
                     // Reactors form and break without the network changing: look again now and then
                     if (required()) RodLinks.refreshAll(level);

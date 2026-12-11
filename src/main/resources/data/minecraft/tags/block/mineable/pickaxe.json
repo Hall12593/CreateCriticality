@@ -42,6 +42,9 @@
     "createnuclearindustrys:switch_panel",
     "createnuclearindustrys:computer_terminal",
     "createnuclearindustrys:plotter",
-    "createnuclearindustrys:mode_panel"
+    "createnuclearindustrys:mode_panel",
+    "createnuclearindustrys:radio_base",
+    "createnuclearindustrys:radio_mast",
+    "createnuclearindustrys:radio_antenna"
   ]
 }

@@ -57,6 +57,23 @@ public class Config {
                     "Drives still answer Create's own Redstone Links either way.")
             .define("signalCablesRequired", true);
 
+    public static final ModConfigSpec.IntValue RADIO_BASE_RANGE = BUILDER
+            .comment("Range, in blocks, of a Radio Base with just its Antenna on top")
+            .defineInRange("radioBaseRange", 16, 4, 4096);
+
+    public static final ModConfigSpec.IntValue RADIO_MIN_SPEED = BUILDER
+            .comment("RPM a Radio Base needs to send at all, with just its Antenna")
+            .defineInRange("radioMinSpeed", 16, 1, 256);
+
+    public static final ModConfigSpec.IntValue RADIO_SPEED_PER_SECTION = BUILDER
+            .comment("RPM each Radio Mast section adds to what the base needs to drive the whole mast;",
+                    "turning slower, it only drives as many sections as its speed allows")
+            .defineInRange("radioSpeedPerSection", 6, 0, 64);
+
+    public static final ModConfigSpec.IntValue RADIO_RANGE_PER_SECTION = BUILDER
+            .comment("Range, in blocks, each Radio Mast section under the Antenna adds (up to 40 sections)")
+            .defineInRange("radioRangePerSection", 24, 0, 1024);
+
     public static final ModConfigSpec.IntValue SIGNAL_CABLE_SPAN = BUILDER
             .comment("Longest span, in blocks, of one Signal Cable between two ends")
             .defineInRange("signalCableSpan", 24, 4, 64);

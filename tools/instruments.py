@@ -457,6 +457,40 @@ def plotter_textures():
     return side, front, top
 
 
+def radio_textures():
+    """The radio mast: a riveted base with its hatch, a lattice section, the aerial and its lamp."""
+    side = Image.new('RGBA', (16, 16)); px = side.load()
+    bevel(px, 1, 1, 15, 15, STEEL[2], STEEL[3], STEEL[4], STEEL[5])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        px[x, y] = rgba(STEEL[0])
+    rect(px, 4, 4, 12, 10, STEEL[4])
+    for y in (5, 7, 9):
+        rect(px, 5, y, 11, y + 1, STEEL[5])
+    rect(px, 4, 11, 12, 13, '#d8b02a')
+    for x in range(4, 12, 2):
+        px[x, 12] = rgba('#222321')
+    top = Image.new('RGBA', (16, 16)); q = top.load()
+    bevel(q, 1, 1, 15, 15, STEEL[1], STEEL[2], STEEL[3], STEEL[5])
+    rect(q, 3, 3, 13, 13, STEEL[4]); rect(q, 5, 5, 11, 11, STEEL[3]); rect(q, 7, 7, 9, 9, STEEL[5])
+    lattice = Image.new('RGBA', (16, 16)); l = lattice.load()
+    red, white = '#b8261e', '#e4e4e0'
+    for y in range(16):
+        c = red if (y // 4) % 2 == 0 else white
+        l[0, y] = l[1, y] = l[14, y] = l[15, y] = rgba(c)
+    for x in range(16):
+        l[x, 0] = l[x, 15] = rgba(STEEL[3])
+    for i in range(2, 14):
+        l[i, i] = l[15 - i, i] = rgba(STEEL[2])
+    mast = Image.new('RGBA', (16, 16)); m = mast.load()
+    for i in range(16):
+        c = red if (i // 4) % 2 == 0 else white
+        for j in range(16):
+            m[j, i] = rgba(c)
+    lamp = Image.new('RGBA', (16, 16)); n = lamp.load()
+    rect(n, 0, 0, 16, 16, '#ff3020'); rect(n, 4, 4, 12, 12, '#ff8a70')
+    return side, top, lattice, mast, lamp
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -500,3 +534,6 @@ if __name__ == '__main__':
     side.save(BLOCK_OUT + 'plotter_side.png')
     front.save(BLOCK_OUT + 'plotter_front.png')
     top.save(BLOCK_OUT + 'plotter_top.png')
+
+    for name, img in zip(['radio_base_side', 'radio_base_top', 'radio_mast', 'radio_antenna', 'radio_lamp'], radio_textures()):
+        img.save(BLOCK_OUT + name + '.png')

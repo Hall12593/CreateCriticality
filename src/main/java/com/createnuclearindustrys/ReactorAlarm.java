@@ -104,7 +104,7 @@ public final class ReactorAlarm {
     static void reactorDestroyed(Level level, BlockPos min, BlockPos max) {
         for (AlarmBlockEntity alarm : List.copyOf(LOADED)) {
             if (alarm.isRemoved() || alarm.getLevel() != level || alarm.link == null
-                    || !SignalNetwork.reaches(level, alarm.getBlockPos(), alarm.link)) continue;
+                    || !alarm.reaches(alarm.link)) continue;
             BlockPos l = alarm.link;
             if (l.getX() >= min.getX() - 1 && l.getX() <= max.getX() + 1 && l.getY() >= min.getY() - 1
                     && l.getY() <= max.getY() + 1 && l.getZ() >= min.getZ() - 1 && l.getZ() <= max.getZ() + 1) {
@@ -162,6 +162,21 @@ public final class ReactorAlarm {
         }
 
         @Override
+        protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                                                       Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+            if (!(stack.getItem() instanceof net.minecraft.world.item.DyeItem dye))
+                return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> {
+                be.channel = dye.getDyeColor().getId();
+                be.notifyUpdate();
+                level.playSound(null, pos, net.minecraft.sounds.SoundEvents.DYE_USE, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1f);
+                player.displayClientMessage(Component.translatable("createnuclearindustrys.radio.channel",
+                        Component.translatable("color.minecraft." + dye.getDyeColor().getName())), true);
+            });
+            return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> AlarmMenu.open(player, be));
             return InteractionResult.sidedSuccess(level.isClientSide());
@@ -191,6 +206,8 @@ public final class ReactorAlarm {
 
     public static class AlarmBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
         BlockPos link;
+        /** The radio channel it listens on, as a dye colour id. */
+        int channel = net.minecraft.world.item.DyeColor.WHITE.getId();
         Trigger trigger = Trigger.ANY;
         Tone tone = Tone.KLAXON;
         /** Latched when its reactor blew apart; stays on until silenced. */
@@ -225,6 +242,11 @@ public final class ReactorAlarm {
             super.invalidate();
         }
 
+        /** Whether its reactor's signal gets here: by Signal Cable, or broadcast by a Radio Base on its channel. */
+        boolean reaches(BlockPos target) {
+            return SignalNetwork.reaches(level, worldPosition, target) || SignalNetwork.hears(level, worldPosition, channel, target);
+        }
+
         /** What it watches, given whether it is linked. */
         Trigger effectiveTrigger() {
             return link == null ? Trigger.REDSTONE : trigger;
@@ -256,7 +278,7 @@ public final class ReactorAlarm {
             if (t == Trigger.REDSTONE) return level.hasNeighborSignal(worldPosition) || links.received(0);
             if (destroyed && (t == Trigger.DESTROYED || t == Trigger.ANY)) return true;
             ReactorControllerBlockEntity reactor = level.isLoaded(link) ? ReactorControllerBlockEntity.around(level, link) : null;
-            if (reactor == null || !reactor.hasComputer(link) || !SignalNetwork.reaches(level, worldPosition, link)) return false;
+            if (reactor == null || !reactor.hasComputer(link) || !reaches(link)) return false;
             boolean water = reactor.waterCapacity() > 0
                     && reactor.water * 100f / reactor.waterCapacity() <= reactor.waterLimit + WATER_MARGIN;
             boolean pressure = reactor.pressure() * 100f >= reactor.pressureLimit * WARN_FRACTION;
@@ -285,6 +307,9 @@ public final class ReactorAlarm {
             tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.alarm.goggles",
                     Component.translatable(effectiveTrigger().key()), Component.translatable(tone.key())))
                     .withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.radio.channel",
+                    Component.translatable("color.minecraft." + net.minecraft.world.item.DyeColor.byId(channel).getName())))
+                    .withStyle(ChatFormatting.GRAY));
             tooltip.add(Component.literal("    ").append(Component.translatable(active ? "createnuclearindustrys.alarm.sounding"
                     : "createnuclearindustrys.alarm.quiet")).withStyle(active ? ChatFormatting.RED : ChatFormatting.DARK_GREEN));
             return true;
@@ -295,6 +320,7 @@ public final class ReactorAlarm {
             super.write(tag, registries, clientPacket);
             if (link != null) tag.putLong("Link", link.asLong());
             tag.putInt("Trigger", trigger.ordinal());
+            tag.putInt("Channel", channel);
             tag.putInt("Tone", tone.ordinal());
             tag.putBoolean("Destroyed", destroyed);
             tag.putBoolean("Silenced", silenced);
@@ -307,6 +333,7 @@ public final class ReactorAlarm {
             super.read(tag, registries, clientPacket);
             link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             trigger = Trigger.of(tag.getInt("Trigger"));
+            channel = tag.contains("Channel") ? tag.getInt("Channel") : net.minecraft.world.item.DyeColor.WHITE.getId();
             tone = Tone.of(tag.getInt("Tone"));
             destroyed = tag.getBoolean("Destroyed");
             silenced = tag.getBoolean("Silenced");

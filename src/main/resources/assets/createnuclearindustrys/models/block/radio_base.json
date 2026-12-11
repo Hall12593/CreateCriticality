@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_bottom_top",
+  "textures": {
+    "side": "createnuclearindustrys:block/radio_base_side",
+    "top": "createnuclearindustrys:block/radio_base_top",
+    "bottom": "createnuclearindustrys:block/radio_base_top"
+  }
+}

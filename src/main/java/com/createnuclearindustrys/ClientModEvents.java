@@ -36,6 +36,9 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.HEAT_DISPLAY_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.PLANT_ANCHOR_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.RADIO_BASE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.RADIO_MAST_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.RADIO_ANTENNA_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.SIGNAL_CABLE.get());
             registerTooltip(CreateNuclearIndustrys.CABLE_HUB_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_DATA_PORT_ITEM.get());
@@ -90,6 +93,7 @@ public class ClientModEvents {
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.RADIO_BASE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SCRAM_BUTTON_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SWITCH_PANEL_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLOTTER_BE.get(), Plotter.Renderer::new);

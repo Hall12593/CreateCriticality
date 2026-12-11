@@ -91,6 +91,7 @@ public class CommonModEvents {
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.INDUSTRIAL_PUMP.get(), () -> 8.0);
             // Holding chunks is heavy: 4096 SU at 256 RPM, 512 at 32
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.PLANT_ANCHOR.get(), () -> 16.0);
+            BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.RADIO_BASE.get(), () -> 8.0);
         });
     }
 }

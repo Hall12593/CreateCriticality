@@ -1124,6 +1124,41 @@ public final class NuclearPonderScenes {
         scene.idle(110);
     }
 
+    public static void radio(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("radio", "Sending Signals by Radio");
+        scene.configureBasePlate(0, 0, 5);
+        scene.showBasePlate();
+        BlockPos base = util.grid().at(2, 1, 2);
+        scene.world().showSection(util.select().position(base), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A Radio Base joins its signal network to every other Radio Base on its channel within range, and broadcasts it to Reactor Alarms on that channel.")
+                .pointAt(util.vector().topOf(base)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().fromTo(2, 2, 2, 2, 3, 2), Direction.DOWN);
+        scene.idle(10);
+        scene.world().showSection(util.select().position(2, 4, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("Crown it with a Radio Antenna. Each Radio Mast section below the antenna adds range; two masts link when each is within the other's range.")
+                .pointAt(util.vector().topOf(2, 4, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.world().showSection(util.select().fromTo(0, 1, 2, 1, 1, 2), Direction.EAST);
+        scene.world().setKineticSpeed(util.select().fromTo(0, 1, 2, 2, 1, 2), 32);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("It needs 16 RPM to send at all, and 6 RPM more for each section it drives; a taller mast is also heavier to turn. A thunderstorm halves its range.")
+                .pointAt(util.vector().centerOf(1, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().position(4, 1, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("Plug Signal Cables into it as into a Cable Hub. Right-click it, or an alarm, with a dye to set the channel.")
+                .pointAt(util.vector().topOf(base)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
     public static void plantAnchor(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("plant_anchor", "Keeping a Plant Running");
