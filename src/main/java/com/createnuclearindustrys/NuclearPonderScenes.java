@@ -1028,6 +1028,48 @@ public final class NuclearPonderScenes {
         scene.idle(100);
     }
 
+    public static void signalNetwork(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("signal_network", "Wiring the Plant");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos hubA = util.grid().at(1, 1, 3), lever = util.grid().at(1, 2, 3);
+        BlockPos hubB = util.grid().at(5, 1, 3), computer = util.grid().at(5, 1, 4);
+        scene.world().showSection(util.select().position(hubA), Direction.DOWN);
+        scene.world().showSection(util.select().position(hubB), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("The plant's instruments talk over Signal Cables. Rod Levers reach their drives, and gauges, displays, alarms and Black Boxes read the reactor's computer, only through them.")
+                .pointAt(util.vector().topOf(hubA)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .text("Every cable runs to a Cable Hub. With a cable in hand, click a hub, then an instrument or another hub: up to 24 blocks a span, one cable per 4 blocks.")
+                .pointAt(util.vector().topOf(hubB)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().position(lever), Direction.DOWN);
+        scene.world().showSection(util.select().position(computer), Direction.NORTH);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("An instrument fixed onto a hub, or next to one, is connected without a cable. Hubs side by side join.")
+                .pointAt(util.vector().blockSurface(lever, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(90)
+                .text("A reactor joins through the Reactor Data Port in its wall: cables plug straight into it. Levers reach all its drives through it, and unlinked gauges and displays read the reactor they reach.")
+                .pointAt(util.vector().topOf(computer)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(80)
+                .text("Everything joined is one network, however far it runs: put hubs along the way.")
+                .colored(PonderPalette.BLUE).pointAt(util.vector().topOf(hubB)).placeNearTarget();
+        scene.idle(90);
+        scene.overlay().showText(80)
+                .text("Sneak-click a block with a cable to cut every cable from it.")
+                .pointAt(util.vector().topOf(hubB)).placeNearTarget();
+        scene.idle(90);
+    }
+
     public static void plantAnchor(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("plant_anchor", "Keeping a Plant Running");

@@ -23,9 +23,9 @@ import java.util.function.IntSupplier;
 final class RodLinks {
 
     /**
-     * The rod channels also form a network of their own, with a range of our choosing: Create's
-     * redstone links stop at linkRange (256 blocks by default), and a control room is often
-     * further from its reactor than that. A channel takes the stronger of the two.
+     * The rod channels also form a network of their own: through Signal Cables, or with those not
+     * required, over the air within rodLinkRange. Drives also listen on Create's redstone link
+     * network (and levers send on it with cables not required); a channel takes the stronger.
      */
     private static final java.util.Map<Level, java.util.Map<Couple<Frequency>, java.util.Set<Channel>>> OWN =
             new java.util.WeakHashMap<>();
@@ -39,14 +39,27 @@ final class RodLinks {
         java.util.Set<Channel> members = group(level, key);
         members.removeIf(c -> !c.isAlive());
         int range = Config.ROD_LINK_RANGE.get();
+        boolean cables = SignalNetwork.required();
         for (Channel listener : members) {
             if (!listener.isListening()) continue;
             int power = 0;
             for (Channel sender : members)
-                if (!sender.isListening() && (range == 0 || sender.getLocation().closerThan(listener.getLocation(), range)))
+                if (!sender.isListening() && (cables ? SignalNetwork.reaches(level, sender.getLocation(), listener.getLocation())
+                        : range == 0 || sender.getLocation().closerThan(listener.getLocation(), range)))
                     power = Math.max(power, sender.getTransmittedStrength());
             listener.ownStrength = power;
         }
+    }
+
+    /** The signal network changed: every channel looks again at who reaches it. */
+    static void refreshAll(Level level) {
+        java.util.Map<Couple<Frequency>, java.util.Set<Channel>> groups = OWN.get(level);
+        if (groups != null) for (Couple<Frequency> key : java.util.List.copyOf(groups.keySet())) refresh(level, key);
+    }
+
+    /** Whether this channel goes on Create's redstone link network too. */
+    private static boolean onCreate(Channel c) {
+        return c.isListening() || !SignalNetwork.required();
     }
 
     static final int UP = 0, DOWN = 1, HOLD = 2;
@@ -89,7 +102,8 @@ final class RodLinks {
         joined = true;
         for (Channel c : channels)
             if (c.configured()) {
-                Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(owner.getLevel(), c);
+                c.onCreate = onCreate(c);
+                if (c.onCreate) Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(owner.getLevel(), c);
                 Couple<Frequency> key = c.getNetworkKey();
                 group(owner.getLevel(), key).add(c);
                 refresh(owner.getLevel(), key);
@@ -101,7 +115,7 @@ final class RodLinks {
         joined = false;
         for (Channel c : channels) {
             if (c.configured()) {
-                Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(owner.getLevel(), c);
+                if (c.onCreate) Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(owner.getLevel(), c);
                 Couple<Frequency> key = c.getNetworkKey();
                 group(owner.getLevel(), key).remove(c);
                 refresh(owner.getLevel(), key);
@@ -116,7 +130,7 @@ final class RodLinks {
         if (!joined) return;
         for (Channel c : channels)
             if (c.configured()) {
-                Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(owner.getLevel(), c);
+                if (c.onCreate) Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(owner.getLevel(), c);
                 refresh(owner.getLevel(), c.getNetworkKey());
             }
     }
@@ -134,6 +148,7 @@ final class RodLinks {
         private final int index;
         private final IntSupplier output;
         private int strength, ownStrength;
+        private boolean onCreate;
 
         private Channel(int index, IntSupplier output) {
             this.index = index;

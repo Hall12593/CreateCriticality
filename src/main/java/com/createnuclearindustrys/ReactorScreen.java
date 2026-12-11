@@ -33,7 +33,12 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
 
     /** Opened from a Rod Gauge: only the layout and the rods, with that rod picked out, and nothing to click. */
     private boolean mapOnly() {
-        return menu.highlight >= 0;
+        return menu.highlight >= 0 || picking();
+    }
+
+    /** Opened from an unlinked Rod Gauge: a click on a rod gives the gauge that rod. */
+    private boolean picking() {
+        return menu.highlight == ReactorMenu.PICK;
     }
 
     private ReactorControllerBlockEntity reactor() {
@@ -183,6 +188,18 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
             minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                     net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
             return true;
+        }
+        if (be != null && picking() && button == 0 && minecraft != null && minecraft.gameMode != null) {
+            int[] at = hovered(be, (int) mouseX, (int) mouseY);
+            if (at != null && be.mapKind.length == be.mapWidth * be.mapDepth) {
+                int column = at[0] * be.mapDepth + at[1];
+                if (be.mapKind[column] == ReactorControllerBlockEntity.MAP_ROD) {
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, column);
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
+                    return true;
+                }
+            }
         }
         if (be != null && !mapOnly() && button == 0 && be.computers > 0 && minecraft != null && minecraft.gameMode != null) {
             int[] box = modeBox();

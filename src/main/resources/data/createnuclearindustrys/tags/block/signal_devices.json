@@ -1,0 +1,13 @@
+{
+  "values": [
+    "createnuclearindustrys:cable_hub",
+    "createnuclearindustrys:rod_lever",
+    "createnuclearindustrys:control_rod_drive",
+    "createnuclearindustrys:reactor_computer",
+    "createnuclearindustrys:gauge_panel",
+    "createnuclearindustrys:core_heat_display",
+    "createnuclearindustrys:black_box",
+    "createnuclearindustrys:reactor_alarm",
+    "createnuclearindustrys:reactor_data_port"
+  ]
+}

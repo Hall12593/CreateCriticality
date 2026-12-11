@@ -164,15 +164,28 @@ public final class ReactorGauge {
             if (slot == null) return InteractionResult.PASS;
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (slot.rod) {
+                int index = Frame.of(state).slotAt(pos, hit.getLocation());
+                // Unlinked, or sneaking: choose its rod on the map of the reactor its cables reach
+                if ((slot.link == null || player.isShiftKeyDown()) && SignalNetwork.required()) {
+                    ReactorControllerBlockEntity reached = SignalNetwork.onlyReactor(level, List.of(pos));
+                    if (reached == null) {
+                        player.displayClientMessage(Component.translatable(SignalNetwork.reactors(level, List.of(pos)).isEmpty()
+                                ? "createnuclearindustrys.gauge.no_network" : "createnuclearindustrys.gauge.many_reactors")
+                                .withStyle(ChatFormatting.RED), true);
+                        return InteractionResult.SUCCESS;
+                    }
+                    ReactorMenu.openFromGauge(player, reached.getBlockPos(), ReactorMenu.PICK, pos, index);
+                    return InteractionResult.SUCCESS;
+                }
                 // Opens the reactor's own panel with this rod picked out on the map
                 ReactorControllerBlockEntity reactor = slot.link == null ? null : ReactorControllerBlockEntity.around(level, slot.link);
                 int column = reactor == null ? -1 : reactor.columnOfDrive(slot.link);
-                if (column < 0 || reactor.computers == 0) {
+                if (column < 0 || !SignalNetwork.reaches(level, pos, slot.link) || (reactor.computers == 0 && !SignalNetwork.required())) {
                     player.displayClientMessage(Component.translatable("createnuclearindustrys.gauge.no_signal_chat")
                             .withStyle(ChatFormatting.RED), true);
                     return InteractionResult.SUCCESS;
                 }
-                ReactorMenu.open(player, reactor.getBlockPos(), column);
+                ReactorMenu.openFromGauge(player, reactor.getBlockPos(), column, pos, index);
                 return InteractionResult.SUCCESS;
             }
             slot.reading = ReactorReadings.of(slot.reading.ordinal() + (player.isShiftKeyDown() ? -1 : 1));
@@ -262,7 +275,7 @@ public final class ReactorGauge {
         }
 
         /** Reads the reactor again; true if anything the client shows changed. */
-        boolean read(Level level) {
+        boolean read(Level level, BlockPos at) {
             int newState;
             String newTitle = "", newValue = "";
             float newFraction = -1f;
@@ -270,9 +283,13 @@ public final class ReactorGauge {
             int newFace = 0;
             ReactorControllerBlockEntity reactor = link == null || !level.isLoaded(link) ? null
                     : ReactorControllerBlockEntity.around(level, link);
-            if (link == null) newState = UNLINKED;
-            else if (reactor == null) newState = NO_SIGNAL;
-            else if (rod ? reactor.computers == 0 : !reactor.hasComputer(link)) newState = NO_COMPUTER;
+            // Not linked, a dial reads the one reactor its cables reach
+            boolean auto = link == null && !rod && SignalNetwork.required();
+            if (auto) reactor = SignalNetwork.onlyReactor(level, List.of(at));
+            if (link == null && !auto) newState = UNLINKED;
+            else if (auto && reactor == null) newState = SignalNetwork.reactors(level, List.of(at)).isEmpty() ? NO_SIGNAL : UNLINKED;
+            else if (reactor == null || (!auto && !SignalNetwork.reaches(level, at, link))) newState = NO_SIGNAL;
+            else if (rod ? reactor.computers == 0 && !SignalNetwork.required() : !auto && !reactor.hasComputer(link)) newState = NO_COMPUTER;
             else if (rod) {
                 int column = reactor.columnOfDrive(link);
                 if (column < 0) newState = NO_SIGNAL;
@@ -360,6 +377,22 @@ public final class ReactorGauge {
             super(type, pos, blockState);
         }
 
+        /** A rod picked on the map for the Rod Gauge in this slot; true if it took it. */
+        boolean pickRod(int index, ReactorControllerBlockEntity reactor, int column, Player player) {
+            if (index < 0 || index >= 4 || slots[index] == null || !slots[index].rod || !reactor.formed()
+                    || column < 0 || column >= reactor.mapKind.length || reactor.mapKind[column] != ReactorControllerBlockEntity.MAP_ROD)
+                return false;
+            int nz = reactor.maxCorner().getZ() - reactor.minCorner().getZ() + 1;
+            BlockPos drive = new BlockPos(reactor.minCorner().getX() + column / nz, reactor.maxCorner().getY() + 1,
+                    reactor.minCorner().getZ() + column % nz);
+            if (reactor.columnOfDrive(drive) != column) return false;
+            slots[index].link = drive;
+            refresh(true);
+            player.displayClientMessage(Component.translatable("createnuclearindustrys.gauge.linked_rod", reactor.rodName(column))
+                    .withStyle(ChatFormatting.GREEN), true);
+            return true;
+        }
+
         boolean[] used() {
             boolean[] used = new boolean[4];
             for (int i = 0; i < 4; i++) used[i] = slots[i] != null;
@@ -380,7 +413,7 @@ public final class ReactorGauge {
         void refresh(boolean force) {
             if (level == null || level.isClientSide()) return;
             boolean changed = force;
-            for (Slot slot : slots) if (slot != null && slot.read(level)) changed = true;
+            for (Slot slot : slots) if (slot != null && slot.read(level, worldPosition)) changed = true;
             if (!changed) return;
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);

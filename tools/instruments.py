@@ -345,6 +345,49 @@ def plant_anchor_textures():
     return side, end
 
 
+def signal_textures():
+    """The Cable Hub: a grey junction box with brass terminals and a green status lamp, and the
+    Signal Cable: a coil of black insulated wire with copper ends showing."""
+    hub = Image.new('RGBA', (16, 16))
+    px = hub.load()
+    # The hub's model is 10 px wide: the face uses the middle of the texture
+    bevel(px, 3, 3, 13, 13, STEEL[1], STEEL[2], STEEL[3], STEEL[5])
+    for x, y in ((4, 4), (11, 4), (4, 11), (11, 11)):
+        px[x, y] = rgba(STEEL[4])
+    rect(px, 6, 6, 10, 10, STEEL[5])
+    for x, y in ((6, 6), (9, 6), (6, 9), (9, 9)):
+        px[x, y] = rgba(BRASS[1])
+    px[7, 7] = rgba('#4fe0a0'); px[8, 8] = rgba('#1f6b4f'); px[8, 7] = rgba('#2fa070'); px[7, 8] = rgba('#2fa070')
+    coil = Image.new('RGBA', (16, 16))
+    q = coil.load()
+    dark, mid, light = '#18181b', '#2c2c31', '#4a4a52'
+    import math
+    for y in range(16):
+        for x in range(16):
+            r = math.hypot(x - 7.5, y - 8)
+            if 3 <= r <= 6.6:
+                band = int(r * 2) % 2
+                q[x, y] = rgba(light if (x + y) % 5 == 0 else (mid if band else dark))
+    # The loose end, stripped to copper
+    for i, (x, y) in enumerate(((12, 4), (13, 3), (14, 2))):
+        q[x, y] = rgba('#e08a4f' if i else mid)
+    q[14, 1] = rgba('#f4b07a')
+    return hub, coil
+
+
+def data_port_texture():
+    """The Reactor Data Port: a reactor casing block with a terminal plate set in it, four brass
+    cable sockets around a green status lamp."""
+    img = Image.open(BLOCK_OUT + 'reactor_casing.png').convert('RGBA').copy()
+    px = img.load()
+    bevel(px, 3, 3, 13, 13, STEEL[3], STEEL[4], STEEL[5], '#141414')
+    for x, y in ((4, 4), (10, 4), (4, 10), (10, 10)):
+        rect(px, x, y, x + 2, y + 2, BRASS[3]); px[x, y] = rgba(BRASS[1])
+        px[x + 1, y + 1] = rgba('#101010')
+    rect(px, 7, 7, 9, 9, '#2fa070'); px[7, 7] = rgba('#8fffd0')
+    return img
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -369,3 +412,9 @@ if __name__ == '__main__':
     anchor_side, anchor_end = plant_anchor_textures()
     anchor_side.save(BLOCK_OUT + 'plant_anchor_side.png')
     anchor_end.save(BLOCK_OUT + 'plant_anchor_end.png')
+
+    hub, coil = signal_textures()
+    hub.save(BLOCK_OUT + 'cable_hub.png')
+    coil.save(OUT + 'signal_cable.png')
+
+    data_port_texture().save(BLOCK_OUT + 'reactor_data_port.png')

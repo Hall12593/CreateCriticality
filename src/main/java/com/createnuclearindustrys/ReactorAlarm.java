@@ -103,7 +103,8 @@ public final class ReactorAlarm {
     /** A reactor blew apart: every alarm linked to it latches on. */
     static void reactorDestroyed(Level level, BlockPos min, BlockPos max) {
         for (AlarmBlockEntity alarm : List.copyOf(LOADED)) {
-            if (alarm.isRemoved() || alarm.getLevel() != level || alarm.link == null) continue;
+            if (alarm.isRemoved() || alarm.getLevel() != level || alarm.link == null
+                    || !SignalNetwork.reaches(level, alarm.getBlockPos(), alarm.link)) continue;
             BlockPos l = alarm.link;
             if (l.getX() >= min.getX() - 1 && l.getX() <= max.getX() + 1 && l.getY() >= min.getY() - 1
                     && l.getY() <= max.getY() + 1 && l.getZ() >= min.getZ() - 1 && l.getZ() <= max.getZ() + 1) {
@@ -255,7 +256,7 @@ public final class ReactorAlarm {
             if (t == Trigger.REDSTONE) return level.hasNeighborSignal(worldPosition) || links.received(0);
             if (destroyed && (t == Trigger.DESTROYED || t == Trigger.ANY)) return true;
             ReactorControllerBlockEntity reactor = level.isLoaded(link) ? ReactorControllerBlockEntity.around(level, link) : null;
-            if (reactor == null || !reactor.hasComputer(link)) return false;
+            if (reactor == null || !reactor.hasComputer(link) || !SignalNetwork.reaches(level, worldPosition, link)) return false;
             boolean water = reactor.waterCapacity() > 0
                     && reactor.water * 100f / reactor.waterCapacity() <= reactor.waterLimit + WATER_MARGIN;
             boolean pressure = reactor.pressure() * 100f >= reactor.pressureLimit * WARN_FRACTION;

@@ -93,8 +93,19 @@ public final class BlackBox {
         BlockPos min = reactor.minCorner(), max = reactor.maxCorner();
         Vec3 centre = Vec3.atLowerCornerOf(min).add(Vec3.atLowerCornerOf(max)).add(1, 1, 1).scale(0.5);
         for (BoxBlockEntity box : List.copyOf(LOADED)) {
-            if (box.isRemoved() || box.getLevel() != level || box.link == null
-                    || !reactor.isWallBlock(box.link)) continue;
+            if (box.isRemoved() || box.getLevel() != level || box.link == null) continue;
+            if (!reactor.isWallBlock(box.link)) {
+                // A box away from the reactor, on its signal network: it writes down why and stays
+                if (box.source() == reactor) {
+                    box.sample(reactor);
+                    writeCause(box.record, reactor, meltdown, pressure);
+                    box.log("lost");
+                    box.linked = false;
+                    box.setChanged();
+                    box.sendData();
+                }
+                continue;
+            }
             box.sample(reactor);
             CompoundTag record = box.record.copy();
             writeCause(record, reactor, meltdown, pressure);
@@ -279,7 +290,7 @@ public final class BlackBox {
                 CompoundTag record = be.record.copy();
                 record.putLong("End", level.getGameTime());
                 record.putBoolean("Live", true);
-                record.putBoolean("Linked", be.link != null && ReactorControllerBlockEntity.around(level, be.link) != null);
+                record.putBoolean("Linked", be.source() != null);
                 Menu.open(player, record);
             });
             return InteractionResult.sidedSuccess(level.isClientSide());
@@ -314,6 +325,20 @@ public final class BlackBox {
             super(type, pos, state);
         }
 
+        /**
+         * The reactor it records: the one it is fixed to, or else the one whose Reactor Computer
+         * is on its signal network.
+         */
+        ReactorControllerBlockEntity source() {
+            if (link != null && level.isLoaded(link)) {
+                ReactorControllerBlockEntity on = ReactorControllerBlockEntity.around(level, link);
+                if (on != null) return on;
+            }
+            if (!SignalNetwork.required()) return null;
+            List<ReactorControllerBlockEntity> reached = SignalNetwork.reactors(level, List.of(worldPosition));
+            return reached.isEmpty() ? null : reached.get(0);
+        }
+
         @Override
         public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
 
@@ -327,7 +352,7 @@ public final class BlackBox {
         public void tick() {
             super.tick();
             if (level == null || level.isClientSide() || link == null || level.getGameTime() % EVERY != 0) return;
-            ReactorControllerBlockEntity reactor = level.isLoaded(link) ? ReactorControllerBlockEntity.around(level, link) : null;
+            ReactorControllerBlockEntity reactor = source();
             if (reactor == null) {
                 if (linked) {
                     log("lost");

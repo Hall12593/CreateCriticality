@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "BCB",
+    " T "
+  ],
+  "key": {
+    "S": {
+      "item": "createnuclearindustrys:signal_cable"
+    },
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "C": {
+      "item": "createnuclearindustrys:reactor_casing"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:reactor_data_port",
+    "count": 1
+  }
+}

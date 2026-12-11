@@ -36,6 +36,9 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.HEAT_DISPLAY_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.PLANT_ANCHOR_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.SIGNAL_CABLE.get());
+            registerTooltip(CreateNuclearIndustrys.CABLE_HUB_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.REACTOR_DATA_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_ALARM_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_LOCATOR.get());

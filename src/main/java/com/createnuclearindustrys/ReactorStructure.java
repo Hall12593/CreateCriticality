@@ -46,7 +46,7 @@ final class ReactorStructure {
     static boolean isWall(Block block) {
         return block == CreateNuclearIndustrys.REACTOR_CASING.get() || block == CreateNuclearIndustrys.REACTOR_GLASS.get()
                 || block instanceof ReactorPortBlock || block instanceof ReactorPumpBlock
-                || block instanceof ReactorComputerBlock;
+                || block instanceof ReactorComputerBlock || block instanceof SignalNetwork.DataPortBlock;
     }
 
     static boolean isShell(Block block) {

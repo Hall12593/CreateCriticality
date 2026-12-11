@@ -12,8 +12,12 @@ import net.minecraft.world.item.ItemStack;
 public class ReactorMenu extends AbstractContainerMenu {
 
     final BlockPos pos;
-    /** A map column to pick out, from a Rod Gauge; -1 for none. */
+    /** A map column to pick out, from a Rod Gauge; -1 for none, PICK to choose a rod for one. */
     final int highlight;
+    static final int PICK = -2;
+    // Server side only: the gauge that opened it, which slot of its panel, and where to stay near
+    private BlockPos pickPanel, near;
+    private int pickSlot = -1;
 
     ReactorMenu(int id, BlockPos pos) {
         this(id, pos, -1);
@@ -42,6 +46,25 @@ public class ReactorMenu extends AbstractContainerMenu {
         open(player, pos, -1);
     }
 
+    /** The map opened from a gauge panel: kept open while the player stays near the panel. */
+    static void openFromGauge(Player player, BlockPos controller, int highlight, BlockPos panel, int slot) {
+        Component title = highlight >= 0 && player.level().getBlockEntity(controller) instanceof ReactorControllerBlockEntity be
+                ? Component.translatable("createnuclearindustrys.gauge.map_title", be.rodName(highlight))
+                : Component.translatable("createnuclearindustrys.gauge.pick_title");
+        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> {
+            ReactorMenu menu = new ReactorMenu(id, controller, highlight);
+            menu.near = panel;
+            if (highlight == PICK) {
+                menu.pickPanel = panel;
+                menu.pickSlot = slot;
+            }
+            return menu;
+        }, title), buffer -> {
+            buffer.writeBlockPos(controller);
+            buffer.writeVarInt(highlight);
+        });
+    }
+
     /** The panel, with one rod's column picked out on the map. */
     static void open(Player player, BlockPos pos, int highlight) {
         Component title = highlight >= 0 && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be
@@ -58,6 +81,13 @@ public class ReactorMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (highlight == PICK) {
+            // A rod picked for the gauge that opened this
+            if (id < ACTIONS && pickPanel != null && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be
+                    && player.level().getBlockEntity(pickPanel) instanceof ReactorGauge.PanelBlockEntity panel
+                    && panel.pickRod(pickSlot, be, id, player)) player.closeContainer();
+            return true;
+        }
         // The map a Rod Gauge opens is only for looking
         if (highlight < 0 && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be) {
             if (id < ACTIONS) be.toggleAutoRod(id);
@@ -74,6 +104,6 @@ public class ReactorMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity
-                && player.distanceToSqr(pos.getCenter()) < 64 * 64;
+                && player.distanceToSqr((near != null ? near : pos).getCenter()) < 64 * 64;
     }
 }

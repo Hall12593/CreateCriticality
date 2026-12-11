@@ -368,6 +368,16 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new ReactorPortBlockEntity(CreateNuclearIndustrys.REACTOR_PORT_BE.get(), pos, state),
                     REACTOR_PORT.get(), HIGH_FLOW_REACTOR_PORT.get()).build(null));
 
+    public static final DeferredItem<SignalNetwork.CableItem> SIGNAL_CABLE = ITEMS.registerItem("signal_cable",
+            SignalNetwork.CableItem::new, new Item.Properties());
+    public static final DeferredBlock<SignalNetwork.DataPortBlock> REACTOR_DATA_PORT = BLOCKS.registerBlock("reactor_data_port",
+            SignalNetwork.DataPortBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 6.0f).requiresCorrectToolForDrops().lightLevel(s -> 3));
+    public static final DeferredItem<BlockItem> REACTOR_DATA_PORT_ITEM = ITEMS.registerSimpleBlockItem("reactor_data_port", REACTOR_DATA_PORT);
+    public static final DeferredBlock<SignalNetwork.HubBlock> CABLE_HUB = BLOCKS.registerBlock("cable_hub",
+            SignalNetwork.HubBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                    .strength(2.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.COPPER));
+    public static final DeferredItem<BlockItem> CABLE_HUB_ITEM = ITEMS.registerSimpleBlockItem("cable_hub", CABLE_HUB);
     public static final DeferredBlock<PlantAnchor.AnchorBlock> PLANT_ANCHOR = BLOCKS.registerBlock("plant_anchor",
             PlantAnchor.AnchorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
@@ -568,7 +578,10 @@ public class CreateNuclearIndustrys {
                 output.accept(INDUSTRIAL_PUMP_ITEM.get());
                 output.accept(REACTOR_PUMP_ITEM.get());
                 output.accept(PLANT_ANCHOR_ITEM.get());
+                output.accept(SIGNAL_CABLE.get());
+                output.accept(CABLE_HUB_ITEM.get());
                 output.accept(REACTOR_COMPUTER_ITEM.get());
+                output.accept(REACTOR_DATA_PORT_ITEM.get());
                 output.accept(TURBINE_CASING_ITEM.get());
                 output.accept(TURBINE_SHAFT_ITEM.get());
                 output.accept(TURBINE_ROTOR_BLADE_ITEM.get());

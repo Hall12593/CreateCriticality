@@ -30,6 +30,10 @@ public class CommonModEvents {
                 RadiationBirthsPacket.TYPE,
                 RadiationBirthsPacket.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> ClientRadiationRenderer.handleBirths(pkt)));
+        event.registrar("2").playToClient(
+                SignalNetwork.WiresPacket.TYPE,
+                SignalNetwork.WiresPacket.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> SignalWireRenderer.handle(pkt)));
     }
 
     @SubscribeEvent

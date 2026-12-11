@@ -35,6 +35,8 @@
     "createnuclearindustrys:rod_gripper",
     "createnuclearindustrys:black_box",
     "createnuclearindustrys:core_heat_display",
-    "createnuclearindustrys:plant_anchor"
+    "createnuclearindustrys:plant_anchor",
+    "createnuclearindustrys:cable_hub",
+    "createnuclearindustrys:reactor_data_port"
   ]
 }

@@ -51,10 +51,19 @@ public class Config {
             .comment("Percent of radiation stopped by a full, undamaged hazmat suit")
             .defineInRange("hazmatProtectionPercent", 98, 0, 100);
 
+    public static final ModConfigSpec.BooleanValue SIGNAL_CABLES_REQUIRED = BUILDER
+            .comment("Whether Rod Levers reach their drives, and gauges, Core Heat Displays, alarms and Black Boxes away from",
+                    "the reactor read it, only through Signal Cables and Cable Hubs. Off, they all work over the air as before.",
+                    "Drives still answer Create's own Redstone Links either way.")
+            .define("signalCablesRequired", true);
+
+    public static final ModConfigSpec.IntValue SIGNAL_CABLE_SPAN = BUILDER
+            .comment("Longest span, in blocks, of one Signal Cable between two ends")
+            .defineInRange("signalCableSpan", 24, 4, 64);
+
     public static final ModConfigSpec.IntValue ROD_LINK_RANGE = BUILDER
-            .comment("How far, in blocks, Rod Levers and Control Rod Drives reach each other on their frequencies.",
-                    "Create's own Redstone Links stop at its linkRange; rod channels use the longer of the two. 0 is the whole dimension.",
-                    "Both ends must still be in loaded, ticking chunks.")
+            .comment("With signalCablesRequired off: how far, in blocks, Rod Levers reach drives on their frequencies.",
+                    "0 is the whole dimension. Both ends must still be in loaded, ticking chunks.")
             .defineInRange("rodLinkRange", 1024, 0, 100000);
 
     public static final ModConfigSpec.BooleanValue PLANT_ANCHOR_ENABLED = BUILDER

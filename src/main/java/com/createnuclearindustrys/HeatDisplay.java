@@ -193,7 +193,15 @@ public final class HeatDisplay {
         boolean read(Screen screen) {
             BlockPos at = screenLink(screen);
             ReactorControllerBlockEntity reactor = at == null || !level.isLoaded(at) ? null : ReactorControllerBlockEntity.around(level, at);
-            int newState = at == null ? UNLINKED : reactor == null || !reactor.formed() ? NO_SIGNAL
+            List<BlockPos> blocks = screen.blocks(getBlockState());
+            int newState;
+            if (at == null && SignalNetwork.required()) {
+                // Not linked: the one reactor its cables reach
+                reactor = SignalNetwork.onlyReactor(level, blocks);
+                newState = reactor != null && reactor.formed() ? OK
+                        : SignalNetwork.reactors(level, blocks).isEmpty() ? NO_SIGNAL : UNLINKED;
+            } else newState = at == null ? UNLINKED : reactor == null || !reactor.formed()
+                    || !SignalNetwork.reaches(level, blocks, at) ? NO_SIGNAL
                     : !reactor.hasComputer(at) ? NO_COMPUTER : OK;
             int newColumns = 0, newRows = 0;
             int[] newTemps = new int[0];
