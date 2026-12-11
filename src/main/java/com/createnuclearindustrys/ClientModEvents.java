@@ -39,6 +39,7 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.RADIO_BASE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.RADIO_MAST_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.RADIO_ANTENNA_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.RADIO_DETECTOR.get());
             registerTooltip(CreateNuclearIndustrys.SIGNAL_CABLE.get());
             registerTooltip(CreateNuclearIndustrys.CABLE_HUB_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_DATA_PORT_ITEM.get());

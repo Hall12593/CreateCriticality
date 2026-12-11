@@ -491,6 +491,21 @@ def radio_textures():
     return side, top, lattice, mast, lamp
 
 
+def radio_detector_texture():
+    """A handheld field-strength meter: brass case, a green screen with bars, a whip antenna."""
+    img = Image.new('RGBA', (16, 16)); px = img.load()
+    for y in range(0, 7):
+        px[11, y] = rgba('#c8ccd0')
+    px[11, 0] = rgba('#ff3a2a')
+    rect(px, 4, 6, 13, 16, '#6a4a1c')
+    rect(px, 5, 6, 13, 15, '#d6a849'); rect(px, 5, 6, 12, 7, '#f0c96a')
+    rect(px, 6, 8, 12, 11, '#10301a')
+    for i, h in enumerate((1, 2, 3)):
+        rect(px, 7 + i * 2, 11 - h, 8 + i * 2, 11, '#5cff7a')
+    px[7, 13] = rgba('#c8231e'); px[10, 13] = rgba('#3a3c39'); px[11, 13] = rgba('#3a3c39')
+    return img
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -537,3 +552,5 @@ if __name__ == '__main__':
 
     for name, img in zip(['radio_base_side', 'radio_base_top', 'radio_mast', 'radio_antenna', 'radio_lamp'], radio_textures()):
         img.save(BLOCK_OUT + name + '.png')
+
+    radio_detector_texture().save(OUT + 'radio_detector.png')

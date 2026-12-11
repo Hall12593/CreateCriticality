@@ -237,13 +237,23 @@ public final class SignalNetwork extends SavedData {
      */
     static boolean hears(Level level, BlockPos pos, int channel, BlockPos target) {
         if (!required()) return true;
-        if (!(level instanceof ServerLevel server) || target == null) return false;
-        for (var e : of(server).stations.entrySet()) {
-            Radio.Station s = e.getValue();
-            if (s.channel() == channel && e.getKey().distSqr(pos) <= (double) s.range() * s.range()
-                    && reaches(level, e.getKey(), target)) return true;
-        }
+        if (target == null) return false;
+        for (Radio.Signal s : signals(level, pos, channel))
+            if (reaches(level, s.base(), target)) return true;
         return false;
+    }
+
+    /** Every mast on channel a receiver at pos picks up, walls counted, strongest first. */
+    static List<Radio.Signal> signals(Level level, BlockPos pos, int channel) {
+        List<Radio.Signal> found = new ArrayList<>();
+        if (!(level instanceof ServerLevel server)) return found;
+        for (var e : of(server).stations.entrySet()) {
+            if (e.getValue().channel() != channel) continue;
+            Radio.Signal s = Radio.signal(level, pos, e.getKey(), e.getValue());
+            if (s != null) found.add(s);
+        }
+        found.sort((a, b) -> Float.compare(b.strength(), a.strength()));
+        return found;
     }
 
     /** How many other masts the one on pos hears. */

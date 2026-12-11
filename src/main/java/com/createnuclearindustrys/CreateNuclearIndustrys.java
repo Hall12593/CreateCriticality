@@ -428,6 +428,8 @@ public class CreateNuclearIndustrys {
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion().lightLevel(s -> 7)
                     .sound(net.minecraft.world.level.block.SoundType.METAL));
     public static final DeferredItem<BlockItem> RADIO_ANTENNA_ITEM = ITEMS.registerSimpleBlockItem("radio_antenna", RADIO_ANTENNA);
+    public static final DeferredItem<Radio.DetectorItem> RADIO_DETECTOR = ITEMS.registerItem("radio_detector",
+            Radio.DetectorItem::new, new Item.Properties());
     public static final DeferredBlock<PlantAnchor.AnchorBlock> PLANT_ANCHOR = BLOCKS.registerBlock("plant_anchor",
             PlantAnchor.AnchorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
@@ -631,6 +633,7 @@ public class CreateNuclearIndustrys {
                 output.accept(RADIO_BASE_ITEM.get());
                 output.accept(RADIO_MAST_ITEM.get());
                 output.accept(RADIO_ANTENNA_ITEM.get());
+                output.accept(RADIO_DETECTOR.get());
                 output.accept(SIGNAL_CABLE.get());
                 output.accept(CABLE_HUB_ITEM.get());
                 output.accept(SCRAM_BUTTON_ITEM.get());

@@ -1141,7 +1141,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().position(2, 4, 2), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(100)
-                .text("Crown it with a Radio Antenna. Each Radio Mast section below the antenna adds range; two masts link when each is within the other's range.")
+                .text("Crown it with a Radio Antenna under open sky. Each Radio Mast section below the antenna adds range; two masts link when each is within the other's range, and linked masts form a mesh that relays further.")
                 .pointAt(util.vector().topOf(2, 4, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.world().showSection(util.select().fromTo(0, 1, 2, 1, 1, 2), Direction.EAST);
@@ -1154,7 +1154,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().position(4, 1, 2), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(100)
-                .text("Plug Signal Cables into it as into a Cable Hub. Right-click it, or an alarm, with a dye to set the channel.")
+                .text("Plug Signal Cables into it as into a Cable Hub. Right-click it, or an alarm, with a dye to set the channel. Walls near a receiver weaken the signal: a Radio Detector shows how strong it is where you stand.")
                 .pointAt(util.vector().topOf(base)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
     }

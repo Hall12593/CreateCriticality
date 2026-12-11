@@ -63,8 +63,55 @@ public final class Radio {
         return per <= 0 ? sections : Math.min(sections, (int) ((rpm - Config.RADIO_MIN_SPEED.get()) / per));
     }
 
-    /** What the network needs to know of one mast. */
-    record Station(int range, int channel) {}
+    /** What the network needs to know of one mast: its range, channel and where its antenna sits. */
+    record Station(int range, int channel, BlockPos antenna) {}
+
+    /** Share of its range an antenna keeps with no open sky above it. */
+    static final float ROOFED = 0.25f;
+
+    /** How far from a receiver walls are looked for, toward the mast, in blocks. */
+    static final int WALL_SEARCH = 32;
+
+    /** Share of the range lost through one block: little through glass and leaves, more the tougher it is. */
+    static float loss(BlockState state, BlockGetter level, BlockPos pos) {
+        if (state.getCollisionShape(level, pos).isEmpty()) return 0f;
+        if (!state.canOcclude()) return 0.05f;
+        return Math.min(0.5f, 0.15f + state.getBlock().getExplosionResistance() / 100f);
+    }
+
+    /** What a receiver at one spot picks up from one mast. */
+    record Signal(BlockPos base, double distance, float strength, int walls) {}
+
+    /**
+     * The signal of a mast at a receiver: 1 at the mast, falling to 0 at the edge of its range,
+     * the range cut by each wall within WALL_SEARCH blocks of the receiver on the line to the
+     * antenna. Null out of range.
+     */
+    static Signal signal(Level level, BlockPos at, BlockPos base, Station station) {
+        net.minecraft.world.phys.Vec3 from = net.minecraft.world.phys.Vec3.atCenterOf(at), to = net.minecraft.world.phys.Vec3.atCenterOf(station.antenna());
+        double distance = from.distanceTo(to);
+        if (distance > station.range()) return null;
+        net.minecraft.world.phys.Vec3 step = to.subtract(from).normalize().scale(0.5);
+        double search = Math.min(distance - 1, WALL_SEARCH);
+        float keep = 1f;
+        int walls = 0;
+        BlockPos last = at;
+        net.minecraft.world.phys.Vec3 p = from;
+        for (double d = 0; d < search; d += 0.5, p = p.add(step)) {
+            BlockPos b = BlockPos.containing(p);
+            if (b.equals(last) || b.equals(at)) continue;
+            last = b;
+            if (!level.isLoaded(b)) break;
+            float l = loss(level.getBlockState(b), level, b);
+            if (l > 0f) {
+                keep *= 1f - l;
+                walls++;
+            }
+        }
+        double range = station.range() * keep;
+        if (distance > range) return null;
+        return new Signal(base, distance, (float) (1 - distance / range), walls);
+    }
 
     /** The base: a shaft goes in on the face it was placed against, the mast stands on top. */
     public static class BaseBlock extends DirectionalKineticBlock implements IBE<BaseBlockEntity> {
@@ -125,7 +172,7 @@ public final class Radio {
     public static class BaseBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation {
         int channel = DyeColor.WHITE.getId();
         private int range, sections, drives = -1;
-        private boolean antenna, storm, powered;
+        private boolean antenna, storm, powered, roofed;
         private int links;
 
         public BaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -150,14 +197,18 @@ public final class Radio {
             boolean head = level.getBlockState(at).getBlock() instanceof AntennaBlock;
             int nowDrives = driven(getSpeed(), n);
             boolean nowPowered = nowDrives >= 0 && !isOverStressed();
-            boolean nowStorm = level.isThundering() && level.canSeeSky(at.above());
+            boolean sky = openSky(level, at);
+            boolean nowStorm = level.isThundering() && sky;
             int nowRange = head && nowPowered ? Config.RADIO_BASE_RANGE.get() + nowDrives * Config.RADIO_RANGE_PER_SECTION.get() : 0;
             if (nowStorm) nowRange /= 2;
+            boolean nowRoofed = head && !sky;
+            if (nowRoofed) nowRange = (int) (nowRange * ROOFED);
             SignalNetwork net = SignalNetwork.of(server);
-            net.station(worldPosition, nowPowered && nowRange > 0 ? new Station(nowRange, channel) : null);
+            net.station(worldPosition, nowPowered && nowRange > 0 ? new Station(nowRange, channel, at.immutable()) : null);
             int nowLinks = net.radioLinks(worldPosition);
             if (n != sections || head != antenna || nowPowered != powered || nowStorm != storm || nowRange != range || nowLinks != links
-                    || nowDrives != drives) {
+                    || nowDrives != drives || nowRoofed != roofed) {
+                roofed = nowRoofed;
                 boolean taller = n != sections;
                 sections = n;
                 drives = nowDrives;
@@ -170,6 +221,17 @@ public final class Radio {
                 links = nowLinks;
                 notifyUpdate();
             }
+        }
+
+        /** Whether nothing solid stands over the antenna (barriers aside), up to the highest block there. */
+        static boolean openSky(Level level, BlockPos antenna) {
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, antenna.getX(), antenna.getZ());
+            BlockPos.MutableBlockPos p = antenna.mutable();
+            for (int y = antenna.getY() + 1; y < top; y++) {
+                BlockState state = level.getBlockState(p.setY(y));
+                if (state.canOcclude() && !state.is(net.minecraft.world.level.block.Blocks.BARRIER)) return false;
+            }
+            return true;
         }
 
         @Override
@@ -195,6 +257,8 @@ public final class Radio {
             if (powered && antenna)
                 tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.radio.links", links)
                         .withStyle(links > 0 ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY)));
+            if (roofed) tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.radio.roofed")
+                    .withStyle(ChatFormatting.YELLOW)));
             if (storm) tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.radio.storm")
                     .withStyle(ChatFormatting.YELLOW)));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
@@ -209,6 +273,7 @@ public final class Radio {
                 tag.putInt("Range", range);
                 tag.putInt("Sections", sections);
                 tag.putInt("Drives", drives);
+                tag.putBoolean("Roofed", roofed);
                 tag.putBoolean("Antenna", antenna);
                 tag.putBoolean("Storm", storm);
                 tag.putBoolean("Powered", powered);
@@ -224,6 +289,7 @@ public final class Radio {
                 range = tag.getInt("Range");
                 sections = tag.getInt("Sections");
                 drives = tag.getInt("Drives");
+                roofed = tag.getBoolean("Roofed");
                 antenna = tag.getBoolean("Antenna");
                 storm = tag.getBoolean("Storm");
                 powered = tag.getBoolean("Powered");
@@ -257,6 +323,73 @@ public final class Radio {
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
             return SHAPE;
+        }
+    }
+
+    /**
+     * A handheld field-strength meter. Held, it shows the strongest signal on its channel at the
+     * holder's spot, walls counted, and clicks faster the stronger it is. Right-click lists the
+     * masts heard; sneak-right-click changes channel.
+     */
+    public static class DetectorItem extends net.minecraft.world.item.Item {
+        public DetectorItem(Properties properties) {
+            super(properties.stacksTo(1));
+        }
+
+        static int channel(ItemStack stack) {
+            CompoundTag tag = stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+            return tag.contains("Channel") ? tag.getInt("Channel") : DyeColor.WHITE.getId();
+        }
+
+        static Component channelName(int channel) {
+            return Component.translatable("color.minecraft." + DyeColor.byId(channel).getName());
+        }
+
+        @Override
+        public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (level.isClientSide()) return net.minecraft.world.InteractionResultHolder.success(stack);
+            int channel = channel(stack);
+            if (player.isShiftKeyDown()) {
+                int next = (channel + 1) % 16;
+                net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack,
+                        tag -> tag.putInt("Channel", next));
+                player.displayClientMessage(Component.translatable("createnuclearindustrys.radio.channel", channelName(next)), true);
+                level.playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4f, 1.4f);
+                return net.minecraft.world.InteractionResultHolder.success(stack);
+            }
+            List<Signal> heard = SignalNetwork.signals(level, player.blockPosition(), channel);
+            player.sendSystemMessage(Component.translatable("createnuclearindustrys.radio.detector.heard", heard.size(), channelName(channel))
+                    .withStyle(ChatFormatting.GOLD));
+            for (Signal s : heard.subList(0, Math.min(8, heard.size())))
+                player.sendSystemMessage(Component.translatable("createnuclearindustrys.radio.detector.mast",
+                        s.base().getX(), s.base().getY(), s.base().getZ(), (int) s.distance(), Math.round(s.strength() * 100), s.walls())
+                        .withStyle(ChatFormatting.GRAY));
+            return net.minecraft.world.InteractionResultHolder.success(stack);
+        }
+
+        @Override
+        public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
+            if (!(entity instanceof net.minecraft.server.level.ServerPlayer player) || level.getGameTime() % 5 != 0) return;
+            if (!selected && player.getOffhandItem() != stack) return;
+            int channel = channel(stack);
+            List<Signal> heard = SignalNetwork.signals(level, player.blockPosition(), channel);
+            float strength = heard.isEmpty() ? 0f : heard.get(0).strength();
+            int bars = heard.isEmpty() ? 0 : 1 + Math.min(9, (int) (strength * 10));
+            String meter = "|".repeat(bars) + "·".repeat(10 - bars);
+            ChatFormatting colour = bars == 0 ? ChatFormatting.DARK_GRAY : bars < 4 ? ChatFormatting.RED : bars < 7 ? ChatFormatting.YELLOW : ChatFormatting.GREEN;
+            player.displayClientMessage(Component.translatable("createnuclearindustrys.radio.detector.meter", channelName(channel),
+                    Component.literal(meter).withStyle(colour), heard.isEmpty() ? Component.translatable("createnuclearindustrys.radio.detector.none")
+                            : Component.literal(Math.round(strength * 100) + "%")), true);
+            // Static clicks, faster the stronger the signal
+            if (bars > 0 && level.getGameTime() % Math.max(5, 40 - bars * 4) < 5)
+                player.playNotifySound(SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.35f, 0.8f + strength);
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+            tooltip.add(Component.translatable("createnuclearindustrys.radio.channel", channelName(channel(stack))).withStyle(ChatFormatting.GRAY));
         }
     }
 }
