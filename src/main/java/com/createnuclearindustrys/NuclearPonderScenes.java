@@ -785,7 +785,7 @@ public final class NuclearPonderScenes {
                 .pointAt(computerFace).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(110)
-                .text("Past a limit, or if the reaction runs away, it SCRAMs: every rod drops in and the reactor goes to Shutdown. Reset it on the computer once it is safe.")
+                .text("Past a limit, or if the reaction runs away, it SCRAMs: every rod drops all the way in, even if the computer is lost meanwhile, and the reactor goes to Shutdown. Reset it on the computer once it is safe.")
                 .colored(PonderPalette.RED).pointAt(computerFace).placeNearTarget();
         scene.idle(120);
     }

@@ -32,6 +32,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
 
     private static final float DROP_SPEED = 256f;
     private static final int RETRY_TICKS = 5;
+    private static final int SCRAM_LATCH_TICKS = 600;
 
     final RodLinks links = new RodLinks(this, null, null, null);
 
@@ -45,6 +46,10 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     private long autoUntil;
     // Set each tick by a reactor computer that has tripped a SCRAM: the rods let go as if Hold were cut
     private long scramUntil;
+    // A SCRAM is not taken back halfway: once one starts, the rods fall until they land, even if the
+    // computer stops asking (it loses the reactor, say), for at most SCRAM_LATCH_TICKS
+    private long scramLatchUntil;
+    private long pendingLatch;
     private float drive;
     private boolean driving;
     private int lastExtension = -1;
@@ -73,6 +78,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     /** Lets the rods fall, as a reactor computer's SCRAM asks, for the next few ticks. */
     void computerScram(long until) {
         scramUntil = until;
+        if (level != null) scramLatchUntil = level.getGameTime() + SCRAM_LATCH_TICKS;
     }
 
     @Override
@@ -91,12 +97,20 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     public void tick() {
         if (level == null) return;
         if (!level.isClientSide()) {
+            if (pendingLatch > 0) {
+                scramLatchUntil = level.getGameTime() + pendingLatch;
+                pendingLatch = 0;
+            }
             boolean nowPowered = level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
             if (loading > 0) {
                 loading--;
                 nowPowered |= powered;
             }
-            if (level.getGameTime() < scramUntil) nowPowered = false;
+            long now = level.getGameTime();
+            // The latch lets go once the rods are down: still, and with nowhere further to fall
+            if (now >= scramUntil && now < scramLatchUntil && !running && now % RETRY_TICKS == 0 && !canMove(true))
+                scramLatchUntil = 0;
+            if (now < scramUntil || now < scramLatchUntil) nowPowered = false;
             boolean up = links.received(RodLinks.UP), down = links.received(RodLinks.DOWN);
             // A computer that has taken the drive over replaces the raise and lower frequencies,
             // but the rods still need their hold signal: cutting it scrams them like the rest
@@ -157,7 +171,13 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         super.tick();
         driving = false;
 
-        if (!level.isClientSide() && running && offset != lastOffset) lastMoved = level.getGameTime();
+        if (!level.isClientSide() && running && offset != lastOffset) {
+            lastMoved = level.getGameTime();
+            // Create's pulleys never mark their chunk as changed as they move, so a save could keep
+            // the depth from when the rods were picked up while the rods themselves are saved where
+            // they hang
+            level.blockEntityChanged(worldPosition);
+        }
         lastOffset = offset;
 
         if (!level.isClientSide() && extension() != lastExtension) {
@@ -233,6 +253,14 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
             return;
         }
         super.attach(rods);
+        // Taking its rods back, the drive goes by where they really hang, not by its own saved depth:
+        // a save can hold an older depth for the drive than for its rods (see tick), and the rods
+        // would then be set down by the wrong depth, in the floor, when they next hit something
+        if (level != null && !level.isClientSide() && rods.getContraption() instanceof PulleyContraption pulley) {
+            initialOffset = pulley.getInitialOffset();
+            offset = Mth.clamp(pulley.getInitialOffset() + pulley.anchor.getY() - (float) rods.getY(), 0f, getExtensionRange());
+            sendData();
+        }
     }
 
     /** Lowering needs room under the rods; raising needs rope to wind in. */
@@ -361,6 +389,8 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         tag.putBoolean("Powered", powered);
         tag.putInt("Command", command);
         tag.putBoolean("Carrying", carrying);
+        if (!clientPacket && level != null && scramLatchUntil > level.getGameTime())
+            tag.putLong("ScramLatch", scramLatchUntil - level.getGameTime());
         links.save(tag, registries);
         super.write(tag, registries, clientPacket);
     }
@@ -371,6 +401,8 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         command = tag.getInt("Command");
         // Saved before the flag existed: running rods were carried unless the drive was only lowering its gripper
         carrying = tag.contains("Carrying") ? tag.getBoolean("Carrying") : tag.getBoolean("Running");
+        // Saved as ticks left, the game time being unknown while loading
+        if (!clientPacket) pendingLatch = tag.getLong("ScramLatch");
         links.load(tag, registries);
         super.read(tag, registries, clientPacket);
     }
