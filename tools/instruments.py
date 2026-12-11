@@ -388,6 +388,75 @@ def data_port_texture():
     return img
 
 
+def control_room_textures():
+    """The computer terminal's steel cabinet, its cream door with a vent and handle, and the
+    green screen behind it; and the item icons of the SCRAM button and the switch panel."""
+    body = Image.new('RGBA', (16, 16)); px = body.load()
+    bevel(px, 1, 1, 15, 15, STEEL[2], STEEL[3], STEEL[4], STEEL[5])
+    door = Image.new('RGBA', (16, 16)); q = door.load()
+    bevel(q, 1, 1, 15, 15, '#efe9d6', '#ddd5bd', '#b9b096', '#7d765f')
+    for y in (3, 5, 7):
+        rect(q, 4, y, 12, y + 1, '#8f876d')
+    rect(q, 6, 11, 10, 13, STEEL[4]); rect(q, 6, 11, 10, 12, STEEL[2])
+    screen = Image.new('RGBA', (16, 16)); r = screen.load()
+    rect(r, 0, 0, 16, 16, '#0c1a10')
+    rect(r, 1, 1, 15, 15, '#0f2a17')
+    import random
+    rnd = random.Random(7)
+    for y in range(3, 14, 2):
+        w = rnd.randint(4, 11)
+        rect(r, 2, y, 2 + w, y + 1, '#46e07a' if y != 3 else '#a8ffc4')
+    rect(r, 2, 13, 4, 14, '#a8ffc4')
+    button = Image.new('RGBA', (16, 16)); b = button.load()
+    rect(b, 1, 1, 15, 15, '#2a2a2a')
+    for x in range(1, 15, 3):
+        rect(b, x, 1, x + 1, 15, '#e0b020')
+    rect(b, 4, 4, 12, 12, '#3a3d42')
+    rect(b, 5, 5, 11, 11, '#d0241e'); rect(b, 5, 5, 11, 6, '#ff6a5a'); rect(b, 5, 10, 11, 11, '#8a1612')
+    panel = Image.new('RGBA', (16, 16)); c = panel.load()
+    bevel(c, 1, 1, 15, 15, '#4a5056', '#2e3236', '#24272a', '#141618')
+    lamps = ['#8fbdeb', '#f0d060', '#5cff4a', '#ffaa00', '#ffaa00', '#ff3a2a']
+    for i in range(6):
+        x = 2 if i % 2 == 0 else 9; y = 1 + (i // 2) * 5
+        rect(c, x, y, x + 4, y + 4, '#9da3aa'); rect(c, x + 1, y + (1 if i % 3 else 2), x + 3, y + 3, '#d5d9de')
+        c[x + 5, y + 2] = rgba(lamps[i])
+    # The switch panel: three toggles in a row with their lamps
+    panel = Image.new('RGBA', (16, 16)); c = panel.load()
+    rect(c, 0, 4, 16, 13, '#2e3236')
+    for i, lamp in enumerate(['#ffaa00', '#ffaa00', '#ff3a2a']):
+        x = 1 + i * 5
+        c[x + 1, 5] = c[x + 2, 5] = rgba(lamp)
+        rect(c, x, 7, x + 4, 12, '#9da3aa'); rect(c, x + 1, 8, x + 3, 11, '#5a6068'); rect(c, x + 1, 8, x + 3, 9, '#d5d9de')
+    # The mode panel: three grey push buttons between rails, a lamp above each
+    modes = Image.new('RGBA', (16, 16)); d = modes.load()
+    rect(d, 0, 4, 16, 13, '#6e7268')
+    for x in (0, 5, 10, 15):
+        rect(d, x, 4, x + 1, 13, '#c4c8cc')
+    for i in range(3):
+        x = 1 + i * 5
+        d[x + 1, 5] = d[x + 2, 5] = rgba('#ff7a50' if i == 2 else '#5a1e16')
+        rect(d, x, 8, x + 4, 12, '#9ea39a'); rect(d, x, 11, x + 4, 12, '#7a7f76')
+    return body, door, screen, button, panel, modes
+
+
+def plotter_textures():
+    """The Plotter's cabinet: steel sides, a front with a paper slot, two pen knobs and a lamp,
+    and a top that frames the paper window."""
+    side = Image.new('RGBA', (16, 16)); px = side.load()
+    bevel(px, 1, 1, 15, 15, STEEL[1], STEEL[2], STEEL[3], STEEL[5])
+    for y in (6, 8, 10):
+        rect(px, 4, y, 12, y + 1, STEEL[4])
+    front = side.copy(); q = front.load()
+    rect(q, 2, 5, 14, 7, '#1a1a1a'); rect(q, 3, 6, 13, 7, '#f2ecdc')
+    rect(q, 3, 10, 6, 13, '#c8231e'); rect(q, 4, 11, 5, 12, '#ff6a5a')
+    rect(q, 10, 10, 13, 13, '#1f4fc8'); rect(q, 11, 11, 12, 12, '#6a9aff')
+    q[8, 11] = rgba('#5cff4a')
+    top = Image.new('RGBA', (16, 16)); r = top.load()
+    bevel(r, 1, 1, 15, 15, STEEL[0], STEEL[1], STEEL[3], STEEL[5])
+    rect(r, 2, 2, 14, 14, '#202224')
+    return side, front, top
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -418,3 +487,16 @@ if __name__ == '__main__':
     coil.save(OUT + 'signal_cable.png')
 
     data_port_texture().save(BLOCK_OUT + 'reactor_data_port.png')
+
+    body, door, screen, button, panel, modes = control_room_textures()
+    modes.save(OUT + 'mode_panel.png')
+    body.save(BLOCK_OUT + 'terminal_body.png')
+    door.save(BLOCK_OUT + 'terminal_door.png')
+    screen.save(BLOCK_OUT + 'terminal_screen.png')
+    button.save(OUT + 'scram_button.png')
+    panel.save(OUT + 'switch_panel.png')
+
+    side, front, top = plotter_textures()
+    side.save(BLOCK_OUT + 'plotter_side.png')
+    front.save(BLOCK_OUT + 'plotter_front.png')
+    top.save(BLOCK_OUT + 'plotter_top.png')

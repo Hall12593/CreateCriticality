@@ -35,6 +35,15 @@ public class ReactorMenu extends AbstractContainerMenu {
         this.highlight = -1;
     }
 
+    /** The computer's settings from a terminal: kept open while the player stays near it. */
+    static void openComputer(Player player, BlockPos controller, BlockPos terminal) {
+        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> {
+                    ReactorMenu menu = new ReactorMenu(CreateNuclearIndustrys.REACTOR_COMPUTER_MENU.get(), id, controller);
+                    menu.near = terminal;
+                    return menu;
+                }, CreateNuclearIndustrys.REACTOR_COMPUTER.get().getName()), buffer -> buffer.writeBlockPos(controller));
+    }
+
     /** The computer's settings, kept by the controller at {@code controller}. */
     static void openComputer(Player player, BlockPos controller) {
         player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new ReactorMenu(

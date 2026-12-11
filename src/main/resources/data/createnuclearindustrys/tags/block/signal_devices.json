@@ -8,6 +8,11 @@
     "createnuclearindustrys:core_heat_display",
     "createnuclearindustrys:black_box",
     "createnuclearindustrys:reactor_alarm",
-    "createnuclearindustrys:reactor_data_port"
+    "createnuclearindustrys:reactor_data_port",
+    "createnuclearindustrys:scram_button",
+    "createnuclearindustrys:switch_panel",
+    "createnuclearindustrys:computer_terminal",
+    "createnuclearindustrys:plotter",
+    "createnuclearindustrys:mode_panel"
   ]
 }

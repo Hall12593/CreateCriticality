@@ -39,6 +39,11 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.SIGNAL_CABLE.get());
             registerTooltip(CreateNuclearIndustrys.CABLE_HUB_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_DATA_PORT_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.SCRAM_BUTTON_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.SWITCH_PANEL_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.MODE_PANEL_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.COMPUTER_TERMINAL_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.PLOTTER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_ALARM_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_LOCATOR.get());
@@ -85,6 +90,9 @@ public class ClientModEvents {
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.SCRAM_BUTTON_BE.get(), ControlRoomRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.SWITCH_PANEL_BE.get(), ControlRoomRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLOTTER_BE.get(), Plotter.Renderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), ShaftRenderer::new);
     }
@@ -101,5 +109,12 @@ public class ClientModEvents {
         event.register(CreateNuclearIndustrys.BLACK_BOX_MENU.get(), BlackBoxScreen::new);
         event.register(CreateNuclearIndustrys.REACTOR_MENU.get(), ReactorScreen::new);
         event.register(CreateNuclearIndustrys.REACTOR_COMPUTER_MENU.get(), ReactorComputerScreen::new);
+    }
+
+    /** Names the switch or button under the crosshair. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onRegisterGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+        event.registerAboveAll(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(CreateNuclearIndustrys.MODID, "control_label"),
+                (graphics, delta) -> ControlRoomRenderer.drawLabel(graphics));
     }
 }

@@ -37,6 +37,11 @@
     "createnuclearindustrys:core_heat_display",
     "createnuclearindustrys:plant_anchor",
     "createnuclearindustrys:cable_hub",
-    "createnuclearindustrys:reactor_data_port"
+    "createnuclearindustrys:reactor_data_port",
+    "createnuclearindustrys:scram_button",
+    "createnuclearindustrys:switch_panel",
+    "createnuclearindustrys:computer_terminal",
+    "createnuclearindustrys:plotter",
+    "createnuclearindustrys:mode_panel"
   ]
 }

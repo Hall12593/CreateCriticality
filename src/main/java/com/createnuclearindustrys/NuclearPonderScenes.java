@@ -1070,6 +1070,60 @@ public final class NuclearPonderScenes {
         scene.idle(90);
     }
 
+    public static void controlRoom(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("control_room", "Controls for the Control Room");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.world().showSection(util.select().fromTo(0, 1, 6, 6, 3, 6), Direction.DOWN);
+        scene.world().showSection(util.select().position(6, 1, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("These controls act on the one reactor their Signal Cables reach: wire them to a Cable Hub, or place them on or next to one.")
+                .pointAt(util.vector().topOf(6, 1, 5)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        BlockPos button = util.grid().at(5, 2, 5), panel = util.grid().at(3, 2, 5), terminal = util.grid().at(1, 2, 5), plotter = util.grid().at(3, 1, 2);
+        scene.world().showSection(util.select().position(button), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("The SCRAM Button trips a SCRAM that stands until it is reset. Sneak-right-click to lift its cover, then right-click to press it.")
+                .pointAt(util.vector().blockSurface(button, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(80);
+        scene.world().modifyBlock(button, s -> s.setValue(ControlRoom.COVER_OPEN, true), false);
+        scene.idle(30);
+
+        BlockPos modes = util.grid().at(3, 3, 5);
+        scene.world().showSection(util.select().position(modes), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("The Mode Panel's buttons select the computer's mode: Shutdown, Startup or Running. The selected one stays in, with its lamp lit.")
+                .pointAt(util.vector().blockSurface(modes, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.world().showSection(util.select().position(panel), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("The Switch Panel turns automatic rod control and automatic SCRAM on and off, and resets a SCRAM. Look at a control to see what it does.")
+                .pointAt(util.vector().blockSurface(panel, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().position(terminal), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Behind the door of a Computer Terminal are all the computer's settings. Right-click to open it, sneak to close it.")
+                .pointAt(util.vector().blockSurface(terminal, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(60);
+        scene.world().modifyBlock(terminal, s -> s.setValue(ControlRoom.OPEN, true), false);
+        scene.idle(40);
+
+        scene.world().showSection(util.select().position(plotter), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A Plotter draws two readings on a creeping paper strip. Right-click picks the red pen's reading, sneak-right-click the blue one's.")
+                .pointAt(util.vector().topOf(plotter)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
     public static void plantAnchor(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("plant_anchor", "Keeping a Plant Running");

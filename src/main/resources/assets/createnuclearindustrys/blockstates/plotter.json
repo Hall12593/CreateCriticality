@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "createnuclearindustrys:block/plotter"
+    },
+    "facing=west": {
+      "model": "createnuclearindustrys:block/plotter",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "createnuclearindustrys:block/plotter",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "createnuclearindustrys:block/plotter",
+      "y": 270
+    }
+  }
+}

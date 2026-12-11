@@ -458,6 +458,34 @@ public final class SignalNetwork extends SavedData {
             if (level instanceof ServerLevel server && !newState.is(this)) drop(level, pos, of(server).cut(pos));
             super.onRemove(state, level, pos, newState, moving);
         }
+
+        // The reactor takes a moment to see a new wall block: say how it went once it has
+        @Override
+        protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+            super.onPlace(state, level, pos, old, moving);
+            if (!level.isClientSide() && !old.is(this)) level.scheduleTick(pos, this, 40);
+        }
+
+        @Override
+        protected void tick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+            Player player = level.getNearestPlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 12, false);
+            if (player != null) player.displayClientMessage(status(level, pos), true);
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                                   net.minecraft.world.phys.BlockHitResult hit) {
+            if (!level.isClientSide()) player.displayClientMessage(status(level, pos), true);
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        private static Component status(Level level, BlockPos pos) {
+            ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, pos);
+            return reactor != null
+                    ? Component.translatable("createnuclearindustrys.data_port.connected", of((ServerLevel) level).cablesAt(pos))
+                            .withStyle(ChatFormatting.GREEN)
+                    : Component.translatable("createnuclearindustrys.data_port.not_in_face").withStyle(ChatFormatting.GOLD);
+        }
     }
 
     // ── The Signal Cable ──────────────────────────────────────────────────────

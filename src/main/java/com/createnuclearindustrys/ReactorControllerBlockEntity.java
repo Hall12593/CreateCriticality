@@ -337,7 +337,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     /** A button on the panel or the computer: modes 0 to 2, the settings from 10, reset at 30. */
     void computerAction(int action) {
-        if (level == null || !formed() || computers == 0) return;
+        // A SCRAM from the button stands with or without a computer, so it can always be reset
+        if (level == null || !formed() || (computers == 0 && action != 30)) return;
         switch (action) {
             case MODE_SHUTDOWN, MODE_STARTUP, MODE_RUNNING -> {
                 // Only shutdown while a SCRAM stands: reset it first
@@ -360,6 +361,31 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         }
         setChanged();
         sendData();
+    }
+
+    /** The SCRAM button: every rod in now, until the SCRAM is reset. Works with or without a computer. */
+    void manualScram() {
+        if (level == null || !formed()) return;
+        if (scram.isEmpty()) {
+            scram = "manual";
+            level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BELL_BLOCK,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.7f);
+        }
+        mode = MODE_SHUTDOWN;
+        setChanged();
+        sendData();
+    }
+
+    /** The nearest formed reactor within range blocks of pos, or null. */
+    static ReactorControllerBlockEntity nearest(Level level, BlockPos pos, int range) {
+        ReactorControllerBlockEntity best = null;
+        double bestDist = (double) range * range;
+        for (ReactorControllerBlockEntity be : LOADED)
+            if (be.level == level && !be.isRemoved() && be.formed() && be.worldPosition.distSqr(pos) < bestDist) {
+                best = be;
+                bestDist = be.worldPosition.distSqr(pos);
+            }
+        return best;
     }
 
     /** The reason to trip a SCRAM right now, or null. A reactor already shutting down trips on nothing. */
@@ -446,7 +472,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     private void driveAuto() {
         long now = level.getGameTime();
-        boolean tripped = !scram.isEmpty() && computers > 0;
+        boolean tripped = !scram.isEmpty();
         for (int column = 0; column < mapKind.length; column++) {
             if (mapKind[column] != MAP_ROD) continue;
             int[] plan = rodPlan.get(column);

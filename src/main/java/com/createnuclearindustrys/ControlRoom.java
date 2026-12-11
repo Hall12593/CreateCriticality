@@ -1,0 +1,447 @@
+package com.createnuclearindustrys;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Vector3f;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Hardwired control-room equipment on the signal network: the SCRAM button, the switch panel
+ * and the computer terminal. Each acts on the one reactor its cables reach.
+ */
+public final class ControlRoom {
+
+    private ControlRoom() {}
+
+    public static final BooleanProperty PRESSED = BooleanProperty.create("pressed");
+    public static final BooleanProperty COVER_OPEN = BooleanProperty.create("cover_open");
+    public static final BooleanProperty OPEN = BooleanProperty.create("open");
+
+    /** The reactor a control at pos acts on: the one its cables reach (or, with cables not required, the nearest). */
+    static ReactorControllerBlockEntity reactor(Level level, BlockPos pos) {
+        if (SignalNetwork.required()) return SignalNetwork.onlyReactor(level, List.of(pos));
+        return ReactorControllerBlockEntity.nearest(level, pos, 128);
+    }
+
+    /** Why a control at pos has no reactor, for the player. */
+    static Component noReactor(Level level, BlockPos pos) {
+        boolean many = SignalNetwork.required() && SignalNetwork.reactors(level, List.of(pos)).size() > 1;
+        return Component.translatable(many ? "createnuclearindustrys.control.many_reactors" : "createnuclearindustrys.control.no_reactor")
+                .withStyle(ChatFormatting.RED);
+    }
+
+    // ── Where things are on a face-attached control ──────────────────────────
+
+    /** Local pixel coordinates on the face (from its centre, x right, y down, z out of the mount) of a hit. */
+    static float[] local(BlockState state, BlockPos pos, Vec3 hit) {
+        ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+        Vector3f p = new Vector3f((float) (hit.x - pos.getX() - 0.5), (float) (hit.y - pos.getY() - 0.5), (float) (hit.z - pos.getZ() - 0.5));
+        return new float[]{p.dot(f.right()) * 16f, p.dot(f.down()) * 16f};
+    }
+
+    private static final Map<String, VoxelShape> SHAPES = new ConcurrentHashMap<>();
+
+    /** A box given in face pixels (x, y from the centre, z out of the mount) as a shape for this state. */
+    static VoxelShape faceBox(BlockState state, float x0, float y0, float x1, float y1, float depth) {
+        String key = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACE) + "/"
+                + state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING) + "/" + x0 + "," + y0 + "," + x1 + "," + y1 + "," + depth;
+        return SHAPES.computeIfAbsent(key, k -> {
+            ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+            double[] min = {1, 1, 1}, max = {0, 0, 0};
+            for (float x : new float[]{x0, x1}) for (float y : new float[]{y0, y1}) for (float z : new float[]{0, depth}) {
+                Vector3f p = new Vector3f(0.5f, 0.5f, 0.5f)
+                        .add(new Vector3f(f.right()).mul(x / 16f)).add(new Vector3f(f.down()).mul(y / 16f))
+                        .add(new Vector3f(f.normal()).mul(z / 16f - 0.5f));
+                double[] c = {p.x, p.y, p.z};
+                for (int i = 0; i < 3; i++) {
+                    min[i] = Math.min(min[i], c[i]);
+                    max[i] = Math.max(max[i], c[i]);
+                }
+            }
+            return Shapes.box(min[0], min[1], min[2], max[0], max[1], max[2]);
+        });
+    }
+
+    // ── What a control shows: the reactor it reaches, kept in step every half second ──
+
+    public static class LinkedBlockEntity extends BlockEntity {
+        boolean reached, computer, scram, autoControl, autoScram;
+        int mode;
+
+        public LinkedBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+            super(type, pos, state);
+        }
+
+        void tick() {
+            if (level == null || level.isClientSide() || level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
+            ReactorControllerBlockEntity r = reactor(level, worldPosition);
+            boolean nReached = r != null, nComputer = r != null && r.computers > 0, nScram = r != null && !r.scram.isEmpty();
+            boolean nAuto = r != null && r.autoControl, nAutoScram = r != null && r.autoScram;
+            int nMode = r == null ? 0 : r.mode;
+            if (nReached != reached || nComputer != computer || nScram != scram || nAuto != autoControl
+                    || nAutoScram != autoScram || nMode != mode) {
+                reached = nReached;
+                computer = nComputer;
+                scram = nScram;
+                autoControl = nAuto;
+                autoScram = nAutoScram;
+                mode = nMode;
+                changed();
+            }
+        }
+
+        /** Called after the shown state changed, on the server. */
+        void changed() {
+            setChanged();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            CompoundTag tag = super.getUpdateTag(registries);
+            tag.putBoolean("Reached", reached);
+            tag.putBoolean("Computer", computer);
+            tag.putBoolean("Scram", scram);
+            tag.putBoolean("Auto", autoControl);
+            tag.putBoolean("AutoScram", autoScram);
+            tag.putInt("Mode", mode);
+            return tag;
+        }
+
+        @Override
+        public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+            reached = tag.getBoolean("Reached");
+            computer = tag.getBoolean("Computer");
+            scram = tag.getBoolean("Scram");
+            autoControl = tag.getBoolean("Auto");
+            autoScram = tag.getBoolean("AutoScram");
+            mode = tag.getInt("Mode");
+        }
+
+        @Override
+        public Packet<ClientGamePacketListener> getUpdatePacket() {
+            return ClientboundBlockEntityDataPacket.create(this);
+        }
+
+        @Override
+        public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+            handleUpdateTag(packet.getTag(), registries);
+        }
+    }
+
+    /** A face-attached control with a LinkedBlockEntity. */
+    abstract static class LinkedBlock extends FaceAttachedHorizontalDirectionalBlock implements EntityBlock {
+        LinkedBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+            return (l, p, s, be) -> {
+                if (be instanceof LinkedBlockEntity linked) linked.tick();
+            };
+        }
+    }
+
+    // ── The SCRAM button ──────────────────────────────────────────────────────
+
+    /**
+     * The big red button under a hinged cover. Sneak-right-click lifts or lowers the cover; with
+     * it up, a right-click trips a SCRAM that stands until it is reset on the computer or a
+     * switch panel. It glows while a SCRAM stands.
+     */
+    public static class ScramButtonBlock extends LinkedBlock {
+        public static final MapCodec<ScramButtonBlock> CODEC = simpleCodec(ScramButtonBlock::new);
+
+        public ScramButtonBlock(Properties properties) {
+            super(properties);
+            registerDefaultState(stateDefinition.any().setValue(PRESSED, false).setValue(COVER_OPEN, false));
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACE, FACING, PRESSED, COVER_OPEN);
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return faceBox(state, -3.5f, -4, 3.5f, 4, 4);
+        }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new LinkedBlockEntity(CreateNuclearIndustrys.SCRAM_BUTTON_BE.get(), pos, state);
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (player.isShiftKeyDown()) {
+                boolean open = !state.getValue(COVER_OPEN);
+                if (!level.isClientSide()) {
+                    level.setBlock(pos, state.setValue(COVER_OPEN, open), Block.UPDATE_ALL);
+                    level.playSound(null, pos, open ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE,
+                            SoundSource.BLOCKS, 0.6f, 1.4f);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
+            if (!state.getValue(COVER_OPEN)) {
+                if (!level.isClientSide()) player.displayClientMessage(Component.translatable("createnuclearindustrys.scram_button.covered")
+                        .withStyle(ChatFormatting.GOLD), true);
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
+            if (state.getValue(PRESSED)) return InteractionResult.SUCCESS;
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            level.setBlock(pos, state.setValue(PRESSED, true), Block.UPDATE_ALL);
+            level.scheduleTick(pos, this, 20);
+            level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 1f, 0.6f);
+            ReactorControllerBlockEntity reactor = reactor(level, pos);
+            if (reactor == null) {
+                player.displayClientMessage(noReactor(level, pos), true);
+                return InteractionResult.SUCCESS;
+            }
+            reactor.manualScram();
+            player.displayClientMessage(Component.translatable("createnuclearindustrys.scram_button.pressed")
+                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
+            if (level.getBlockEntity(pos) instanceof LinkedBlockEntity be) be.tick();
+            return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+            if (state.getValue(PRESSED)) {
+                level.setBlock(pos, state.setValue(PRESSED, false), Block.UPDATE_ALL);
+                level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 1f, 0.5f);
+            }
+        }
+    }
+
+    // ── The switch panel ──────────────────────────────────────────────────────
+
+    /** The buttons of a Mode Panel, then the toggles of a Switch Panel, each three in a row, as computer actions. */
+    enum Switch {
+        SHUTDOWN, STARTUP, RUNNING, AUTO_RODS, AUTO_SCRAM, RESET;
+
+        String key() {
+            return "createnuclearindustrys.switch_panel." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        /** Whether the switch stands up. */
+        boolean on(LinkedBlockEntity be) {
+            return switch (this) {
+                case SHUTDOWN -> be.mode == ReactorControllerBlockEntity.MODE_SHUTDOWN;
+                case STARTUP -> be.mode == ReactorControllerBlockEntity.MODE_STARTUP;
+                case RUNNING -> be.mode == ReactorControllerBlockEntity.MODE_RUNNING;
+                case AUTO_RODS -> be.autoControl;
+                case AUTO_SCRAM -> be.autoScram;
+                case RESET -> false;
+            };
+        }
+
+        /** The lamp's colour when lit, and whether it is. */
+        int lamp() {
+            return switch (this) {
+                case SHUTDOWN -> 0xFF8FBDEB;
+                case STARTUP -> 0xFFF0D060;
+                case RUNNING -> 0xFF5CFF4A;
+                case AUTO_RODS, AUTO_SCRAM -> 0xFFFFAA00;
+                case RESET -> 0xFFFF3A2A;
+            };
+        }
+
+        boolean lit(LinkedBlockEntity be) {
+            return be.reached && (this == RESET ? be.scram : on(be));
+        }
+
+        int action() {
+            return switch (this) {
+                case SHUTDOWN -> ReactorControllerBlockEntity.MODE_SHUTDOWN;
+                case STARTUP -> ReactorControllerBlockEntity.MODE_STARTUP;
+                case RUNNING -> ReactorControllerBlockEntity.MODE_RUNNING;
+                case AUTO_RODS -> 10;
+                case AUTO_SCRAM -> 11;
+                case RESET -> 30;
+            };
+        }
+
+        static final float CELL = 16f / 3f;
+
+        /** The button (modes) or toggle under face pixel (x, y), or null off the panel. */
+        static Switch at(float x, float y, boolean modes) {
+            if (Math.abs(x) > 8f || Math.abs(y) > 4.5f) return null;
+            int column = x < -CELL / 2 ? 0 : x < CELL / 2 ? 1 : 2;
+            return values()[(modes ? 0 : 3) + column];
+        }
+
+        /** Centre of this control across its panel, in face pixels. */
+        float x() {
+            return (ordinal() % 3 - 1) * CELL;
+        }
+    }
+
+    /** Three push buttons for the computer's mode, a lamp above each; the one selected stays in. */
+    public static class ModePanelBlock extends SwitchPanelBlock {
+        public static final MapCodec<ModePanelBlock> CODEC = simpleCodec(ModePanelBlock::new);
+
+        public ModePanelBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        boolean modes() {
+            return true;
+        }
+    }
+
+    /** Three toggles with lamps: automatic rod control, automatic SCRAM and SCRAM reset. */
+    public static class SwitchPanelBlock extends LinkedBlock {
+        public static final MapCodec<SwitchPanelBlock> CODEC = simpleCodec(SwitchPanelBlock::new);
+
+        public SwitchPanelBlock(Properties properties) {
+            super(properties);
+        }
+
+        boolean modes() {
+            return false;
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACE, FACING);
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return faceBox(state, -8, -4.5f, 8, 4.5f, 4);
+        }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new LinkedBlockEntity(CreateNuclearIndustrys.SWITCH_PANEL_BE.get(), pos, state);
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            float[] at = local(state, pos, hit.getLocation());
+            Switch sw = Switch.at(at[0], at[1], modes());
+            if (sw == null) return InteractionResult.PASS;
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            ReactorControllerBlockEntity reactor = reactor(level, pos);
+            level.playSound(null, pos, modes() ? SoundEvents.STONE_BUTTON_CLICK_ON : SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5f, 1.6f);
+            if (reactor == null) {
+                player.displayClientMessage(noReactor(level, pos), true);
+                return InteractionResult.SUCCESS;
+            }
+            if (sw != Switch.RESET && reactor.computers == 0) {
+                player.displayClientMessage(Component.translatable("createnuclearindustrys.switch_panel.no_computer")
+                        .withStyle(ChatFormatting.RED), true);
+                return InteractionResult.SUCCESS;
+            }
+            if (sw.ordinal() <= Switch.RUNNING.ordinal() && !reactor.scram.isEmpty() && sw != Switch.SHUTDOWN) {
+                player.displayClientMessage(Component.translatable("createnuclearindustrys.switch_panel.scram_first")
+                        .withStyle(ChatFormatting.RED), true);
+                return InteractionResult.SUCCESS;
+            }
+            reactor.computerAction(sw.action());
+            if (level.getBlockEntity(pos) instanceof LinkedBlockEntity be) be.tick();
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    // ── The computer terminal ─────────────────────────────────────────────────
+
+    /**
+     * A cabinet on the wall with a hinged door. Right-click opens the door; with it open, a
+     * right-click brings up the computer's settings of the reactor its cables reach. Sneak to close it.
+     */
+    public static class TerminalBlock extends FaceAttachedHorizontalDirectionalBlock {
+        public static final MapCodec<TerminalBlock> CODEC = simpleCodec(TerminalBlock::new);
+
+        public TerminalBlock(Properties properties) {
+            super(properties);
+            registerDefaultState(stateDefinition.any().setValue(OPEN, false));
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACE, FACING, OPEN);
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return state.getValue(OPEN) ? Shapes.or(faceBox(state, -7, -7, 7, 7, 3), faceBox(state, -6, -7, 6, -6, 13))
+                    : faceBox(state, -7, -7, 7, 7, 4);
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            boolean open = state.getValue(OPEN);
+            if (!open || player.isShiftKeyDown()) {
+                if (!level.isClientSide()) {
+                    level.setBlock(pos, state.setValue(OPEN, !open), Block.UPDATE_ALL);
+                    level.playSound(null, pos, open ? SoundEvents.IRON_TRAPDOOR_CLOSE : SoundEvents.IRON_TRAPDOOR_OPEN,
+                            SoundSource.BLOCKS, 0.7f, 1.2f);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            ReactorControllerBlockEntity reactor = reactor(level, pos);
+            if (reactor == null) player.displayClientMessage(noReactor(level, pos), true);
+            else if (reactor.computers == 0) player.displayClientMessage(Component.translatable(
+                    "createnuclearindustrys.switch_panel.no_computer").withStyle(ChatFormatting.RED), true);
+            else ReactorMenu.openComputer(player, reactor.getBlockPos(), pos);
+            return InteractionResult.SUCCESS;
+        }
+    }
+}

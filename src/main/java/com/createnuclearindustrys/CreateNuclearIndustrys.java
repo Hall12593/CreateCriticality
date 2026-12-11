@@ -370,6 +370,39 @@ public class CreateNuclearIndustrys {
 
     public static final DeferredItem<SignalNetwork.CableItem> SIGNAL_CABLE = ITEMS.registerItem("signal_cable",
             SignalNetwork.CableItem::new, new Item.Properties());
+    public static final DeferredBlock<ControlRoom.ScramButtonBlock> SCRAM_BUTTON = BLOCKS.registerBlock("scram_button",
+            ControlRoom.ScramButtonBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED)
+                    .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> SCRAM_BUTTON_ITEM = ITEMS.registerSimpleBlockItem("scram_button", SCRAM_BUTTON);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControlRoom.LinkedBlockEntity>> SCRAM_BUTTON_BE =
+            BLOCK_ENTITY_TYPES.register("scram_button", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ControlRoom.LinkedBlockEntity(CreateNuclearIndustrys.SCRAM_BUTTON_BE.get(), pos, state),
+                    SCRAM_BUTTON.get()).build(null));
+    public static final DeferredBlock<ControlRoom.SwitchPanelBlock> SWITCH_PANEL = BLOCKS.registerBlock("switch_panel",
+            ControlRoom.SwitchPanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> SWITCH_PANEL_ITEM = ITEMS.registerSimpleBlockItem("switch_panel", SWITCH_PANEL);
+    public static final DeferredBlock<ControlRoom.ModePanelBlock> MODE_PANEL = BLOCKS.registerBlock("mode_panel",
+            ControlRoom.ModePanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> MODE_PANEL_ITEM = ITEMS.registerSimpleBlockItem("mode_panel", MODE_PANEL);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControlRoom.LinkedBlockEntity>> SWITCH_PANEL_BE =
+            BLOCK_ENTITY_TYPES.register("switch_panel", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new ControlRoom.LinkedBlockEntity(CreateNuclearIndustrys.SWITCH_PANEL_BE.get(), pos, state),
+                    SWITCH_PANEL.get(), MODE_PANEL.get()).build(null));
+    public static final DeferredBlock<ControlRoom.TerminalBlock> COMPUTER_TERMINAL = BLOCKS.registerBlock("computer_terminal",
+            ControlRoom.TerminalBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().lightLevel(s -> s.getValue(ControlRoom.OPEN) ? 5 : 0)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> COMPUTER_TERMINAL_ITEM = ITEMS.registerSimpleBlockItem("computer_terminal", COMPUTER_TERMINAL);
+    public static final DeferredBlock<Plotter.PlotterBlock> PLOTTER = BLOCKS.registerBlock("plotter",
+            Plotter.PlotterBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.5f, 6.0f).requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> PLOTTER_ITEM = ITEMS.registerSimpleBlockItem("plotter", PLOTTER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Plotter.PlotterBlockEntity>> PLOTTER_BE =
+            BLOCK_ENTITY_TYPES.register("plotter", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new Plotter.PlotterBlockEntity(CreateNuclearIndustrys.PLOTTER_BE.get(), pos, state),
+                    PLOTTER.get()).build(null));
     public static final DeferredBlock<SignalNetwork.DataPortBlock> REACTOR_DATA_PORT = BLOCKS.registerBlock("reactor_data_port",
             SignalNetwork.DataPortBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4.0f, 6.0f).requiresCorrectToolForDrops().lightLevel(s -> 3));
@@ -580,6 +613,11 @@ public class CreateNuclearIndustrys {
                 output.accept(PLANT_ANCHOR_ITEM.get());
                 output.accept(SIGNAL_CABLE.get());
                 output.accept(CABLE_HUB_ITEM.get());
+                output.accept(SCRAM_BUTTON_ITEM.get());
+                output.accept(MODE_PANEL_ITEM.get());
+                output.accept(SWITCH_PANEL_ITEM.get());
+                output.accept(COMPUTER_TERMINAL_ITEM.get());
+                output.accept(PLOTTER_ITEM.get());
                 output.accept(REACTOR_COMPUTER_ITEM.get());
                 output.accept(REACTOR_DATA_PORT_ITEM.get());
                 output.accept(TURBINE_CASING_ITEM.get());
