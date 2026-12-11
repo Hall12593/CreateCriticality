@@ -118,6 +118,20 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private int waterCapacity;
 
     float water, steam, power, decay, steamRate, k;
+    /**
+     * Shell blocks missing from a formed vessel. It stays formed and leaks through them: steam
+     * above the water, water below it, faster the deeper the hole and the higher the pressure.
+     */
+    private List<BlockPos> breaches = List.of();
+    int breachCount;
+    BlockPos firstBreach = BlockPos.ZERO;
+    /** What left through the breaches last tick, mB/t. */
+    float leakWater, leakSteam;
+    // Litres per tick through a hole one block under the surface; how many blocks of water full
+    // pressure counts as; the share of the steam a hole above the water lets out each tick, and
+    // how much more at full pressure
+    private static final float LEAK_WATER = 400f, LEAK_PRESSURE_HEAD = 20f;
+    private static final float LEAK_STEAM = 0.002f, LEAK_STEAM_PRESSURE = 0.006f;
 
     // Seen from above, for the panel
     static final byte MAP_WATER = 0, MAP_FUEL = 1, MAP_ROD = 2, MAP_OUTSIDE = 3;
@@ -224,6 +238,16 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         boolean was = formed();
         ReactorStructure.Result result = ReactorStructure.check(level, worldPosition,
                 getBlockState().getValue(ReactorControllerBlock.FACING).getOpposite());
+        // A hole sends the full check out through the gap: a vessel already known is checked as it
+        // was, and a few holes leave it standing, breached
+        if (!result.problem().isEmpty() && was) {
+            ReactorStructure.Result known = ReactorStructure.checkKnown(level, worldPosition, min, max, footprint);
+            if (known.problem().isEmpty() || known.problem().equals("wrecked")) result = known;
+        }
+        breaches = result.breaches();
+        breachCount = breaches.size();
+        firstBreach = breaches.isEmpty() ? BlockPos.ZERO : breaches.get(0);
+        if (breaches.isEmpty()) leakWater = leakSteam = 0;
         problem = result.problem();
         where = result.where();
         fuelBlocks = result.fuel();
@@ -714,9 +738,97 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             made = Math.max(0f, change);
         }
         steamRate += (made - steamRate) * 0.2f;
+        if (!breaches.isEmpty()) leak();
 
         if (fuelTemp >= MELTDOWN_TEMP) meltdown();
         else if (steam > RUPTURE * steamCapacity()) rupture();
+    }
+
+    /** Whether pos is inside the vessel. */
+    private boolean inside(BlockPos pos) {
+        return pos.getY() >= min.getY() && pos.getY() <= max.getY()
+                && pos.getX() >= min.getX() && pos.getX() <= max.getX() && pos.getZ() >= min.getZ() && pos.getZ() <= max.getZ()
+                && insideColumn(pos.getX() - min.getX(), pos.getZ() - min.getZ());
+    }
+
+    /**
+     * Water and steam out through the breaches. Through a hole under the surface water runs out
+     * as from a tank, faster the deeper the hole (Torricelli: with the square root of the water
+     * over it) and the higher the pressure, which pushes like that many more blocks of water. A
+     * hole in the floor has the whole column over it and is open downwards: twice as fast again.
+     * Through a hole above the surface, or in the lid, steam vents, a share of what the vessel
+     * holds, more the higher the pressure. A hole at the surface lets out some of both. What
+     * leaves a core that has been running is radioactive.
+     */
+    private void leak() {
+        int ny = max.getY() - min.getY() + 1;
+        float pressure = pressure();
+        int count = breaches.size();
+        float[] waterOut = new float[count], steamOut = new float[count];
+        Direction[] outwards = new Direction[count];
+        float totalWater = 0, totalSteam = 0;
+        for (int i = 0; i < count; i++) {
+            BlockPos hole = breaches.get(i);
+            for (Direction d : Direction.values())
+                if (inside(hole.relative(d.getOpposite()))) {
+                    outwards[i] = d;
+                    break;
+                }
+            // An edge or corner of a box touches no water or steam
+            if (outwards[i] == null) continue;
+            int h = hole.getY() - min.getY();
+            float head, steamShare, factor = 1f;
+            if (h < 0) {
+                head = waterHeight;
+                steamShare = waterHeight > 0f ? 0f : 1f;
+                factor = 2f;
+            } else if (h >= ny) {
+                head = 0f;
+                steamShare = 1f;
+            } else {
+                head = waterHeight - (h + 0.5f);
+                steamShare = Mth.clamp(h + 1 - waterHeight, 0f, 1f);
+            }
+            if (head > 0f) waterOut[i] = LEAK_WATER * factor * Mth.sqrt(head + LEAK_PRESSURE_HEAD * pressure);
+            steamOut[i] = steamShare * steam * (LEAK_STEAM + LEAK_STEAM_PRESSURE * pressure);
+            totalWater += waterOut[i];
+            totalSteam += steamOut[i];
+        }
+        float waterScale = totalWater > water ? water / totalWater : 1f;
+        float steamScale = totalSteam > steam ? steam / totalSteam : 1f;
+        leakWater = totalWater * waterScale;
+        leakSteam = totalSteam * steamScale;
+        water -= leakWater;
+        steam -= leakSteam;
+
+        if (!(level instanceof ServerLevel server) || level.getGameTime() % 10 != 0) return;
+        boolean hot = power + decay > 1f || fuelTemp > 150f;
+        RadiationManager radiation = RadiationManager.get(server);
+        for (int i = 0; i < count; i++) {
+            if (outwards[i] == null || waterOut[i] * waterScale < 1f && steamOut[i] * steamScale < 1f) continue;
+            BlockPos hole = breaches.get(i), out = hole.relative(outwards[i]);
+            Vec3 face = Vec3.atCenterOf(hole).add(Vec3.atLowerCornerOf(outwards[i].getNormal()).scale(0.5));
+            float wet = waterOut[i] * waterScale, vented = steamOut[i] * steamScale;
+            if (wet >= 1f) {
+                // Keeps a spring of contaminated water going outside the hole, to be cleaned up after
+                BlockState there = level.getBlockState(out);
+                if (there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty())
+                    level.setBlockAndUpdate(out, CreateNuclearIndustrys.CONTAMINATED_WATER_BLOCK.get().defaultBlockState());
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, face.x, face.y, face.z,
+                        Math.min(20, 2 + (int) (wet / 100f)), 0.3, 0.3, 0.3, 0.2);
+                if (level.getGameTime() % 40 == 0)
+                    level.playSound(null, hole, net.minecraft.sounds.SoundEvents.BUCKET_EMPTY,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 0.7f);
+            }
+            if (vented >= 1f) {
+                if (level.getBlockState(out).isAir())
+                    level.setBlockAndUpdate(out, CreateNuclearIndustrys.STEAM_BLOCK.get().defaultBlockState());
+                if (level.getGameTime() % 20 == 0)
+                    level.playSound(null, hole, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                            net.minecraft.sounds.SoundSource.BLOCKS, Math.min(1.5f, 0.3f + vented / 1000f), 0.6f);
+            }
+            if (hot) radiation.burst(out, Math.min(4, 1 + (int) ((wet + vented / SteamFluid.STEAM_PER_WATER) / 300f)));
+        }
     }
 
     private Vec3 centre() {
@@ -774,6 +886,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     // ── Display ──────────────────────────────────────────────────────────────
 
     Component status() {
+        if (formed() && breachCount > 0)
+            return Component.translatable("createnuclearindustrys.reactor.breached", breachCount,
+                    firstBreach.getX(), firstBreach.getY(), firstBreach.getZ()).withStyle(ChatFormatting.RED);
         if (formed() && footprint != null)
             return Component.translatable("createnuclearindustrys.reactor.formed_round",
                             max.getX() - min.getX() + 1, max.getZ() - min.getZ() + 1, max.getY() - min.getY() + 1,
@@ -800,6 +915,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.literal("    ").append(status()));
         if (!formed()) return true;
+        if (breachCount > 0)
+            tooltip.add(line("leak", ChatFormatting.RED, Math.round(leakWater), Math.round(leakSteam)));
         tooltip.add(line("k", k > 1.0065f ? ChatFormatting.RED : k >= 0.999f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
                 String.format("%.4f", k)));
         tooltip.add(line("power", ChatFormatting.GRAY, String.format("%.1f", power + decay)));
@@ -860,6 +977,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putFloat("WaterTemp", waterTemp);
         tag.putFloat("WaterHeight", waterHeight);
         if (clientPacket) {
+            tag.putInt("Breaches", breachCount);
+            tag.putLong("FirstBreach", firstBreach.asLong());
+            tag.putFloat("LeakWater", leakWater);
+            tag.putFloat("LeakSteam", leakSteam);
             tag.putInt("MapWidth", mapWidth);
             tag.putInt("MapDepth", mapDepth);
             tag.putByteArray("MapKind", mapKind);
@@ -891,6 +1012,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         steam = tag.getFloat("Steam");
         power = tag.getFloat("Power");
         decay = tag.getFloat("Decay");
+        if (clientPacket) {
+            breachCount = tag.getInt("Breaches");
+            firstBreach = BlockPos.of(tag.getLong("FirstBreach"));
+            leakWater = tag.getFloat("LeakWater");
+            leakSteam = tag.getFloat("LeakSteam");
+        }
         steamRate = tag.getFloat("SteamRate");
         flow = tag.getFloat("Flow");
         autoRods.clear();

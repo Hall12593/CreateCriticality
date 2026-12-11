@@ -76,6 +76,30 @@ public final class NuclearPonderScenes {
                 .text("Reactor Ports take water in and let steam out. Any port does both.")
                 .pointAt(util.vector().blockSurface(port, Direction.WEST)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
+
+        // A breach: the vessel stays, and leaks
+        BlockPos low = util.grid().at(3, 2, 1), lid = util.grid().at(3, 6, 3);
+        scene.world().destroyBlock(low);
+        scene.idle(10);
+        scene.world().setBlock(low.north(), CreateNuclearIndustrys.CONTAMINATED_WATER_BLOCK.get().defaultBlockState(), false);
+        scene.idle(10);
+        scene.overlay().showText(110)
+                .text("A broken shell block does not undo the reactor: it leaks. Low in a wall, water pours out, the faster the deeper the hole. A hole in the floor is worst.")
+                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(low, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.world().destroyBlock(lid);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Above the water, or in the lid, steam vents instead. Pressure in the vessel pushes both out much faster, and from a core that has run, they are radioactive.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(lid)).placeNearTarget();
+        scene.idle(110);
+        scene.world().restoreBlocks(util.select().position(low).add(util.select().position(lid)));
+        scene.world().setBlock(low.north(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), false);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("Patch the holes with casing to seal it. More than 32 holes and the vessel is wrecked: the water is lost at once.")
+                .pointAt(util.vector().blockSurface(low, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
     }
 
     public static void core(SceneBuilder builder, SceneBuildingUtil util) {

@@ -123,6 +123,12 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
             graphics.renderOutline(cx - 1, cz - 1, size + 1, size + 1, 0xFFFFFFFF);
         }
         graphics.drawString(font, "N \u2191", x0 + MAP - font.width("N \u2191"), y0 - 10, DIM, false);
+        // A breached vessel says so over the map, blinking, with where the first hole is
+        if (be.breachCount > 0 && (System.currentTimeMillis() / 500) % 2 == 0) {
+            int lines = font.split(be.status(), MAP - 12).size();
+            graphics.fill(x0, y0 + MAP - 8 - lines * 9, x0 + MAP, y0 + MAP, 0xE0200808);
+            graphics.drawWordWrap(font, be.status(), x0 + 6, y0 + MAP - 4 - lines * 9, MAP - 12, 0xFFFF5555);
+        }
     }
 
     private int[] hovered(ReactorControllerBlockEntity be, int mouseX, int mouseY) {

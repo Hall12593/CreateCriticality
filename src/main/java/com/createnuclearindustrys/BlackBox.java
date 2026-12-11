@@ -306,7 +306,7 @@ public final class BlackBox {
         private int count;
         private final ListTag events = new ListTag();
         // What was last seen, to log changes
-        private int lastMode = -1, lastPumps = -1;
+        private int lastMode = -1, lastPumps = -1, lastBreaches = -1;
         private String lastScram = "";
         private boolean lowWater, highPressure, hotFuel, prompt, linked;
 
@@ -366,6 +366,12 @@ public final class BlackBox {
             if (reactor.pumpsRunning != lastPumps) {
                 if (lastPumps >= 0) log("pumps", reactor.pumpsRunning, reactor.pumpCount);
                 lastPumps = reactor.pumpsRunning;
+            }
+            if (reactor.breachCount != lastBreaches) {
+                if (lastBreaches >= 0 && reactor.breachCount > lastBreaches) log("breach", reactor.breachCount,
+                        reactor.firstBreach.getX(), reactor.firstBreach.getY(), reactor.firstBreach.getZ());
+                else if (lastBreaches > 0 && reactor.breachCount == 0) log("sealed");
+                lastBreaches = reactor.breachCount;
             }
             lowWater = edge(lowWater, water < 0.3f, water > 0.4f, "water_low", Math.round(water * 100));
             highPressure = edge(highPressure, reactor.pressure() >= 1f, reactor.pressure() < 0.9f, "pressure_high",

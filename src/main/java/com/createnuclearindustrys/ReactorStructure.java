@@ -31,9 +31,9 @@ final class ReactorStructure {
      */
     record Result(String problem, BlockPos where, BlockPos min, BlockPos max,
                   int fuel, int boron, int drives, List<BlockPos> ports, List<BlockPos> pumps, List<BlockPos> computers,
-                  boolean[] footprint) {
+                  boolean[] footprint, List<BlockPos> breaches) {
         static Result bad(String problem, BlockPos where) {
-            return new Result(problem, where.immutable(), BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, List.of(), List.of(), List.of(), null);
+            return new Result(problem, where.immutable(), BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, List.of(), List.of(), List.of(), null, List.of());
         }
 
         int width() { return max.getX() - min.getX() + 1; }
@@ -113,7 +113,7 @@ final class ReactorStructure {
                 return Result.bad("hole", pos);
             }
         }
-        return new Result("", BlockPos.ZERO, min.immutable(), max.immutable(), fuel, boron, drives, ports, pumps, computers, null);
+        return new Result("", BlockPos.ZERO, min.immutable(), max.immutable(), fuel, boron, drives, ports, pumps, computers, null, List.of());
     }
 
     /** The shaped check's answer, and whether it found a closed floor plan that is not a rectangle. */
@@ -220,11 +220,94 @@ final class ReactorStructure {
                     return new Shaped(Result.bad("hole", pos), round);
                 }
             }
-        return new Shaped(new Result("", BlockPos.ZERO, min, max, fuel, boron, drives, ports, pumps, computers, footprint), round);
+        return new Shaped(new Result("", BlockPos.ZERO, min, max, fuel, boron, drives, ports, pumps, computers, footprint, List.of()), round);
     }
 
-    /** Room the water can take: air, or the line a drive lowers (ours, or Create rope from older worlds). */
+    /**
+     * Room the water can take: air, the line a drive lowers (ours, or Create rope from older worlds),
+     * or a liquid (what spills out of a breach can run back in).
+     */
     static boolean isFree(BlockState state) {
-        return state.isAir() || RodDriveLine.isAny(state);
+        return state.isAir() || RodDriveLine.isAny(state) || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock;
+    }
+
+    /** Most holes a vessel can have and still count as one: past that it is wrecked, not breached. */
+    static final int MAX_BREACHES = 32;
+
+    /**
+     * Checks a vessel already known, of this size and floor plan, the way the full check does, but
+     * a missing shell block is a breach to list, not a reason to give up on it: the full check
+     * walks out from the controller to find the walls, and a hole sends it out through the gap.
+     * Fails as the full check would on anything else, or with more than MAX_BREACHES holes.
+     */
+    static Result checkKnown(Level level, BlockPos controller, BlockPos min, BlockPos max, boolean[] footprint) {
+        int width = max.getX() - min.getX() + 1, depth = max.getZ() - min.getZ() + 1;
+        java.util.function.BiPredicate<Integer, Integer> in = (x, z) -> x >= 0 && z >= 0 && x < width && z < depth
+                && (footprint == null || x * depth + z < footprint.length && footprint[x * depth + z]);
+
+        int fuel = 0, boron = 0, drives = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int x = 0; x < width; x++)
+            for (int z = 0; z < depth; z++) {
+                if (!in.test(x, z)) continue;
+                for (int y = min.getY(); y <= max.getY(); y++) {
+                    at.set(min.getX() + x, y, min.getZ() + z);
+                    if (!level.isLoaded(at)) return Result.bad("open", at);
+                    BlockState state = level.getBlockState(at);
+                    if (state.getBlock() instanceof UraniumFuelRod) fuel++;
+                    else if (state.getBlock() instanceof BoronControlRod) boron++;
+                    else if (!isFree(state)) return Result.bad("inside", at);
+                }
+            }
+
+        // The shell, as each full check sees it: a box has its edges and corners, a shaped vessel
+        // only what touches the inside
+        Set<BlockPos> sides = new HashSet<>(), lid = new HashSet<>(), floor = new HashSet<>();
+        for (int x = -1; x <= width; x++)
+            for (int z = -1; z <= depth; z++) {
+                int wx = min.getX() + x, wz = min.getZ() + z;
+                boolean inside = in.test(x, z);
+                if (footprint == null) {
+                    boolean overPlan = x >= 0 && z >= 0 && x < width && z < depth;
+                    floor.add(new BlockPos(wx, min.getY() - 1, wz));
+                    lid.add(new BlockPos(wx, max.getY() + 1, wz));
+                    if (!overPlan) for (int y = min.getY(); y <= max.getY(); y++) sides.add(new BlockPos(wx, y, wz));
+                    continue;
+                }
+                if (inside) {
+                    floor.add(new BlockPos(wx, min.getY() - 1, wz));
+                    lid.add(new BlockPos(wx, max.getY() + 1, wz));
+                    continue;
+                }
+                boolean beside = false;
+                for (Direction d : FLAT) beside |= in.test(x + d.getStepX(), z + d.getStepZ());
+                if (beside) for (int y = min.getY(); y <= max.getY(); y++) sides.add(new BlockPos(wx, y, wz));
+            }
+        if (!sides.contains(controller)) return Result.bad("no_inside", controller);
+
+        List<BlockPos> ports = new ArrayList<>(), pumps = new ArrayList<>(), computers = new ArrayList<>(), breaches = new ArrayList<>();
+        for (Set<BlockPos> part : List.of(sides, floor, lid))
+            for (BlockPos pos : part) {
+                if (!level.isLoaded(pos)) return Result.bad("open", pos);
+                Block block = level.getBlockState(pos).getBlock();
+                if (block instanceof ControlRodDriveBlock) {
+                    // A box's lid edges are not over the inside: a drive there is as wrong as in a wall
+                    if (part != lid || pos.getX() < min.getX() || pos.getX() > max.getX()
+                            || pos.getZ() < min.getZ() || pos.getZ() > max.getZ()) return Result.bad("drive", pos);
+                    drives++;
+                } else if (block instanceof ReactorControllerBlock) {
+                    if (!pos.equals(controller)) return Result.bad("two_controllers", pos);
+                } else if (block instanceof ReactorPortBlock) {
+                    ports.add(pos);
+                } else if (block instanceof ReactorPumpBlock) {
+                    pumps.add(pos);
+                } else if (block instanceof ReactorComputerBlock) {
+                    computers.add(pos);
+                } else if (!isWall(block)) {
+                    breaches.add(pos);
+                    if (breaches.size() > MAX_BREACHES) return Result.bad("wrecked", pos);
+                }
+            }
+        return new Result("", BlockPos.ZERO, min, max, fuel, boron, drives, ports, pumps, computers, footprint, breaches);
     }
 }
