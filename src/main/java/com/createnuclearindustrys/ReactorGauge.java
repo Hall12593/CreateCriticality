@@ -17,7 +17,12 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -133,6 +138,25 @@ public final class ReactorGauge {
                     Math.max(a.x, b.x) + 0.5, Math.max(a.y, b.y) + 0.5, Math.max(a.z, b.z) + 0.5);
         }
 
+        /** A dye paints the plate of the gauge you aim at; a sponge wipes the paint off. */
+        @Override
+        protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                                  InteractionHand hand, BlockHitResult hit) {
+            boolean dye = stack.getItem() instanceof DyeItem, sponge = stack.is(Items.SPONGE);
+            if (!(dye || sponge) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            Slot slot = panel.slots[Frame.of(state).slotAt(pos, hit.getLocation())];
+            if (slot == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            int paint = dye ? ((DyeItem) stack.getItem()).getDyeColor().getId() : -1;
+            if (slot.paint == paint) return ItemInteractionResult.FAIL;
+            if (level.isClientSide()) return ItemInteractionResult.SUCCESS;
+            slot.paint = paint;
+            panel.refresh(true);
+            if (dye && !player.isCreative()) stack.shrink(1);
+            level.playSound(null, pos, dye ? SoundEvents.DYE_USE : SoundEvents.SPONGE_ABSORB, SoundSource.BLOCKS, 0.8f, 1.2f);
+            return ItemInteractionResult.SUCCESS;
+        }
+
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
@@ -222,7 +246,9 @@ public final class ReactorGauge {
         int state = UNLINKED;
         String title = "", value = "";
         float fraction = -1f;
-        boolean green, red, auto;
+        boolean green, red, auto, moving;
+        /** The dye the plate is painted with, or -1 for bare steel. */
+        int paint = -1;
         /** The colour of the dial's face; 0 for the usual cream. The status gauge lights it by mode. */
         int face;
         /** Client only: where the needle is drawn, easing toward {@code fraction}. */
@@ -231,6 +257,7 @@ public final class ReactorGauge {
         ItemStack toStack() {
             ItemStack stack = new ItemStack(rod ? CreateNuclearIndustrys.ROD_GAUGE_ITEM.get() : CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
             if (link != null) GaugeItem.setLink(stack, link);
+            if (paint >= 0) GaugeItem.setPaint(stack, paint);
             return stack;
         }
 
@@ -239,7 +266,7 @@ public final class ReactorGauge {
             int newState;
             String newTitle = "", newValue = "";
             float newFraction = -1f;
-            boolean newGreen = false, newRed = false, newAuto = false;
+            boolean newGreen = false, newRed = false, newAuto = false, newMoving = false;
             int newFace = 0;
             ReactorControllerBlockEntity reactor = link == null || !level.isLoaded(link) ? null
                     : ReactorControllerBlockEntity.around(level, link);
@@ -258,6 +285,7 @@ public final class ReactorGauge {
                     newGreen = in >= FULLY_IN;
                     newRed = in <= FULLY_OUT;
                     newAuto = reactor.autoRods.contains(column) && reactor.autoControl;
+                    newMoving = level.getBlockEntity(link) instanceof ControlRodDriveBlockEntity drive && drive.moving();
                 }
             } else {
                 newState = OK;
@@ -269,7 +297,7 @@ public final class ReactorGauge {
                             : reactor.mode == 0 ? 0xFF8FBDEB : reactor.mode == 1 ? 0xFFF0D060 : 0xFF84D670;
             }
             boolean changed = newState != state || !newTitle.equals(title) || !newValue.equals(value)
-                    || Math.abs(newFraction - fraction) > 0.002f || newGreen != green || newRed != red || newAuto != auto || newFace != face;
+                    || Math.abs(newFraction - fraction) > 0.002f || newGreen != green || newRed != red || newAuto != auto || newMoving != moving || newFace != face;
             state = newState;
             title = newTitle;
             value = newValue;
@@ -277,6 +305,7 @@ public final class ReactorGauge {
             green = newGreen;
             red = newRed;
             auto = newAuto;
+            moving = newMoving;
             face = newFace;
             return changed;
         }
@@ -286,6 +315,7 @@ public final class ReactorGauge {
             tag.putBoolean("Rod", rod);
             if (link != null) tag.putLong("Link", link.asLong());
             tag.putInt("Reading", reading.ordinal());
+            tag.putInt("Paint", paint);
             if (client) {
                 tag.putInt("State", state);
                 tag.putString("Title", title);
@@ -294,6 +324,7 @@ public final class ReactorGauge {
                 tag.putBoolean("Green", green);
                 tag.putBoolean("Red", red);
                 tag.putBoolean("Auto", auto);
+                tag.putBoolean("Moving", moving);
                 tag.putInt("Face", face);
             }
             return tag;
@@ -304,6 +335,7 @@ public final class ReactorGauge {
             slot.rod = tag.getBoolean("Rod");
             slot.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             slot.reading = ReactorReadings.of(tag.getInt("Reading"));
+            slot.paint = tag.contains("Paint") ? tag.getInt("Paint") : -1;
             if (tag.contains("State")) {
                 slot.state = tag.getInt("State");
                 slot.title = tag.getString("Title");
@@ -312,6 +344,7 @@ public final class ReactorGauge {
                 slot.green = tag.getBoolean("Green");
                 slot.red = tag.getBoolean("Red");
                 slot.auto = tag.getBoolean("Auto");
+                slot.moving = tag.getBoolean("Moving");
                 slot.face = tag.getInt("Face");
             }
             return slot;
@@ -448,9 +481,16 @@ public final class ReactorGauge {
         }
 
         static void setLink(ItemStack stack, BlockPos link) {
-            CompoundTag tag = new CompoundTag();
-            tag.putLong("Link", link.asLong());
-            CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putLong("Link", link.asLong()));
+        }
+
+        static int paint(ItemStack stack) {
+            CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+            return tag.contains("Paint") ? tag.getInt("Paint") : -1;
+        }
+
+        static void setPaint(ItemStack stack, int paint) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt("Paint", paint));
         }
 
         @Override
@@ -500,6 +540,7 @@ public final class ReactorGauge {
             Slot slot = new Slot();
             slot.rod = rod;
             slot.link = link(stack);
+            slot.paint = paint(stack);
             panel.slots[index] = slot;
             panel.refresh(true);
             if (player == null || !player.isCreative()) stack.shrink(1);

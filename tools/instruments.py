@@ -306,6 +306,24 @@ def black_box_textures():
     return box, loc
 
 
+def heat_display_textures():
+    """The Core Heat Display: a dark screen with a few hot and cool regions, in a steel frame
+    (the block's screen is drawn live; this is for the item and the sides)."""
+    front = Image.new('RGBA', (16, 16))
+    px = front.load()
+    bevel(px, 1, 1, 15, 15, STEEL[1], STEEL[3], STEEL[4], STEEL[5])
+    rect(px, 2, 2, 14, 14, '#0b0e12')
+    heat = ['#2ea06a', '#e8d23a', '#f08020', '#e02424', '#2ea06a', '#e8d23a', '#e8d23a', '#2ea06a']
+    for i, c in enumerate(heat):
+        rect(px, 3 + (i % 4) * 3, 3 + (i // 4) * 5, 5 + (i % 4) * 3, 7 + (i // 4) * 5, c)
+    side = Image.new('RGBA', (16, 16))
+    q = side.load()
+    bevel(q, 1, 1, 15, 15, STEEL[1], STEEL[3], STEEL[4], STEEL[5])
+    for y in (5, 8, 11):
+        rect(q, 4, y, 12, y + 1, STEEL[5])
+    return front, side
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -323,3 +341,6 @@ if __name__ == '__main__':
     box.save(BLOCK_OUT + 'black_box.png')
     loc.save(OUT + 'black_box_locator.png')
     gauge_item(True).save(OUT + 'rod_gauge.png')
+    screen, frame_side = heat_display_textures()
+    screen.save(BLOCK_OUT + 'core_heat_display.png')
+    frame_side.save(BLOCK_OUT + 'core_heat_display_side.png')

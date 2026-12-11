@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.DyeColor;
 import org.joml.Matrix4f;
 
 /**
@@ -24,7 +25,8 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
     private static final int PLATE = 0xFF59606A, PLATE_EDGE = 0xFF3C4148, FACE = 0xFFE6E1CF, INK = 0xFF1A1A1A,
             NEEDLE = 0xFF1E1E1E, CAP = 0xFF2B2B2B, BEZEL_READING = 0xFF26282C, BEZEL_ROD = 0xFFA9AEB5,
             WARN = 0xFFD8402A, LAMP_GREEN = 0xFF5CFF4A, LAMP_GREEN_OFF = 0xFF1E3A1C, LAMP_RED = 0xFFFF3A2A,
-            LAMP_RED_OFF = 0xFF441A16, AUTO = 0xFFFFAA00, ROD_BAND = 0xFF8C7CE0;
+            LAMP_RED_OFF = 0xFF441A16, AUTO = 0xFFFFAA00, ROD_BAND = 0xFF8C7CE0, MOVING = 0xFF3FE6F2,
+            MOVING_DIM = 0xFF1C5A60;
 
     private final Font font;
 
@@ -53,22 +55,32 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
             // Eases the needle toward the reading instead of jumping
             float target = Mth.clamp(slot.fraction, 0f, 1f);
             slot.shown = slot.shown < 0f ? target : slot.shown + (target - slot.shown) * 0.12f;
-            plate(pose, vc, cx, cy, light);
+            plate(pose, vc, cx, cy, slot.paint, light);
             if (slot.rod) drawRod(pose, buffers, vc, slot, cx, cy, light);
             else drawReading(pose, buffers, vc, slot, cx, cy, light);
         }
         pose.popPose();
     }
 
-    private void plate(PoseStack pose, VertexConsumer vc, float cx, float cy, int light) {
+    private void plate(PoseStack pose, VertexConsumer vc, float cx, float cy, int paint, int light) {
         float h = 3.85f;
         Matrix4f m = pose.last().pose();
-        quad(m, vc, cx - h, cy - h, cx + h, cy + h, DEPTH, PLATE, light);
+        // Paint shows as the dye's colour over the steel, a little dulled so the dial still stands out
+        int face = paint < 0 ? PLATE : mix(PLATE, DyeColor.byId(paint).getTextureDiffuseColor(), 0.8f);
+        int edge = paint < 0 ? PLATE_EDGE : mix(face, 0xFF000000, 0.3f);
+        quad(m, vc, cx - h, cy - h, cx + h, cy + h, DEPTH, face, light);
         // The edges, so the plate has some body from the side
-        side(m, vc, cx - h, cy - h, cx + h, cy - h, PLATE_EDGE, light);
-        side(m, vc, cx - h, cy + h, cx + h, cy + h, PLATE_EDGE, light);
-        side(m, vc, cx - h, cy - h, cx - h, cy + h, PLATE_EDGE, light);
-        side(m, vc, cx + h, cy - h, cx + h, cy + h, PLATE_EDGE, light);
+        side(m, vc, cx - h, cy - h, cx + h, cy - h, edge, light);
+        side(m, vc, cx - h, cy + h, cx + h, cy + h, edge, light);
+        side(m, vc, cx - h, cy - h, cx - h, cy + h, edge, light);
+        side(m, vc, cx + h, cy - h, cx + h, cy + h, edge, light);
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = (int) Mth.lerp(t, a >> 16 & 0xFF, b >> 16 & 0xFF);
+        int g = (int) Mth.lerp(t, a >> 8 & 0xFF, b >> 8 & 0xFF);
+        int bl = (int) Mth.lerp(t, a & 0xFF, b & 0xFF);
+        return 0xFF000000 | r << 16 | g << 8 | bl;
     }
 
     private void drawReading(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, ReactorGauge.Slot slot,
@@ -118,6 +130,11 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
             text(pose, buffers, slot.title.replace("ROD ", ""), cx, dy - 1.2f, 0.085f, 2.2f, INK, light);
             text(pose, buffers, slot.value, cx, dy + 0.85f, 0.085f, 2.2f, INK, light);
             if (slot.auto) disc(m, vc, cx + 3.1f, cy - 3.1f, 0.4f, z + 0.02f, AUTO, LightTexture.FULL_BRIGHT);
+            // Blinks while the rod moves, so you can see which ones are
+            if (slot.moving) {
+                boolean on = (System.currentTimeMillis() / 300) % 2 == 0;
+                disc(m, vc, cx - 3.1f, cy - 3.1f, 0.4f, z + 0.02f, on ? MOVING : MOVING_DIM, on ? LightTexture.FULL_BRIGHT : light);
+            }
         } else {
             warning(pose, buffers, slot, cx, dy, light);
         }

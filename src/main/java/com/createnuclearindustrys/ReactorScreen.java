@@ -234,7 +234,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
     }
 
     /** Blue-green when cold, through yellow and orange, to red near melting. */
-    private static int heatColor(float temp) {
+    static int heatColor(float temp) {
         float t = Mth.clamp((temp - 20f) / (ReactorControllerBlockEntity.MELTDOWN_TEMP - 20f), 0f, 1f);
         int[][] stops = {{0x2E, 0xA0, 0x6A}, {0xE8, 0xD2, 0x3A}, {0xF0, 0x80, 0x20}, {0xE0, 0x24, 0x24}};
         float scaled = t * (stops.length - 1);

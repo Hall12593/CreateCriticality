@@ -618,7 +618,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     }
 
     /** Fuel temperature of each column, from how the power splits between the blocks. */
-    private int[] columnTemperatures() {
+    int[] columnTemperatures() {
         int[] sum = new int[mapWidth * mapDepth], count = new int[sum.length];
         for (int i = 0; i < fuel.size() && i < share.length; i++) {
             BlockPos pos = fuel.get(i);

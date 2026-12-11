@@ -34,6 +34,7 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.CONDENSER_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.HEAT_DISPLAY_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_ALARM_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.BLACK_BOX_LOCATOR.get());
@@ -74,6 +75,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), ControlRodDriveRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_CONTROLLER_BE.get(), ReactorControllerRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.GAUGE_PANEL_BE.get(), ReactorGaugeRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.HEAT_DISPLAY_BE.get(), HeatDisplayRenderer::new);
         event.registerBlockEntityRenderer(
                 CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);

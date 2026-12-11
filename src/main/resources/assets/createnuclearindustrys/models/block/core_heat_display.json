@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "createnuclearindustrys:block/core_heat_display",
+    "side": "createnuclearindustrys:block/core_heat_display_side",
+    "top": "createnuclearindustrys:block/core_heat_display_side"
+  }
+}

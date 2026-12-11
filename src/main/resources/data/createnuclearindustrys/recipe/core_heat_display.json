@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SGS",
+    "TMT",
+    "SBS"
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "G": {
+      "item": "minecraft:tinted_glass"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "B": {
+      "item": "createnuclearindustrys:reactor_casing"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:core_heat_display",
+    "count": 2
+  }
+}

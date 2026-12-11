@@ -908,6 +908,100 @@ public final class NuclearPonderScenes {
                 .text("Right-click a Rod Gauge to see the reactor's map with its rod blinking, so you know which one it is. Fill a wall with them to watch every rod.")
                 .pointAt(rightFace).placeNearTarget();
         scene.idle(110);
+
+        net.minecraft.nbt.CompoundTag moving = dial(0, true, 0, "ROD C2", "64%", 0.64f, false, false, 0);
+        moving.putBoolean("Moving", true);
+        setDials(scene, rightPanel, moving);
+        scene.overlay().showText(80)
+                .text("While its rod is moving, a cyan lamp blinks in the gauge's top left corner.")
+                .colored(PonderPalette.BLUE).pointAt(rightFace).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.overlay().showControls(rightFace, Pointing.DOWN, 50).rightClick()
+                .withItem(new ItemStack(net.minecraft.world.item.Items.LIME_DYE));
+        scene.idle(10);
+        moving.putInt("Paint", net.minecraft.world.item.DyeColor.LIME.getId());
+        setDials(scene, rightPanel, moving);
+        scene.overlay().showText(100)
+                .text("Right-click any gauge with a dye to paint its plate, to tell groups of rods apart. A sponge wipes the paint off.")
+                .pointAt(rightFace).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
+    /** What a display's top left block holds for its whole screen. */
+    private static void setHeat(CreateSceneBuilder scene, Selection origin, int columns, int rows, int... temps) {
+        scene.world().modifyBlockEntityNBT(origin, HeatDisplay.DisplayBlockEntity.class, nbt -> {
+                    nbt.putInt("State", HeatDisplay.OK);
+                    nbt.putInt("Columns", columns);
+                    nbt.putInt("Rows", rows);
+                    nbt.putIntArray("Temps", temps);
+                });
+    }
+
+    public static void heatDisplay(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("core_heat_display", "The Core Heat Display");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos computer = util.grid().at(4, 2, 2);
+        Vec3 computerFace = util.vector().blockSurface(computer, Direction.WEST);
+        BlockState screen = CreateNuclearIndustrys.HEAT_DISPLAY.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE,
+                        net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACING, Direction.NORTH);
+        // Facing north, the screen's right is west: its top left block is the east one on top
+        BlockPos topLeft = util.grid().at(2, 2, 1);
+        Vec3 face = util.vector().blockSurface(topLeft, Direction.NORTH);
+        ItemStack display = new ItemStack(CreateNuclearIndustrys.HEAT_DISPLAY_ITEM.get());
+
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 8, 6, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("The Core Heat Display shows the core from above, split into regions coloured by how hot their fuel is, to spot hot spots at a glance.")
+                .pointAt(computerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showControls(computerFace, Pointing.DOWN, 60).rightClick().whileSneaking().withItem(display);
+        scene.overlay().showText(70)
+                .text("Like the gauges it gets its numbers from the reactor's computer: sneak and right-click it to link.")
+                .pointAt(computerFace).placeNearTarget().attachKeyFrame();
+        scene.idle(80);
+
+        scene.world().setBlock(topLeft, screen, false);
+        setHeat(scene, util.select().position(topLeft), 2, 2, 236, 251, 244, 228);
+        scene.world().showSection(util.select().position(topLeft), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(80)
+                .text("Placed on a wall, floor or ceiling, one display shows the core in four regions. North is at the top.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        for (BlockPos p : new BlockPos[]{util.grid().at(1, 2, 1), util.grid().at(2, 1, 1), util.grid().at(1, 1, 1)})
+            scene.world().setBlock(p, screen, false);
+        setHeat(scene, util.select().position(topLeft), 4, 4,
+                -1, 231, 238, -1,
+                229, 262, 270, 240,
+                233, 268, 281, 244,
+                -1, 236, 242, -1);
+        scene.world().showSection(util.select().fromTo(1, 1, 1, 2, 2, 1).substract(util.select().position(topLeft)), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("Displays placed next to it, facing the same way, join its screen without linking. Each block adds two by two regions, up to one for every column of the core.")
+                .pointAt(util.vector().blockSurface(util.grid().at(1, 1, 1), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        setHeat(scene, util.select().position(topLeft), 4, 4,
+                -1, 238, 252, -1,
+                233, 291, 342, 251,
+                236, 312, 418, 266,
+                -1, 244, 259, -1);
+        scene.overlay().showText(90)
+                .text("A region running hot turns yellow, orange, then red. Dark regions have no fuel.")
+                .colored(PonderPalette.RED).pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
     }
 
     public static void alarm(SceneBuilder builder, SceneBuildingUtil util) {

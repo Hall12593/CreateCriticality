@@ -197,6 +197,18 @@ public class CreateNuclearIndustrys {
     public static final DeferredItem<BlackBox.LocatorItem> BLACK_BOX_LOCATOR = ITEMS.register("black_box_locator",
             () -> new BlackBox.LocatorItem(new Item.Properties()));
 
+    // ── Core heat display ─────────────────────────────────────────────────────
+
+    public static final DeferredBlock<HeatDisplay.DisplayBlock> HEAT_DISPLAY = BLOCKS.registerBlock("core_heat_display",
+            HeatDisplay.DisplayBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2f, 6f)
+                    .requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<HeatDisplay.DisplayItem> HEAT_DISPLAY_ITEM = ITEMS.register("core_heat_display",
+            () -> new HeatDisplay.DisplayItem(HEAT_DISPLAY.get(), new Item.Properties()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HeatDisplay.DisplayBlockEntity>> HEAT_DISPLAY_BE =
+            BLOCK_ENTITY_TYPES.register("core_heat_display", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new HeatDisplay.DisplayBlockEntity(CreateNuclearIndustrys.HEAT_DISPLAY_BE.get(), pos, state),
+                    HEAT_DISPLAY.get()).build(null));
+
     // ── Control room gauges ───────────────────────────────────────────────────
 
     public static final DeferredBlock<ReactorGauge.PanelBlock> GAUGE_PANEL = BLOCKS.registerBlock("gauge_panel",
@@ -566,6 +578,7 @@ public class CreateNuclearIndustrys {
                 output.accept(BLACK_BOX_ITEM.get());
                 output.accept(BLACK_BOX_LOCATOR.get());
                 output.accept(ROD_GAUGE_ITEM.get());
+                output.accept(HEAT_DISPLAY_ITEM.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());
                 output.accept(GEIGER_COUNTER.get());

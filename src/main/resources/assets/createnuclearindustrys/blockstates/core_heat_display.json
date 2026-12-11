@@ -1,0 +1,59 @@
+{
+  "variants": {
+    "face=wall,facing=north": {
+      "model": "createnuclearindustrys:block/core_heat_display"
+    },
+    "face=floor,facing=north": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 270,
+      "y": 0
+    },
+    "face=ceiling,facing=north": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 90,
+      "y": 0
+    },
+    "face=wall,facing=east": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "y": 90
+    },
+    "face=floor,facing=east": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 270,
+      "y": 90
+    },
+    "face=ceiling,facing=east": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=south": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "y": 180
+    },
+    "face=floor,facing=south": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 270,
+      "y": 180
+    },
+    "face=ceiling,facing=south": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=west": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "y": 270
+    },
+    "face=floor,facing=west": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 270,
+      "y": 270
+    },
+    "face=ceiling,facing=west": {
+      "model": "createnuclearindustrys:block/core_heat_display",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

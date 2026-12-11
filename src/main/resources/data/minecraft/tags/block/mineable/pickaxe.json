@@ -33,6 +33,7 @@
     "createnuclearindustrys:reactor_alarm",
     "createnuclearindustrys:rod_drive_line",
     "createnuclearindustrys:rod_gripper",
-    "createnuclearindustrys:black_box"
+    "createnuclearindustrys:black_box",
+    "createnuclearindustrys:core_heat_display"
   ]
 }

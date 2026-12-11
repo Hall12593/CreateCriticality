@@ -61,7 +61,8 @@ enum ReactorReadings {
         return switch (this) {
             case HEAT -> (reactor.power + reactor.decay) / full;
             case BOILING -> reactor.steamRate / (full * 0.86f);
-            case K -> (reactor.k - 0.95f) / 0.1f;
+            // Pinned at the ends rather than off the scale: a shut-down reactor's k is far below 0.95
+            case K -> net.minecraft.util.Mth.clamp((reactor.k - 0.95f) / 0.1f, 0f, 1f);
             case FUEL_TEMP -> reactor.fuelTemp / ReactorControllerBlockEntity.MELTDOWN_TEMP;
             case WATER -> reactor.waterCapacity() <= 0 ? 0f : reactor.water / reactor.waterCapacity();
             case WATER_TEMP -> reactor.waterTemp / 285f;
