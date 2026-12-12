@@ -423,7 +423,8 @@ public final class SignalNetwork extends SavedData {
 
     private static void sync(ServerLevel level) {
         WiresPacket packet = of(level).packet();
-        for (ServerPlayer player : level.players()) PacketDistributor.sendToPlayer(player, packet);
+        for (ServerPlayer player : level.players())
+            if (player.connection != null && player.connection.hasChannel(WiresPacket.TYPE)) PacketDistributor.sendToPlayer(player, packet);
     }
 
     @EventBusSubscriber(modid = CreateNuclearIndustrys.MODID)
@@ -443,7 +444,9 @@ public final class SignalNetwork extends SavedData {
         }
 
         private static void send(net.minecraft.world.entity.player.Player player) {
-            if (player instanceof ServerPlayer sp) PacketDistributor.sendToPlayer(sp, of(sp.serverLevel()).packet());
+            // Fake and test players have no channel for it
+            if (player instanceof ServerPlayer sp && sp.connection != null && sp.connection.hasChannel(WiresPacket.TYPE))
+                PacketDistributor.sendToPlayer(sp, of(sp.serverLevel()).packet());
         }
 
         @SubscribeEvent

@@ -55,6 +55,11 @@ public final class ControlRoom {
         return ReactorControllerBlockEntity.nearest(level, pos, 128);
     }
 
+    /** Whether a stack is a wrench: Create's, or any in the common wrench tag. */
+    static boolean isWrench(net.minecraft.world.item.ItemStack stack) {
+        return com.simibubi.create.AllItems.WRENCH.isIn(stack) || stack.is(net.neoforged.neoforge.common.Tags.Items.TOOLS_WRENCH);
+    }
+
     /** Why a control at pos has no reactor, for the player. */
     static Component noReactor(Level level, BlockPos pos) {
         boolean many = SignalNetwork.required() && SignalNetwork.reactors(level, List.of(pos)).size() > 1;

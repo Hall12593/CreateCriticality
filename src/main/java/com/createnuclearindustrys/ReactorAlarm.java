@@ -165,6 +165,8 @@ public final class ReactorAlarm {
         @Override
         protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                                        Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+            // A wrench goes on to its own use, which tests the alarm through onWrenched
+            if (ControlRoom.isWrench(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
             if (!(stack.getItem() instanceof net.minecraft.world.item.DyeItem dye))
                 return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> {

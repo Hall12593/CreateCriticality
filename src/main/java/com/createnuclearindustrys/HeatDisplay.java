@@ -61,7 +61,8 @@ public final class HeatDisplay {
 
     static boolean sameScreen(BlockGetter level, BlockPos pos, BlockState state) {
         BlockState other = level.getBlockState(pos);
-        return other.getBlock() instanceof DisplayBlock
+        // Any face-attached block that builds screens: the same block, mounted the same way
+        return other.getBlock() == state.getBlock()
                 && other.getValue(FaceAttachedHorizontalDirectionalBlock.FACE) == state.getValue(FaceAttachedHorizontalDirectionalBlock.FACE)
                 && other.getValue(FaceAttachedHorizontalDirectionalBlock.FACING) == state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING);
     }

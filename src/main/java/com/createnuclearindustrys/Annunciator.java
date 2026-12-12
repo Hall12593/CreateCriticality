@@ -124,22 +124,92 @@ public final class Annunciator {
         boolean spare() {
             return top.isEmpty();
         }
+    }
 
-        /** The window under face pixel (x, y), or null on the frame or a spare. */
-        static Window at(float x, float y) {
-            if (Math.abs(x) > 7.5f || Math.abs(y) > 6.6f) return null;
-            int column = Math.min(3, (int) ((x + 7.5f) / 3.75f)), row = Math.min(3, (int) ((y + 6.6f) / 3.3f));
-            Window w = values()[row * 4 + column];
-            return w.spare() ? null : w;
+    // ── Panels of several blocks ──────────────────────────────────────────────
+
+    /**
+     * How the windows are laid out on a panel of width by height blocks: the grid, among those
+     * holding all the named windows, whose windows come out nearest a little wider than tall. So a
+     * single block is four by four, and a long strip spreads them out in two rows. Coordinates are
+     * pixels of the whole panel from its top left.
+     */
+    record Layout(int cols, int rows, int width, int height) {
+        static final int[][] GRIDS = {{4, 4}, {8, 2}, {7, 2}, {16, 1}, {14, 1}, {5, 3}, {3, 5}, {2, 7}, {2, 8}, {1, 14}};
+        static final float ASPECT = 1.15f;
+
+        static Layout of(int width, int height) {
+            Layout best = null;
+            double bestScore = Double.MAX_VALUE;
+            for (int[] g : GRIDS) {
+                Layout l = new Layout(g[0], g[1], width, height);
+                double score = Math.abs(Math.log(l.cellWidth() / l.cellHeight() / ASPECT)) + 0.001 * g[0] * g[1];
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = l;
+                }
+            }
+            return best;
         }
 
-        float x() {
-            return -7.5f + 3.75f * (ordinal() % 4 + 0.5f);
+        float cellWidth() {
+            return (width * 16f - 1f) / cols;
         }
 
-        float y() {
-            return -6.6f + 3.3f * (ordinal() / 4 + 0.5f);
+        float cellHeight() {
+            return (height * 16f - 2.8f) / rows;
         }
+
+        /** How much bigger than on a single block lettering can be. */
+        float scale() {
+            return Math.min(cellWidth() / 3.75f, cellHeight() / 3.3f);
+        }
+
+        /** The window in cell i, or null for a blank. */
+        Window window(int i) {
+            return i < Window.values().length ? Window.values()[i] : null;
+        }
+
+        float x(int i) {
+            return 0.5f + cellWidth() * (i % cols + 0.5f);
+        }
+
+        float y(int i) {
+            return 1.4f + cellHeight() * (i / cols + 0.5f);
+        }
+
+        /** The named window under panel pixel (x, y), or null. */
+        Window at(float x, float y) {
+            int c = (int) Math.floor((x - 0.5f) / cellWidth()), r = (int) Math.floor((y - 1.4f) / cellHeight());
+            if (c < 0 || r < 0 || c >= cols || r >= rows) return null;
+            Window w = window(r * cols + c);
+            return w == null || w.spare() ? null : w;
+        }
+    }
+
+    static HeatDisplay.Screen screen(Level level, BlockPos pos, BlockState state) {
+        return HeatDisplay.Screen.of(level, pos, state);
+    }
+
+    /** The panel block that keeps the state of the panel pos is part of. */
+    static PanelBlockEntity origin(Level level, BlockPos pos, BlockState state) {
+        HeatDisplay.Screen screen = screen(level, pos, state);
+        return level.getBlockEntity(screen.origin()) instanceof PanelBlockEntity be ? be : null;
+    }
+
+    /** The window under a hit on any block of a panel, or null. */
+    static Window windowAt(Level level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 hit) {
+        HeatDisplay.Screen screen = screen(level, pos, state);
+        int[] place = screen.place(state, pos);
+        if (place == null) return null;
+        float[] at = ControlRoom.local(state, pos, hit);
+        return Layout.of(screen.width(), screen.height()).at(place[0] * 16 + 8 + at[0], place[1] * 16 + 8 + at[1]);
+    }
+
+    /** The reactor a panel's blocks reach. */
+    static ReactorControllerBlockEntity reactor(Level level, List<BlockPos> blocks) {
+        if (SignalNetwork.required()) return SignalNetwork.onlyReactor(level, blocks);
+        return ReactorControllerBlockEntity.nearest(level, blocks.get(0), 128);
     }
 
     // ── The block ─────────────────────────────────────────────────────────────
@@ -171,15 +241,22 @@ public final class Annunciator {
             return new PanelBlockEntity(CreateNuclearIndustrys.ANNUNCIATOR_BE.get(), pos, state);
         }
 
+        /** Lets a wrench through to the wrench's own use, which calls onWrenched, instead of acknowledging. */
+        @Override
+        protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level,
+                BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+            return ControlRoom.isWrench(stack) ? net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION
+                    : net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+
         /** A wrench on a window tests it: its lamp flashes and its tone sounds for five seconds. Again stops it. */
         @Override
         public InteractionResult onWrenched(BlockState state, net.minecraft.world.item.context.UseOnContext context) {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
-            float[] at = ControlRoom.local(state, pos, context.getClickLocation());
-            Window w = Window.at(at[0], at[1]);
+            Window w = windowAt(level, pos, state, context.getClickLocation());
             if (w == null) return InteractionResult.PASS;
-            if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PanelBlockEntity be) {
+            if (!level.isClientSide() && origin(level, pos, state) instanceof PanelBlockEntity be) {
                 boolean stop = be.testWindow == w.ordinal() && level.getGameTime() < be.testWindowUntil;
                 be.testWindow = stop ? -1 : w.ordinal();
                 be.testWindowUntil = stop ? 0 : level.getGameTime() + 100;
@@ -194,7 +271,7 @@ public final class Annunciator {
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
-            if (level.getBlockEntity(pos) instanceof PanelBlockEntity be) {
+            if (origin(level, pos, state) instanceof PanelBlockEntity be) {
                 if (player.isShiftKeyDown()) {
                     be.testUntil = level.getGameTime() + 60;
                     level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5f, 1.2f);
@@ -232,7 +309,18 @@ public final class Annunciator {
             }
             super.tick();
             if (level == null || level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
-            ReactorControllerBlockEntity r = ControlRoom.reactor(level, worldPosition);
+            HeatDisplay.Screen screen = screen(level, worldPosition, getBlockState());
+            if (!screen.origin().equals(worldPosition)) {
+                // Part of a bigger panel: the top left block keeps it all
+                if (horn >= 0 || testing || any(NEW) || any(LIT) || any(CLEARED)) {
+                    java.util.Arrays.fill(windows, OFF);
+                    horn = -1;
+                    testing = false;
+                    changed();
+                }
+                return;
+            }
+            ReactorControllerBlockEntity r = reactor(level, screen.blocks(getBlockState()));
             boolean dirty = false;
             for (Window w : Window.values()) {
                 byte s = windows[w.ordinal()], n = s;
@@ -408,8 +496,11 @@ public final class Annunciator {
         List<PanelBlockEntity> found = new ArrayList<>();
         for (PanelBlockEntity panel : List.copyOf(LOADED)) {
             if (panel.isRemoved() || panel.getLevel() != level) continue;
-            boolean same = reactor != null ? ControlRoom.reactor(level, panel.getBlockPos()) == reactor
-                    : network.contains(panel.getBlockPos()) || (!SignalNetwork.required() && panel.getBlockPos().closerThan(pos, 32));
+            HeatDisplay.Screen screen = screen(level, panel.getBlockPos(), panel.getBlockState());
+            if (!screen.origin().equals(panel.getBlockPos())) continue;
+            List<BlockPos> blocks = screen.blocks(panel.getBlockState());
+            boolean same = reactor != null ? reactor(level, blocks) == reactor
+                    : blocks.stream().anyMatch(network::contains) || (!SignalNetwork.required() && panel.getBlockPos().closerThan(pos, 32));
             if (same) found.add(panel);
         }
         return found;
@@ -585,9 +676,10 @@ public final class Annunciator {
     }
 
     /** What the crosshair label says of the window looked at. */
-    static List<Component> label(PanelBlockEntity be, BlockState state, BlockHitResult hit) {
-        float[] at = ControlRoom.local(state, hit.getBlockPos(), hit.getLocation());
-        Window w = Window.at(at[0], at[1]);
+    static List<Component> label(PanelBlockEntity looked, BlockState state, BlockHitResult hit) {
+        PanelBlockEntity be = origin(looked.getLevel(), hit.getBlockPos(), state);
+        if (be == null) return null;
+        Window w = windowAt(looked.getLevel(), hit.getBlockPos(), state, hit.getLocation());
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("block.createnuclearindustrys.annunciator_panel").withStyle(ChatFormatting.GOLD));
         if (w != null) {
@@ -612,6 +704,10 @@ public final class Annunciator {
 
         @Override
         public void render(PanelBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            HeatDisplay.Screen screen = screen(be.getLevel(), be.getBlockPos(), be.getBlockState());
+            // The top left block draws the whole panel
+            if (!screen.origin().equals(be.getBlockPos())) return;
+            Layout layout = Layout.of(screen.width(), screen.height());
             ReactorGauge.Frame frame = ReactorGauge.Frame.of(be.getBlockState());
             pose.pushPose();
             pose.translate(0.5f, 0.5f, 0.5f);
@@ -622,23 +718,37 @@ public final class Annunciator {
                     frame.normal().x, frame.normal().y, frame.normal().z, 0,
                     0, 0, 0, 1));
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+            // Panel pixels from its top left
+            pose.translate(-8f, -8f, 0f);
             VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             Matrix4f m = pose.last().pose();
-            ControlRoomRenderer.box(m, vc, -8f, -7.4f, 8f, 7.4f, 0f, 1.2f, 0xFF3A3D40, light);
-            ControlRoomRenderer.box(m, vc, -7.6f, -6.9f, 7.6f, 6.9f, 1.2f, 1.4f, 0xFF16181A, light);
-            for (Window w : Window.values()) {
-                boolean lit = be.shows(w.ordinal());
-                int colour = lit ? w.colour : dim(w.colour);
-                float x = w.x(), y = w.y();
-                ControlRoomRenderer.box(m, vc, x - 1.65f, y - 1.45f, x + 1.65f, y + 1.45f, 1.4f, 1.9f, colour,
+            float w = screen.width() * 16f, h = screen.height() * 16f;
+            ControlRoomRenderer.box(m, vc, 0f, 0.6f, w, h - 0.6f, 0f, 1.2f, 0xFF3A3D40, light);
+            ControlRoomRenderer.box(m, vc, 0.4f, 1.1f, w - 0.4f, h - 1.1f, 1.2f, 1.4f, 0xFF16181A, light);
+            float k = layout.scale();
+            float hw = layout.cellWidth() / 2 - 0.225f * k, hh = layout.cellHeight() / 2 - 0.2f * k;
+            for (int i = 0; i < layout.cols() * layout.rows(); i++) {
+                Window win = layout.window(i);
+                boolean lit = win != null && be.shows(win.ordinal());
+                int base = win == null ? WHITE : win.colour;
+                float x = layout.x(i), y = layout.y(i);
+                ControlRoomRenderer.box(m, vc, x - hw, y - hh, x + hw, y + hh, 1.4f, 1.9f, lit ? base : dim(base),
                         lit ? LightTexture.FULL_BRIGHT : light);
-                if (w.spare()) continue;
+                if (win == null || win.spare()) continue;
                 // Engraved black lettering, readable lit or dark
-                int ink = 0xFF101010;
-                text(pose, buffers, w.top, x, y - 1.0f, 3.0f, 1.95f, ink, lit ? LightTexture.FULL_BRIGHT : light);
-                text(pose, buffers, w.bottom, x, y + 0.1f, 3.0f, 1.95f, ink, lit ? LightTexture.FULL_BRIGHT : light);
+                int ink = 0xFF101010, l = lit ? LightTexture.FULL_BRIGHT : light;
+                text(pose, buffers, win.top, x, y - 1.0f * k, 3.0f * k, 0.08f * k, 1.95f, ink, l);
+                text(pose, buffers, win.bottom, x, y + 0.1f * k, 3.0f * k, 0.08f * k, 1.95f, ink, l);
             }
             pose.popPose();
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(PanelBlockEntity be) {
+            HeatDisplay.Screen screen = screen(be.getLevel(), be.getBlockPos(), be.getBlockState());
+            net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(be.getBlockPos());
+            for (BlockPos p : screen.blocks(be.getBlockState())) box = box.minmax(new net.minecraft.world.phys.AABB(p));
+            return box;
         }
 
         private static int dim(int colour) {
@@ -646,8 +756,8 @@ public final class Annunciator {
             return 0xFF000000 | (r * 45 / 100) << 16 | (g * 45 / 100) << 8 | (b * 45 / 100);
         }
 
-        private void text(PoseStack pose, MultiBufferSource buffers, String s, float cx, float y, float width, float z, int colour, int light) {
-            float scale = 0.08f;
+        private void text(PoseStack pose, MultiBufferSource buffers, String s, float cx, float y, float width, float scale, float z,
+                          int colour, int light) {
             float w = font.width(s) * scale;
             if (w > width) scale *= width / w;
             pose.pushPose();

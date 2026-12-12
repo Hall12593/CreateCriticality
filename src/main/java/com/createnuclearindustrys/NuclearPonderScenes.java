@@ -1115,7 +1115,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(100)
-                .text("Red windows are trips, amber warnings, white status. A window whose trouble clears flashes slowly until reset. Sneak-right-click to test every lamp.")
+                .text("Red windows are trips, amber warnings, white status. Panels placed side by side in a rectangle join into one bigger panel, its windows spread out to fit, so they read from across the room.")
                 .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget();
         scene.idle(110);
         BlockPos desk = util.grid().at(5, 1, 3);
