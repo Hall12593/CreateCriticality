@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Annunciator Panel: twelve backlit windows, each naming one thing wrong with the reactor its
+ * The Annunciator Panel: sixteen backlit windows (two spare), each naming one thing wrong with the reactor its
  * cables reach. A window that comes on flashes fast and sounds its own tone until acknowledged,
  * then stays lit while the trouble lasts; once it clears it flashes slowly until reset.
  * Right-clicking the panel acknowledges and resets at once; sneak-right-click tests every lamp.
@@ -61,7 +61,7 @@ public final class Annunciator {
 
     static final int RED = 0xFFE8453A, AMBER = 0xFFF2A52C, WHITE = 0xFFEDEBDF;
 
-    /** The windows in reading order, four across and three down; earlier ones sound first. */
+    /** The windows in reading order, four across and four down; earlier ones sound first. */
     enum Window {
         SCRAM("REACTOR", "SCRAM", RED, 0),
         BREACH("VESSEL", "BREACH", RED, 1),
@@ -70,11 +70,15 @@ public final class Annunciator {
         WATER_LOW("WATER", "LEVEL LO", AMBER, 4),
         PUMP_TRIP("MCP", "TRIP", AMBER, 5),
         PERIOD_SHORT("PERIOD", "SHORT", AMBER, 6),
+        AUTO_SCRAM_OFF("AUTO SCRAM", "OFF", AMBER, 6),
         ROD_STUCK("ROD", "STUCK", AMBER, 6),
+        TRIP_BYPASS("TRIP", "BYPASSED", AMBER, 7),
         XENON_HIGH("XENON", "HIGH", WHITE, 7),
         AUTO_OFF("AUTO ROD", "OFF", WHITE, 7),
         NO_COMPUTER("NO", "COMPUTER", WHITE, 7),
-        SIGNAL_LOST("SIGNAL", "LOST", WHITE, 7);
+        SIGNAL_LOST("SIGNAL", "LOST", WHITE, 7),
+        SPARE_1("", "", WHITE, 7),
+        SPARE_2("", "", WHITE, 7);
 
         final String top, bottom;
         final int colour, sound;
@@ -110,16 +114,23 @@ public final class Annunciator {
                 case ROD_STUCK -> r.autoStuck;
                 case XENON_HIGH -> r.xenonWorth() > 0.02f;
                 case AUTO_OFF -> r.computers > 0 && !r.autoControl;
+                case AUTO_SCRAM_OFF -> r.computers > 0 && !r.autoScram;
+                case TRIP_BYPASS -> r.computers > 0 && r.autoScram && (!r.tripPrompt || !r.tripFuel || !r.tripWater || !r.tripPressure);
                 case NO_COMPUTER -> r.computers == 0;
                 default -> false;
             };
         }
 
-        /** The window under face pixel (x, y), or null on the frame. */
+        boolean spare() {
+            return top.isEmpty();
+        }
+
+        /** The window under face pixel (x, y), or null on the frame or a spare. */
         static Window at(float x, float y) {
-            if (Math.abs(x) > 7.5f || Math.abs(y) > 6f) return null;
-            int column = Math.min(3, (int) ((x + 7.5f) / 3.75f)), row = Math.min(2, (int) ((y + 6f) / 4f));
-            return values()[row * 4 + column];
+            if (Math.abs(x) > 7.5f || Math.abs(y) > 6.6f) return null;
+            int column = Math.min(3, (int) ((x + 7.5f) / 3.75f)), row = Math.min(3, (int) ((y + 6.6f) / 3.3f));
+            Window w = values()[row * 4 + column];
+            return w.spare() ? null : w;
         }
 
         float x() {
@@ -127,7 +138,7 @@ public final class Annunciator {
         }
 
         float y() {
-            return -6f + 4f * (ordinal() / 4 + 0.5f);
+            return -6.6f + 3.3f * (ordinal() / 4 + 0.5f);
         }
     }
 
@@ -152,7 +163,7 @@ public final class Annunciator {
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return ControlRoom.faceBox(state, -8, -7, 8, 7, 2);
+            return ControlRoom.faceBox(state, -8, -7.4f, 8, 7.4f, 2);
         }
 
         @Override
@@ -613,17 +624,19 @@ public final class Annunciator {
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
             VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             Matrix4f m = pose.last().pose();
-            ControlRoomRenderer.box(m, vc, -8f, -7f, 8f, 7f, 0f, 1.2f, 0xFF3A3D40, light);
-            ControlRoomRenderer.box(m, vc, -7.6f, -6.4f, 7.6f, 6.4f, 1.2f, 1.4f, 0xFF16181A, light);
+            ControlRoomRenderer.box(m, vc, -8f, -7.4f, 8f, 7.4f, 0f, 1.2f, 0xFF3A3D40, light);
+            ControlRoomRenderer.box(m, vc, -7.6f, -6.9f, 7.6f, 6.9f, 1.2f, 1.4f, 0xFF16181A, light);
             for (Window w : Window.values()) {
                 boolean lit = be.shows(w.ordinal());
                 int colour = lit ? w.colour : dim(w.colour);
                 float x = w.x(), y = w.y();
-                ControlRoomRenderer.box(m, vc, x - 1.65f, y - 1.75f, x + 1.65f, y + 1.75f, 1.4f, 1.9f, colour,
+                ControlRoomRenderer.box(m, vc, x - 1.65f, y - 1.45f, x + 1.65f, y + 1.45f, 1.4f, 1.9f, colour,
                         lit ? LightTexture.FULL_BRIGHT : light);
-                int ink = lit ? 0xFF1A1A1A : 0xFF6A6A66;
-                text(pose, buffers, w.top, x, y - 1.1f, 3.0f, 1.95f, ink, lit ? LightTexture.FULL_BRIGHT : light);
-                text(pose, buffers, w.bottom, x, y + 0.2f, 3.0f, 1.95f, ink, lit ? LightTexture.FULL_BRIGHT : light);
+                if (w.spare()) continue;
+                // Engraved black lettering, readable lit or dark
+                int ink = 0xFF101010;
+                text(pose, buffers, w.top, x, y - 1.0f, 3.0f, 1.95f, ink, lit ? LightTexture.FULL_BRIGHT : light);
+                text(pose, buffers, w.bottom, x, y + 0.1f, 3.0f, 1.95f, ink, lit ? LightTexture.FULL_BRIGHT : light);
             }
             pose.popPose();
         }
@@ -634,7 +647,7 @@ public final class Annunciator {
         }
 
         private void text(PoseStack pose, MultiBufferSource buffers, String s, float cx, float y, float width, float z, int colour, int light) {
-            float scale = 0.09f;
+            float scale = 0.08f;
             float w = font.width(s) * scale;
             if (w > width) scale *= width / w;
             pose.pushPose();

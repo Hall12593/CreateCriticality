@@ -507,13 +507,14 @@ def radio_detector_texture():
 
 
 def annunciator_texture():
-    """The annunciator's item icon: a dark frame of red, amber and white windows."""
+    """The annunciator's item icon: a dark frame of red, amber and white windows, four by four."""
     img = Image.new('RGBA', (16, 16)); px = img.load()
-    rect(px, 0, 1, 16, 15, '#3a3d40'); rect(px, 0, 2, 16, 14, '#16181a')
-    rows = [['#e8453a', '#e8453a', '#6a1f1a', '#e8453a'], ['#f2a52c', '#6e4a14', '#f2a52c', '#6e4a14'], ['#6b6a64', '#edebdf', '#6b6a64', '#6b6a64']]
+    rect(px, 0, 0, 16, 16, '#3a3d40'); rect(px, 1, 1, 15, 15, '#16181a')
+    rows = [['#e8453a', '#6a1f1a', '#e8453a', '#6a1f1a'], ['#f2a52c', '#6e4a14', '#6e4a14', '#f2a52c'],
+            ['#6e4a14', '#6e4a14', '#6b6a64', '#edebdf'], ['#6b6a64', '#6b6a64', '#6b6a64', '#6b6a64']]
     for r, row in enumerate(rows):
         for c, col in enumerate(row):
-            rect(px, 1 + c * 4, 3 + r * 3 + r // 2, 4 + c * 4, 5 + r * 3 + r // 2, col)
+            rect(px, 2 + c * 3, 2 + r * 3, 4 + c * 3, 4 + r * 3, col)
     return img
 
 
