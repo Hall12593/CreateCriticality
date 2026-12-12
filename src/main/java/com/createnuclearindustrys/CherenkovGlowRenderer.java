@@ -71,6 +71,21 @@ public class CherenkovGlowRenderer {
                     .setCullState(RenderStateShard.NO_CULL)
                     .createCompositeState(false));
 
+    /** The same soft glow, hidden behind what stands in front of it: for light far out in the world. */
+    static final RenderType GLOW_DEPTH = RenderType.create(
+            "createnuclearindustrys_glow_depth",
+            DefaultVertexFormat.NEW_ENTITY,
+            VertexFormat.Mode.QUADS,
+            1536, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.RENDERTYPE_EYES_SHADER)
+                    .setTextureState(new RenderStateShard.TextureStateShard(GLOW_TEXTURE, false, false))
+                    .setTransparencyState(RenderStateShard.ADDITIVE_TRANSPARENCY)
+                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .createCompositeState(false));
+
     // A rod counts as active for this long after it last emitted a particle
     private static final long ACTIVE_TICKS = 40;
     private static final double MAX_DISTANCE = 64;

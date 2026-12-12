@@ -476,6 +476,13 @@ public class CreateNuclearIndustrys {
 
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> STEAM_PARTICLE =
             PARTICLE_TYPES.register("steam", () -> new SimpleParticleType(false));
+    /** Steam thrown out of a reactor vessel bursting, and spurting from its seams before (BlastSteamParticle). */
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> BLAST_STEAM_PARTICLE =
+            PARTICLE_TYPES.register("blast_steam", () -> new SimpleParticleType(true));
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> STEAM_JET_PARTICLE =
+            PARTICLE_TYPES.register("steam_jet", () -> new SimpleParticleType(true));
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> STEAM_PLUME_PARTICLE =
+            PARTICLE_TYPES.register("steam_plume", () -> new SimpleParticleType(true));
 
     public static final DeferredBlock<BoronControlRod> BORON_CONTROL_ROD = BLOCKS.registerBlock("boron_control_rod",
             BoronControlRod::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLUE).strength(2.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
@@ -591,6 +598,9 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_EXPLOSION_FAR_SOUND =
             SOUNDS.register("reactor_explosion_far", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_explosion_far")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_STEAM_BURST_SOUND =
+            SOUNDS.register("reactor_steam_burst", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "reactor_steam_burst")));
     public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_PRELUDE_SOUND =
             SOUNDS.register("reactor_prelude", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_prelude")));

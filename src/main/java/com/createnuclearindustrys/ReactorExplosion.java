@@ -54,10 +54,17 @@ public final class ReactorExplosion {
     private static final int CELLS_PER_TICK = 8000;
     /** Ticks of glare and trembling before the vessel goes, for a meltdown and a rupture. */
     private static final int WARN_MELTDOWN = 60, WARN_RUPTURE = 24;
-    /** Ticks between the steam burst and the main blast. */
-    private static final int BLAST_DELAY = 8;
+    /**
+     * Ticks between the steam burst and the main blast: in a meltdown two explosions, the steam
+     * bursting the vessel and, after a moment of near silence, the core itself, as at Chernobyl.
+     * The steam burst's sound is exactly this long: its rising end is cut off by the blast.
+     */
+    private static final int BLAST_DELAY_MELTDOWN = 28, BLAST_DELAY_RUPTURE = 8;
+    private final int blastDelay;
     /** Ticks the wreck keeps burning and smoking after the blast. */
-    private static final int BURN_TICKS = 6000;
+    private static final int BURN_TICKS = 12000;
+    /** Ticks over which the fire catches all round the wreck, outward from the core, after the blast. */
+    private static final int CATCH_TICKS = 60;
     /** Below the centre the crater reaches this much of its radius: the ground pushes the blast up. */
     private static final float DOWNWARD = 0.6f;
 
@@ -75,7 +82,9 @@ public final class ReactorExplosion {
     private final int debrisCap;
     private int debris;
     private int age;
-    private int dx, dy, dz;
+    /** The crater's cells, packed, nearest the core first, so it grows outward like the blast; and how far through them it is. */
+    private int[] order;
+    private int next;
     private boolean carved;
     /** The column up through the roof: its radius and height, and where carving it has got to. */
     private final int chimneyRadius, chimneyHeight;
@@ -105,13 +114,14 @@ public final class ReactorExplosion {
         this.seed = random.nextLong();
         this.reach = Mth.ceil(radius * 1.2f);
         this.debrisCap = Config.MELTDOWN_FLING_BLOCKS.get() ? Math.min(80, 12 + (int) (radius * 2)) : 0;
-        this.dx = this.dy = this.dz = -reach;
         int halfWidth = Math.max(max.getX() - min.getX(), max.getZ() - min.getZ()) / 2 + 2;
         this.chimneyRadius = Math.max(halfWidth, Mth.ceil(radius * 0.6f));
         this.chimneyHeight = Math.min(level.getMaxBuildHeight() - 1 - lidMax.getY(), Mth.ceil(radius * (meltdown ? 3f : 1.5f)));
         this.ux = this.uz = -chimneyRadius;
+        this.uy = 0;
         this.waveReach = Math.min(128f, radius * (meltdown ? 5f : 3f));
         this.age = -(meltdown ? WARN_MELTDOWN : WARN_RUPTURE);
+        this.blastDelay = meltdown ? BLAST_DELAY_MELTDOWN : BLAST_DELAY_RUPTURE;
     }
 
     /** Tells everyone who will see or hear it about one step of the explosion. */
@@ -177,10 +187,15 @@ public final class ReactorExplosion {
     /** One tick of it; false once it is over. */
     private boolean tick() {
         age++;
-        if (age < 0) return true;
+        if (age < 0) {
+            // The vessel straining: steam forced out all round the lid, harder every moment
+            int warn = meltdown ? WARN_MELTDOWN : WARN_RUPTURE;
+            jets(1f + 1.5f * (warn + age) / (float) warn);
+            return true;
+        }
         if (age == 0) steamBurst();
-        if (age == BLAST_DELAY) blast();
-        if (age >= BLAST_DELAY && !carved) {
+        if (age == blastDelay) blast();
+        if (age >= blastDelay && !carved) {
             carve();
             if (carved && meltdown) poolCorium();
         } else if (carved && !opened) {
@@ -189,39 +204,88 @@ public final class ReactorExplosion {
             pressureWave();
             if (waved) BlackBox.launch(level, min, max);
         }
-        int burning = age - BLAST_DELAY;
+        int burning = age - blastDelay;
         if (burning >= 0 && burning < BURN_TICKS) {
-            if (meltdown && waved && age % 10 == 0) spreadFire(1f - burning / (float) BURN_TICKS);
+            float left = 1f - burning / (float) BURN_TICKS;
+            // The fire catches fast, spreading out with the blast, then is kept going for ten minutes
+            if (meltdown && burning >= 2 && burning < CATCH_TICKS && age % 2 == 0) spreadFire(left, burning / (float) CATCH_TICKS, true);
+            else if (meltdown && burning >= CATCH_TICKS && age % 3 == 0) spreadFire(left, 1f, false);
             if (age % 4 == 0) smoke(1f - burning / (float) BURN_TICKS);
         }
         return !waved || burning < BURN_TICKS;
     }
 
-    /** The lid goes up on the steam, and a cloud bursts out of the vessel. */
+    /** Steam spurting from round the lid, more and faster with strength (1 or more). */
+    private void jets(float strength) {
+        double x0 = lidMin.getX(), x1 = lidMax.getX() + 1, z0 = lidMin.getZ(), z1 = lidMax.getZ() + 1, y = lidMax.getY() + 1.05;
+        double w = x1 - x0, d = z1 - z0;
+        int count = (int) (strength * (3 + (w + d) / 3));
+        for (int i = 0; i < count; i++) {
+            double along = random.nextDouble() * 2 * (w + d), x, z, ox = 0, oz = 0;
+            if (along < w) { x = x0 + along; z = z0; oz = -1; }
+            else if (along < w + d) { x = x1; z = z0 + along - w; ox = 1; }
+            else if (along < 2 * w + d) { x = x1 - (along - w - d); z = z1; oz = 1; }
+            else { x = x0; z = z1 - (along - 2 * w - d); ox = -1; }
+            double up = 0.5 + random.nextDouble() * 0.6 * strength, out = 0.05 + random.nextDouble() * 0.2 * strength;
+            particles(CreateNuclearIndustrys.STEAM_JET_PARTICLE.get(), x, y, z, 0, (float) (ox * out), (float) up, (float) (oz * out), 1f);
+        }
+    }
+
+    /**
+     * The steam goes first, bursting the vessel: its lid is thrown straight up in one piece, with
+     * everything standing on it, and a cloud of steam bursts out under it (ClientBlast). In a
+     * meltdown the lid is still in the air when the core goes.
+     */
     private void steamBurst() {
-        // The steam goes first: the vessel bursting (a rupture is all this)
         tell(BlastPacket.STEAM);
-        particles(ParticleTypes.CLOUD, centre.x, lidMax.getY() + 0.5, centre.z, 150, radius / 3f, 1.5f, radius / 3f, 0.25f);
         if (debrisCap == 0) return;
-        List<BlockPos> lid = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(lidMin, lidMax)) lid.add(pos.immutable());
-        Collections.shuffle(lid, new java.util.Random(seed));
-        int thrown = 0;
-        for (BlockPos pos : lid) {
-            if (thrown >= Math.min(30, debrisCap / 2)) break;
-            BlockState state = level.getBlockState(pos);
-            if (!canFling(pos, state)) continue;
-            double out = 0.15 + random.nextDouble() * 0.25;
-            Vec3 side = new Vec3(pos.getX() + 0.5 - centre.x, 0, pos.getZ() + 0.5 - centre.z);
-            side = side.lengthSqr() < 0.01 ? Vec3.ZERO : side.normalize().scale(out);
-            fling(pos, state, new Vec3(side.x, 0.9 + random.nextDouble() * 0.8 + radius / 40f, side.z));
-            thrown++;
+        // The lid and what stands on it, column by column up to the first gap
+        List<BlockPos> lifted = new ArrayList<>();
+        int layers = 6, cap = Math.min(400, 120 + (int) (radius * 8));
+        for (int x = lidMin.getX(); x <= lidMax.getX(); x++)
+            for (int z = lidMin.getZ(); z <= lidMax.getZ(); z++)
+                for (int y = lidMin.getY(); y < lidMin.getY() + layers; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!loaded(pos)) break;
+                    BlockState state = level.getBlockState(pos);
+                    if (state.isAir()) break;
+                    if (canFling(pos, state)) lifted.add(pos);
+                }
+        if (lifted.size() > cap) {
+            Collections.shuffle(lifted, new java.util.Random(seed));
+            lifted = new ArrayList<>(lifted.subList(0, cap));
+        }
+        // The lid punches up through whatever weak roof is over it: that goes up ahead of it, or to pieces
+        int lidTop = lidMin.getY() + layers, roofTop = Math.min(level.getMaxBuildHeight() - 1, lidTop + (meltdown ? 40 : 20));
+        int roofCap = 300;
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int x = lidMin.getX(); x <= lidMax.getX(); x++)
+            for (int z = lidMin.getZ(); z <= lidMax.getZ(); z++)
+                for (int y = lidTop; y <= roofTop; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!loaded(pos)) break;
+                    BlockState state = level.getBlockState(pos);
+                    if (state.isAir() || !state.getFluidState().isEmpty()) continue;
+                    if (state.getDestroySpeed(level, pos) < 0 || state.getBlock().getExplosionResistance() > strength * 0.5f) break;
+                    if (roofCap-- > 0 && canFling(pos, state)) lifted.add(pos);
+                    else level.setBlock(pos, air, Block.UPDATE_ALL);
+                }
+        // One speed for the whole lid, so it goes up as a slab, high and fast enough to be seen clear
+        // of the steam; a little more under one side tips it over
+        double rise = (meltdown ? 1.6 : 0.9) + radius / 45f;
+        double angle = random.nextDouble() * Math.PI * 2, half = Math.max(1, (lidMax.getX() - lidMin.getX()) / 2.0);
+        double driftX = (random.nextDouble() - 0.5) * 0.08, driftZ = (random.nextDouble() - 0.5) * 0.08;
+        lifted.sort((a, b) -> b.getY() - a.getY());
+        for (BlockPos pos : lifted) {
+            double across = ((pos.getX() + 0.5 - centre.x) * Math.cos(angle) + (pos.getZ() + 0.5 - centre.z) * Math.sin(angle)) / half;
+            fling(pos, level.getBlockState(pos), new Vec3(driftX, rise * (1 + 0.12 * across), driftZ));
         }
     }
 
     /** The main blast: everything near is hurt and thrown, and the crater starts. */
     private void blast() {
         if (meltdown) tell(BlastPacket.BLAST);
+        order = craterOrder(reach);
         for (int i = 0; i < 4 + radius / 4; i++)
             particles(ParticleTypes.EXPLOSION_EMITTER, centre.x + (random.nextDouble() - 0.5) * radius,
                     centre.y + random.nextDouble() * radius * 0.5, centre.z + (random.nextDouble() - 0.5) * radius,
@@ -230,6 +294,8 @@ public final class ReactorExplosion {
 
         float hurtReach = radius * 2f;
         for (Entity entity : level.getEntities((Entity) null, new AABB(centre, centre).inflate(hurtReach))) {
+            // The lid already in the air flies on as it was going
+            if (entity instanceof FallingBlockEntity) continue;
             Vec3 away = entity.position().add(0, entity.getBbHeight() / 2, 0).subtract(centre);
             double distance = away.length();
             if (distance > hurtReach) continue;
@@ -260,30 +326,51 @@ public final class ReactorExplosion {
         }
     }
 
-    /** Works through the crater's bounding cube a slice at a time. */
+    /**
+     * Every cell of the crater's reach, packed, in order of distance from the core (squeezed below
+     * it, where the ground pushes the blast up): carved in this order, the crater grows out from
+     * the core like the blast, instead of sweeping through it.
+     */
+    private static int[] craterOrder(int reach) {
+        int buckets = reach * 2 + 2;
+        int[] start = new int[buckets + 1];
+        for (int pass = 0; pass < 2; pass++) {
+            int[] out = pass == 1 ? new int[start[buckets]] : null;
+            int[] at = pass == 1 ? start.clone() : null;
+            for (int x = -reach; x <= reach; x++)
+                for (int y = -reach; y <= reach; y++)
+                    for (int z = -reach; z <= reach; z++) {
+                        float down = y < 0 ? y / DOWNWARD : y;
+                        float distance = Mth.sqrt(x * x + down * down + z * z);
+                        if (distance > reach) continue;
+                        int bucket = (int) (distance * 2);
+                        if (pass == 0) start[bucket + 1]++;
+                        else out[at[bucket]++] = (x + 512) << 20 | (y + 512) << 10 | (z + 512);
+                    }
+            if (pass == 0) for (int i = 0; i < buckets; i++) start[i + 1] += start[i];
+            else return out;
+        }
+        throw new IllegalStateException();
+    }
+
+    /** Carves the next few thousand cells of the crater, outward from the core. */
     private void carve() {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
-        int budget = CELLS_PER_TICK;
-        while (budget-- > 0) {
+        int end = Math.min(order.length, next + CELLS_PER_TICK);
+        for (; next < end; next++) {
+            int cell = order[next];
+            int dx = (cell >> 20) - 512, dy = (cell >> 10 & 1023) - 512, dz = (cell & 1023) - 512;
             float down = dy < 0 ? dy / DOWNWARD : dy;
             float distance = Mth.sqrt(dx * dx + down * down + dz * dz);
-            if (distance <= reach) {
-                pos.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
-                float edge = radius * (0.8f + 0.4f * noise(pos.getX() * 0.22f, pos.getY() * 0.22f, pos.getZ() * 0.22f));
-                float s = 1f - distance / edge;
-                if (s > 0f && loaded(pos)) carveOne(pos, s, air, dx, dy, dz);
-            }
-            if (++dz > reach) {
-                dz = -reach;
-                if (++dy > reach) {
-                    dy = -reach;
-                    if (++dx > reach) {
-                        carved = true;
-                        return;
-                    }
-                }
-            }
+            pos.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+            float edge = radius * (0.8f + 0.4f * noise(pos.getX() * 0.22f, pos.getY() * 0.22f, pos.getZ() * 0.22f));
+            float s = 1f - distance / edge;
+            if (s > 0f && loaded(pos)) carveOne(pos, s, air, dx, dy, dz);
+        }
+        if (next >= order.length) {
+            carved = true;
+            order = null;
         }
     }
 
@@ -340,11 +427,12 @@ public final class ReactorExplosion {
                     }
                 }
             }
-            if (++uy > chimneyHeight) {
-                uy = 0;
-                if (++uz > chimneyRadius) {
-                    uz = -chimneyRadius;
-                    if (++ux > chimneyRadius) {
+            // Layer by layer from the lid up, so the hole is torn upward
+            if (++uz > chimneyRadius) {
+                uz = -chimneyRadius;
+                if (++ux > chimneyRadius) {
+                    ux = -chimneyRadius;
+                    if (++uy > chimneyHeight) {
                         opened = true;
                         return;
                     }
@@ -441,13 +529,21 @@ public final class ReactorExplosion {
      * as well as out. Found by looking down from above the blast, not from the sky, so a roof
      * doesn't keep it all on top.
      */
-    private void spreadFire(float left) {
+    private void spreadFire(float left, float reach, boolean catching) {
         fires.removeIf(pos -> !(level.getBlockState(pos).getBlock() instanceof BaseFireBlock));
-        int tries = Math.max(1, (int) ((2 + radius / 5) * (0.3f + left)));
+        // Catching: a ring of new fires moving out; after: fires lit again as they go out, so the wreck
+        // keeps burning, fewer as the time runs out
+        int target = (int) ((40 + radius * 6f) * Mth.sqrt(left));
+        int tries = catching ? (int) (15 + radius * 1.5f) : Mth.clamp(target - fires.size(), 1, 40);
         for (int i = 0; i < tries; i++) {
-            double angle = random.nextDouble() * Math.PI * 2, distance = radius * (0.3 + random.nextDouble() * 1.2);
+            double angle = random.nextDouble() * Math.PI * 2;
+            // Spread over the wreck and the roofs round the hole, thickest near the core
+            double far = 0.15 + 1.85 * random.nextDouble() * random.nextDouble();
+            double distance = radius * (catching ? 0.1 + reach * far : far);
             int x = Mth.floor(centre.x + Math.cos(angle) * distance), z = Mth.floor(centre.z + Math.sin(angle) * distance);
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, origin.getY() + Mth.ceil(radius * 0.6f), z);
+            // Looking down from a random height: from high up it lands on a roof, from lower on a floor inside
+            int from = origin.getY() + Mth.ceil(radius * (0.4f + 1.6f * random.nextFloat()));
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, from, z);
             if (!loaded(pos)) continue;
             int bottom = origin.getY() - Mth.ceil(radius);
             // Down through the air to the first floor
@@ -458,18 +554,31 @@ public final class ReactorExplosion {
             level.setBlock(pos, BaseFireBlock.getState(level, pos), Block.UPDATE_ALL);
             fires.add(pos.immutable());
         }
-        // Each fire sends up its own smoke
-        for (BlockPos fire : fires)
+        // Each fire sends up flames and its own smoke, some of it a tall dark column
+        for (BlockPos fire : fires) {
             if (random.nextInt(3) == 0)
+                particles(ParticleTypes.FLAME, fire.getX() + 0.5, fire.getY() + 0.4, fire.getZ() + 0.5, 3, 0.3f, 0.3f, 0.3f, 0.02f);
+            int roll = random.nextInt(8);
+            if (roll == 0)
+                particles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, fire.getX() + 0.5, fire.getY() + 0.6, fire.getZ() + 0.5, 1, 0.2f, 0.1f, 0.2f, 0.01f);
+            else if (roll < 3)
                 particles(ParticleTypes.CAMPFIRE_COSY_SMOKE, fire.getX() + 0.5, fire.getY() + 0.6, fire.getZ() + 0.5, 1, 0.2f, 0.1f, 0.2f, 0.01f);
+            else if (roll == 3)
+                particles(ParticleTypes.LAVA, fire.getX() + 0.5, fire.getY() + 0.3, fire.getZ() + 0.5, 1, 0.2f, 0.1f, 0.2f, 0f);
+        }
     }
 
     /** The column of smoke over the wreck, thinning out as it goes. */
     private void smoke(float left) {
         // Thick at first, then a steady plume that thins out
-        int count = age < BLAST_DELAY + 300 ? (int) (4 + radius / 3) : Math.max(1, (int) (left * (2 + radius / 6)));
+        // The fire's smoke going straight up into the sky: thick for the first minutes, then thinning
+        int count = age < blastDelay + 2400 ? (int) (6 + radius / 2) : Math.max(2, (int) (left * (4 + radius / 4)));
         particles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, centre.x, centre.y + 1, centre.z, count, chimneyRadius / 3f, 0.5f, chimneyRadius / 3f, 0.02f);
-        if (age < BLAST_DELAY + 60)
+        // Steam boiling off the wreck, white over the dark smoke, for the first half minute
+        if (age < blastDelay + 600)
+            particles(ParticleTypes.CLOUD, centre.x, lidMax.getY() + 1, centre.z, (int) ((2 + radius / 4) * (1 - (age - blastDelay) / 700f)),
+                    chimneyRadius / 3f, 1f, chimneyRadius / 3f, 0.12f);
+        if (age < blastDelay + 60)
             particles(ParticleTypes.LARGE_SMOKE, centre.x, centre.y + radius / 2f, centre.z, count * 3, radius / 2f, radius / 3f, radius / 2f, 0.05f);
     }
 

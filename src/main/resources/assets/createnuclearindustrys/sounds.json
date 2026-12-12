@@ -156,5 +156,61 @@
     "sounds": [
       "createnuclearindustrys:reactor_prelude"
     ]
+  },
+  "reactor_steam_burst": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_steam_burst",
+    "sounds": [
+      "createnuclearindustrys:reactor_steam_burst"
+    ]
+  },
+  "reactor_explosion_small": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_explosion",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_explosion_small",
+        "stream": true
+      }
+    ]
+  },
+  "reactor_explosion_large": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_explosion",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_explosion_large",
+        "stream": true
+      }
+    ]
+  },
+  "reactor_steam_burst_small": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_steam_burst",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_steam_burst_small"
+      }
+    ]
+  },
+  "reactor_steam_burst_large": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_steam_burst",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_steam_burst_large"
+      }
+    ]
+  },
+  "reactor_rupture_small": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_rupture",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_rupture_small"
+      }
+    ]
+  },
+  "reactor_rupture_large": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_rupture",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_rupture_large"
+      }
+    ]
   }
 }

@@ -1,0 +1,162 @@
+package com.createnuclearindustrys;
+
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.core.particles.SimpleParticleType;
+
+/**
+ * Steam forced out of a reactor vessel, moving at the speed it was given and slowing in the air,
+ * then drifting up as it cools.
+ *
+ * <p>Three kinds: a jet, a short hissing spurt from the seams of a vessel under too much pressure;
+ * a burst, the cloud thrown out when the vessel goes, big, thick and slow to clear, so a hall
+ * fills with it; and the plume, steam and smoke going straight up from the open core for minutes
+ * afterwards, lit pale blue by the glowing air over it.
+ */
+public class BlastSteamParticle extends TextureSheetParticle {
+
+    private final SpriteSet sprites;
+    static final int BURST = 0, JET = 1, PLUME = 2;
+    private final int kind;
+    private final boolean burst;
+    private final float startSize, endSize, maxAlpha;
+    private final int growTicks;
+
+    private BlastSteamParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz,
+                               SpriteSet sprites, int kind) {
+        super(level, x, y, z);
+        this.sprites = sprites;
+        this.kind = kind;
+        this.burst = kind == BURST;
+        this.xd = vx;
+        this.yd = vy;
+        this.zd = vz;
+        float grey = 0.9f + random.nextFloat() * 0.08f;
+        this.rCol = grey;
+        this.gCol = grey;
+        this.bCol = Math.min(1f, grey + 0.03f);
+        if (kind == PLUME) {
+            rCol = 0.72f + random.nextFloat() * 0.1f;
+            gCol = rCol + 0.07f;
+            bCol = 0.95f;
+            startSize = 1.5f + random.nextFloat() * 1.5f;
+            endSize = startSize * (4f + random.nextFloat() * 3f);
+            lifetime = 400 + random.nextInt(300);
+            growTicks = lifetime;
+            maxAlpha = 0.3f + random.nextFloat() * 0.2f;
+            hasPhysics = false;
+            this.xd = (random.nextDouble() - 0.5) * 0.03;
+            this.zd = (random.nextDouble() - 0.5) * 0.03;
+            this.yd = 0.25 + random.nextDouble() * 0.2;
+        } else if (burst) {
+            startSize = 1.2f + random.nextFloat() * 2.0f;
+            endSize = startSize * (2.5f + random.nextFloat() * 1.5f);
+            lifetime = 300 + random.nextInt(400);
+            growTicks = 80;
+            maxAlpha = 0.6f + random.nextFloat() * 0.25f;
+            hasPhysics = true;
+        } else {
+            startSize = 0.25f + random.nextFloat() * 0.35f;
+            endSize = startSize * (3f + random.nextFloat() * 2f);
+            lifetime = 20 + random.nextInt(25);
+            growTicks = lifetime;
+            maxAlpha = 0.45f + random.nextFloat() * 0.2f;
+            hasPhysics = false;
+        }
+        this.quadSize = startSize;
+        this.alpha = 0f;
+        this.friction = kind == PLUME ? 1f : burst ? 0.86f : 0.88f;
+        this.gravity = 0f;
+        setSpriteFromAge(sprites);
+    }
+
+    @Override
+    public void tick() {
+        xo = x;
+        yo = y;
+        zo = z;
+        if (age++ >= lifetime) {
+            remove();
+            return;
+        }
+        setSpriteFromAge(sprites);
+        if (kind == PLUME) {
+            // Straight up, slowly spreading as it climbs and the wind takes the top
+            move(xd, yd, zd);
+            xd += (random.nextDouble() - 0.5) * 0.004;
+            zd += (random.nextDouble() - 0.5) * 0.004;
+            quadSize = startSize + (endSize - startSize) * age / (float) lifetime;
+            alpha = age < 20 ? maxAlpha * age / 20f : maxAlpha * Math.min(1f, (lifetime - age) / 150f);
+            return;
+        }
+        // Cooling steam rises, gently, once it has lost the speed it came out with
+        if (yd < (burst ? 0.05 : 0.08)) yd += burst ? 0.0025 : 0.006;
+        move(xd, yd, zd);
+        xd *= friction;
+        zd *= friction;
+        yd *= friction < 0.9f ? 0.92 : friction;
+        float g = Math.min(1f, age / (float) growTicks);
+        quadSize = startSize + (endSize - startSize) * (1f - (1f - g) * (1f - g));
+        int fadeIn = burst ? 3 : 2, fadeOut = burst ? 120 : lifetime / 2;
+        if (age < fadeIn) alpha = maxAlpha * age / fadeIn;
+        else if (age > lifetime - fadeOut) alpha = maxAlpha * (lifetime - age) / (float) fadeOut;
+        else alpha = maxAlpha;
+    }
+
+    /** The plume glows in the dark, lit by the air over the core. */
+    @Override
+    protected int getLightColor(float partialTick) {
+        return kind == PLUME ? 0xF000F0 : super.getLightColor(partialTick);
+    }
+
+    @Override
+    public ParticleRenderType getRenderType() {
+        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    }
+
+    public static class BurstProvider implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet sprites;
+
+        public BurstProvider(SpriteSet sprites) {
+            this.sprites = sprites;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                                       double vx, double vy, double vz) {
+            return new BlastSteamParticle(level, x, y, z, vx, vy, vz, sprites, BURST);
+        }
+    }
+
+    public static class JetProvider implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet sprites;
+
+        public JetProvider(SpriteSet sprites) {
+            this.sprites = sprites;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                                       double vx, double vy, double vz) {
+            return new BlastSteamParticle(level, x, y, z, vx, vy, vz, sprites, JET);
+        }
+    }
+
+    public static class PlumeProvider implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet sprites;
+
+        public PlumeProvider(SpriteSet sprites) {
+            this.sprites = sprites;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                                       double vx, double vy, double vz) {
+            return new BlastSteamParticle(level, x, y, z, vx, vy, vz, sprites, PLUME);
+        }
+    }
+}

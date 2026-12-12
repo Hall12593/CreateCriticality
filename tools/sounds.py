@@ -89,15 +89,16 @@ def wobble(length, hz, depth):
     return 1 + depth * w / (np.max(np.abs(w)) + 1e-9)
 
 
-def blast_core(length, crack=1.0):
+def blast_core(length, crack=1.0, booms=((1.2, 0.8), (2.3, 0.6), (3.8, 0.45), (5.6, 0.3)), body_size=4.0,
+               sub_size=9.0, sub_decay=5.0):
     t = t_of(length)
     crack_ = highpass(bnoise(length), 1200) * env(t, 0.0005, 0.03) * crack
     slam = bandpass(bnoise(length), 150, 900) * env(t, 0.001, 0.12) * 1.5 * crack
-    body = lowpass(bnoise(length), 160) * env(t, 0.004, 1.4) * 4.0
+    body = lowpass(bnoise(length), 160) * env(t, 0.004, 1.4) * body_size
     thump = sweep(t, 62, 22, 0.5) * env(t, 0.002, 1.6) * 1.8
-    sub = lowpass(bnoise(length), 55, 2) * env(t, 0.35, 5.0) * wobble(length, 1.2, 0.6) * 9.0
+    sub = lowpass(bnoise(length), 55, 2) * env(t, 0.35, sub_decay) * wobble(length, 1.2, 0.6) * sub_size
     after = np.zeros_like(t)
-    for start, size in ((1.2, 0.8), (2.3, 0.6), (3.8, 0.45), (5.6, 0.3)):
+    for start, size in booms:
         after += lowpass(bnoise(length), 110) * env(t, 0.03, 0.55, start) * size * 4.0
     return t, crack_ + slam + body + thump + sub + after
 
@@ -107,7 +108,9 @@ def reactor_explosion():
     it a sub-bass roll that keeps going for several seconds with after-booms, as the building and
     the ground answer. What comes down after is heavy: dull thuds, no bright crackle."""
     length = 11.0
-    t, x = blast_core(length, crack=0.6)
+    # The core going: a hit, a second one bigger still as the hall comes apart, then bumps down a long decay
+    t, x = blast_core(length, crack=0.6, body_size=5.5,
+                      booms=((0.3, 1.1), (0.9, 1.6), (1.7, 0.8), (2.9, 0.6), (4.3, 0.45), (5.9, 0.3), (8.2, 0.35)))
     falls = np.zeros_like(t)
     for _ in range(45):
         at = 0.6 + brng.exponential(1.8)
@@ -115,7 +118,41 @@ def reactor_explosion():
         falls += lowpass(bnoise(length), 140 + brng.random() * 160) * env(t, 0.004, 0.06 + brng.random() * 0.12, at) * brng.random()
     x += falls * 1.2
     x = x + 0.25 * highpass(np.tanh(lowpass(x, 120) * 3), 70)  # overtones, so small speakers carry the bass
-    return fade(loud(lowpass(x, 2500, 4), drive=2.4), 0.0005, 1.5)
+    return fade(loud(lowpass(x, 2500, 4), drive=6.3), 0.0005, 1.5)
+
+
+def reactor_explosion_small():
+    """A small reactor going up: still a slam, but tighter and brighter, less ground under it, and it
+    is over in a few seconds, with only a couple of after-booms."""
+    length = 6.5
+    t, x = blast_core(length, crack=0.8, body_size=3.2, sub_size=5.0, sub_decay=2.4,
+                      booms=((0.25, 0.9), (0.75, 1.0), (1.5, 0.45), (2.6, 0.25)))
+    falls = np.zeros_like(t)
+    for _ in range(20):
+        at = 0.4 + brng.exponential(1.0)
+        if at > length - 0.5: continue
+        falls += lowpass(bnoise(length), 200 + brng.random() * 200) * env(t, 0.003, 0.05 + brng.random() * 0.08, at) * brng.random()
+    x += falls
+    x = x + 0.3 * highpass(np.tanh(lowpass(x, 160) * 3), 90)
+    return fade(loud(lowpass(x, 3500, 4), drive=5.5), 0.0005, 1.2)
+
+
+def reactor_explosion_large():
+    """A big reactor going up: a deeper slam, a body that takes longer to die, the ground rolling on
+    for most of fifteen seconds and booming back again and again as the hall and the land give."""
+    length = 15.0
+    t, x = blast_core(length, crack=0.5, body_size=7.5, sub_size=12.0, sub_decay=7.5,
+                      booms=((0.3, 1.2), (1.0, 1.9), (1.9, 1.2), (3.1, 0.9), (4.6, 0.7), (6.3, 0.55),
+                             (8.4, 0.5), (10.8, 0.4), (12.6, 0.25)))
+    deep = sweep(t, 45, 16, 0.8) * env(t, 0.01, 2.5) * 2.5
+    falls = np.zeros_like(t)
+    for _ in range(70):
+        at = 0.6 + brng.exponential(2.6)
+        if at > length - 0.5: continue
+        falls += lowpass(bnoise(length), 110 + brng.random() * 140) * env(t, 0.005, 0.08 + brng.random() * 0.15, at) * brng.random()
+    x += deep + falls * 1.3
+    x = x + 0.22 * highpass(np.tanh(lowpass(x, 100) * 3), 60)
+    return fade(loud(lowpass(x, 1900, 4), drive=6.3), 0.0005, 2.0)
 
 
 # The far blast was approved as first made, after reactor_explosion's first version had drawn from
@@ -156,6 +193,52 @@ def reactor_prelude():
         creaks += bandpass(bnoise(length), f * 0.9, f * 1.1) * env(t, 0.05, 0.12 + 0.2 * brng.random(), at) * (0.3 + grow) * 2.5
     x = rumble + roar + knocks + creaks
     return fade(loud(lowpass(x, 3000, 4), drive=1.8) * 0.9, 0.25, 0.04)
+
+
+def reactor_steam_burst(size=1.0):
+    """A meltdown's first explosion and what follows it, up to the core going (1.4 s, the blast lands
+    at its end): the steam bursting the vessel at once, out of the prelude's rumble with no gap; it
+    dies away with a smaller second bump into a low quiet; then a fifth of a second of air drawn in,
+    a rising uuuUUP, cut off by the blast itself."""
+    length = 1.4
+    t = t_of(length)
+    # size: 1 for a middling reactor; smaller is higher, tighter and lighter, bigger deeper and longer
+    thump = sweep(t, 95 / size ** 0.5, 32 / size ** 0.5, 0.5) * env(t, 0.002, 0.13 * size ** 0.5) * 2.2 * size ** 0.5
+    body = lowpass(bnoise(length), 500 / size ** 0.5) * env(t, 0.002, 0.11 * size ** 0.5) * 3.0
+    steam = bandpass(bnoise(length), 700, 3500) * env(t, 0.004, 0.25 * size) * 0.6
+    bump = lowpass(bnoise(length), 300 / size ** 0.5) * env(t, 0.02, 0.1 * size ** 0.5, 0.3) * 6.0 * min(1.2, size)
+    floor = lowpass(bnoise(length), 90, 2) * 0.6 * size * np.exp(-t / (0.9 * size ** 0.3))
+    # The rush brightens as it rises, its cutoff swept up through four bands: uuuUUP, without a tone
+    c = np.clip((t - 1.05) / 0.35, 0, 1)
+    bands = [lowpass(bnoise(length), hz) for hz in (120, 250, 500, 1000)]
+    pos = c * 3
+    charge = sum(b * np.clip(1 - np.abs(pos - k), 0, 1) for k, b in enumerate(bands)) * c ** 2 * 5.0 * size ** 0.3
+    x = thump + body + steam + bump + floor + charge
+    return fade(loud(lowpass(x, 4000, 2), drive=2.2), 0.001, 0.002)
+
+
+def reactor_rupture(length=6.0, size=1.0):
+    """The vessel bursting on its steam: a boom, a roaring jet of steam, and the metal groaning."""
+    t = t_of(length)
+    s = size ** 0.5
+    boom = sweep(t, 70 / s, 25 / s, 0.5) * np.exp(-t / (0.5 * s)) + lowpass(noise(length), 220 / s) * np.exp(-t / (0.35 * s)) * 2.5
+    crack = highpass(noise(length), 2000) * np.exp(-t / 0.02) * 0.7
+    jet = bandpass(noise(length), 900, 7000) * (1 - np.exp(-t / 0.03)) * np.exp(-t / (2.2 * size)) * 0.9
+    roar = lowpass(noise(length), 400 / s) * np.exp(-t / (2.5 * size)) * 1.5
+    groan = np.zeros_like(t)
+    for start, f0, f1 in ((0.6 * size, 260 / s, 120 / s), (1.6 * size, 190 / s, 90 / s)):
+        s = (t >= start)
+        tt = np.where(s, t - start, 0) + 1e-6
+        tone = np.sin(2 * np.pi * np.cumsum(np.where(s, f0 + (f1 - f0) * np.minimum(tt / 1.2, 1), 0)) / RATE)
+        groan += tone * s * np.exp(-tt / 0.6) * (0.5 + 0.5 * np.sin(2 * np.pi * 9 * tt)) * 0.35
+    x = boom * 1.4 + crack + jet + roar + groan
+    return fade(loud(x, drive=2.0), 0.0005, 0.8)
+
+
+def reactor_steam_burst_small(): return reactor_steam_burst(0.55)
+def reactor_steam_burst_large(): return reactor_steam_burst(1.7)
+def reactor_rupture_small(): return reactor_rupture(4.0, 0.6)
+def reactor_rupture_large(): return reactor_rupture(8.5, 1.6)
 
 
 # ── Alarms (each one exact loop, through the old loudspeaker and room below) ────
@@ -393,6 +476,10 @@ if __name__ == '__main__':
     save('reactor_explosion_far', reactor_explosion_far())
     save('reactor_prelude', reactor_prelude())
     save('reactor_rupture', reactor_rupture())
+    save('reactor_steam_burst', reactor_steam_burst())
+    for name in ('reactor_explosion_small', 'reactor_explosion_large', 'reactor_steam_burst_small',
+                 'reactor_steam_burst_large', 'reactor_rupture_small', 'reactor_rupture_large'):
+        save(name, globals()[name]())
     save('alarm_klaxon', klaxon())
     save('alarm_siren', siren())
     save('alarm_buzzer', buzzer())

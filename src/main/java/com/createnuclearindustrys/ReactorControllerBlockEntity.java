@@ -37,6 +37,14 @@ import java.util.List;
 public class ReactorControllerBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
 
     static final float MELTDOWN_TEMP = 1200f;
+    /**
+     * The point of no return: past this the cladding has failed and the fuel is slumping, and no
+     * rod or water will save it. Meltdown follows at MELTDOWN_TEMP, or DOOM_TICKS later at most.
+     */
+    static final float DOOM_TEMP = 1100f;
+    private static final int DOOM_TICKS = 300;
+    /** Steam past this share of what the vessel holds forces its way out at the lid's seams. */
+    private static final float SEAMS = 1.1f;
     private static final float AMBIENT = 20f, BOILING = 100f, PRESSURISED_BOILING = 285f;
     private static final float FUEL_HEAT_CAPACITY = 0.5f;   // HU per °C per fuel block
     private static final float WATER_HEAT_CAPACITY = 0.0185f; // HU per °C per mB
@@ -89,6 +97,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     int computers, autoCommand;
     /** Drives whose rods dropped with no SCRAM standing: their hold signal lost. */
     int rodsDropped;
+    /** Ticks since the core passed the point of no return, or -1 while it can still be saved. */
+    int doomed = -1;
     boolean autoStuck;
     private List<BlockPos> computerBlocks = List.of();
     /** Per drive column: {command, ticks left}, planned every k update by the computer. */
@@ -780,8 +790,41 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         steamRate += (made - steamRate) * 0.2f;
         if (!breaches.isEmpty()) leak();
 
-        if (fuelTemp >= MELTDOWN_TEMP) meltdown();
+        if (fuelTemp >= DOOM_TEMP && doomed < 0) doomed = 0;
+        if (doomed >= 0) doomed++;
+        if (fuelTemp >= MELTDOWN_TEMP || doomed >= DOOM_TICKS) meltdown();
         else if (steam > RUPTURE * steamCapacity()) rupture();
+        else if (doomed >= 0) seams(0.3f + 0.7f * doomed / (float) DOOM_TICKS);
+        else if (steam > SEAMS * steamCapacity()) seams(Math.min(1f, (steam / steamCapacity() - SEAMS) / (RUPTURE - SEAMS)));
+    }
+
+    /**
+     * Steam forced out round the lid of a vessel about to go: thin spurts at first, then jets all
+     * round it, hissing louder. strength goes from 0 to 1.
+     */
+    private void seams(float strength) {
+        if (!(level instanceof ServerLevel server) || level.getGameTime() % 2 != 0) return;
+        double x0 = min.getX() - 1, x1 = max.getX() + 2, z0 = min.getZ() - 1, z1 = max.getZ() + 2, y = max.getY() + 2.05;
+        double w = x1 - x0, d = z1 - z0;
+        int jets = 1 + (int) (strength * (2 + (w + d) / 4));
+        var random = level.random;
+        for (int i = 0; i < jets; i++) {
+            if (random.nextFloat() > 0.35f + 0.65f * strength) continue;
+            // A point round the rim of the lid, and outward from it
+            double along = random.nextDouble() * 2 * (w + d), x, z, ox = 0, oz = 0;
+            if (along < w) { x = x0 + along; z = z0; oz = -1; }
+            else if (along < w + d) { x = x1; z = z0 + along - w; ox = 1; }
+            else if (along < 2 * w + d) { x = x1 - (along - w - d); z = z1; oz = 1; }
+            else { x = x0; z = z1 - (along - 2 * w - d); ox = -1; }
+            double up = 0.25 + strength * (0.4 + random.nextDouble() * 0.5), out = 0.05 + random.nextDouble() * 0.15;
+            for (net.minecraft.server.level.ServerPlayer player : server.players())
+                if (player.distanceToSqr(x, y, z) < 160 * 160)
+                    server.sendParticles(player, CreateNuclearIndustrys.STEAM_JET_PARTICLE.get(), true, x, y, z, 0,
+                            ox * out, up, oz * out, 1.0);
+        }
+        if (level.getGameTime() % Math.max(6, (int) (30 - 24 * strength)) == 0)
+            level.playSound(null, BlockPos.containing((x0 + x1) / 2, y, (z0 + z1) / 2), net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.6f + 1.4f * strength, 0.5f + 0.2f * level.random.nextFloat());
     }
 
     /** Whether pos is inside the vessel. */
@@ -899,6 +942,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         water = steam = power = decay = steamRate = 0;
         fuelTemp = waterTemp = AMBIENT;
         waterHeight = 0;
+        doomed = -1;
     }
 
     // ── Ports ────────────────────────────────────────────────────────────────
@@ -1011,6 +1055,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putInt("PumpsRunning", pumpsRunning);
         tag.putFloat("K", k);
         tag.putFloat("FuelTemp", fuelTemp);
+        tag.putInt("Doomed", doomed);
         tag.putFloat("Iodine", iodine);
         tag.putFloat("Xenon", xenon);
         tag.putInt("XenonTrend", xenonTrend);
@@ -1077,6 +1122,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         pumpsRunning = tag.getInt("PumpsRunning");
         k = tag.getFloat("K");
         fuelTemp = tag.contains("FuelTemp") ? tag.getFloat("FuelTemp") : AMBIENT;
+        doomed = tag.contains("Doomed") ? tag.getInt("Doomed") : -1;
         iodine = tag.getFloat("Iodine");
         xenon = tag.getFloat("Xenon");
         xenonTrend = tag.getInt("XenonTrend");

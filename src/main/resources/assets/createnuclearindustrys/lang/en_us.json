@@ -154,6 +154,8 @@
   "block.createnuclearindustrys.reactor_controller.tooltip.behaviour1": "Reports the structure, _k_, heat, temperatures, water, pressure and _xenon_.",
   "block.createnuclearindustrys.reactor_controller.tooltip.condition2": "Comparator",
   "block.createnuclearindustrys.reactor_controller.tooltip.behaviour2": "Fuel temperature: _15 at meltdown_.",
+  "block.createnuclearindustrys.reactor_controller.tooltip.condition3": "Point of no return",
+  "block.createnuclearindustrys.reactor_controller.tooltip.behaviour3": "Past _1100°C_ fuel the cladding fails: steam spurts round the lid and the core _melts down_ within _15 seconds_, whatever you do. Steam spurts there too when pressure nears the _burst point_.",
   "block.createnuclearindustrys.reactor_casing.tooltip.condition1": "When building",
   "block.createnuclearindustrys.reactor_casing.tooltip.behaviour1": "Closed vessel, _3-25_ across and _4-16_ high inside. A box, or _round_: any floor plan, the same on every layer.",
   "createnuclearindustrys.panel.fuel": "Fuel column: %s°C",
@@ -881,5 +883,6 @@
   "createnuclearindustrys.drive.why.not_received": "No Hold signal reaches it: Create's Redstone Links stop at 256 blocks unless a Cable Hub ties them to this reactor's network",
   "createnuclearindustrys.annunciator.rod_drop": "Rods dropped without a SCRAM: hold signal lost",
   "createnuclearindustrys.subtitle.reactor_explosion_far": "Distant reactor explosion",
-  "createnuclearindustrys.subtitle.reactor_prelude": "Reactor rumbles"
+  "createnuclearindustrys.subtitle.reactor_prelude": "Reactor rumbles",
+  "createnuclearindustrys.subtitle.reactor_steam_burst": "Reactor steam explosion"
 }

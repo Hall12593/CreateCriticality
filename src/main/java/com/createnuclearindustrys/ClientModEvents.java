@@ -83,6 +83,9 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterParticles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(CreateNuclearIndustrys.STEAM_PARTICLE.get(), SteamParticle.Provider::new);
+        event.registerSpriteSet(CreateNuclearIndustrys.BLAST_STEAM_PARTICLE.get(), BlastSteamParticle.BurstProvider::new);
+        event.registerSpriteSet(CreateNuclearIndustrys.STEAM_JET_PARTICLE.get(), BlastSteamParticle.JetProvider::new);
+        event.registerSpriteSet(CreateNuclearIndustrys.STEAM_PLUME_PARTICLE.get(), BlastSteamParticle.PlumeProvider::new);
     }
 
     @SubscribeEvent
