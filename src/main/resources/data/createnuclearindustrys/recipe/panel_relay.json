@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SRS",
+    "ETE",
+    "SCS"
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "T": {
+      "item": "create:redstone_link"
+    },
+    "C": {
+      "item": "createnuclearindustrys:signal_cable"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:panel_relay",
+    "count": 1
+  }
+}

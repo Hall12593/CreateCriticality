@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "createnuclearindustrys:block/panel_relay_on",
+    "top": "createnuclearindustrys:block/panel_relay_top",
+    "bottom": "createnuclearindustrys:block/panel_relay_top"
+  }
+}

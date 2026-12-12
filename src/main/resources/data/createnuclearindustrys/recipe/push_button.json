@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " N ",
+    "SES"
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:stone_button"
+    },
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:push_button",
+    "count": 1
+  }
+}

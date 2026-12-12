@@ -541,6 +541,63 @@ def trip_breaker_close():
     return fade(loud(room(lowpass(x, 5500), 0.2, 0.45)[:len(t)], drive=1.7), 0.0005, 0.15)
 
 
+# ── Panel controls: small, worn switchgear on a steel desk ──────────────────────
+
+crng = np.random.default_rng(1979)
+
+
+def cnoise(seconds):
+    return crng.standard_normal(int(seconds * RATE))
+
+
+def detent(t, at, size=1.0, ring=(1450, 2900, 4300)):
+    """One worn detent: a gritty click and a short tinny ring of the plate around it."""
+    click = bandpass(cnoise(t[-1] + 0.01)[:len(t)], 1500, 6000) * env(t, 0.0002, 0.004, at)
+    return (click + clang(t, at, ring, 0.02, 0.45)) * size
+
+
+def control_lever():
+    """The speed lever moved a notch: dragged over its rough quadrant, then the detent drops in
+    with a dull clack."""
+    t = t_of(0.35)
+    drag = bandpass(cnoise(0.35), 700, 2600) * env(t, 0.01, 0.04) * 0.25
+    drag *= 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 60 * t))
+    clack = detent(t, 0.05, 1.0, (620, 1380, 2650)) + sweep(t, 180, 90, 0.5) * env(t, 0.001, 0.02, 0.05) * 0.6
+    x = drag + clack
+    return fade(loud(room(lowpass(x, 7000), 0.12, 0.25)[:len(t)], drive=1.5) * 0.85, 0.001, 0.05)
+
+
+def control_switch():
+    """A heavy toggle thrown: the spring resisting, then the over-centre snap and the contacts
+    knocking home in the steel box."""
+    t = t_of(0.4)
+    creak = bandpass(cnoise(0.4), 900, 1800) * env(t, 0.008, 0.02) * 0.2
+    snap = highpass(cnoise(0.4), 3000) * env(t, 0.0002, 0.003, 0.03) * 1.2
+    knock = clang(t, 0.032, (390, 940, 1720, 2810), 0.05) + sweep(t, 140, 70, 0.4) * env(t, 0.001, 0.025, 0.032) * 0.8
+    x = creak + snap + knock + rattle(t, 0.05, 2, 0.03, 0.15)
+    return fade(loud(room(lowpass(x, 7500), 0.15, 0.3)[:len(t)], drive=1.6) * 0.9, 0.001, 0.06)
+
+
+def control_knob():
+    """The knob turned against its spring: three quick worn detents, then it springs back with a
+    softer rattle."""
+    t = t_of(0.45)
+    x = sum(detent(t, 0.01 + 0.035 * i, 0.8 - 0.15 * i) for i in range(3))
+    x += bandpass(cnoise(0.45), 1200, 3200) * env(t, 0.003, 0.03, 0.2) * 0.35
+    x += detent(t, 0.22, 0.4, (2100, 3600)) + rattle(t, 0.23, 2, 0.02, 0.12)
+    return fade(loud(room(lowpass(x, 7500), 0.12, 0.22)[:len(t)], drive=1.4) * 0.75, 0.001, 0.05)
+
+
+def control_button():
+    """A big push button: a dull plunger thud and the microswitch behind it clicking, then the
+    return a moment later."""
+    t = t_of(0.3)
+    thud = sweep(t, 210, 120, 0.5) * env(t, 0.001, 0.012) * 0.7 + bandpass(cnoise(0.3), 300, 1500) * env(t, 0.0005, 0.01) * 0.4
+    click = detent(t, 0.008, 0.9, (3100, 5200)) + detent(t, 0.13, 0.5, (2900, 4900))
+    x = thud + click
+    return fade(loud(room(lowpass(x, 8000), 0.1, 0.2)[:len(t)], drive=1.5) * 0.8, 0.0005, 0.04)
+
+
 if __name__ == '__main__':
     import sys
     only = sys.argv[1:]
@@ -566,3 +623,5 @@ if __name__ == '__main__':
 
     for name in ('scram', 'breach', 'heat', 'pressure', 'water', 'pump', 'surge', 'chime'):
         save('annunciator_' + name, globals()['ann_' + name]())
+    for name in ('control_lever', 'control_switch', 'control_knob', 'control_button'):
+        save(name, globals()[name]())

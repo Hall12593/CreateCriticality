@@ -222,6 +222,31 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new ReactorGauge.PanelBlockEntity(CreateNuclearIndustrys.GAUGE_PANEL_BE.get(), pos, state),
                     GAUGE_PANEL.get()).build(null));
 
+    // ── Panel controls ────────────────────────────────────────────────────────
+
+    public static final DeferredBlock<PanelControls.PanelBlock> CONTROL_PANEL = BLOCKS.registerBlock("control_panel",
+            PanelControls.PanelBlock::new, gaugeProperties());
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PanelControls.PanelBlockEntity>> CONTROL_PANEL_BE =
+            BLOCK_ENTITY_TYPES.register("control_panel", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new PanelControls.PanelBlockEntity(CreateNuclearIndustrys.CONTROL_PANEL_BE.get(), pos, state),
+                    CONTROL_PANEL.get()).build(null));
+    public static final DeferredItem<PanelControls.ControlItem> SPEED_LEVER_ITEM = ITEMS.register("speed_lever",
+            () -> new PanelControls.ControlItem(PanelControls.Kind.SPEED_LEVER, new Item.Properties()));
+    public static final DeferredItem<PanelControls.ControlItem> SWITCH_LEVER_ITEM = ITEMS.register("switch_lever",
+            () -> new PanelControls.ControlItem(PanelControls.Kind.SWITCH, new Item.Properties()));
+    public static final DeferredItem<PanelControls.ControlItem> CONTROL_KNOB_ITEM = ITEMS.register("control_knob",
+            () -> new PanelControls.ControlItem(PanelControls.Kind.KNOB, new Item.Properties()));
+    public static final DeferredItem<PanelControls.ControlItem> PUSH_BUTTON_ITEM = ITEMS.register("push_button",
+            () -> new PanelControls.ControlItem(PanelControls.Kind.BUTTON, new Item.Properties()));
+    public static final DeferredBlock<PanelRelay.RelayBlock> PANEL_RELAY = BLOCKS.registerBlock("panel_relay",
+            PanelRelay.RelayBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
+                    .requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> PANEL_RELAY_ITEM = ITEMS.registerSimpleBlockItem("panel_relay", PANEL_RELAY);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PanelRelay.RelayBlockEntity>> PANEL_RELAY_BE =
+            BLOCK_ENTITY_TYPES.register("panel_relay", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new PanelRelay.RelayBlockEntity(CreateNuclearIndustrys.PANEL_RELAY_BE.get(), pos, state),
+                    PANEL_RELAY.get()).build(null));
+
     private static BlockBehaviour.Properties gaugeProperties() {
         return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).noOcclusion().noLootTable()
                 .sound(net.minecraft.world.level.block.SoundType.COPPER);
@@ -612,6 +637,14 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_PRELUDE_SOUND =
             SOUNDS.register("reactor_prelude", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_prelude")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_LEVER_SOUND = SOUNDS.register("control_lever",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_lever")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_SWITCH_SOUND = SOUNDS.register("control_switch",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_switch")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_KNOB_SOUND = SOUNDS.register("control_knob",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_knob")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_BUTTON_SOUND = SOUNDS.register("control_button",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_button")));
     public static final DeferredHolder<SoundEvent, SoundEvent> TRIP_BREAKER_CHARGE_SOUND = SOUNDS.register("trip_breaker_charge",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "trip_breaker_charge")));
     public static final DeferredHolder<SoundEvent, SoundEvent> TRIP_BREAKER_CLOSE_SOUND = SOUNDS.register("trip_breaker_close",
@@ -715,6 +748,11 @@ public class CreateNuclearIndustrys {
                 output.accept(BLACK_BOX_ITEM.get());
                 output.accept(BLACK_BOX_LOCATOR.get());
                 output.accept(ROD_GAUGE_ITEM.get());
+                output.accept(SPEED_LEVER_ITEM.get());
+                output.accept(SWITCH_LEVER_ITEM.get());
+                output.accept(CONTROL_KNOB_ITEM.get());
+                output.accept(PUSH_BUTTON_ITEM.get());
+                output.accept(PANEL_RELAY_ITEM.get());
                 output.accept(HEAT_DISPLAY_ITEM.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " N ",
+    "BEB",
+    " S "
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:polished_blackstone_button"
+    },
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "S": {
+      "item": "create:iron_sheet"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:control_knob",
+    "count": 1
+  }
+}

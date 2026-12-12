@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "createnuclearindustrys:block/panel_relay"
+    },
+    "powered=true": {
+      "model": "createnuclearindustrys:block/panel_relay_on"
+    }
+  }
+}

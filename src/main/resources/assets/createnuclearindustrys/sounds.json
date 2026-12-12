@@ -230,5 +230,29 @@
     "sounds": [
       "createnuclearindustrys:trip_breaker_close"
     ]
+  },
+  "control_lever": {
+    "subtitle": "createnuclearindustrys.subtitle.control_lever",
+    "sounds": [
+      "createnuclearindustrys:control_lever"
+    ]
+  },
+  "control_switch": {
+    "subtitle": "createnuclearindustrys.subtitle.control_switch",
+    "sounds": [
+      "createnuclearindustrys:control_switch"
+    ]
+  },
+  "control_knob": {
+    "subtitle": "createnuclearindustrys.subtitle.control_knob",
+    "sounds": [
+      "createnuclearindustrys:control_knob"
+    ]
+  },
+  "control_button": {
+    "subtitle": "createnuclearindustrys.subtitle.control_button",
+    "sounds": [
+      "createnuclearindustrys:control_button"
+    ]
   }
 }

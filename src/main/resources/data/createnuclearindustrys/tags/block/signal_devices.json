@@ -11,6 +11,8 @@
     "createnuclearindustrys:reactor_data_port",
     "createnuclearindustrys:scram_button",
     "createnuclearindustrys:trip_breaker",
+    "createnuclearindustrys:control_panel",
+    "createnuclearindustrys:panel_relay",
     "createnuclearindustrys:switch_panel",
     "createnuclearindustrys:computer_terminal",
     "createnuclearindustrys:plotter",

@@ -88,8 +88,16 @@ final class RodLinks {
     }
 
     /** Whether this channel goes on Create's redstone link network too. */
-    private static boolean onCreate(Channel c) {
-        return c.isListening() || !SignalNetwork.required();
+    private boolean onCreate(Channel c) {
+        return c.isListening() || alwaysOnCreate || !SignalNetwork.required();
+    }
+
+    /** Sends on Create's redstone link network even with cables required: a Panel Relay's bridge to Create. */
+    private boolean alwaysOnCreate;
+
+    RodLinks onCreate() {
+        alwaysOnCreate = true;
+        return this;
     }
 
     static final int UP = 0, DOWN = 1, HOLD = 2;

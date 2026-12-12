@@ -1198,6 +1198,74 @@ public final class NuclearPonderScenes {
         scene.idle(110);
     }
 
+    public static void panelControls(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("panel_controls", "Panel Controls");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos hubA = util.grid().at(1, 1, 3), panel = util.grid().at(1, 1, 2);
+        BlockPos hubB = util.grid().at(5, 1, 3), relay = util.grid().at(5, 1, 2), lamp = util.grid().at(6, 1, 2);
+        scene.world().setBlock(util.grid().at(1, 2, 3), Blocks.AIR.defaultBlockState(), false);
+        scene.world().setBlock(util.grid().at(5, 1, 4), Blocks.AIR.defaultBlockState(), false);
+        scene.world().setBlock(panel, CreateNuclearIndustrys.CONTROL_PANEL.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE,
+                        net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.NORTH), false);
+        scene.world().setBlock(relay, CreateNuclearIndustrys.PANEL_RELAY.get().defaultBlockState(), false);
+        scene.world().setBlock(lamp, Blocks.REDSTONE_LAMP.defaultBlockState(), false);
+        java.util.function.IntConsumer controls = on -> scene.world().modifyBlockEntityNBT(util.select().position(panel),
+                PanelControls.PanelBlockEntity.class, nbt -> {
+                    net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+                    int[][] slots = {{0, 2, -1}, {1, on, -1}, {2, 0, -1}, {3, 0, 14}};
+                    for (int i = 0; i < 4; i++) {
+                        net.minecraft.nbt.CompoundTag one = new net.minecraft.nbt.CompoundTag();
+                        one.putInt("Index", i);
+                        one.putInt("Kind", slots[i][0]);
+                        one.putInt("Position", slots[i][1]);
+                        one.putInt("Paint", slots[i][2]);
+                        one.putInt("State", PanelControls.OK);
+                        list.add(one);
+                    }
+                    nbt.put("Controls", list);
+                });
+        controls.accept(0);
+
+        scene.world().showSection(util.select().position(hubA), Direction.DOWN);
+        scene.world().showSection(util.select().position(panel), Direction.SOUTH);
+        scene.idle(15);
+        Vec3 face = util.vector().blockSurface(panel, Direction.NORTH).add(0, 0, 0.4);
+        scene.overlay().showText(100)
+                .text("Panel controls work the plant from the control room: a Speed Lever, a Switch Lever, a Control Knob and a Push Button. Four fit on one block face, like gauges.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().position(hubB), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(relay, lamp), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Sneak-right-click what it should work with the control in hand: an Industrial Valve, an Industrial Pump, a Steam Vent, or a Panel Relay. Then place it anywhere a Signal Cable network joins the two.")
+                .pointAt(util.vector().topOf(relay)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        Vec3 switchAt = face.add(-0.25, 0.25, 0);
+        scene.overlay().showControls(switchAt, Pointing.DOWN, 30).rightClick();
+        scene.idle(10);
+        controls.accept(1);
+        scene.world().modifyBlock(relay, st -> st.setValue(PanelRelay.POWERED, true), false);
+        scene.world().modifyBlock(lamp, st -> st.setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true), false);
+        scene.overlay().showText(110)
+                .text("The Panel Relay turns a control into redstone on every side, to work anything: clutches, gearshifts, doors. A wrench gives it a Create link frequency too.")
+                .pointAt(util.vector().topOf(relay)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.overlay().showText(120)
+                .text("Speed Lever: right-click up a notch, sneak down; 0 to 100%. Switch: on or off. Knob: a step up or down, springing back. Button: one pulse. A dye paints a plate, or a button's cap.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+    }
+
     public static void radio(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("radio", "Sending Signals by Radio");
