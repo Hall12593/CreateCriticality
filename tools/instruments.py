@@ -607,6 +607,71 @@ def panel_relay_textures():
     return side, on, top
 
 
+BLUED_D = ['#1f2833', '#2b3847', '#3a4b5e', '#4d6177', '#647b93', '#8199b2', '#a6bbd0']
+
+
+def valve_textures():
+    """The Industrial Valve: a blued body with a cast rib and a hazard-yellow band, a steel bonnet,
+    a bright stem and a red handwheel with four spokes (transparent between them)."""
+    body = Image.new('RGBA', (16, 16)); px = body.load()
+    bevel(px, 1, 1, 15, 15, BLUED_D[5], BLUED_D[3], BLUED_D[1], BLUED_D[0])
+    rect(px, 2, 7, 14, 9, BLUED_D[4]); rect(px, 2, 9, 14, 10, BLUED_D[2])
+    for x in range(2, 14):
+        px[x, 2] = rgba('#e6b42a' if (x // 2) % 2 else '#1d1f22')
+    for x, y in ((2, 4), (13, 4), (2, 12), (13, 12)):
+        px[x, y] = rgba(BLUED_D[6]); px[x, y + 1] = rgba(BLUED_D[0])
+    # A few rust streaks: it has been out in the steam a while
+    for x, y0, n in ((4, 10, 4), (9, 11, 3), (12, 10, 3)):
+        for k in range(n):
+            px[x, y0 + k] = rgba('#7a4a28' if k % 2 else '#5a3420')
+    bonnet = Image.new('RGBA', (16, 16)); px = bonnet.load()
+    bevel(px, 1, 1, 15, 15, STEEL[0], STEEL[2], STEEL[4], STEEL[5])
+    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        px[x, y] = rgba(STEEL[0]); px[x + 1, y + 1] = rgba(STEEL[4])
+    stem = Image.new('RGBA', (16, 16)); px = stem.load()
+    rect(px, 0, 0, 16, 16, STEEL[1])
+    for y in range(0, 16, 2):
+        rect(px, 0, y, 16, y + 1, STEEL[0])
+    wheel = Image.new('RGBA', (16, 16)); px = wheel.load()
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 5.6 <= d <= 7.6: px[x, y] = rgba('#c02a20' if (x + y) % 5 else '#8a1a14')
+            if d <= 1.8: px[x, y] = rgba(STEEL[2])
+    for i in range(16):
+        for (x, y) in ((7, i), (8, i), (i, 7), (i, 8)):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 1.8 < d < 5.8: px[x, y] = rgba('#a0221a')
+    return body, bonnet, stem, wheel
+
+
+def vent_textures():
+    """The Steam Vent: a squat bolted base plate and a short riveted stack, sooty inside."""
+    side = Image.new('RGBA', (16, 16)); px = side.load()
+    bevel(px, 1, 1, 15, 15, STEEL[1], STEEL[2], STEEL[3], STEEL[5])
+    rect(px, 1, 3, 15, 4, '#e6b42a'); rect(px, 1, 4, 15, 5, '#1d1f22')
+    for x in range(2, 15, 3):
+        px[x, 7] = rgba(STEEL[0]); px[x, 13] = rgba(STEEL[0])
+    for x, y0, n in ((3, 8, 5), (7, 9, 4), (11, 8, 6)):
+        for k in range(n):
+            px[x, y0 + k] = rgba('#6a4026' if k % 2 else '#4a2c1a')
+    top = Image.new('RGBA', (16, 16)); px = top.load()
+    bevel(px, 1, 1, 15, 15, STEEL[1], STEEL[2], STEEL[3], STEEL[5])
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d <= 5.5: px[x, y] = rgba('#121314')
+            if 5.5 < d <= 6.4: px[x, y] = rgba(STEEL[4])
+    for x in range(3, 13, 3):
+        rect(px, x, 3, x + 1, 13, '#26282a')
+    base = Image.new('RGBA', (16, 16)); px = base.load()
+    rect(px, 0, 0, 16, 16, BLUED_D[2])
+    rect(px, 0, 0, 16, 1, BLUED_D[4]); rect(px, 0, 15, 16, 16, BLUED_D[0])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13), (7, 2), (7, 13), (2, 7), (13, 7)):
+        px[x, y] = rgba(STEEL[5]); px[x + 1, y + 1] = rgba(STEEL[0])
+    return side, top, base
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -668,3 +733,7 @@ if __name__ == '__main__':
     relay_side.save(BLOCK_OUT + 'panel_relay.png')
     relay_on.save(BLOCK_OUT + 'panel_relay_on.png')
     relay_top.save(BLOCK_OUT + 'panel_relay_top.png')
+    for name, img in zip(('valve_body', 'valve_bonnet', 'valve_stem', 'valve_wheel'), valve_textures()):
+        img.save(BLOCK_OUT + name + '.png')
+    for name, img in zip(('steam_vent_side', 'steam_vent_top', 'steam_vent_base'), vent_textures()):
+        img.save(BLOCK_OUT + name + '.png')

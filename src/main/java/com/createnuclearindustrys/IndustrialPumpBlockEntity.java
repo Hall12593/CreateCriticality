@@ -16,13 +16,15 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import java.util.List;
 
 /** Pulls from whatever the pipes behind it reach and pushes into whatever the pipes in front reach. */
-public class IndustrialPumpBlockEntity extends KineticBlockEntity {
+public class IndustrialPumpBlockEntity extends KineticBlockEntity implements PanelControls.Target {
 
     /** Flow at full speed; less in proportion below it. */
     static final int FULL_FLOW = 4000;
     static final float FULL_SPEED = 256f;
     private static final int REPORT_TICKS = 20;
 
+    /** The throttle panel controls set, in percent: how much of what its speed gives it lets through. */
+    int throttle = 100;
     private int movedThisSecond;
     /** Moved per tick over the last second, as the goggles show it. */
     private int flow;
@@ -34,7 +36,29 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity {
     }
 
     int capacity() {
-        return Math.round(FULL_FLOW * Math.min(1f, Math.abs(getSpeed()) / FULL_SPEED));
+        return Math.round(FULL_FLOW * Math.min(1f, Math.abs(getSpeed()) / FULL_SPEED) * throttle / 100f);
+    }
+
+    @Override
+    public void set(int percent) {
+        throttle = Math.max(0, Math.min(100, percent));
+        setChanged();
+        sendData();
+    }
+
+    @Override
+    public void step(int direction) {
+        set((Math.round(throttle / 10f) + direction) * 10);
+    }
+
+    @Override
+    public void press() {
+        set(throttle > 0 ? 0 : 100);
+    }
+
+    @Override
+    public Component targetName() {
+        return Component.translatable("block.createnuclearindustrys.industrial_pump");
     }
 
     @Override
@@ -78,6 +102,9 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity {
         super.addToGoggleTooltip(tooltip, isPlayerSneaking);
         tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.industrial_pump.flow",
                 flow, capacity()).withStyle(ChatFormatting.GRAY)));
+        if (throttle < 100)
+            tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.industrial_pump.throttle",
+                    throttle).withStyle(throttle == 0 ? ChatFormatting.RED : ChatFormatting.GOLD)));
         if (asleep > 0)
             tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.pipes.asleep",
                     asleep, reached).withStyle(ChatFormatting.GOLD)));
@@ -87,6 +114,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity {
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
+        tag.putInt("Throttle", throttle);
         if (clientPacket) {
             tag.putInt("Flow", flow);
             tag.putInt("Asleep", asleep);
@@ -97,6 +125,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity {
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
+        throttle = tag.contains("Throttle") ? tag.getInt("Throttle") : 100;
         if (clientPacket) {
             flow = tag.getInt("Flow");
             asleep = tag.getInt("Asleep");

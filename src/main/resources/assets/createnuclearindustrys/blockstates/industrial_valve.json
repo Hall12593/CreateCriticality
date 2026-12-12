@@ -1,0 +1,26 @@
+{
+  "variants": {
+    "axis=x,open=true": {
+      "model": "createnuclearindustrys:block/industrial_valve",
+      "y": 90
+    },
+    "axis=x,open=false": {
+      "model": "createnuclearindustrys:block/industrial_valve_closed",
+      "y": 90
+    },
+    "axis=y,open=true": {
+      "model": "createnuclearindustrys:block/industrial_valve",
+      "x": 90
+    },
+    "axis=y,open=false": {
+      "model": "createnuclearindustrys:block/industrial_valve_closed",
+      "x": 90
+    },
+    "axis=z,open=true": {
+      "model": "createnuclearindustrys:block/industrial_valve"
+    },
+    "axis=z,open=false": {
+      "model": "createnuclearindustrys:block/industrial_valve_closed"
+    }
+  }
+}

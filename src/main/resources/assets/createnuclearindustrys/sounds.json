@@ -254,5 +254,20 @@
     "sounds": [
       "createnuclearindustrys:control_button"
     ]
+  },
+  "valve_motor": {
+    "subtitle": "createnuclearindustrys.subtitle.valve_motor",
+    "sounds": [
+      "createnuclearindustrys:valve_motor"
+    ]
+  },
+  "steam_vent": {
+    "subtitle": "createnuclearindustrys.subtitle.steam_vent",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:steam_vent",
+        "stream": false
+      }
+    ]
   }
 }

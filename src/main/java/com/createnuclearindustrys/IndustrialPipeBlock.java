@@ -61,6 +61,9 @@ public class IndustrialPipeBlock extends PipeBlock {
         // A pump takes pipes at its front and back only
         if (state.getBlock() instanceof IndustrialPumpBlock)
             return state.getValue(IndustrialPumpBlock.FACING).getAxis() == direction.getAxis();
+        // A valve takes pipes at its two ends only
+        if (state.getBlock() instanceof IndustrialValve.ValveBlock)
+            return state.getValue(IndustrialValve.AXIS) == direction.getAxis();
         return level instanceof Level l && l.getCapability(Capabilities.FluidHandler.BLOCK, other, direction.getOpposite()) != null;
     }
 

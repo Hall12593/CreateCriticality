@@ -124,14 +124,18 @@ public final class PanelRelay {
         }
 
         @Override
-        public void setLevel(int level) {
+        public void set(int percent) {
+            output(Math.round(percent * 15 / 100f));
+        }
+
+        void output(int level) {
             this.level = Math.max(0, Math.min(15, level));
             changed();
         }
 
         @Override
         public void step(int direction) {
-            setLevel(level + direction);
+            output(level + direction);
         }
 
         @Override

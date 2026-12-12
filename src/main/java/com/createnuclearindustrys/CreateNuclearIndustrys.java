@@ -247,6 +247,23 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new PanelRelay.RelayBlockEntity(CreateNuclearIndustrys.PANEL_RELAY_BE.get(), pos, state),
                     PANEL_RELAY.get()).build(null));
 
+    public static final DeferredBlock<IndustrialValve.ValveBlock> INDUSTRIAL_VALVE = BLOCKS.registerBlock("industrial_valve",
+            IndustrialValve.ValveBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> INDUSTRIAL_VALVE_ITEM = ITEMS.registerSimpleBlockItem("industrial_valve", INDUSTRIAL_VALVE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IndustrialValve.ValveBlockEntity>> INDUSTRIAL_VALVE_BE =
+            BLOCK_ENTITY_TYPES.register("industrial_valve", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new IndustrialValve.ValveBlockEntity(CreateNuclearIndustrys.INDUSTRIAL_VALVE_BE.get(), pos, state),
+                    INDUSTRIAL_VALVE.get()).build(null));
+    public static final DeferredBlock<SteamVent.VentBlock> STEAM_VENT = BLOCKS.registerBlock("steam_vent",
+            SteamVent.VentBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> STEAM_VENT_ITEM = ITEMS.registerSimpleBlockItem("steam_vent", STEAM_VENT);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SteamVent.VentBlockEntity>> STEAM_VENT_BE =
+            BLOCK_ENTITY_TYPES.register("steam_vent", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new SteamVent.VentBlockEntity(CreateNuclearIndustrys.STEAM_VENT_BE.get(), pos, state),
+                    STEAM_VENT.get()).build(null));
+
     private static BlockBehaviour.Properties gaugeProperties() {
         return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).noOcclusion().noLootTable()
                 .sound(net.minecraft.world.level.block.SoundType.COPPER);
@@ -637,6 +654,10 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_PRELUDE_SOUND =
             SOUNDS.register("reactor_prelude", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_prelude")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> VALVE_MOTOR_SOUND = SOUNDS.register("valve_motor",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_motor")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> STEAM_VENT_SOUND = SOUNDS.register("steam_vent",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "steam_vent")));
     public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_LEVER_SOUND = SOUNDS.register("control_lever",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_lever")));
     public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_SWITCH_SOUND = SOUNDS.register("control_switch",
@@ -712,6 +733,8 @@ public class CreateNuclearIndustrys {
                 output.accept(HIGH_FLOW_REACTOR_PORT_ITEM.get());
                 output.accept(INDUSTRIAL_PIPE_ITEM.get());
                 output.accept(INDUSTRIAL_PUMP_ITEM.get());
+                output.accept(INDUSTRIAL_VALVE_ITEM.get());
+                output.accept(STEAM_VENT_ITEM.get());
                 output.accept(REACTOR_PUMP_ITEM.get());
                 output.accept(PLANT_ANCHOR_ITEM.get());
                 output.accept(RADIO_BASE_ITEM.get());

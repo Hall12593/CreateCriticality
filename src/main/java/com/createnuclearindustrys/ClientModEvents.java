@@ -39,6 +39,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.CONTROL_KNOB_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.PUSH_BUTTON_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.PANEL_RELAY_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.INDUSTRIAL_VALVE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.STEAM_VENT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.HEAT_DISPLAY_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.PLANT_ANCHOR_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.RADIO_BASE_ITEM.get());

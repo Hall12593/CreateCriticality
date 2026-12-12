@@ -1266,6 +1266,84 @@ public final class NuclearPonderScenes {
         scene.idle(130);
     }
 
+    public static void valveAndVent(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("valve_and_vent", "Valves and Steam Vents");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos tank = util.grid().at(0, 1, 1), valve = util.grid().at(3, 1, 1), vent = util.grid().at(5, 1, 1);
+        BlockPos hub = util.grid().at(3, 1, 4), panel = util.grid().at(3, 1, 3);
+        for (BlockPos clear : java.util.List.of(util.grid().at(1, 1, 3), util.grid().at(1, 2, 3), util.grid().at(5, 1, 3), util.grid().at(5, 1, 4)))
+            scene.world().setBlock(clear, Blocks.AIR.defaultBlockState(), false);
+        scene.world().setBlock(tank, com.simibubi.create.AllBlocks.FLUID_TANK.getDefaultState(), false);
+        BlockState pipe = CreateNuclearIndustrys.INDUSTRIAL_PIPE.get().defaultBlockState()
+                .setValue(IndustrialPipeBlock.EAST, true).setValue(IndustrialPipeBlock.WEST, true);
+        for (int x : new int[]{1, 2, 4}) scene.world().setBlock(util.grid().at(x, 1, 1), pipe, false);
+        BlockState shut = CreateNuclearIndustrys.INDUSTRIAL_VALVE.get().defaultBlockState()
+                .setValue(IndustrialValve.AXIS, Direction.Axis.X).setValue(IndustrialValve.OPEN, false);
+        scene.world().setBlock(valve, shut, false);
+        scene.world().setBlock(vent, CreateNuclearIndustrys.STEAM_VENT.get().defaultBlockState(), false);
+        scene.world().setBlock(hub, CreateNuclearIndustrys.CABLE_HUB.get().defaultBlockState(), false);
+        scene.world().setBlock(panel, CreateNuclearIndustrys.CONTROL_PANEL.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE,
+                        net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.NORTH), false);
+        java.util.function.IntConsumer switchTo = on -> scene.world().modifyBlockEntityNBT(util.select().position(panel),
+                PanelControls.PanelBlockEntity.class, nbt -> {
+                    net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+                    net.minecraft.nbt.CompoundTag one = new net.minecraft.nbt.CompoundTag();
+                    one.putInt("Index", 0);
+                    one.putInt("Kind", PanelControls.Kind.SWITCH.ordinal());
+                    one.putInt("Position", on);
+                    one.putInt("Paint", -1);
+                    one.putInt("State", PanelControls.OK);
+                    list.add(one);
+                    nbt.put("Controls", list);
+                });
+        switchTo.accept(0);
+
+        scene.world().showSection(util.select().fromTo(tank, util.grid().at(2, 1, 1)), Direction.DOWN);
+        scene.idle(10);
+        scene.world().showSection(util.select().position(valve), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("The Industrial Valve sits in Industrial Pipes. What is pushed into one end comes out of the other, up to its opening's share of the full flow.")
+                .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(90)
+                .text("Its motor strokes it from shut to open in five seconds, and the stem rises as it opens. Right-click the handwheel to turn it a tenth, sneak to shut it a tenth.")
+                .pointAt(util.vector().topOf(valve)).placeNearTarget();
+        scene.idle(100);
+
+        scene.world().showSection(util.select().fromTo(util.grid().at(4, 1, 1), vent), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A Steam Vent lets steam go to the sky. Behind a valve on a reactor's steam line it makes a relief system: open the valve and the pressure falls.")
+                .pointAt(util.vector().topOf(vent)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().fromTo(panel, hub), Direction.DOWN);
+        scene.idle(15);
+        Vec3 sw = util.vector().blockSurface(panel, Direction.NORTH).add(-0.25, 0.25, 0.4);
+        scene.overlay().showText(90)
+                .text("Link a panel control to the valve, the vent or an Industrial Pump, and work it from the control room over Signal Cables.")
+                .pointAt(sw).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showControls(sw, Pointing.DOWN, 30).rightClick();
+        scene.idle(10);
+        switchTo.accept(1);
+        scene.idle(20);
+        scene.world().modifyBlock(valve, st -> st.setValue(IndustrialValve.OPEN, true), false);
+        scene.effects().emitParticles(util.vector().topOf(vent).add(0, 0.1, 0),
+                scene.effects().simpleParticleEmitter(net.minecraft.core.particles.ParticleTypes.CLOUD, new Vec3(0, 0.35, 0)), 3, 120);
+        scene.overlay().showText(110)
+                .text("A Speed Lever sets how far it opens, a Switch opens or shuts it, a Knob moves it a tenth, a Button toggles it. Redstone opens a valve at least as far as its strength.")
+                .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     public static void radio(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("radio", "Sending Signals by Radio");

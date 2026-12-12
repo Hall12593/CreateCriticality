@@ -598,6 +598,45 @@ def control_button():
     return fade(loud(room(lowpass(x, 8000), 0.1, 0.2)[:len(t)], drive=1.5) * 0.8, 0.0005, 0.04)
 
 
+def valve_motor():
+    """A second of the valve's old gear motor: a worn mains hum with its harmonics wobbling, the
+    gear teeth knocking through the reduction box, and grit in the stem threads. Played back to
+    back while the valve strokes, so it starts and ends at full run."""
+    t = t_of(1.0)
+    wob = 1 + 0.012 * np.sin(2 * np.pi * 3.3 * t)
+    hum = sum(np.sin(2 * np.pi * 100 * k * np.cumsum(wob) / RATE + k) / k for k in range(1, 7)) * 0.35
+    teeth = np.zeros_like(t)
+    for i in range(int(1.0 * 37)):
+        at = i / 37 + 0.002 * crng.standard_normal()
+        teeth += clang(t, at, (1900, 3300), 0.006, 0.18 + 0.1 * crng.random())
+    grit = bandpass(cnoise(1.0), 2500, 7000) * 0.12 * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 9 * t)))
+    knock = sum(sweep(t, 90, 60, 0.5) * env(t, 0.001, 0.02, at) * 0.25 for at in (0.13, 0.63))
+    x = bandpass(hum, 80, 3000) + teeth + grit + knock
+    return fade(loud(room(x, 0.1, 0.25)[:len(t)], drive=2.2) * 0.8, 0.01, 0.01)
+
+
+def steam_vent():
+    """A loop of steam roaring out of a short stack: a broad rushing hiss, the stack's own throaty
+    resonances under it, and the flutter of the jet tearing at the lip. Its end is blended into
+    its start, so it loops without a seam."""
+    length, blend = 3.0, 0.4
+    t = t_of(length + blend)
+    n = cnoise(length + blend)
+    hiss = highpass(n, 1800) * 0.9
+    roar = lowpass(cnoise(length + blend), 900) * 1.4
+    flutter = 0.75 + 0.25 * np.abs(lowpass(cnoise(length + blend), 18))
+    flutter /= flutter.max()
+    stack = sum(bandpass(cnoise(length + blend), f * 0.94, f * 1.06) * g for f, g in ((180, 1.0), (410, 0.6), (690, 0.35)))
+    rumble = lowpass(cnoise(length + blend), 120) * 1.5
+    x = (hiss + roar + stack * 0.8) * (0.7 + 0.3 * flutter) + rumble
+    x = loud(room(x, 0.08, 0.3)[:len(t)], drive=2.0)
+    nb = int(blend * RATE)
+    out = x[:int(length * RATE)].copy()
+    ramp = np.linspace(0, 1, nb)
+    out[:nb] = out[:nb] * ramp + x[-nb:] * (1 - ramp)
+    return out * 0.9
+
+
 if __name__ == '__main__':
     import sys
     only = sys.argv[1:]
@@ -624,4 +663,6 @@ if __name__ == '__main__':
     for name in ('scram', 'breach', 'heat', 'pressure', 'water', 'pump', 'surge', 'chime'):
         save('annunciator_' + name, globals()['ann_' + name]())
     for name in ('control_lever', 'control_switch', 'control_knob', 'control_button'):
+        save(name, globals()[name]())
+    for name in ('valve_motor', 'steam_vent'):
         save(name, globals()[name]())

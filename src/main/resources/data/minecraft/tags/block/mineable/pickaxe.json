@@ -42,6 +42,8 @@
     "createnuclearindustrys:trip_breaker",
     "createnuclearindustrys:control_panel",
     "createnuclearindustrys:panel_relay",
+    "createnuclearindustrys:industrial_valve",
+    "createnuclearindustrys:steam_vent",
     "createnuclearindustrys:switch_panel",
     "createnuclearindustrys:computer_terminal",
     "createnuclearindustrys:plotter",

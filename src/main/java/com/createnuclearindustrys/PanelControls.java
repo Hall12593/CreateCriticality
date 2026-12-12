@@ -71,10 +71,10 @@ public final class PanelControls {
 
     /** Something a panel control can work. Each control acts through one of these. */
     interface Target {
-        /** A lever set it to this, 0 to 15. */
-        void setLevel(int level);
+        /** A lever set it to this, 0 to 100 percent. */
+        void set(int percent);
 
-        /** A knob turned it a step up (1) or down (-1). */
+        /** A knob turned it a step up (1) or down (-1): a tenth for a valve or a pump, one for a relay. */
         void step(int direction);
 
         /** A button pressed. */
@@ -114,9 +114,9 @@ public final class PanelControls {
     static final int NOTCHES = 4;
     static final int OK = 0, UNLINKED = 1, NO_SIGNAL = 2;
 
-    /** The level a lever in this position sends, 0 to 15. */
-    static int level(Kind kind, int position) {
-        return kind == Kind.SPEED_LEVER ? Math.round(position * 15f / NOTCHES) : position > 0 ? 15 : 0;
+    /** What a lever in this position sets, 0 to 100 percent. */
+    static int percent(Kind kind, int position) {
+        return kind == Kind.SPEED_LEVER ? position * 100 / NOTCHES : position > 0 ? 100 : 0;
     }
 
     /** The target at pos, if it is loaded and is one. */
@@ -335,12 +335,12 @@ public final class PanelControls {
                     if (next == slot.position) return;
                     slot.position = next;
                     sound(CreateNuclearIndustrys.CONTROL_LEVER_SOUND.get(), 0.9f + 0.05f * next);
-                    if (target != null) target.setLevel(level(slot.kind, slot.position));
+                    if (target != null) target.set(percent(slot.kind, slot.position));
                 }
                 case SWITCH -> {
                     slot.position = slot.position > 0 ? 0 : 1;
                     sound(CreateNuclearIndustrys.CONTROL_SWITCH_SOUND.get(), slot.position > 0 ? 1f : 0.85f);
-                    if (target != null) target.setLevel(level(slot.kind, slot.position));
+                    if (target != null) target.set(percent(slot.kind, slot.position));
                 }
                 case KNOB -> {
                     slot.moved = down ? -1 : 1;
@@ -374,7 +374,7 @@ public final class PanelControls {
                 if (state != slot.state) {
                     // Back in reach: a lever sets its target to where it stands
                     if (state == OK && (slot.kind == Kind.SPEED_LEVER || slot.kind == Kind.SWITCH))
-                        target(level, slot.link).setLevel(level(slot.kind, slot.position));
+                        target(level, slot.link).set(percent(slot.kind, slot.position));
                     slot.state = state;
                     changed = true;
                 }
