@@ -29,7 +29,8 @@
     "sounds": [
       {
         "name": "createnuclearindustrys:reactor_explosion",
-        "attenuation_distance": 256
+        "attenuation_distance": 256,
+        "stream": true
       }
     ]
   },
@@ -139,6 +140,21 @@
     "subtitle": "createnuclearindustrys.subtitle.annunciator",
     "sounds": [
       "createnuclearindustrys:annunciator_chime"
+    ]
+  },
+  "reactor_explosion_far": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_explosion_far",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:reactor_explosion_far",
+        "stream": true
+      }
+    ]
+  },
+  "reactor_prelude": {
+    "subtitle": "createnuclearindustrys.subtitle.reactor_prelude",
+    "sounds": [
+      "createnuclearindustrys:reactor_prelude"
     ]
   }
 }

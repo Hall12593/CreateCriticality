@@ -69,40 +69,93 @@ def save(name, x):
 
 # ── Explosions ────────────────────────────────────────────────────────────────
 
+# The reactor blast has its own noise source, so the alarms below come out the same as before
+brng = np.random.default_rng(1986_04_26)
+
+
+def bnoise(seconds):
+    return brng.standard_normal(int(seconds * RATE))
+
+
+def env(t, attack, decay, start=0.0):
+    """Rises over attack seconds from start, then dies away with time constant decay."""
+    s = np.clip(t - start, 0, None)
+    return (t >= start) * (1 - np.exp(-s / max(attack, 1e-4))) * np.exp(-s / decay)
+
+
+def wobble(length, hz, depth):
+    """A slow random swell, for rumble that rolls instead of holding still."""
+    w = lowpass(bnoise(length), hz, 2)
+    return 1 + depth * w / (np.max(np.abs(w)) + 1e-9)
+
+
+def blast_core(length, crack=1.0):
+    t = t_of(length)
+    crack_ = highpass(bnoise(length), 1200) * env(t, 0.0005, 0.03) * crack
+    slam = bandpass(bnoise(length), 150, 900) * env(t, 0.001, 0.12) * 1.5 * crack
+    body = lowpass(bnoise(length), 160) * env(t, 0.004, 1.4) * 4.0
+    thump = sweep(t, 62, 22, 0.5) * env(t, 0.002, 1.6) * 1.8
+    sub = lowpass(bnoise(length), 55, 2) * env(t, 0.35, 5.0) * wobble(length, 1.2, 0.6) * 9.0
+    after = np.zeros_like(t)
+    for start, size in ((1.2, 0.8), (2.3, 0.6), (3.8, 0.45), (5.6, 0.3)):
+        after += lowpass(bnoise(length), 110) * env(t, 0.03, 0.55, start) * size * 4.0
+    return t, crack_ + slam + body + thump + sub + after
+
+
 def reactor_explosion():
-    """The core going up: a sharp crack, a sub-bass thump that drops in pitch, then a long rolling
-    rumble with a few after-booms as the building comes down."""
-    length = 9.0
-    t = t_of(length)
-    crack = highpass(noise(length), 1500) * np.exp(-t / 0.035)
-    thump = sweep(t, 55, 18, 0.5) * np.exp(-t / 1.1) * 1.6
-    body = lowpass(noise(length), 180) * np.exp(-t / 0.6) * 3.0
-    rumble = lowpass(noise(length), 90, 2) * (np.exp(-t / 3.2)) * (1 + 0.4 * np.sin(2 * np.pi * 0.7 * t)) * 4.0
-    rolls = np.zeros_like(t)
-    for start, size in ((0.9, 0.7), (1.8, 0.5), (3.1, 0.35)):
-        s = np.clip(t - start, 0, None)
-        rolls += lowpass(noise(length), 120) * np.exp(-s / 0.5) * (t >= start) * size * 3
-    debris = bandpass(noise(length), 600, 3000) * np.exp(-np.clip(t - 0.4, 0, None) / 1.5) * (t > 0.4) * 0.15
-    x = crack * 0.6 + thump + body + rumble + rolls + debris
-    return fade(loud(lowpass(x, 6000, 2), drive=2.2), 0.0005, 1.0)
+    """The core going up, close by: a slam, a heavy body that dies over a second or two, and under
+    it a sub-bass roll that keeps going for several seconds with after-booms, as the building and
+    the ground answer. What comes down after is heavy: dull thuds, no bright crackle."""
+    length = 11.0
+    t, x = blast_core(length, crack=0.6)
+    falls = np.zeros_like(t)
+    for _ in range(45):
+        at = 0.6 + brng.exponential(1.8)
+        if at > length - 0.5: continue
+        falls += lowpass(bnoise(length), 140 + brng.random() * 160) * env(t, 0.004, 0.06 + brng.random() * 0.12, at) * brng.random()
+    x += falls * 1.2
+    x = x + 0.25 * highpass(np.tanh(lowpass(x, 120) * 3), 70)  # overtones, so small speakers carry the bass
+    return fade(loud(lowpass(x, 2500, 4), drive=2.4), 0.0005, 1.5)
 
 
-def reactor_rupture():
-    """The vessel bursting on its steam: a boom, a roaring jet of steam, and the metal groaning."""
-    length = 6.0
+# The far blast was approved as first made, after reactor_explosion's first version had drawn from
+# brng; regenerating it now gives the same sound from different noise.
+def reactor_explosion_far():
+    """The same blast heard from hundreds of blocks off: the crack is gone, the attack is soft,
+    and what is left is a dark rolling thunder that comes back off the land a few times."""
+    length = 13.0
+    t, x = blast_core(length, crack=0.0)
+    x = lowpass(x, 220, 2)
+    out = x.copy()
+    for delay, gain, cut in ((0.45, 0.55, 180), (1.3, 0.42, 150), (2.4, 0.3, 120), (3.7, 0.2, 100)):
+        n = int(delay * RATE)
+        out[n:] += lowpass(x[:-n], cut, 2) * gain
+    out *= np.clip(t / 0.06, 0, 1)
+    out = out + 0.3 * highpass(np.tanh(out / (np.max(np.abs(out)) + 1e-9) * 4), 60)
+    return fade(loud(lowpass(out, 900, 2), drive=2.0), 0.0005, 2.0)
+
+
+def reactor_prelude():
+    """The three seconds before, all noise and no tones: the ground rumbling louder, the steam
+    roaring up, and the vessel's steel knocking and creaking, faster and harder until it gives."""
+    length = 3.1
     t = t_of(length)
-    boom = sweep(t, 70, 25, 0.5) * np.exp(-t / 0.5) + lowpass(noise(length), 220) * np.exp(-t / 0.35) * 2.5
-    crack = highpass(noise(length), 2000) * np.exp(-t / 0.02) * 0.7
-    jet = bandpass(noise(length), 900, 7000) * (1 - np.exp(-t / 0.03)) * np.exp(-t / 2.2) * 0.9
-    roar = lowpass(noise(length), 400) * np.exp(-t / 2.5) * 1.5
-    groan = np.zeros_like(t)
-    for start, f0, f1 in ((0.6, 260, 120), (1.6, 190, 90)):
-        s = (t >= start)
-        tt = np.where(s, t - start, 0) + 1e-6
-        tone = np.sin(2 * np.pi * np.cumsum(np.where(s, f0 + (f1 - f0) * np.minimum(tt / 1.2, 1), 0)) / RATE)
-        groan += tone * s * np.exp(-tt / 0.6) * (0.5 + 0.5 * np.sin(2 * np.pi * 9 * tt)) * 0.35
-    x = boom * 1.4 + crack + jet + roar + groan
-    return fade(loud(x, drive=2.0), 0.0005, 0.8)
+    grow = (t / length) ** 2
+    rumble = lowpass(bnoise(length), 60, 2) * wobble(length, 4, 0.7) * (0.2 + grow) * 7.0
+    roar = bandpass(bnoise(length), 120, 1400) * wobble(length, 6, 0.4) * grow ** 1.5 * 0.9
+    knocks = np.zeros_like(t)
+    at = 0.25
+    while at < length - 0.08:
+        k = at / length
+        knocks += lowpass(bnoise(length), 180) * env(t, 0.002, 0.05 + 0.05 * brng.random(), at) * (0.4 + 1.2 * k) * 3
+        at += (0.55 - 0.45 * k) * (0.6 + 0.8 * brng.random())
+    creaks = np.zeros_like(t)
+    for _ in range(9):
+        at = brng.random() * (length - 0.4)
+        f = brng.choice([210, 260, 330, 410])
+        creaks += bandpass(bnoise(length), f * 0.9, f * 1.1) * env(t, 0.05, 0.12 + 0.2 * brng.random(), at) * (0.3 + grow) * 2.5
+    x = rumble + roar + knocks + creaks
+    return fade(loud(lowpass(x, 3000, 4), drive=1.8) * 0.9, 0.25, 0.04)
 
 
 # ── Alarms (each one exact loop, through the old loudspeaker and room below) ────
@@ -331,7 +384,14 @@ def ann_chime():
     return alarm(x, 1.0) * 0.7
 
 if __name__ == '__main__':
+    import sys
+    only = sys.argv[1:]
+    if only:
+        for name in only: save(name, globals()[name]())
+        sys.exit()
     save('reactor_explosion', reactor_explosion())
+    save('reactor_explosion_far', reactor_explosion_far())
+    save('reactor_prelude', reactor_prelude())
     save('reactor_rupture', reactor_rupture())
     save('alarm_klaxon', klaxon())
     save('alarm_siren', siren())

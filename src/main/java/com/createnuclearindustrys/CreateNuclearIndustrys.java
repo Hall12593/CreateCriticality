@@ -587,6 +587,13 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_EXPLOSION_SOUND =
             SOUNDS.register("reactor_explosion", () -> SoundEvent.createFixedRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_explosion"), 256f));
+    /** The blast from far away, and the seconds before it; both played at the listener (see ClientBlast). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_EXPLOSION_FAR_SOUND =
+            SOUNDS.register("reactor_explosion_far", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "reactor_explosion_far")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_PRELUDE_SOUND =
+            SOUNDS.register("reactor_prelude", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "reactor_prelude")));
     public static final DeferredHolder<SoundEvent, SoundEvent> REACTOR_RUPTURE_SOUND =
             SOUNDS.register("reactor_rupture", () -> SoundEvent.createFixedRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_rupture"), 160f));

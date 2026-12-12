@@ -57,7 +57,7 @@ public class CherenkovGlowRenderer {
     private static final ResourceLocation GLOW_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(CreateNuclearIndustrys.MODID, "textures/misc/cherenkov_glow.png");
 
-    private static final RenderType GLOW = RenderType.create(
+    static final RenderType GLOW = RenderType.create(
             "createnuclearindustrys_cherenkov_glow",
             DefaultVertexFormat.NEW_ENTITY,
             VertexFormat.Mode.QUADS,
@@ -166,7 +166,7 @@ public class CherenkovGlowRenderer {
     }
 
     /** A camera-facing square centred on {@code at}; the texture's soft falloff makes it round. */
-    private static void sprite(VertexConsumer out, PoseStack.Pose pose, Vector3f at, Quaternionf facing,
+    static void sprite(VertexConsumer out, PoseStack.Pose pose, Vector3f at, Quaternionf facing,
                                float radius, float r, float g, float b) {
         Matrix4f matrix = pose.pose();
         float[][] corners = {{-1, -1, 0, 1}, {-1, 1, 0, 0}, {1, 1, 1, 0}, {1, -1, 1, 1}};

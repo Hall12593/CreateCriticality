@@ -324,6 +324,9 @@ public final class Annunciator {
             ReactorControllerBlockEntity r = reactor(level, screen.blocks(getBlockState()));
             boolean dirty = false;
             for (Window w : Window.values()) {
+                // With the reactor gone from the network the panel cannot know: every other window
+                // keeps what it last showed, and its tone, rather than going quiet under SIGNAL LOST
+                if (r == null && w != Window.SIGNAL_LOST) continue;
                 byte s = windows[w.ordinal()], n = s;
                 boolean on = w.on(r);
                 if (on && (s == OFF || s == CLEARED)) {
@@ -381,7 +384,10 @@ public final class Annunciator {
                     horn = 0;
                 }
                 case RESET -> {
-                    for (int i = 0; i < windows.length; i++) if (windows[i] == CLEARED) windows[i] = OFF;
+                    // With no reactor to read, acknowledged windows are only what it last showed: reset clears them too
+                    boolean lost = windows[Window.SIGNAL_LOST.ordinal()] != OFF;
+                    for (int i = 0; i < windows.length; i++)
+                        if (windows[i] == CLEARED || lost && windows[i] == LIT && i != Window.SIGNAL_LOST.ordinal()) windows[i] = OFF;
                 }
                 case SILENCE -> {
                     silenced = true;

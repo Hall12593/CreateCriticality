@@ -52,6 +52,8 @@ public final class ReactorExplosion {
     private static final List<ReactorExplosion> ACTIVE = new ArrayList<>();
     /** Cells of the crater's bounding cube looked at per tick. */
     private static final int CELLS_PER_TICK = 8000;
+    /** Ticks of glare and trembling before the vessel goes, for a meltdown and a rupture. */
+    private static final int WARN_MELTDOWN = 60, WARN_RUPTURE = 24;
     /** Ticks between the steam burst and the main blast. */
     private static final int BLAST_DELAY = 8;
     /** Ticks the wreck keeps burning and smoking after the blast. */
@@ -109,6 +111,13 @@ public final class ReactorExplosion {
         this.chimneyHeight = Math.min(level.getMaxBuildHeight() - 1 - lidMax.getY(), Mth.ceil(radius * (meltdown ? 3f : 1.5f)));
         this.ux = this.uz = -chimneyRadius;
         this.waveReach = Math.min(128f, radius * (meltdown ? 5f : 3f));
+        this.age = -(meltdown ? WARN_MELTDOWN : WARN_RUPTURE);
+    }
+
+    /** Tells everyone who will see or hear it about one step of the explosion. */
+    private void tell(byte stage) {
+        new BlastPacket(centre.x, centre.y, centre.z, lidMax.getY() + 1, radius, BlastPacket.hearing(radius, meltdown), stage,
+                (short) (meltdown ? WARN_MELTDOWN : WARN_RUPTURE), meltdown).send(level);
     }
 
     // ── Starting one ──────────────────────────────────────────────────────────
@@ -147,7 +156,8 @@ public final class ReactorExplosion {
             explosion.poolCorium();
             return;
         }
-        explosion.steamBurst();
+        // A few seconds of warning first: the glare over the vessel and the ground trembling
+        explosion.tell(BlastPacket.WARN);
         ACTIVE.add(explosion);
     }
 
@@ -167,6 +177,8 @@ public final class ReactorExplosion {
     /** One tick of it; false once it is over. */
     private boolean tick() {
         age++;
+        if (age < 0) return true;
+        if (age == 0) steamBurst();
         if (age == BLAST_DELAY) blast();
         if (age >= BLAST_DELAY && !carved) {
             carve();
@@ -188,8 +200,7 @@ public final class ReactorExplosion {
     /** The lid goes up on the steam, and a cloud bursts out of the vessel. */
     private void steamBurst() {
         // The steam goes first: the vessel bursting (a rupture is all this)
-        level.playSound(null, origin, CreateNuclearIndustrys.REACTOR_RUPTURE_SOUND.get(), SoundSource.BLOCKS, 4f,
-                meltdown ? 0.9f : 1f);
+        tell(BlastPacket.STEAM);
         particles(ParticleTypes.CLOUD, centre.x, lidMax.getY() + 0.5, centre.z, 150, radius / 3f, 1.5f, radius / 3f, 0.25f);
         if (debrisCap == 0) return;
         List<BlockPos> lid = new ArrayList<>();
@@ -210,11 +221,7 @@ public final class ReactorExplosion {
 
     /** The main blast: everything near is hurt and thrown, and the crater starts. */
     private void blast() {
-        if (meltdown) {
-            level.playSound(null, origin, CreateNuclearIndustrys.REACTOR_EXPLOSION_SOUND.get(), SoundSource.BLOCKS, 4f, 1f);
-            // A second, lower copy under it for more weight
-            level.playSound(null, origin, CreateNuclearIndustrys.REACTOR_EXPLOSION_SOUND.get(), SoundSource.BLOCKS, 4f, 0.7f);
-        }
+        if (meltdown) tell(BlastPacket.BLAST);
         for (int i = 0; i < 4 + radius / 4; i++)
             particles(ParticleTypes.EXPLOSION_EMITTER, centre.x + (random.nextDouble() - 0.5) * radius,
                     centre.y + random.nextDouble() * radius * 0.5, centre.z + (random.nextDouble() - 0.5) * radius,

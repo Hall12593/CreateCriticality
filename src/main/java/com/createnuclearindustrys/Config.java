@@ -39,6 +39,13 @@ public class Config {
             .comment("Scales every reactor explosion: its crater, the hole up through the roof and how far the pressure wave breaks walls. 100 is normal, 200 twice as big (still capped by meltdownMaxRadius).")
             .defineInRange("meltdownStrengthPercent", 100, 25, 400);
 
+    public static final ModConfigSpec.IntValue MELTDOWN_HEARING_RANGE = BUILDER
+            .comment("Farthest, in blocks, a reactor explosion is heard and felt. A blast reaches about 32 times its crater radius, up to this.")
+            .defineInRange("meltdownHearingRange", 1024, 64, 4096);
+    public static final ModConfigSpec.BooleanValue MELTDOWN_SCREEN_SHAKE = BUILDER
+            .comment("Whether a reactor explosion shakes the camera of players who feel it")
+            .define("meltdownScreenShake", true);
+
     public static final ModConfigSpec.BooleanValue MELTDOWN_FLING_BLOCKS = BUILDER
             .comment("Whether a reactor explosion throws its lid, blocks and pieces of the core")
             .define("meltdownFlingsBlocks", true);

@@ -879,5 +879,7 @@
   "createnuclearindustrys.drive.why.latch": "SCRAM: held off until the rods are down",
   "createnuclearindustrys.drive.why.unset": "No hold frequency set in this drive",
   "createnuclearindustrys.drive.why.not_received": "No Hold signal reaches it: Create's Redstone Links stop at 256 blocks unless a Cable Hub ties them to this reactor's network",
-  "createnuclearindustrys.annunciator.rod_drop": "Rods dropped without a SCRAM: hold signal lost"
+  "createnuclearindustrys.annunciator.rod_drop": "Rods dropped without a SCRAM: hold signal lost",
+  "createnuclearindustrys.subtitle.reactor_explosion_far": "Distant reactor explosion",
+  "createnuclearindustrys.subtitle.reactor_prelude": "Reactor rumbles"
 }
