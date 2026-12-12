@@ -865,5 +865,12 @@
   "createnuclearindustrys.ponder.round_reactor.text_2": "Every block beside the inside needs a wall: casing, glass, a port, a pump or the computer. Wall blocks at the outer corners of the steps are optional.",
   "createnuclearindustrys.ponder.round_reactor.text_3": "The controller goes in a side wall facing out, as on a box. It finds the round shape by itself.",
   "createnuclearindustrys.ponder.round_reactor.text_4": "The floor and the lid stay flat. Control rod drives go in the lid over the inside, as usual.",
-  "createnuclearindustrys.ponder.round_reactor.text_5": "Its water and steam room follow the real shape, and the panel map shows only the inside."
+  "createnuclearindustrys.ponder.round_reactor.text_5": "Its water and steam room follow the real shape, and the panel map shows only the inside.",
+  "createnuclearindustrys.alarm.testing": "Testing the alarm",
+  "createnuclearindustrys.alarm.test_stopped": "Test stopped",
+  "createnuclearindustrys.annunciator.testing": "Testing: %s",
+  "block.createnuclearindustrys.annunciator_panel.tooltip.condition3": "Wrench a window",
+  "block.createnuclearindustrys.annunciator_panel.tooltip.behaviour3": "_Tests_ it: flashes and sounds its tone for five seconds. Again to stop.",
+  "block.createnuclearindustrys.reactor_alarm.tooltip.condition4": "Wrench",
+  "block.createnuclearindustrys.reactor_alarm.tooltip.behaviour4": "_Tests_ it: sounds for three seconds. Again to stop."
 }

@@ -133,7 +133,7 @@ public final class Annunciator {
 
     // ── The block ─────────────────────────────────────────────────────────────
 
-    public static class PanelBlock extends ControlRoom.LinkedBlock {
+    public static class PanelBlock extends ControlRoom.LinkedBlock implements com.simibubi.create.content.equipment.wrench.IWrenchable {
         public static final MapCodec<PanelBlock> CODEC = simpleCodec(PanelBlock::new);
 
         public PanelBlock(Properties properties) {
@@ -160,6 +160,26 @@ public final class Annunciator {
             return new PanelBlockEntity(CreateNuclearIndustrys.ANNUNCIATOR_BE.get(), pos, state);
         }
 
+        /** A wrench on a window tests it: its lamp flashes and its tone sounds for five seconds. Again stops it. */
+        @Override
+        public InteractionResult onWrenched(BlockState state, net.minecraft.world.item.context.UseOnContext context) {
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            float[] at = ControlRoom.local(state, pos, context.getClickLocation());
+            Window w = Window.at(at[0], at[1]);
+            if (w == null) return InteractionResult.PASS;
+            if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PanelBlockEntity be) {
+                boolean stop = be.testWindow == w.ordinal() && level.getGameTime() < be.testWindowUntil;
+                be.testWindow = stop ? -1 : w.ordinal();
+                be.testWindowUntil = stop ? 0 : level.getGameTime() + 100;
+                be.changed();
+                if (context.getPlayer() != null) context.getPlayer().displayClientMessage(stop
+                        ? Component.translatable("createnuclearindustrys.alarm.test_stopped")
+                        : Component.translatable("createnuclearindustrys.annunciator.testing", Component.translatable(w.key())), true);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -180,6 +200,9 @@ public final class Annunciator {
     public static class PanelBlockEntity extends ControlRoom.LinkedBlockEntity {
         final byte[] windows = new byte[Window.values().length];
         long testUntil;
+        /** A window under test by wrench (-1 for none, synced) and until when. */
+        int testWindow = -1;
+        long testWindowUntil;
         /** Silenced: no tone until another window comes on. */
         boolean silenced;
         /** Synced: whether the lamp test runs, and the window whose tone sounds (-1 for none). */
@@ -214,8 +237,12 @@ public final class Annunciator {
                 }
             }
             boolean nowTesting = level.getGameTime() < testUntil;
-            int nowHorn = -1;
-            if (!silenced)
+            if (testWindow >= 0 && level.getGameTime() >= testWindowUntil) {
+                testWindow = -1;
+                dirty = true;
+            }
+            int nowHorn = testWindow;
+            if (!silenced && nowHorn < 0)
                 for (Window w : Window.values())
                     if (windows[w.ordinal()] == NEW) {
                         nowHorn = w.ordinal();
@@ -289,6 +316,7 @@ public final class Annunciator {
             tag.putBoolean("Testing", testing);
             tag.putInt("Horn", horn);
             tag.putBoolean("Silenced", silenced);
+            tag.putInt("TestWindow", testWindow);
             return tag;
         }
 
@@ -300,12 +328,14 @@ public final class Annunciator {
             testing = tag.getBoolean("Testing");
             horn = tag.getInt("Horn");
             silenced = tag.getBoolean("Silenced");
+            testWindow = tag.contains("TestWindow") ? tag.getInt("TestWindow") : -1;
         }
 
         /** Whether window i shows lit now, flashing as its state says. */
         boolean shows(int i) {
             if (testing) return true;
             long ms = System.currentTimeMillis();
+            if (i == testWindow) return (ms / 200) % 2 == 0;
             return switch (windows[i]) {
                 case NEW -> (ms / 200) % 2 == 0;
                 case LIT -> true;

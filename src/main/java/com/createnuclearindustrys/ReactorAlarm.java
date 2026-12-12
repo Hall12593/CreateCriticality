@@ -117,7 +117,8 @@ public final class ReactorAlarm {
 
     // ── The block ─────────────────────────────────────────────────────────────
 
-    public static class AlarmBlock extends FaceAttachedHorizontalDirectionalBlock implements IBE<AlarmBlockEntity> {
+    public static class AlarmBlock extends FaceAttachedHorizontalDirectionalBlock implements IBE<AlarmBlockEntity>,
+            com.simibubi.create.content.equipment.wrench.IWrenchable {
         public static final MapCodec<AlarmBlock> CODEC = simpleCodec(AlarmBlock::new);
         private static final VoxelShape FLOOR = box(4, 0, 4, 12, 7, 12), CEILING = box(4, 9, 4, 12, 16, 12),
                 NORTH = box(4, 4, 9, 12, 12, 16), SOUTH = box(4, 4, 0, 12, 12, 7),
@@ -174,6 +175,19 @@ public final class ReactorAlarm {
                         Component.translatable("color.minecraft." + dye.getDyeColor().getName())), true);
             });
             return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        /** A wrench sounds it for three seconds, or stops a test that runs. */
+        @Override
+        public InteractionResult onWrenched(BlockState state, net.minecraft.world.item.context.UseOnContext context) {
+            Level level = context.getLevel();
+            if (!level.isClientSide()) withBlockEntityDo(level, context.getClickedPos(), be -> {
+                boolean running = level.getGameTime() < be.testUntil;
+                be.testUntil = running ? 0 : level.getGameTime() + 60;
+                if (context.getPlayer() != null) context.getPlayer().displayClientMessage(Component.translatable(
+                        running ? "createnuclearindustrys.alarm.test_stopped" : "createnuclearindustrys.alarm.testing"), true);
+            });
+            return InteractionResult.SUCCESS;
         }
 
         @Override
