@@ -1143,6 +1143,61 @@ public final class NuclearPonderScenes {
         scene.idle(110);
     }
 
+    public static void tripBreaker(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("trip_breaker", "The Reactor Trip Breaker");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos drive = util.grid().at(6, 6, 3), breaker = util.grid().at(1, 2, 3);
+        Vec3 driveTop = util.vector().blockSurface(drive, Direction.UP);
+        Vec3 face = util.vector().blockSurface(breaker, Direction.NORTH).add(0, 0, 0.4);
+        BlockState open = CreateNuclearIndustrys.TRIP_BREAKER.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE,
+                        net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.NORTH);
+        scene.world().setBlock(breaker, open, false);
+        scene.world().setBlock(util.grid().at(2, 2, 3), Blocks.AIR.defaultBlockState(), false);
+
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 8, 6, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A Control Rod Drive holds its rods only while it gets a Hold signal. Lose it, and they fall in: a SCRAM.")
+                .pointAt(driveTop).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 3, 2, 3, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("In a real plant the rods' electromagnets are fed through trip breakers. Wire a Reactor Trip Breaker by Signal Cable to the reactor's Data Port: it holds every drive of that reactor directly, however far, with no frequency.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(90)
+                .text("Breakers are wired in series. While a reactor has any, its rods hold only while all of them are closed, whatever hold signal the drives get.")
+                .pointAt(face).placeNearTarget();
+        scene.idle(100);
+
+        scene.overlay().showControls(face, Pointing.DOWN, 40).rightClick();
+        scene.idle(30);
+        scene.world().modifyBlock(breaker, st -> st.setValue(TripBreaker.CLOSED, true), false);
+        scene.overlay().showText(90)
+                .text("Right-click to close it: it winds its spring for a second, then slams shut. The green lamp shows it holding the rods.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.world().modifyBlock(breaker, st -> st.setValue(TripBreaker.CLOSED, false), false);
+        scene.overlay().showText(110)
+                .text("Any SCRAM on the reactor its cables reach trips it open at once: the SCRAM Button, the computer's automatic SCRAM, anything. A redstone pulse or a sneak-right-click trips it, and a SCRAM with it.")
+                .pointAt(face).placeNearTarget().attachKeyFrame().colored(PonderPalette.RED);
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("Open, it stays open. It can only be closed again once the SCRAM is reset. While it stands open, an annunciator shows TRIP BKR OPEN.")
+                .pointAt(face).placeNearTarget();
+        scene.idle(110);
+    }
+
     public static void radio(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("radio", "Sending Signals by Radio");

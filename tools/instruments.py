@@ -531,6 +531,22 @@ def annunciator_controls_texture():
     return img
 
 
+def trip_breaker_texture():
+    """The trip breaker's item icon: a grey-green steel cabinet, its name plate, a green and a red
+    lamp, and the black handle with its red grip, thrown up."""
+    img = Image.new('RGBA', (16, 16)); px = img.load()
+    bevel(px, 2, 1, 14, 15, '#76806f', '#5c665a', '#454d43', '#262b25')
+    for x, y in ((3, 2), (12, 2), (3, 13), (12, 13)):
+        px[x, y] = rgba('#8a6a4a')
+    rect(px, 5, 2, 11, 3, '#e8e2cc')
+    rect(px, 3, 4, 5, 6, '#5cff4a'); rect(px, 11, 4, 13, 6, '#5a1e16')
+    rect(px, 6, 9, 10, 12, '#2a2c2a')
+    rect(px, 7, 7, 9, 10, '#161616')
+    rect(px, 6, 5, 10, 7, '#b01e1a'); rect(px, 6, 5, 10, 6, '#e05040')
+    rect(px, 7, 13, 9, 14, '#e0b020')
+    return img
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -583,3 +599,5 @@ if __name__ == '__main__':
     annunciator_texture().save(OUT + 'annunciator_panel.png')
 
     annunciator_controls_texture().save(OUT + 'annunciator_controls.png')
+
+    trip_breaker_texture().save(OUT + 'trip_breaker.png')

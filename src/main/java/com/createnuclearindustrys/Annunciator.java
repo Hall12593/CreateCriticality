@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Annunciator Panel: sixteen backlit windows (two spare), each naming one thing wrong with the reactor its
+ * The Annunciator Panel: sixteen backlit windows, each naming one thing wrong with the reactor its
  * cables reach. A window that comes on flashes fast and sounds its own tone until acknowledged,
  * then stays lit while the trouble lasts; once it clears it flashes slowly until reset.
  * Right-clicking the panel acknowledges and resets at once; sneak-right-click tests every lamp.
@@ -78,7 +78,7 @@ public final class Annunciator {
         NO_COMPUTER("NO", "COMPUTER", WHITE, 7),
         SIGNAL_LOST("SIGNAL", "LOST", WHITE, 7),
         ROD_DROP("ROD", "DROP", AMBER, 5),
-        SPARE_2("", "", WHITE, 7);
+        TRIP_BREAKER("TRIP BKR", "OPEN", AMBER, 5);
 
         final String top, bottom;
         final int colour, sound;
@@ -113,6 +113,7 @@ public final class Annunciator {
                 case PERIOD_SHORT -> r.k > 1.003f;
                 case ROD_STUCK -> r.autoStuck;
                 case ROD_DROP -> r.rodsDropped > 0;
+                case TRIP_BREAKER -> r.getLevel() != null && r.breakers() == 2;
                 case XENON_HIGH -> r.xenonWorth() > 0.02f;
                 case AUTO_OFF -> r.computers > 0 && !r.autoControl;
                 case AUTO_SCRAM_OFF -> r.computers > 0 && !r.autoScram;

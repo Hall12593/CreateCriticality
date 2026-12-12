@@ -48,6 +48,9 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     private long autoUntil;
     // Set each tick by a reactor computer that has tripped a SCRAM: the rods let go as if Hold were cut
     private long scramUntil;
+    /** Until when a reactor's Trip Breakers have the say over the electromagnet, and what they say. */
+    private long breakerUntil;
+    private boolean breakerHold;
     // A SCRAM is not taken back halfway: once one starts, the rods fall until they land, even if the
     // computer stops asking (it loses the reactor, say), for at most SCRAM_LATCH_TICKS
     private long scramLatchUntil;
@@ -77,6 +80,15 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         autoUntil = until;
     }
 
+    /**
+     * The reactor's Trip Breakers feed this electromagnet directly, whatever hold signal it also
+     * gets: held only while every one of them is closed.
+     */
+    void breaker(boolean hold, long until) {
+        breakerHold = hold;
+        breakerUntil = until;
+    }
+
     /** Lets the rods fall, as a reactor computer's SCRAM asks, for the next few ticks. */
     void computerScram(long until) {
         scramUntil = until;
@@ -104,7 +116,8 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                 pendingLatch = 0;
             }
             if (level.getGameTime() % 10 == 0) links.poll();
-            boolean nowPowered = level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
+            boolean nowPowered = level.getGameTime() < breakerUntil ? breakerHold
+                    : level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
             if (loading > 0) {
                 loading--;
                 nowPowered |= powered;
@@ -364,6 +377,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     private String releaseReason() {
         long now = level.getGameTime();
         if (now < scramUntil || now < scramLatchUntil) return "latch";
+        if (now < breakerUntil) return "breaker";
         if (!links.configured(RodLinks.HOLD) && !level.hasNeighborSignal(worldPosition)) return "unset";
         return "not_received";
     }

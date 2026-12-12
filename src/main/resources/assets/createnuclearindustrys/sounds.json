@@ -212,5 +212,23 @@
         "name": "createnuclearindustrys:reactor_rupture_large"
       }
     ]
+  },
+  "trip_breaker_trip": {
+    "subtitle": "createnuclearindustrys.subtitle.trip_breaker_trip",
+    "sounds": [
+      "createnuclearindustrys:trip_breaker_trip"
+    ]
+  },
+  "trip_breaker_charge": {
+    "subtitle": "createnuclearindustrys.subtitle.trip_breaker_charge",
+    "sounds": [
+      "createnuclearindustrys:trip_breaker_charge"
+    ]
+  },
+  "trip_breaker_close": {
+    "subtitle": "createnuclearindustrys.subtitle.trip_breaker_close",
+    "sounds": [
+      "createnuclearindustrys:trip_breaker_close"
+    ]
   }
 }

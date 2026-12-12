@@ -99,6 +99,17 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     int rodsDropped;
     /** Ticks since the core passed the point of no return, or -1 while it can still be saved. */
     int doomed = -1;
+    /** When a Trip Breaker reaching this reactor last said it stood open, and closed. */
+    long breakerOpenAt = -1000, breakerClosedAt = -1000;
+    /** How long a breaker's word counts: they report every few ticks. */
+    static final int BREAKER_TICKS = 20;
+
+    /** 0 with no Trip Breaker on this reactor, 1 while they are all closed, 2 while any stands open. */
+    int breakers() {
+        long now = level.getGameTime();
+        if (now - breakerOpenAt <= BREAKER_TICKS) return 2;
+        return now - breakerClosedAt <= BREAKER_TICKS ? 1 : 0;
+    }
     boolean autoStuck;
     private List<BlockPos> computerBlocks = List.of();
     /** Per drive column: {command, ticks left}, planned every k update by the computer. */
@@ -496,13 +507,16 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private void driveAuto() {
         long now = level.getGameTime();
         boolean tripped = !scram.isEmpty();
+        // Trip Breakers feed every drive's electromagnet directly, wired in series: all closed holds
+        int breakers = breakers();
         for (int column = 0; column < mapKind.length; column++) {
             if (mapKind[column] != MAP_ROD) continue;
             int[] plan = rodPlan.get(column);
             boolean auto = autoRods.contains(column) && autoControl && computers > 0;
-            if (plan == null && !auto && !tripped) continue;
+            if (plan == null && !auto && !tripped && breakers == 0) continue;
             BlockPos pos = driveAt(column);
             if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive)) continue;
+            if (breakers != 0) drive.breaker(breakers == 1, now + 5);
             if (tripped) drive.computerScram(now + 5);
             if (plan != null || auto) {
                 int command = plan != null && plan[1] > 0 ? plan[0] : 0;

@@ -10,6 +10,7 @@
     "createnuclearindustrys:reactor_alarm",
     "createnuclearindustrys:reactor_data_port",
     "createnuclearindustrys:scram_button",
+    "createnuclearindustrys:trip_breaker",
     "createnuclearindustrys:switch_panel",
     "createnuclearindustrys:computer_terminal",
     "createnuclearindustrys:plotter",

@@ -466,6 +466,81 @@ def ann_chime():
     x *= gate(t, [(0, 0.57)], attack=0.004, release=0.006)
     return alarm(x, 1.0) * 0.7
 
+# ── The Reactor Trip Breaker: an old, rusty switchgear cabinet ──────────────────
+
+krng = np.random.default_rng(1954)
+
+
+def knoise(seconds):
+    return krng.standard_normal(int(seconds * RATE))
+
+
+def clang(t, at, modes, decay, size=1.0):
+    """Struck steel at a time: a few inharmonic ringing modes, each a little off pitch, dying fast."""
+    s = np.clip(t - at, 0, None)
+    on = t >= at
+    x = np.zeros_like(t)
+    for i, f in enumerate(modes):
+        f *= 1 + 0.02 * krng.standard_normal()
+        x += np.sin(2 * np.pi * f * s + krng.random() * 6) * np.exp(-s / (decay / (1 + 0.6 * i))) / (1 + i * 0.7)
+    return x * on * size
+
+
+def rattle(t, at, count, spread, size):
+    """Loose parts knocking about after a blow, fewer and softer as they settle."""
+    x = np.zeros_like(t)
+    when = at
+    for i in range(count):
+        when += spread * (0.4 + krng.random()) / (1 + 0.3 * i)
+        hit = bandpass(knoise(t[-1] + 0.01)[:len(t)], 900, 3500) * env(t, 0.0005, 0.008, when)
+        x += hit * size * (0.85 ** i) * (0.5 + krng.random())
+    return x
+
+
+def trip_breaker_trip():
+    """The breaker tripping open: the latch snaps, the contacts slam apart on their spring with a
+    heavy clunk, the cabinet rings dull, and loose rusty parts rattle as it settles."""
+    t = t_of(0.9)
+    snap = highpass(knoise(0.9), 2500) * env(t, 0.0003, 0.006) * 0.8
+    thump = sweep(t, 110, 45, 0.4) * env(t, 0.001, 0.07, 0.012) * 1.6
+    body = clang(t, 0.012, (170, 410, 860, 1530, 2380), 0.16)
+    spring = np.sin(2 * np.pi * (310 + 6 * np.sin(2 * np.pi * 23 * t)) * t) * env(t, 0.003, 0.22, 0.02) * 0.25
+    grit = bandpass(knoise(0.9), 300, 2500) * env(t, 0.002, 0.05, 0.012) * 0.6
+    x = snap + thump + body + spring + grit + rattle(t, 0.05, 6, 0.06, 0.5)
+    return fade(loud(room(lowpass(x, 6000), 0.18, 0.4)[:len(t)], drive=1.6), 0.0005, 0.15)
+
+
+def trip_breaker_charge():
+    """Winding the closing spring by its handle, a second: a ratchet clicking faster and the
+    spring creaking tighter under it."""
+    t = t_of(1.0)
+    clicks = np.zeros_like(t)
+    at, gap = 0.04, 0.11
+    while at < 0.95:
+        clicks += bandpass(knoise(1.0), 1800, 4200) * env(t, 0.0003, 0.004, at) * 0.9
+        clicks += clang(t, at, (2300, 3700), 0.012, 0.25)
+        at += gap
+        gap *= 0.9
+    tight = np.clip(t / 0.95, 0, 1)
+    creak = bandpass(knoise(1.0), 500 + 500 * tight.mean(), 1300) * (0.3 + 0.7 * tight) * 0.35
+    creak *= 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * (7 + 9 * tight) * t))
+    groan = np.sin(2 * np.pi * np.cumsum(140 + 90 * tight) / RATE) * 0.12 * tight * (0.7 + 0.3 * np.sin(2 * np.pi * 13 * t))
+    x = clicks + creak + groan
+    return fade(loud(room(x, 0.15, 0.3)[:len(t)], drive=1.3) * 0.8, 0.005, 0.03)
+
+
+def trip_breaker_close():
+    """The spring let go: the contacts slam shut, a heavy dull clunk, the latch catching a moment
+    later, and the cabinet ringing on a little."""
+    t = t_of(0.8)
+    thump = sweep(t, 85, 38, 0.4) * env(t, 0.001, 0.09) * 2.0
+    body = clang(t, 0.0, (140, 330, 720, 1290, 2050), 0.22)
+    latch = highpass(knoise(0.8), 2000) * env(t, 0.0003, 0.005, 0.045) * 0.5 + clang(t, 0.045, (1900, 3100), 0.03, 0.4)
+    grit = bandpass(knoise(0.8), 250, 2000) * env(t, 0.002, 0.06) * 0.7
+    x = thump + body + latch + grit + rattle(t, 0.07, 4, 0.05, 0.35)
+    return fade(loud(room(lowpass(x, 5500), 0.2, 0.45)[:len(t)], drive=1.7), 0.0005, 0.15)
+
+
 if __name__ == '__main__':
     import sys
     only = sys.argv[1:]
@@ -477,6 +552,8 @@ if __name__ == '__main__':
     save('reactor_prelude', reactor_prelude())
     save('reactor_rupture', reactor_rupture())
     save('reactor_steam_burst', reactor_steam_burst())
+    for name in ('trip_breaker_trip', 'trip_breaker_charge', 'trip_breaker_close'):
+        save(name, globals()[name]())
     for name in ('reactor_explosion_small', 'reactor_explosion_large', 'reactor_steam_burst_small',
                  'reactor_steam_burst_large', 'reactor_rupture_small', 'reactor_rupture_large'):
         save(name, globals()[name]())

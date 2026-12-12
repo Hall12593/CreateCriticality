@@ -48,7 +48,8 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
-        if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) button(pose, buffers, vc, be, state, light);
+        if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) breaker(pose, buffers, vc, breaker, partialTick, light);
+        else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) button(pose, buffers, vc, be, state, light);
         else if (state.getBlock() instanceof ControlRoom.SwitchPanelBlock panel && panel.modes()) modes(pose, buffers, vc, be, light);
         else toggles(pose, buffers, vc, be, light);
         pose.popPose();
@@ -82,6 +83,47 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         box(c, vc, -2.5f, -2.4f, 2.5f, -2.1f, 1.1f, 3.0f, glass, light);
         box(c, vc, -2.8f, 3.3f, 2.8f, 3.6f, 3.0f, 3.4f, rim, light);
         pose.popPose();
+    }
+
+    /**
+     * A grey-green steel cabinet with a name plate, a green CLOSED and a red TRIPPED lamp, and a
+     * heavy black handle with a red grip, up when closed, down when open, rising while the spring winds.
+     */
+    private void breaker(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, TripBreaker.TripBreakerBlockEntity be,
+                         float partialTick, int light) {
+        Matrix4f m = pose.last().pose();
+        box(m, vc, -6f, -7f, 6f, 7f, 0, 2.2f, 0xFF5C665A, light);
+        box(m, vc, -5.4f, -6.4f, 5.4f, 6.4f, 2.2f, 2.4f, 0xFF6A7468, light);
+        // Rivets at the corners, a little rust round them
+        for (float x : new float[]{-5f, 5f}) for (float y : new float[]{-6f, 6f})
+            box(m, vc, x - 0.4f, y - 0.4f, x + 0.4f, y + 0.4f, 2.4f, 2.7f, 0xFF8A6A4A, light);
+        box(m, vc, -4.6f, -6f, 4.6f, -4.3f, 2.4f, 2.6f, 0xFFE8E2CC, light);
+        text(pose, buffers, "RX TRIP BKR", 0, -5.85f, 0.1f, 8.6f, 2.62f, 0xFF202020, light);
+        boolean closed = be.closed() && be.charge == 0;
+        boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
+        // The lamps in black bezels, labelled under them
+        box(m, vc, -4.4f, -3.8f, -1.6f, -1.0f, 2.4f, 2.8f, 0xFF1C1C1C, light);
+        box(m, vc, -3.9f, -3.3f, -2.1f, -1.5f, 2.8f, 3.4f, closed ? 0xFF5CFF4A : 0xFF1E3A1A, closed ? FULL : light);
+        box(m, vc, 1.6f, -3.8f, 4.4f, -1.0f, 2.4f, 2.8f, 0xFF1C1C1C, light);
+        boolean tripped = !be.closed() && be.charge == 0 && blink;
+        box(m, vc, 2.1f, -3.3f, 3.9f, -1.5f, 2.8f, 3.4f, tripped || !be.closed() && be.charge == 0 && !blink ? (tripped ? 0xFFFF3A2A : 0xFFB02818) : 0xFF3A1410,
+                !be.closed() && be.charge == 0 ? FULL : light);
+        text(pose, buffers, "CLOSED", -3f, -0.7f, 0.06f, 3.2f, 2.42f, 0xFFE8E2CC, light);
+        text(pose, buffers, "TRIPPED", 3f, -0.7f, 0.06f, 3.2f, 2.42f, 0xFFE8E2CC, light);
+        // The handle's pivot block, then the handle swung about it: up closed, down open
+        box(m, vc, -2.2f, 1.2f, 2.2f, 4.6f, 2.4f, 3.6f, 0xFF2A2C2A, light);
+        float wound = be.charge > 0 ? Math.min(1f, (be.charge + partialTick) / TripBreaker.CHARGE_TICKS) : be.closed() ? 1f : 0f;
+        float angle = -40f + 80f * wound * wound;
+        pose.pushPose();
+        pose.translate(0, 2.9f, 3.6f);
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(angle));
+        Matrix4f h = pose.last().pose();
+        box(h, vc, -0.7f, -0.7f, 0.7f, 0.7f, 0f, 4.5f, 0xFF161616, light);
+        box(h, vc, -1.6f, -1.1f, 1.6f, 1.1f, 4.5f, 7.0f, 0xFFB01E1A, light);
+        pose.popPose();
+        // The trip pushbutton's guard, yellow and black, low down
+        box(m, vc, -1.6f, 5.0f, 1.6f, 6.4f, 2.4f, 2.7f, 0xFFE0B020, light);
+        text(pose, buffers, "TRIP", 0, 5.25f, 0.06f, 2.8f, 2.72f, 0xFF101010, light);
     }
 
     /** Three push buttons between guard rails, a round lamp above each; the selected one stays pushed in. */
@@ -181,7 +223,12 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
             return null;
         }
         List<Component> lines = new ArrayList<>();
-        if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) {
+        if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) {
+            lines.add(Component.translatable("block.createnuclearindustrys.trip_breaker").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            String key = breaker.charge > 0 ? "charging" : breaker.closed() ? "closed" : be.scram ? "open_scram" : "open";
+            lines.add(Component.translatable("createnuclearindustrys.trip_breaker.state." + key)
+                    .withStyle(breaker.closed() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        } else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) {
             lines.add(Component.translatable("block.createnuclearindustrys.scram_button").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
             lines.add(Component.translatable(state.getValue(ControlRoom.COVER_OPEN) ? "createnuclearindustrys.scram_button.armed"
                     : "createnuclearindustrys.scram_button.cover").withStyle(ChatFormatting.GRAY));
