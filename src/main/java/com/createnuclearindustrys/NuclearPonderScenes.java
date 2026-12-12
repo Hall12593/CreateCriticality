@@ -1107,6 +1107,25 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().blockSurface(panel, Direction.NORTH)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
 
+        BlockPos annunciator = util.grid().at(5, 3, 5);
+        scene.world().showSection(util.select().position(annunciator), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("An Annunciator Panel names what is wrong. A window that comes on flashes and sounds its own tone until you right-click to acknowledge it.")
+                .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("Red windows are trips, amber warnings, white status. A window whose trouble clears flashes slowly until reset. Sneak-right-click to test every lamp.")
+                .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget();
+        scene.idle(110);
+        BlockPos desk = util.grid().at(5, 1, 3);
+        scene.world().showSection(util.select().position(desk), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Hang the panel high and work it from Annunciator Controls on the desk: Acknowledge, Master Reset and Silence, for every panel on the same reactor.")
+                .pointAt(util.vector().topOf(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
         scene.world().showSection(util.select().position(terminal), Direction.SOUTH);
         scene.idle(15);
         scene.overlay().showText(90)

@@ -92,5 +92,53 @@
     "sounds": [
       "createnuclearindustrys:locator_beep"
     ]
+  },
+  "annunciator_scram": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_scram"
+    ]
+  },
+  "annunciator_breach": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_breach"
+    ]
+  },
+  "annunciator_heat": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_heat"
+    ]
+  },
+  "annunciator_pressure": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_pressure"
+    ]
+  },
+  "annunciator_water": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_water"
+    ]
+  },
+  "annunciator_pump": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_pump"
+    ]
+  },
+  "annunciator_surge": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_surge"
+    ]
+  },
+  "annunciator_chime": {
+    "subtitle": "createnuclearindustrys.subtitle.annunciator",
+    "sounds": [
+      "createnuclearindustrys:annunciator_chime"
+    ]
   }
 }

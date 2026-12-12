@@ -173,6 +173,8 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         if (mc.level == null || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
         BlockState state = mc.level.getBlockState(hit.getBlockPos());
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Plotter.PlotterBlockEntity plotter) return Plotter.label(plotter);
+        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.PanelBlockEntity panel) return Annunciator.label(panel, state, hit);
+        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.ControlsBlockEntity controls) return Annunciator.label(controls, state, hit);
         if (!(mc.level.getBlockEntity(hit.getBlockPos()) instanceof ControlRoom.LinkedBlockEntity be)) {
             if (state.getBlock() instanceof ControlRoom.TerminalBlock) return List.of(Component.translatable(
                     state.getValue(ControlRoom.OPEN) ? "createnuclearindustrys.terminal.open" : "createnuclearindustrys.terminal.closed"));

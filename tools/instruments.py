@@ -506,6 +506,30 @@ def radio_detector_texture():
     return img
 
 
+def annunciator_texture():
+    """The annunciator's item icon: a dark frame of red, amber and white windows."""
+    img = Image.new('RGBA', (16, 16)); px = img.load()
+    rect(px, 0, 1, 16, 15, '#3a3d40'); rect(px, 0, 2, 16, 14, '#16181a')
+    rows = [['#e8453a', '#e8453a', '#6a1f1a', '#e8453a'], ['#f2a52c', '#6e4a14', '#f2a52c', '#6e4a14'], ['#6b6a64', '#edebdf', '#6b6a64', '#6b6a64']]
+    for r, row in enumerate(rows):
+        for c, col in enumerate(row):
+            rect(px, 1 + c * 4, 3 + r * 3 + r // 2, 4 + c * 4, 5 + r * 3 + r // 2, col)
+    return img
+
+
+def annunciator_controls_texture():
+    """The controls' item icon: three push buttons, grey, blue and black, a lamp over each."""
+    img = Image.new('RGBA', (16, 16)); px = img.load()
+    rect(px, 0, 4, 16, 13, '#3a3d40')
+    for x in (0, 5, 10, 15):
+        rect(px, x, 4, x + 1, 13, '#c4c8cc')
+    for i, (lamp, cap) in enumerate((('#ff7a50', '#b8bcb2'), ('#6e4a14', '#2f6fb0'), ('#5a5954', '#2a2a2a'))):
+        x = 1 + i * 5
+        px[x + 1, 5] = px[x + 2, 5] = rgba(lamp)
+        rect(px, x, 8, x + 4, 12, cap)
+    return img
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -554,3 +578,7 @@ if __name__ == '__main__':
         img.save(BLOCK_OUT + name + '.png')
 
     radio_detector_texture().save(OUT + 'radio_detector.png')
+
+    annunciator_texture().save(OUT + 'annunciator_panel.png')
+
+    annunciator_controls_texture().save(OUT + 'annunciator_controls.png')

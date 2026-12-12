@@ -46,6 +46,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.SCRAM_BUTTON_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.SWITCH_PANEL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.MODE_PANEL_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.ANNUNCIATOR_PANEL_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.ANNUNCIATOR_CONTROLS_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.COMPUTER_TERMINAL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.PLOTTER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_ALARM_ITEM.get());
@@ -95,6 +97,8 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.RADIO_BASE_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.ANNUNCIATOR_BE.get(), Annunciator.Renderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.ANNUNCIATOR_CONTROLS_BE.get(), Annunciator.ControlsRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SCRAM_BUTTON_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SWITCH_PANEL_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLOTTER_BE.get(), Plotter.Renderer::new);

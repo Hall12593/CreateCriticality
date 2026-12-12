@@ -382,6 +382,22 @@ public class CreateNuclearIndustrys {
             ControlRoom.SwitchPanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
     public static final DeferredItem<BlockItem> SWITCH_PANEL_ITEM = ITEMS.registerSimpleBlockItem("switch_panel", SWITCH_PANEL);
+    public static final DeferredBlock<Annunciator.PanelBlock> ANNUNCIATOR_PANEL = BLOCKS.registerBlock("annunciator_panel",
+            Annunciator.PanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().lightLevel(s -> 4).sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> ANNUNCIATOR_PANEL_ITEM = ITEMS.registerSimpleBlockItem("annunciator_panel", ANNUNCIATOR_PANEL);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Annunciator.PanelBlockEntity>> ANNUNCIATOR_BE =
+            BLOCK_ENTITY_TYPES.register("annunciator_panel", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new Annunciator.PanelBlockEntity(CreateNuclearIndustrys.ANNUNCIATOR_BE.get(), pos, state),
+                    ANNUNCIATOR_PANEL.get()).build(null));
+    public static final DeferredBlock<Annunciator.ControlsBlock> ANNUNCIATOR_CONTROLS = BLOCKS.registerBlock("annunciator_controls",
+            Annunciator.ControlsBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> ANNUNCIATOR_CONTROLS_ITEM = ITEMS.registerSimpleBlockItem("annunciator_controls", ANNUNCIATOR_CONTROLS);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Annunciator.ControlsBlockEntity>> ANNUNCIATOR_CONTROLS_BE =
+            BLOCK_ENTITY_TYPES.register("annunciator_controls", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new Annunciator.ControlsBlockEntity(CreateNuclearIndustrys.ANNUNCIATOR_CONTROLS_BE.get(), pos, state),
+                    ANNUNCIATOR_CONTROLS.get()).build(null));
     public static final DeferredBlock<ControlRoom.ModePanelBlock> MODE_PANEL = BLOCKS.registerBlock("mode_panel",
             ControlRoom.ModePanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -577,6 +593,10 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<SoundEvent, SoundEvent> LOCATOR_BEEP_SOUND =
             SOUNDS.register("locator_beep", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "locator_beep")));
+    /** Tones of the annunciator windows: scram, breach, heat, pressure, water, pump, surge, chime. */
+    public static final List<DeferredHolder<SoundEvent, SoundEvent>> ANNUNCIATOR_SOUNDS =
+            java.util.stream.Stream.of("scram", "breach", "heat", "pressure", "water", "pump", "surge", "chime").map(n -> SOUNDS.register("annunciator_" + n,
+                    () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "annunciator_" + n), 48f))).toList();
     /** In the order of ReactorAlarm.Tone. */
     public static final List<DeferredHolder<SoundEvent, SoundEvent>> ALARM_SOUNDS =
             java.util.stream.Stream.of("klaxon", "siren", "buzzer", "bell", "whoop").map(n -> SOUNDS.register("alarm_" + n,
@@ -637,6 +657,8 @@ public class CreateNuclearIndustrys {
                 output.accept(SIGNAL_CABLE.get());
                 output.accept(CABLE_HUB_ITEM.get());
                 output.accept(SCRAM_BUTTON_ITEM.get());
+                output.accept(ANNUNCIATOR_PANEL_ITEM.get());
+                output.accept(ANNUNCIATOR_CONTROLS_ITEM.get());
                 output.accept(MODE_PANEL_ITEM.get());
                 output.accept(SWITCH_PANEL_ITEM.get());
                 output.accept(COMPUTER_TERMINAL_ITEM.get());

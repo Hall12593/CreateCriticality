@@ -45,6 +45,8 @@
     "createnuclearindustrys:mode_panel",
     "createnuclearindustrys:radio_base",
     "createnuclearindustrys:radio_mast",
-    "createnuclearindustrys:radio_antenna"
+    "createnuclearindustrys:radio_antenna",
+    "createnuclearindustrys:annunciator_panel",
+    "createnuclearindustrys:annunciator_controls"
   ]
 }
