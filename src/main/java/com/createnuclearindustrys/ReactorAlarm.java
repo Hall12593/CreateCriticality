@@ -277,6 +277,7 @@ public final class ReactorAlarm {
                 return;
             }
             if (level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
+            links.poll();
             boolean now = check();
             if (!now) silenced = false;
             alarmed = now;

@@ -77,7 +77,7 @@ public final class Annunciator {
         AUTO_OFF("AUTO ROD", "OFF", WHITE, 7),
         NO_COMPUTER("NO", "COMPUTER", WHITE, 7),
         SIGNAL_LOST("SIGNAL", "LOST", WHITE, 7),
-        SPARE_1("", "", WHITE, 7),
+        ROD_DROP("ROD", "DROP", AMBER, 5),
         SPARE_2("", "", WHITE, 7);
 
         final String top, bottom;
@@ -112,6 +112,7 @@ public final class Annunciator {
                 case PUMP_TRIP -> r.pumpsRunning < r.pumpCount;
                 case PERIOD_SHORT -> r.k > 1.003f;
                 case ROD_STUCK -> r.autoStuck;
+                case ROD_DROP -> r.rodsDropped > 0;
                 case XENON_HIGH -> r.xenonWorth() > 0.02f;
                 case AUTO_OFF -> r.computers > 0 && !r.autoControl;
                 case AUTO_SCRAM_OFF -> r.computers > 0 && !r.autoScram;
@@ -293,9 +294,9 @@ public final class Annunciator {
         long testWindowUntil;
         /** Silenced: no tone until another window comes on. */
         boolean silenced;
-        /** Synced: whether the lamp test runs, and the window whose tone sounds (-1 for none). */
+        /** Synced: whether the lamp test runs, and the tones sounding, a bit per tone (see Window.sound). */
         boolean testing;
-        int horn = -1;
+        int horn;
 
         public PanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -312,9 +313,9 @@ public final class Annunciator {
             HeatDisplay.Screen screen = screen(level, worldPosition, getBlockState());
             if (!screen.origin().equals(worldPosition)) {
                 // Part of a bigger panel: the top left block keeps it all
-                if (horn >= 0 || testing || any(NEW) || any(LIT) || any(CLEARED)) {
+                if (horn != 0 || testing || any(NEW) || any(LIT) || any(CLEARED)) {
                     java.util.Arrays.fill(windows, OFF);
-                    horn = -1;
+                    horn = 0;
                     testing = false;
                     changed();
                 }
@@ -340,12 +341,13 @@ public final class Annunciator {
                 testWindow = -1;
                 dirty = true;
             }
-            int nowHorn = testWindow;
-            if (!silenced && nowHorn < 0)
+            // Every unacknowledged window sounds its tone together, or only the most serious one
+            int nowHorn = testWindow >= 0 ? 1 << Window.values()[testWindow].sound : 0;
+            if (!silenced)
                 for (Window w : Window.values())
                     if (windows[w.ordinal()] == NEW) {
-                        nowHorn = w.ordinal();
-                        break;
+                        nowHorn |= 1 << w.sound;
+                        if (!Config.ANNUNCIATOR_LAYERED.get()) break;
                     }
             if (dirty || nowTesting != testing || nowHorn != horn) {
                 testing = nowTesting;
@@ -376,14 +378,14 @@ public final class Annunciator {
             switch (button) {
                 case ACKNOWLEDGE -> {
                     for (int i = 0; i < windows.length; i++) if (windows[i] == NEW) windows[i] = LIT;
-                    horn = -1;
+                    horn = 0;
                 }
                 case RESET -> {
                     for (int i = 0; i < windows.length; i++) if (windows[i] == CLEARED) windows[i] = OFF;
                 }
                 case SILENCE -> {
                     silenced = true;
-                    horn = -1;
+                    horn = 0;
                 }
             }
         }
@@ -688,7 +690,7 @@ public final class Annunciator {
             lines.add(Component.translatable("createnuclearindustrys.annunciator.state." + s)
                     .withStyle(s == NEW ? ChatFormatting.RED : s == LIT ? ChatFormatting.GOLD : s == CLEARED ? ChatFormatting.YELLOW : ChatFormatting.GRAY));
         }
-        if (be.horn >= 0) lines.add(Component.translatable("createnuclearindustrys.annunciator.acknowledge").withStyle(ChatFormatting.GRAY));
+        if (be.horn != 0) lines.add(Component.translatable("createnuclearindustrys.annunciator.acknowledge").withStyle(ChatFormatting.GRAY));
         else if (be.silenced && be.any(NEW)) lines.add(Component.translatable("createnuclearindustrys.annunciator.silenced").withStyle(ChatFormatting.GRAY));
         return lines;
     }
@@ -773,34 +775,37 @@ public final class Annunciator {
 
     /** Client side: one looping tone per panel, that of its first unacknowledged window. */
     static final class Sounds {
-        private static final Map<BlockPos, Loop> PLAYING = new HashMap<>();
+        /** Per panel, the loop of each tone sounding. */
+        private static final Map<BlockPos, Map<Integer, Loop>> PLAYING = new HashMap<>();
 
         private Sounds() {}
 
         static void update(PanelBlockEntity panel) {
             BlockPos pos = panel.getBlockPos();
-            Loop loop = PLAYING.get(pos);
+            Map<Integer, Loop> loops = PLAYING.computeIfAbsent(pos, p -> new HashMap<>());
             var sounds = Minecraft.getInstance().getSoundManager();
-            if (loop != null && (loop.horn != panel.horn || !sounds.isActive(loop))) {
-                loop.end();
-                PLAYING.remove(pos);
-                loop = null;
-            }
-            if (loop == null && panel.horn >= 0) {
-                loop = new Loop(panel);
-                PLAYING.put(pos, loop);
-                sounds.play(loop);
-            }
+            loops.entrySet().removeIf(e -> {
+                boolean keep = (panel.horn & (1 << e.getKey())) != 0 && sounds.isActive(e.getValue());
+                if (!keep) e.getValue().end();
+                return !keep;
+            });
+            for (int tone = 0; tone < 8; tone++)
+                if ((panel.horn & (1 << tone)) != 0 && !loops.containsKey(tone)) {
+                    Loop loop = new Loop(panel, tone);
+                    loops.put(tone, loop);
+                    sounds.play(loop);
+                }
+            if (loops.isEmpty()) PLAYING.remove(pos);
         }
 
         private static final class Loop extends AbstractTickableSoundInstance {
             final PanelBlockEntity panel;
-            final int horn;
+            final int tone;
 
-            Loop(PanelBlockEntity panel) {
-                super(Window.values()[panel.horn].event(), SoundSource.BLOCKS, RandomSource.create());
+            Loop(PanelBlockEntity panel, int tone) {
+                super(CreateNuclearIndustrys.ANNUNCIATOR_SOUNDS.get(tone).get(), SoundSource.BLOCKS, RandomSource.create());
                 this.panel = panel;
-                this.horn = panel.horn;
+                this.tone = tone;
                 looping = true;
                 delay = 0;
                 volume = 1.2f;
@@ -812,7 +817,7 @@ public final class Annunciator {
 
             @Override
             public void tick() {
-                if (panel.isRemoved() || panel.horn != horn) stop();
+                if (panel.isRemoved() || (panel.horn & (1 << tone)) == 0) stop();
             }
 
             void end() {

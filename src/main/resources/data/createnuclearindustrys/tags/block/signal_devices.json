@@ -16,6 +16,10 @@
     "createnuclearindustrys:mode_panel",
     "createnuclearindustrys:radio_base",
     "createnuclearindustrys:annunciator_panel",
-    "createnuclearindustrys:annunciator_controls"
+    "createnuclearindustrys:annunciator_controls",
+    {
+      "id": "create:redstone_link",
+      "required": false
+    }
   ]
 }

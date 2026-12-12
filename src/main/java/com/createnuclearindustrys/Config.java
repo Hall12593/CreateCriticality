@@ -57,6 +57,10 @@ public class Config {
                     "Drives still answer Create's own Redstone Links either way.")
             .define("signalCablesRequired", true);
 
+    public static final ModConfigSpec.BooleanValue ANNUNCIATOR_LAYERED = BUILDER
+            .comment("Annunciator Panels sound the tones of every unacknowledged window at once; off, only the most serious one")
+            .define("annunciatorLayeredTones", true);
+
     public static final ModConfigSpec.IntValue RADIO_BASE_RANGE = BUILDER
             .comment("Range, in blocks, of a Radio Base with just its Antenna on top")
             .defineInRange("radioBaseRange", 16, 4, 4096);

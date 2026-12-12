@@ -40,6 +40,8 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     private int loading = 40;
 
     private boolean powered;
+    /** Why the electromagnet let go, for the goggles (synced): latch, unset, not_received. */
+    private String released = "not_received";
     private int command; // -1 raise, 0 stop, 1 lower
     // Set each tick by a reactor computer that has taken this drive over; it lapses on its own
     private int autoCommand;
@@ -101,6 +103,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                 scramLatchUntil = level.getGameTime() + pendingLatch;
                 pendingLatch = 0;
             }
+            if (level.getGameTime() % 10 == 0) links.poll();
             boolean nowPowered = level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
             if (loading > 0) {
                 loading--;
@@ -122,7 +125,12 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                 if (nowPowered != powered) retryAfter = 0;
                 powered = nowPowered;
                 command = nowCommand;
+                released = releaseReason();
                 waitingForSpeedChange = false;
+                sendData();
+            } else if (!powered && now % 20 == 0 && !releaseReason().equals(released)) {
+                // The reason can change while the rods stay released, such as a latch running out
+                released = releaseReason();
                 sendData();
             }
         }
@@ -352,6 +360,19 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     }
 
     /** Whether the rods moved in the last second. */
+    /** Why the rods are not held, worked out on the server. */
+    private String releaseReason() {
+        long now = level.getGameTime();
+        if (now < scramUntil || now < scramLatchUntil) return "latch";
+        if (!links.configured(RodLinks.HOLD) && !level.hasNeighborSignal(worldPosition)) return "unset";
+        return "not_received";
+    }
+
+    /** Whether the electromagnet holds the rods. */
+    boolean holding() {
+        return powered;
+    }
+
     boolean moving() {
         return level != null && level.getGameTime() - lastMoved < 20;
     }
@@ -376,6 +397,9 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         tooltip.add(Component.literal("    ").append(Component.translatable(
                         powered ? "createnuclearindustrys.drive.holding" : "createnuclearindustrys.drive.released")
                 .withStyle(powered ? ChatFormatting.GREEN : ChatFormatting.RED)));
+        if (!powered)
+            tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.drive.why." + released)
+                    .withStyle(ChatFormatting.GOLD)));
         if (!shaftTurning())
             tooltip.add(Component.literal("    ").append(Component.translatable("createnuclearindustrys.drive.no_rotation")
                     .withStyle(ChatFormatting.GOLD)));
@@ -387,6 +411,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     @Override
     public void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         tag.putBoolean("Powered", powered);
+        tag.putString("Released", released);
         tag.putInt("Command", command);
         tag.putBoolean("Carrying", carrying);
         if (!clientPacket && level != null && scramLatchUntil > level.getGameTime())
@@ -398,6 +423,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         powered = tag.getBoolean("Powered");
+        if (tag.contains("Released")) released = tag.getString("Released");
         command = tag.getInt("Command");
         // Saved before the flag existed: running rods were carried unless the drive was only lowering its gripper
         carrying = tag.contains("Carrying") ? tag.getBoolean("Carrying") : tag.getBoolean("Running");

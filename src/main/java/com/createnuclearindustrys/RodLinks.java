@@ -51,6 +51,36 @@ final class RodLinks {
         }
     }
 
+    /**
+     * The strongest of Create's own transmitters on a listener's frequency (Redstone Links and the
+     * like) that reach it our way: through Signal Cables, or within rodLinkRange without them. Create
+     * itself stops at its linkRange, 256 blocks, too short for a control room across the site.
+     */
+    private static int fromCreate(Level level, Channel listener) {
+        java.util.Set<com.simibubi.create.content.redstone.link.IRedstoneLinkable> senders =
+                Create.REDSTONE_LINK_NETWORK_HANDLER.networksIn(level).get(listener.getNetworkKey());
+        if (senders == null) return 0;
+        int range = Config.ROD_LINK_RANGE.get();
+        boolean cables = SignalNetwork.required();
+        int power = 0;
+        for (var sender : senders) {
+            if (sender instanceof Channel || sender.isListening() || !sender.isAlive()) continue;
+            int strength = sender.getTransmittedStrength();
+            if (strength <= power) continue;
+            if (cables ? SignalNetwork.reaches(level, sender.getLocation(), listener.getLocation())
+                    : range == 0 || sender.getLocation().closerThan(listener.getLocation(), range))
+                power = strength;
+        }
+        return power;
+    }
+
+    /** Looks again at Create's transmitters, which tell us nothing when they change. */
+    void poll() {
+        if (!joined) return;
+        for (Channel c : channels)
+            if (c.configured() && c.isListening()) c.farStrength = fromCreate(owner.getLevel(), c);
+    }
+
     /** The signal network changed: every channel looks again at who reaches it. */
     static void refreshAll(Level level) {
         java.util.Map<Couple<Frequency>, java.util.Set<Channel>> groups = OWN.get(level);
@@ -93,8 +123,14 @@ final class RodLinks {
         owner.setChanged();
     }
 
+    /** Whether a channel has a frequency set at all. */
+    boolean configured(int channel) {
+        return channels[channel].configured();
+    }
+
     boolean received(int channel) {
-        return Math.max(channels[channel].strength, channels[channel].ownStrength) > 0;
+        Channel c = channels[channel];
+        return Math.max(c.strength, Math.max(c.ownStrength, c.farStrength)) > 0;
     }
 
     void join() {
@@ -122,6 +158,7 @@ final class RodLinks {
             }
             c.strength = 0;
             c.ownStrength = 0;
+            c.farStrength = 0;
         }
     }
 
@@ -147,7 +184,7 @@ final class RodLinks {
     private final class Channel implements IRedstoneLinkable {
         private final int index;
         private final IntSupplier output;
-        private int strength, ownStrength;
+        private int strength, ownStrength, farStrength;
         private boolean onCreate;
 
         private Channel(int index, IntSupplier output) {

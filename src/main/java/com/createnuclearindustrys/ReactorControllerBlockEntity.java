@@ -87,6 +87,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** Map columns (x * depth + z) whose drives the computer moves to hold k at 1. */
     final Set<Integer> autoRods = new LinkedHashSet<>();
     int computers, autoCommand;
+    /** Drives whose rods dropped with no SCRAM standing: their hold signal lost. */
+    int rodsDropped;
     boolean autoStuck;
     private List<BlockPos> computerBlocks = List.of();
     /** Per drive column: {command, ticks left}, planned every k update by the computer. */
@@ -470,6 +472,17 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         }
     }
 
+    private void countDropped() {
+        int n = 0;
+        if (scram.isEmpty())
+            for (int column = 0; column < mapKind.length; column++) {
+                if (mapKind[column] != MAP_ROD) continue;
+                BlockPos pos = driveAt(column);
+                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive && !drive.holding()) n++;
+            }
+        rodsDropped = n;
+    }
+
     private void driveAuto() {
         long now = level.getGameTime();
         boolean tripped = !scram.isEmpty();
@@ -503,6 +516,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         step();
         if (level.getGameTime() % 10 == 0) planAuto();
         driveAuto();
+        if (level.getGameTime() % 20 == 0) countDropped();
         int signal = Math.min(15, (int) (fuelTemp / MELTDOWN_TEMP * 15));
         if (signal != lastSignal) {
             lastSignal = signal;
