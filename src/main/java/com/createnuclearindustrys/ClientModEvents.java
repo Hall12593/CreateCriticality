@@ -52,6 +52,7 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.REACTOR_DATA_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.SCRAM_BUTTON_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.TRIP_BREAKER_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.SOURCE_RANGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.SWITCH_PANEL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.MODE_PANEL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.ANNUNCIATOR_PANEL_ITEM.get());
@@ -113,6 +114,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.ANNUNCIATOR_CONTROLS_BE.get(), Annunciator.ControlsRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SCRAM_BUTTON_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TRIP_BREAKER_BE.get(), ControlRoomRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.SOURCE_RANGE_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SWITCH_PANEL_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLOTTER_BE.get(), Plotter.Renderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);

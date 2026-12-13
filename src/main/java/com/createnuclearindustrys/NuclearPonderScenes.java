@@ -1313,7 +1313,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.overlay().showText(90)
-                .text("Its motor strokes it from shut to open in five seconds, and the stem rises as it opens. Right-click the handwheel to turn it a tenth, sneak to shut it a tenth.")
+                .text("Its motor strokes it from shut to open in five seconds, and the stem rises as it opens. Right-click the handwheel to turn it a tenth by hand, at once; sneak to shut it a tenth.")
                 .pointAt(util.vector().topOf(valve)).placeNearTarget();
         scene.idle(100);
 
@@ -1342,6 +1342,55 @@ public final class NuclearPonderScenes {
                 .text("A Speed Lever sets how far it opens, a Switch opens or shuts it, a Knob moves it a tenth, a Button toggles it. Redstone opens a valve at least as far as its strength.")
                 .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
+    }
+
+    public static void sourceRange(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("source_range", "The Source Range Monitor");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos monitor = util.grid().at(1, 2, 3);
+        Vec3 face = util.vector().blockSurface(monitor, Direction.NORTH).add(0, 0, 0.4);
+        scene.world().setBlock(monitor, CreateNuclearIndustrys.SOURCE_RANGE.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE,
+                        net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.NORTH), false);
+        scene.world().setBlock(util.grid().at(2, 2, 3), Blocks.AIR.defaultBlockState(), false);
+        java.util.function.BiConsumer<Float, Float> read = (cps, dpm) -> scene.world().modifyBlockEntityNBT(util.select().position(monitor),
+                SourceRange.MonitorBlockEntity.class, nbt -> {
+                    nbt.putBoolean("Reached", true);
+                    nbt.putFloat("Cps", cps);
+                    nbt.putFloat("Dpm", dpm);
+                });
+        read.accept(2f, 0f);
+
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 8, 6, 5), Direction.DOWN);
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(0, 1, 3, 2, 3, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("Wired to the reactor's Data Port, the Source Range Monitor counts the few neutrons a shut-down core still gives off: a couple a second with the rods in. Its speaker clicks every count.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        read.accept(40f, 1.2f);
+        scene.overlay().showText(100)
+                .text("Pull rods and the count climbs, and the clicks come faster: each step closer to critical multiplies it. The CPS meter reads on a log scale.")
+                .pointAt(face.add(0, 0.15, 0)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        read.accept(900f, 1.0f);
+        scene.overlay().showText(110)
+                .text("The DPM meter shows how many decades a minute the count climbs. Held steady above zero, the core is supercritical: keep it near 1 for a calm startup.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        read.accept(2e5f, 0.8f);
+        scene.overlay().showText(90)
+                .text("Past 5 percent of full power its detectors cut out: ABOVE RANGE, and it falls silent. From there, read the gauges.")
+                .colored(PonderPalette.OUTPUT).pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
     }
 
     public static void radio(SceneBuilder builder, SceneBuildingUtil util) {

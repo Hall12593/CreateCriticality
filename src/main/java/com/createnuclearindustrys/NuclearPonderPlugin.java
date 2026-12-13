@@ -55,6 +55,8 @@ public class NuclearPonderPlugin implements PonderPlugin {
                 .addStoryBoard("control_room/controls", NuclearPonderScenes::controlRoom);
         h.forComponents(TRIP_BREAKER_ITEM)
                 .addStoryBoard("reactor/gauges", NuclearPonderScenes::tripBreaker);
+        h.forComponents(SOURCE_RANGE_ITEM)
+                .addStoryBoard("reactor/gauges", NuclearPonderScenes::sourceRange);
         h.forComponents(RADIO_BASE_ITEM, RADIO_MAST_ITEM, RADIO_ANTENNA_ITEM)
                 .addStoryBoard("radio/mast", NuclearPonderScenes::radio);
         h.forComponents(PLANT_ANCHOR_ITEM)

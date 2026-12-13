@@ -67,15 +67,6 @@ public class RadiationManager extends SavedData {
     }
 
     /**
-     * Registers a heat node that arrived here by being moved (piston, contraption, falling block,
-     * /setblock).
-     */
-    public void registerMovedNode(ServerLevel level, BlockPos pos) {
-        if (rods.contains(pos)) return;
-        registerRod(pos, getAmbientHeat(level, pos));
-    }
-
-    /**
      * Registers a rod that arrived here by being moved.
      * Its heat is carried over approximately from the heat_level block state.
      */
@@ -122,23 +113,6 @@ public class RadiationManager extends SavedData {
 
     private boolean isManaged(BlockPos pos) {
         return managed.containsKey(pos);
-    }
-
-    public void addHeat(BlockPos pos, float amount) {
-        if (!rods.contains(pos) || isManaged(pos)) return;
-        rodHeat.merge(pos.immutable(), amount, Float::sum);
-        setDirty();
-    }
-
-    public float getHeat(BlockPos pos) {
-        return rodHeat.getOrDefault(pos, 0f);
-    }
-
-    public void forceSetHeat(BlockPos pos, int value) {
-        BlockPos key = pos.immutable();
-        if (!rods.contains(key)) registerRod(key, (float) value);
-        rodHeat.put(key, (float) value);
-        setDirty();
     }
 
     public List<RadiationParticle> drainPendingBroadcast() {

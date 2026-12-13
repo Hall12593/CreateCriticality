@@ -672,6 +672,21 @@ def vent_textures():
     return side, top, base
 
 
+def source_range_texture():
+    """The Source Range Monitor's icon: an olive cabinet, two cream edgewise meters with red
+    needles, a green lamp and a speaker grille."""
+    img = Image.new('RGBA', (16, 16)); px = img.load()
+    bevel(px, 1, 1, 15, 15, '#6c7664', '#4e5648', '#3a4036', '#20241e')
+    rect(px, 4, 2, 12, 3, '#e8e2cc')
+    for y0 in (4, 8):
+        rect(px, 2, y0, 14, y0 + 3, '#1c1c1c'); rect(px, 3, y0 + 1, 13, y0 + 2, '#e6e1cf')
+    px[9, 5] = px[9, 6] = rgba('#b01e1a'); px[6, 9] = px[6, 10] = rgba('#b01e1a')
+    rect(px, 3, 12, 5, 14, '#5cff4a')
+    for y in (12, 13):
+        rect(px, 7, y, 14, y + 1, '#0e0f0d' if y % 2 == 0 else '#2a2e28')
+    return img
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -737,3 +752,4 @@ if __name__ == '__main__':
         img.save(BLOCK_OUT + name + '.png')
     for name, img in zip(('steam_vent_side', 'steam_vent_top', 'steam_vent_base'), vent_textures()):
         img.save(BLOCK_OUT + name + '.png')
+    source_range_texture().save(OUT + 'source_range_monitor.png')

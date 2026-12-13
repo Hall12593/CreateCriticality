@@ -556,46 +556,175 @@ def detent(t, at, size=1.0, ring=(1450, 2900, 4300)):
     return (click + clang(t, at, ring, 0.02, 0.45)) * size
 
 
-def control_lever():
-    """The speed lever moved a notch: dragged over its rough quadrant, then the detent drops in
-    with a dull clack."""
-    t = t_of(0.35)
-    drag = bandpass(cnoise(0.35), 700, 2600) * env(t, 0.01, 0.04) * 0.25
-    drag *= 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 60 * t))
-    clack = detent(t, 0.05, 1.0, (620, 1380, 2650)) + sweep(t, 180, 90, 0.5) * env(t, 0.001, 0.02, 0.05) * 0.6
-    x = drag + clack
-    return fade(loud(room(lowpass(x, 7000), 0.12, 0.25)[:len(t)], drive=1.5) * 0.85, 0.001, 0.05)
+# Real switchgear, as close to a recording as synthesis gets: each part is a bank of damped
+# resonances (the modes of a steel latch, a cast handle, the desk plate) struck by a short
+# impulse, with contact bounce, friction as stick-slip, and the small hard room around it. No
+# swept sines, no drive: those are what make a sound read as a game.
+from scipy.signal import lfilter
+
+prng = np.random.default_rng(1957)
 
 
-def control_switch():
-    """A heavy toggle thrown: the spring resisting, then the over-centre snap and the contacts
-    knocking home in the steel box."""
-    t = t_of(0.4)
-    creak = bandpass(cnoise(0.4), 900, 1800) * env(t, 0.008, 0.02) * 0.2
-    snap = highpass(cnoise(0.4), 3000) * env(t, 0.0002, 0.003, 0.03) * 1.2
-    knock = clang(t, 0.032, (390, 940, 1720, 2810), 0.05) + sweep(t, 140, 70, 0.4) * env(t, 0.001, 0.025, 0.032) * 0.8
-    x = creak + snap + knock + rattle(t, 0.05, 2, 0.03, 0.15)
-    return fade(loud(room(lowpass(x, 7500), 0.15, 0.3)[:len(t)], drive=1.6) * 0.9, 0.001, 0.06)
+def resonate(x, modes):
+    """Rings x through damped modes: (frequency, seconds to die away by 60 dB, gain)."""
+    y = np.zeros_like(x)
+    for f, t60, g in modes:
+        f *= 1 + 0.015 * prng.standard_normal()
+        r = 10 ** (-3 / (t60 * RATE))
+        w = 2 * np.pi * f / RATE
+        y += lfilter([(1 - r * r) * g], [1, -2 * r * np.cos(w), r * r], x)
+    return y
 
 
-def control_knob():
-    """The knob turned against its spring: three quick worn detents, then it springs back with a
-    softer rattle."""
-    t = t_of(0.45)
-    x = sum(detent(t, 0.01 + 0.035 * i, 0.8 - 0.15 * i) for i in range(3))
-    x += bandpass(cnoise(0.45), 1200, 3200) * env(t, 0.003, 0.03, 0.2) * 0.35
-    x += detent(t, 0.22, 0.4, (2100, 3600)) + rattle(t, 0.23, 2, 0.02, 0.12)
-    return fade(loud(room(lowpass(x, 7500), 0.12, 0.22)[:len(t)], drive=1.4) * 0.75, 0.001, 0.05)
+def strike(n, at, width=0.0004, size=1.0, bright=1.0):
+    """An impulse at a time: a burst of noise as long as the contact, softer for wider hits."""
+    x = np.zeros(n)
+    i, w = int(at * RATE), max(2, int(width * RATE))
+    if i >= n: return x
+    w = min(w, n - i)
+    burst = prng.standard_normal(w) * np.hanning(w * 2)[w:] * bright + np.hanning(w) * (1.5 - min(bright, 1.0))
+    x[i:i + w] = burst * size
+    return x
 
 
-def control_button():
-    """A big push button: a dull plunger thud and the microswitch behind it clicking, then the
-    return a moment later."""
-    t = t_of(0.3)
-    thud = sweep(t, 210, 120, 0.5) * env(t, 0.001, 0.012) * 0.7 + bandpass(cnoise(0.3), 300, 1500) * env(t, 0.0005, 0.01) * 0.4
-    click = detent(t, 0.008, 0.9, (3100, 5200)) + detent(t, 0.13, 0.5, (2900, 4900))
-    x = thud + click
-    return fade(loud(room(lowpass(x, 8000), 0.1, 0.2)[:len(t)], drive=1.5) * 0.8, 0.0005, 0.04)
+def bounce(n, at, size, count=3, gap=0.0018, width=0.0002):
+    """A hit and its contact bounce: a few smaller hits, closer and closer."""
+    x = np.zeros(n)
+    when, g = at, size
+    for _ in range(count + 1):
+        x += strike(n, when, width, g)
+        when += gap * (0.6 + 0.8 * prng.random())
+        gap *= 0.6
+        g *= 0.35 + 0.2 * prng.random()
+    return x
+
+
+def stick_slip(n, start, length, rate, size, jitter=0.45):
+    """Friction: the part sticks and slips, a train of tiny hits at a wandering rate."""
+    x = np.zeros(n)
+    t = start
+    while t < start + length:
+        k = (t - start) / length
+        x += strike(n, t, 0.00015, size * (0.4 + 0.6 * prng.random()) * np.sin(np.pi * k) ** 0.5)
+        t += (1 + jitter * prng.standard_normal()) / rate if rate else length
+        t = max(t, start) + 1e-4
+    return x
+
+
+# Modes, as (Hz, T60 s, gain). The desk plate is a thick steel panel, heavily damped by the
+# instruments bolted to it; the latch parts are small hardened steel; handles are cast.
+DESK = ((148, 0.09, 0.5), (233, 0.07, 0.45), (371, 0.05, 0.35), (522, 0.04, 0.3), (807, 0.03, 0.2), (1190, 0.02, 0.15))
+LATCH = ((1730, 0.025, 0.6), (2860, 0.018, 0.5), (4110, 0.012, 0.4), (5980, 0.008, 0.3), (8300, 0.005, 0.2))
+CAST = ((610, 0.04, 0.6), (1040, 0.03, 0.5), (1650, 0.02, 0.35), (2480, 0.012, 0.25))
+BAKELITE = ((820, 0.012, 0.6), (1370, 0.009, 0.45), (2240, 0.006, 0.3), (3900, 0.004, 0.2))
+
+
+def early(x, taps=((0.0031, 0.22), (0.0057, 0.16), (0.0089, 0.12), (0.0127, 0.08)), tail=0.03, t60=0.25):
+    """The hard room close by: a few early reflections off desk and walls and a faint short tail,
+    the dull ones darker."""
+    n = len(x)
+    y = x.copy()
+    for d, g in taps:
+        k = int(d * RATE)
+        y[k:] += lowpass(x, 6000, 2)[:n - k] * g
+    m = int(t60 * RATE)
+    ir = prng.standard_normal(m) * np.exp(-6.9 * np.arange(m) / m)
+    y += lowpass(np.convolve(x, ir)[:n], 4500, 2) * tail
+    return y
+
+
+def finish(x, peak=0.8):
+    """Gentle tone of a real close microphone: rolled off past 12 kHz, under 60 Hz, peaked to size."""
+    x = highpass(lowpass(early(x), 12000, 2), 60, 2)
+    return fade(x * peak / (np.max(np.abs(x)) + 1e-9), 0.0003, 0.03)
+
+
+def control_lever(v=0):
+    """The speed lever pulled a notch: the handle drags its spring-loaded pawl over the steel
+    quadrant, the pawl drops into the next notch with a solid clack that the desk carries, and
+    rattles once in its slot."""
+    n = int(0.4 * RATE)
+    at = 0.075 + 0.012 * prng.random()
+    drag = resonate(stick_slip(n, 0.008, at - 0.012, 240 + 60 * prng.random(), 0.05), LATCH[:3] + ((980, 0.01, 0.4),))
+    clack = bounce(n, at, 1.0, 3, 0.0022, 0.00035)
+    x = drag + resonate(clack, LATCH) * 0.8 + resonate(clack, CAST) * 0.9 + resonate(clack, DESK) * 1.4
+    x += resonate(strike(n, at + 0.019 + 0.006 * prng.random(), 0.0003, 0.18), LATCH[:3])
+    return finish(x, 0.82)
+
+
+def control_switch(v=0):
+    """A heavy control switch thrown: the grip turns against its cam spring, goes over centre,
+    the rotor snaps to its stop with a deep chunk and the contact fingers close a few ms later."""
+    n = int(0.42 * RATE)
+    at = 0.06 + 0.012 * prng.random()
+    wind = resonate(stick_slip(n, 0.01, at - 0.015, 110, 0.03), CAST[:2] + ((420, 0.02, 0.4),))
+    release = strike(n, at, 0.00012, 0.6)
+    chunk = bounce(n, at + 0.0035, 1.0, 2, 0.003, 0.0006)
+    contacts = bounce(n, at + 0.011 + 0.003 * prng.random(), 0.25, 4, 0.0012, 0.0001)
+    x = wind + resonate(release, LATCH) * 0.7 + resonate(chunk, CAST) * 1.2 + resonate(chunk, DESK) * 1.8
+    x += resonate(contacts, ((3300, 0.006, 0.6), (5100, 0.004, 0.5), (7400, 0.003, 0.3)))
+    return finish(x, 0.85)
+
+
+def control_knob(v=0):
+    """A spring-return rotary switch turned and let go: the cam roller clicks over two detents,
+    then the spring takes it home with one lighter click and a faint buzz of the spring."""
+    n = int(0.45 * RATE)
+    x = np.zeros(n)
+    t0 = 0.01 + 0.01 * prng.random()
+    for i, g in enumerate((1.0, 0.75)):
+        hit = bounce(n, t0 + i * (0.045 + 0.012 * prng.random()), g, 2, 0.0012, 0.0002)
+        x += resonate(hit, LATCH) * 0.7 + resonate(hit, BAKELITE) * 0.8 + resonate(hit, DESK) * 0.6
+    back = 0.2 + 0.03 * prng.random()
+    hit = bounce(n, back, 0.55, 2, 0.001, 0.00015)
+    x += resonate(hit, LATCH) * 0.6 + resonate(hit, BAKELITE) * 0.6 + resonate(hit, DESK) * 0.4
+    x += resonate(strike(n, back, 0.0002, 0.06), ((2630, 0.12, 0.5), (3970, 0.08, 0.4)))
+    x += resonate(stick_slip(n, 0.0, 0.12, 300, 0.012), BAKELITE[:2])
+    return finish(x, 0.75)
+
+
+def control_button(v=0):
+    """A heavy-duty oil-tight push button: the cap thumped down its travel, the contact block
+    clicking behind the panel, and a moment later the spring pushing it back out."""
+    n = int(0.34 * RATE)
+    press = 0.008
+    cap = strike(n, press, 0.0016, 1.0, 0.3)
+    block = bounce(n, press + 0.004 + 0.002 * prng.random(), 0.45, 2, 0.0012, 0.0002)
+    x = resonate(cap, BAKELITE) * 1.4 + resonate(cap, DESK) * 0.9 + resonate(block, LATCH) * 1.0
+    rel = 0.15 + 0.05 * prng.random()
+    up = strike(n, rel, 0.0011, 0.5, 0.4)
+    block = bounce(n, rel + 0.002, 0.3, 2, 0.001, 0.00015)
+    x += resonate(up, BAKELITE) * 1.0 + resonate(up, DESK) * 0.5 + resonate(block, LATCH) * 0.8
+    return finish(x, 0.8)
+
+
+def valve_handwheel(v=0):
+    """A tenth of a turn on a big valve's handwheel by hand: the hands taking the cast rim, the
+    slack in the stem nut knocking out, then the packing gland groaning as the stem turns in it,
+    the thread grinding, and the iron body and the pipe answering low."""
+    length = 0.85
+    n = int(length * RATE)
+    t = t_of(length)
+    body = ((92, 0.35, 0.6), (187, 0.25, 0.5), (311, 0.18, 0.4), (468, 0.12, 0.3), (705, 0.08, 0.2))
+    grab = strike(n, 0.01, 0.003, 0.12, 0.2)
+    x = resonate(grab, CAST) * 0.5 + resonate(grab, body) * 0.5
+    knock = 0.09 + 0.03 * prng.random()
+    slack = bounce(n, knock, 1.0, 2, 0.004, 0.0008)
+    x += resonate(slack, CAST) * 0.7 + resonate(slack, body) * 1.6
+    # The gland: stick-slip whose rate wanders, ringing the stem and gland follower
+    start, span = knock + 0.03, 0.55 + 0.1 * prng.random()
+    rate = 55 + 25 * prng.random()
+    groan = stick_slip(n, start, span, rate, 0.9, 0.25)
+    x += resonate(groan, ((rate * 4.1, 0.05, 0.6), (rate * 7.3, 0.03, 0.45), (640, 0.04, 0.4), (1180, 0.025, 0.3))) * 1.6
+    x += resonate(groan, body) * 0.6
+    grind = bandpass(prng.standard_normal(n), 1800, 6500) * 0.06 * env(t, 0.05, 0.25, start) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 7 * t)))
+    x += grind
+    stop = start + span
+    x += resonate(strike(n, min(stop, length - 0.05), 0.0012, 0.2, 0.4), body) * 0.6
+    return finish(x, 0.85)
+
+
+VARIANTS = 3
 
 
 def valve_motor():
@@ -637,11 +766,55 @@ def steam_vent():
     return out * 0.9
 
 
+def source_range_click():
+    """One count through the source range monitor's tired little speaker: a sharp pop off the
+    amplifier, rung through a small paper cone in a tin box, rattling a hair."""
+    t = t_of(0.06)
+    pop = np.zeros_like(t)
+    pop[:int(0.0006 * RATE)] = 1.0
+    pop[int(0.0006 * RATE):int(0.0012 * RATE)] = -0.6
+    cone = bandpass(pop, 700, 4200) * 3 + sum(np.sin(2 * np.pi * f * t) * np.exp(-t / d) * g
+                                              for f, d, g in ((1750, 0.006, 0.5), (3100, 0.003, 0.3), (950, 0.01, 0.25)))
+    buzz = bandpass(cnoise(0.06), 2000, 5000) * env(t, 0.0002, 0.004) * 0.25
+    x = np.tanh((cone + buzz) * 2.5)
+    return fade(loud(x, drive=1.8) * 0.8, 0.0001, 0.01)
+
+
+def source_range_demo():
+    """Not used by the game: twenty seconds of the speaker as a reactor goes from shut down to
+    critical and climbs, the counts at random as the game plays them, to hear it in one go."""
+    click = source_range_click()
+    total = 20.0
+    x = np.zeros(int(total * RATE) + len(click))
+    rng_ = np.random.default_rng(7)
+    t, dt = 0.0, 0.05
+    while t < total:
+        # Counts a second: 2 shut down, then rising like a rod pull, then a slow climb past critical
+        cps = 2.0 * 10 ** (min(t, 12) / 4.0) * (10 ** ((t - 12) / 6.0) if t > 12 else 1.0)
+        rate = min(60.0, 1.1 * cps ** 0.55)
+        for _ in range(rng_.poisson(rate * dt)):
+            at = int((t + rng_.random() * dt) * RATE)
+            g = 0.45 * (0.92 + rng_.random() * 0.16)
+            x[at:at + len(click)] += click * g
+        t += dt
+    return x[:int(total * RATE)] / max(1.0, np.max(np.abs(x)))
+
+
+def save_variants(name):
+    """Saves a few takes of a mechanical sound, name_1, name_2..., so no two presses are alike."""
+    for v in range(1, VARIANTS + 1):
+        save(f'{name}_{v}', globals()[name](v))
+
+
 if __name__ == '__main__':
     import sys
     only = sys.argv[1:]
     if only:
-        for name in only: save(name, globals()[name]())
+        for name in only:
+            if name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel'):
+                save_variants(name)
+            else:
+                save(name, globals()[name]())
         sys.exit()
     save('reactor_explosion', reactor_explosion())
     save('reactor_explosion_far', reactor_explosion_far())
@@ -662,7 +835,8 @@ if __name__ == '__main__':
 
     for name in ('scram', 'breach', 'heat', 'pressure', 'water', 'pump', 'surge', 'chime'):
         save('annunciator_' + name, globals()['ann_' + name]())
-    for name in ('control_lever', 'control_switch', 'control_knob', 'control_button'):
-        save(name, globals()[name]())
+    for name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel'):
+        save_variants(name)
     for name in ('valve_motor', 'steam_vent'):
         save(name, globals()[name]())
+    save('source_range_click', source_range_click())

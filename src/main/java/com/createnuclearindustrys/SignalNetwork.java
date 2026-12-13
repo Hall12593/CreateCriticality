@@ -104,13 +104,22 @@ public final class SignalNetwork extends SavedData {
         return Config.SIGNAL_CABLES_REQUIRED.get();
     }
 
-    /** Whether a and b are on one network (always true with cables not required). */
+    /**
+     * Whether a and b are on one network (always true with cables not required). A reactor joins
+     * the networks wired to its Data Ports and computers into one, as a hub would: a reactor's
+     * ports all lead to the same control room.
+     */
     static boolean connected(Level level, BlockPos a, BlockPos b) {
         if (!required()) return true;
         if (!(level instanceof ServerLevel server) || a == null || b == null) return false;
         Map<BlockPos, Integer> c = of(server).components();
-        Integer x = c.get(a);
-        return x != null && x.equals(c.get(b));
+        Integer x = c.get(a), y = c.get(b);
+        if (x == null || y == null) return false;
+        if (x.equals(y)) return true;
+        List<ReactorControllerBlockEntity> mine = reactors(level, List.of(a));
+        if (mine.isEmpty()) return false;
+        for (ReactorControllerBlockEntity r : reactors(level, List.of(b))) if (mine.contains(r)) return true;
+        return false;
     }
 
     /** Whether any of these positions (one instrument made of several blocks) reaches b. */

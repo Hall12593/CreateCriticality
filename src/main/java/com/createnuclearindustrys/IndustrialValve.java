@@ -88,14 +88,19 @@ public final class IndustrialValve {
             return SHAPES[state.getValue(AXIS).ordinal()];
         }
 
-        /** The handwheel: right-click opens it a tenth, sneaking shuts it a tenth. */
+        /**
+         * The handwheel: right-click opens it a tenth, sneaking shuts it a tenth. The wheel drives
+         * the stem straight, so the valve moves at once and the motor stays still.
+         */
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             withBlockEntityDo(level, pos, be -> {
                 be.step(player.isShiftKeyDown() ? -1 : 1);
+                be.byHand();
                 player.displayClientMessage(Component.translatable("createnuclearindustrys.valve.set", be.setting), true);
-                level.playSound(null, pos, CreateNuclearIndustrys.CONTROL_KNOB_SOUND.get(), SoundSource.BLOCKS, 0.6f, 0.6f);
+                level.playSound(null, pos, CreateNuclearIndustrys.VALVE_HANDWHEEL_SOUND.get(), SoundSource.BLOCKS, 0.8f,
+                        0.94f + 0.12f * level.random.nextFloat());
             });
             return InteractionResult.SUCCESS;
         }
@@ -183,6 +188,15 @@ public final class IndustrialValve {
                     sendData();
                 }
             }
+        }
+
+        /** Turned at the wheel: the stem goes where it is set straight away. */
+        void byHand() {
+            opening = target();
+            boolean open = opening > 0;
+            if (getBlockState().getValue(OPEN) != open) level.setBlock(worldPosition, getBlockState().setValue(OPEN, open), Block.UPDATE_ALL);
+            setChanged();
+            sendData();
         }
 
         @Override

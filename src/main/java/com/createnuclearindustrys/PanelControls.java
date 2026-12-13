@@ -119,6 +119,20 @@ public final class PanelControls {
         return kind == Kind.SPEED_LEVER ? position * 100 / NOTCHES : position > 0 ? 100 : 0;
     }
 
+    /**
+     * The quarter a hit is on. The point is moved a hair into the box it struck first: a control's
+     * side face lies right on the line between quarters, so read as it is, a click on the side of
+     * a back-row control would count for the empty quarter in front of it.
+     */
+    static int aimed(BlockState state, BlockPos pos, HitResult hit) {
+        net.minecraft.world.phys.Vec3 at = hit.getLocation();
+        if (hit instanceof BlockHitResult block) {
+            net.minecraft.core.Vec3i n = block.getDirection().getNormal();
+            at = at.subtract(n.getX() * 0.01, n.getY() * 0.01, n.getZ() * 0.01);
+        }
+        return ReactorGauge.Frame.of(state).slotAt(pos, at);
+    }
+
     /** The target at pos, if it is loaded and is one. */
     static Target target(Level level, BlockPos pos) {
         if (pos == null || !level.isLoaded(pos)) return null;
@@ -133,6 +147,8 @@ public final class PanelControls {
         /** Lever notch (0 to 4), or switch 0 off / 1 on. */
         int position;
         int paint = -1;
+        /** What a player named it with a wrench; empty for none. */
+        String name = "";
         // What the client draws
         int state = UNLINKED;
         /** Client: when the knob was last turned and which way, and when the button was pressed, for the animation. */
@@ -143,6 +159,7 @@ public final class PanelControls {
             ItemStack stack = new ItemStack(kind.item());
             if (link != null) ControlItem.setLink(stack, link);
             if (paint >= 0) ControlItem.setPaint(stack, paint);
+            if (!name.isEmpty()) stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
             return stack;
         }
 
@@ -152,6 +169,7 @@ public final class PanelControls {
             if (link != null) tag.putLong("Link", link.asLong());
             tag.putInt("Position", position);
             tag.putInt("Paint", paint);
+            if (!name.isEmpty()) tag.putString("Name", name);
             if (client) {
                 tag.putInt("State", state);
                 tag.putLong("MovedAt", movedAt);
@@ -166,6 +184,7 @@ public final class PanelControls {
             slot.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             slot.position = tag.getInt("Position");
             slot.paint = tag.contains("Paint") ? tag.getInt("Paint") : -1;
+            slot.name = tag.getString("Name");
             slot.state = tag.contains("State") ? tag.getInt("State") : UNLINKED;
             slot.movedAt = tag.contains("MovedAt") ? tag.getLong("MovedAt") : -1000;
             slot.moved = tag.getInt("Moved");
@@ -216,7 +235,7 @@ public final class PanelControls {
         private static VoxelShape slotShape(BlockState state, int slot) {
             ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
             float u0 = (slot & 1) == 0 ? -0.5f : 0f, v0 = (slot & 2) == 0 ? -0.5f : 0f;
-            Vector3f back = new Vector3f(f.normal()).mul(-0.5f), front = new Vector3f(f.normal()).mul(-0.5f + 4f / 16f);
+            Vector3f back = new Vector3f(f.normal()).mul(-0.5f), front = new Vector3f(f.normal()).mul(-0.5f + 5f / 16f);
             Vector3f a = new Vector3f(f.right()).mul(u0).add(new Vector3f(f.down()).mul(v0)).add(back);
             Vector3f b = new Vector3f(f.right()).mul(u0 + 0.5f).add(new Vector3f(f.down()).mul(v0 + 0.5f)).add(front);
             return Shapes.box(Math.min(a.x, b.x) + 0.5, Math.min(a.y, b.y) + 0.5, Math.min(a.z, b.z) + 0.5,
@@ -227,10 +246,16 @@ public final class PanelControls {
         @Override
         protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                   InteractionHand hand, BlockHitResult hit) {
+            if (ControlRoom.isWrench(stack) && !player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof PanelBlockEntity named) {
+                int index = aimed(state, pos, hit);
+                if (named.slots[index] == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                if (level.isClientSide()) ControlNameScreen.open(pos, index, named.slots[index].name);
+                return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            }
             boolean dye = stack.getItem() instanceof DyeItem, sponge = stack.is(Items.SPONGE);
             if (!(dye || sponge) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
                 return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            Slot slot = panel.slots[ReactorGauge.Frame.of(state).slotAt(pos, hit.getLocation())];
+            Slot slot = panel.slots[aimed(state, pos, hit)];
             if (slot == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             int paint = dye ? ((DyeItem) stack.getItem()).getDyeColor().getId() : -1;
             if (slot.paint == paint) return ItemInteractionResult.FAIL;
@@ -245,7 +270,7 @@ public final class PanelControls {
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
-            int index = ReactorGauge.Frame.of(state).slotAt(pos, hit.getLocation());
+            int index = aimed(state, pos, hit);
             if (panel.slots[index] == null) return InteractionResult.PASS;
             if (!level.isClientSide()) panel.use(index, player.isShiftKeyDown(), player);
             return InteractionResult.sidedSuccess(level.isClientSide());
@@ -257,7 +282,7 @@ public final class PanelControls {
                                            FluidState fluid) {
             if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
                 HitResult hit = player.pick(player.blockInteractionRange(), 1f, false);
-                int index = ReactorGauge.Frame.of(state).slotAt(pos, hit.getLocation());
+                int index = aimed(state, pos, hit);
                 if (panel.slots[index] == null) for (int i = 0; i < 4; i++) if (panel.slots[i] != null) index = i;
                 if (panel.count() > 1) {
                     if (!level.isClientSide()) {
@@ -283,7 +308,7 @@ public final class PanelControls {
         @Override
         public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
             if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
-                Slot slot = panel.slots[ReactorGauge.Frame.of(state).slotAt(pos, target.getLocation())];
+                Slot slot = panel.slots[aimed(state, pos, target)];
                 if (slot != null) return slot.toStack();
             }
             return new ItemStack(CreateNuclearIndustrys.PUSH_BUTTON_ITEM.get());
@@ -359,6 +384,19 @@ public final class PanelControls {
                         : "createnuclearindustrys.control.cut_off").withStyle(ChatFormatting.RED), true);
             setChanged();
             sync();
+        }
+
+        /** Names the control in slot index; empty clears it. */
+        void name(int index, String name) {
+            Slot slot = slots[index];
+            if (slot == null || level == null) return;
+            name = name.strip();
+            if (name.length() > ControlNamePacket.MAX) name = name.substring(0, ControlNamePacket.MAX);
+            if (name.equals(slot.name)) return;
+            slot.name = name;
+            setChanged();
+            sync();
+            level.playSound(null, worldPosition, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 0.4f, 1.4f);
         }
 
         private void sound(SoundEvent event, float pitch) {
@@ -518,6 +556,9 @@ public final class PanelControls {
             slot.kind = kind;
             slot.link = link(stack);
             slot.paint = paint(stack);
+            Component custom = stack.get(DataComponents.CUSTOM_NAME);
+            if (custom != null) slot.name = custom.getString().strip();
+            if (slot.name.length() > ControlNamePacket.MAX) slot.name = slot.name.substring(0, ControlNamePacket.MAX);
             panel.slots[index] = slot;
             panel.sync();
             if (player == null || !player.isCreative()) stack.shrink(1);
@@ -533,5 +574,34 @@ public final class PanelControls {
                     : Component.translatable("createnuclearindustrys.gauge.linked_at", link.getX(), link.getY(), link.getZ())
                             .withStyle(ChatFormatting.GREEN));
         }
+    }
+
+    // ── What the player sees aimed at a control ───────────────────────────────
+
+    /** Client: the name of the control under the crosshair, how it stands, and what it works. */
+    static List<Component> label(PanelBlockEntity panel, BlockState state, BlockHitResult hit) {
+        Slot slot = panel.slots[aimed(state, hit.getBlockPos(), hit)];
+        if (slot == null) return null;
+        List<Component> lines = new java.util.ArrayList<>();
+        lines.add(slot.name.isEmpty()
+                ? Component.translatable(slot.kind.item().getDescriptionId()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                : Component.literal(slot.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        switch (slot.kind) {
+            case SPEED_LEVER -> lines.add(Component.translatable("createnuclearindustrys.control.notch", slot.position, NOTCHES,
+                    percent(slot.kind, slot.position)).withStyle(ChatFormatting.GRAY));
+            case SWITCH -> lines.add(Component.translatable(slot.position > 0 ? "createnuclearindustrys.switch_panel.on"
+                    : "createnuclearindustrys.switch_panel.off").withStyle(slot.position > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+            default -> {}
+        }
+        if (slot.state == UNLINKED) {
+            lines.add(Component.translatable("createnuclearindustrys.control.item_unlinked").withStyle(ChatFormatting.DARK_RED));
+            return lines;
+        }
+        Target target = panel.getLevel() == null ? null : target(panel.getLevel(), slot.link);
+        if (target != null) lines.add(Component.translatable("createnuclearindustrys.control.works", target.targetName())
+                .withStyle(ChatFormatting.GRAY));
+        if (slot.state == NO_SIGNAL)
+            lines.add(Component.translatable("createnuclearindustrys.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+        return lines;
     }
 }

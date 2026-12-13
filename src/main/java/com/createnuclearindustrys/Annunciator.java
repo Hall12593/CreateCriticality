@@ -70,7 +70,7 @@ public final class Annunciator {
         WATER_LOW("WATER", "LEVEL LO", AMBER, 4),
         PUMP_TRIP("MCP", "TRIP", AMBER, 5),
         PERIOD_SHORT("PERIOD", "SHORT", AMBER, 6),
-        AUTO_SCRAM_OFF("AUTO SCRAM", "OFF", AMBER, 6),
+        RELIEF_OPEN("RELIEF VLV", "OPEN", AMBER, 6),
         ROD_STUCK("ROD", "STUCK", AMBER, 6),
         TRIP_BYPASS("TRIP", "BYPASSED", AMBER, 7),
         XENON_HIGH("XENON", "HIGH", WHITE, 7),
@@ -116,8 +116,8 @@ public final class Annunciator {
                 case TRIP_BREAKER -> r.getLevel() != null && r.breakers() == 2;
                 case XENON_HIGH -> r.xenonWorth() > 0.02f;
                 case AUTO_OFF -> r.computers > 0 && !r.autoControl;
-                case AUTO_SCRAM_OFF -> r.computers > 0 && !r.autoScram;
-                case TRIP_BYPASS -> r.computers > 0 && r.autoScram && (!r.tripPrompt || !r.tripFuel || !r.tripWater || !r.tripPressure);
+                case RELIEF_OPEN -> r.reliefOpen;
+                case TRIP_BYPASS -> r.computers > 0 && (!r.autoScram || !r.tripPrompt || !r.tripFuel || !r.tripWater || !r.tripPressure);
                 case NO_COMPUTER -> r.computers == 0;
                 default -> false;
             };

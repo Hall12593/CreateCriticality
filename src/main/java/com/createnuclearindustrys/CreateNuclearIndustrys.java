@@ -428,6 +428,14 @@ public class CreateNuclearIndustrys {
             BLOCK_ENTITY_TYPES.register("trip_breaker", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new TripBreaker.TripBreakerBlockEntity(CreateNuclearIndustrys.TRIP_BREAKER_BE.get(), pos, state),
                     TRIP_BREAKER.get()).build(null));
+    public static final DeferredBlock<SourceRange.MonitorBlock> SOURCE_RANGE = BLOCKS.registerBlock("source_range_monitor",
+            SourceRange.MonitorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> SOURCE_RANGE_ITEM = ITEMS.registerSimpleBlockItem("source_range_monitor", SOURCE_RANGE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SourceRange.MonitorBlockEntity>> SOURCE_RANGE_BE =
+            BLOCK_ENTITY_TYPES.register("source_range_monitor", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new SourceRange.MonitorBlockEntity(CreateNuclearIndustrys.SOURCE_RANGE_BE.get(), pos, state),
+                    SOURCE_RANGE.get()).build(null));
     public static final DeferredBlock<ControlRoom.SwitchPanelBlock> SWITCH_PANEL = BLOCKS.registerBlock("switch_panel",
             ControlRoom.SwitchPanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -656,6 +664,8 @@ public class CreateNuclearIndustrys {
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_prelude")));
     public static final DeferredHolder<SoundEvent, SoundEvent> VALVE_MOTOR_SOUND = SOUNDS.register("valve_motor",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_motor")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> VALVE_HANDWHEEL_SOUND = SOUNDS.register("valve_handwheel",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_handwheel")));
     public static final DeferredHolder<SoundEvent, SoundEvent> STEAM_VENT_SOUND = SOUNDS.register("steam_vent",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "steam_vent")));
     public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_LEVER_SOUND = SOUNDS.register("control_lever",
@@ -666,6 +676,8 @@ public class CreateNuclearIndustrys {
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_knob")));
     public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_BUTTON_SOUND = SOUNDS.register("control_button",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_button")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOURCE_RANGE_CLICK_SOUND = SOUNDS.register("source_range_click",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "source_range_click")));
     public static final DeferredHolder<SoundEvent, SoundEvent> TRIP_BREAKER_CHARGE_SOUND = SOUNDS.register("trip_breaker_charge",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "trip_breaker_charge")));
     public static final DeferredHolder<SoundEvent, SoundEvent> TRIP_BREAKER_CLOSE_SOUND = SOUNDS.register("trip_breaker_close",
@@ -745,6 +757,7 @@ public class CreateNuclearIndustrys {
                 output.accept(CABLE_HUB_ITEM.get());
                 output.accept(SCRAM_BUTTON_ITEM.get());
                 output.accept(TRIP_BREAKER_ITEM.get());
+                output.accept(SOURCE_RANGE_ITEM.get());
                 output.accept(ANNUNCIATOR_PANEL_ITEM.get());
                 output.accept(ANNUNCIATOR_CONTROLS_ITEM.get());
                 output.accept(MODE_PANEL_ITEM.get());

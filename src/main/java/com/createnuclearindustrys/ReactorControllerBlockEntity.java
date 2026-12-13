@@ -111,6 +111,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return now - breakerClosedAt <= BREAKER_TICKS ? 1 : 0;
     }
     boolean autoStuck;
+    /** Whether the steam line stands open to the sky: through open valves to a Steam Vent with its damper open. */
+    boolean reliefOpen;
     private List<BlockPos> computerBlocks = List.of();
     /** Per drive column: {command, ticks left}, planned every k update by the computer. */
     private final Map<Integer, int[]> rodPlan = new HashMap<>();
@@ -541,12 +543,38 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (level.getGameTime() % 10 == 0) planAuto();
         driveAuto();
         if (level.getGameTime() % 20 == 0) countDropped();
+        if (level.getGameTime() % 20 == 5) reliefOpen = relief();
         int signal = Math.min(15, (int) (fuelTemp / MELTDOWN_TEMP * 15));
         if (signal != lastSignal) {
             lastSignal = signal;
             level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
         }
         if (level.getGameTime() % 10 == 0) sendData();
+    }
+
+    /**
+     * Follows the pipes from the high-flow ports through open Industrial Valves (a few in a row)
+     * to the Steam Vents they reach: true when one of those has its damper open.
+     */
+    private boolean relief() {
+        for (BlockPos port : ports) {
+            if (!(level.getBlockState(port).getBlock() instanceof ReactorPortBlock p) || !p.highFlow
+                    || !IndustrialPipes.attached(level, port)) continue;
+            if (vents(IndustrialPipes.outlets(level, port), 0)) return true;
+        }
+        return false;
+    }
+
+    private boolean vents(List<IndustrialPipes.Outlet> outlets, int depth) {
+        for (IndustrialPipes.Outlet o : outlets) {
+            if (!level.isLoaded(o.pos())) continue;
+            net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(o.pos());
+            if (be instanceof SteamVent.VentBlockEntity vent && vent.setting > 0) return true;
+            if (be instanceof IndustrialValve.ValveBlockEntity valve && depth < 4 && valve.opening > 0
+                    && o.side().getAxis() == valve.getBlockState().getValue(IndustrialValve.AXIS)
+                    && vents(IndustrialPipes.outlets(level, o.pos(), o.side().getOpposite()), depth + 1)) return true;
+        }
+        return false;
     }
 
     int comparatorSignal() {
@@ -730,6 +758,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     float pressure() {
         return steam / steamCapacity();
+    }
+
+    /** Fission power as a share of full power, 0 with no fuel. What the neutron detectors see. */
+    float powerShare() {
+        return fuel.isEmpty() ? 0f : power / (FULL_POWER_PER_FUEL * fuel.size());
     }
 
     float steamCapacity() {

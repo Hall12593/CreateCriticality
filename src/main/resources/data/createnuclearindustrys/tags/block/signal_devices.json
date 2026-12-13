@@ -11,6 +11,7 @@
     "createnuclearindustrys:reactor_data_port",
     "createnuclearindustrys:scram_button",
     "createnuclearindustrys:trip_breaker",
+    "createnuclearindustrys:source_range_monitor",
     "createnuclearindustrys:control_panel",
     "createnuclearindustrys:panel_relay",
     "createnuclearindustrys:industrial_valve",

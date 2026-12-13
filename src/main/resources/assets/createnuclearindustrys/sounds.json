@@ -234,25 +234,41 @@
   "control_lever": {
     "subtitle": "createnuclearindustrys.subtitle.control_lever",
     "sounds": [
-      "createnuclearindustrys:control_lever"
+      "createnuclearindustrys:control_lever_1",
+      "createnuclearindustrys:control_lever_2",
+      "createnuclearindustrys:control_lever_3"
     ]
   },
   "control_switch": {
     "subtitle": "createnuclearindustrys.subtitle.control_switch",
     "sounds": [
-      "createnuclearindustrys:control_switch"
+      "createnuclearindustrys:control_switch_1",
+      "createnuclearindustrys:control_switch_2",
+      "createnuclearindustrys:control_switch_3"
     ]
   },
   "control_knob": {
     "subtitle": "createnuclearindustrys.subtitle.control_knob",
     "sounds": [
-      "createnuclearindustrys:control_knob"
+      "createnuclearindustrys:control_knob_1",
+      "createnuclearindustrys:control_knob_2",
+      "createnuclearindustrys:control_knob_3"
     ]
   },
   "control_button": {
     "subtitle": "createnuclearindustrys.subtitle.control_button",
     "sounds": [
-      "createnuclearindustrys:control_button"
+      "createnuclearindustrys:control_button_1",
+      "createnuclearindustrys:control_button_2",
+      "createnuclearindustrys:control_button_3"
+    ]
+  },
+  "valve_handwheel": {
+    "subtitle": "createnuclearindustrys.subtitle.valve_handwheel",
+    "sounds": [
+      "createnuclearindustrys:valve_handwheel_1",
+      "createnuclearindustrys:valve_handwheel_2",
+      "createnuclearindustrys:valve_handwheel_3"
     ]
   },
   "valve_motor": {
@@ -268,6 +284,12 @@
         "name": "createnuclearindustrys:steam_vent",
         "stream": false
       }
+    ]
+  },
+  "source_range_click": {
+    "subtitle": "createnuclearindustrys.subtitle.source_range_click",
+    "sounds": [
+      "createnuclearindustrys:source_range_click"
     ]
   }
 }

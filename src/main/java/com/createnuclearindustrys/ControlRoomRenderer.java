@@ -49,6 +49,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
         if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) breaker(pose, buffers, vc, breaker, partialTick, light);
+        else if (be instanceof SourceRange.MonitorBlockEntity monitor) sourceRange(pose, buffers, vc, monitor, light);
         else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) button(pose, buffers, vc, be, state, light);
         else if (state.getBlock() instanceof ControlRoom.SwitchPanelBlock panel && panel.modes()) modes(pose, buffers, vc, be, light);
         else toggles(pose, buffers, vc, be, light);
@@ -124,6 +125,70 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         // The trip pushbutton's guard, yellow and black, low down
         box(m, vc, -1.6f, 5.0f, 1.6f, 6.4f, 2.4f, 2.7f, 0xFFE0B020, light);
         text(pose, buffers, "TRIP", 0, 5.25f, 0.06f, 2.8f, 2.72f, 0xFF101010, light);
+    }
+
+    /**
+     * The Source Range Monitor: an olive cabinet with two edgewise meters, the count rate on a log
+     * scale over five decades and the startup rate from -1 to 5 decades a minute, then its HV and
+     * ABOVE RANGE lamps and the speaker grille.
+     */
+    private void sourceRange(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, SourceRange.MonitorBlockEntity be, int light) {
+        Matrix4f m = pose.last().pose();
+        box(m, vc, -7f, -7f, 7f, 7f, 0, 2.2f, 0xFF4E5648, light);
+        box(m, vc, -6.5f, -6.5f, 6.5f, 6.5f, 2.2f, 2.35f, 0xFF5D6656, light);
+        for (float x : new float[]{-6f, 6f}) for (float y : new float[]{-6f, 6f})
+            box(m, vc, x - 0.35f, y - 0.35f, x + 0.35f, y + 0.35f, 2.35f, 2.6f, 0xFF8A6A4A, light);
+        box(m, vc, -4.8f, -6.4f, 4.8f, -5.1f, 2.35f, 2.5f, 0xFFE8E2CC, light);
+        text(pose, buffers, "SOURCE RANGE", 0, -6.3f, 0.08f, 9.2f, 2.52f, 0xFF202020, light);
+        boolean live = be.reached && !be.aboveRange() && be.cps > 0f;
+        // Count rate: log scale, 1 to 100,000 a second
+        float count = be.reached ? (float) (Math.log10(Math.max(1f, Math.min(SourceRange.TOP * 1.2f, be.cps))) / SourceRange.TOP_DECADES) : 0f;
+        be.shownCount = be.shownCount < 0 ? count : be.shownCount + (count - be.shownCount) * 0.15f;
+        meter(pose, buffers, vc, -4.6f, "CPS", be.shownCount, new String[]{"1", "10", "100", "1K", "10K", "100K"}, -1, light);
+        // Startup rate: -1 to 5 decades a minute, zero marked
+        float rate = be.reached ? (Math.max(SourceRange.DPM_MIN, Math.min(SourceRange.DPM_MAX, be.dpm)) - SourceRange.DPM_MIN)
+                / (SourceRange.DPM_MAX - SourceRange.DPM_MIN) : 1f / 6f;
+        be.shownRate += (rate - be.shownRate) * 0.15f;
+        meter(pose, buffers, vc, -0.4f, "DPM", be.shownRate, new String[]{"-1", "0", "1", "2", "3", "4", "5"}, 1, light);
+        // Lamps
+        boolean blink = (System.currentTimeMillis() / 400) % 2 == 0;
+        lamp(m, vc, -5.2f, 3.3f, live ? 0xFF5CFF4A : 0xFF1E3A1A, live, light);
+        text(pose, buffers, "HV", -5.2f, 4.5f, 0.05f, 2f, 2.42f, 0xFFE8E2CC, light);
+        boolean above = be.reached && be.aboveRange();
+        lamp(m, vc, -2.4f, 3.3f, above && blink ? 0xFFFFB020 : 0xFF3A2A10, above && blink, light);
+        text(pose, buffers, "ABOVE", -2.4f, 4.5f, 0.045f, 2.6f, 2.42f, 0xFFE8E2CC, light);
+        text(pose, buffers, "RANGE", -2.4f, 5.2f, 0.045f, 2.6f, 2.42f, 0xFFE8E2CC, light);
+        // Speaker grille, and its switch: the toggle up for on, down for off
+        box(m, vc, 0.4f, 2.4f, 4.2f, 6.1f, 2.35f, 2.5f, 0xFF2A2E28, light);
+        for (int i = 0; i < 5; i++)
+            box(m, vc, 0.9f, 2.8f + i * 0.7f, 3.7f, 3.15f + i * 0.7f, 2.5f, 2.55f, 0xFF0E0F0D, light);
+        box(m, vc, 4.6f, 2.6f, 6.2f, 4.6f, 2.35f, 2.55f, 0xFF1C1C1C, light);
+        float ty = be.speaker ? 2.9f : 3.7f;
+        box(m, vc, 5.15f, ty, 5.65f, ty + 0.6f, 2.55f, 3.4f, 0xFFB8B8B0, light);
+        text(pose, buffers, "SPKR", 5.4f, 5.2f, 0.04f, 2f, 2.42f, 0xFFE8E2CC, light);
+    }
+
+    private void lamp(Matrix4f m, VertexConsumer vc, float cx, float cy, int colour, boolean lit, int light) {
+        box(m, vc, cx - 1f, cy - 1f, cx + 1f, cy + 1f, 2.35f, 2.6f, 0xFF1C1C1C, light);
+        box(m, vc, cx - 0.65f, cy - 0.65f, cx + 0.65f, cy + 0.65f, 2.6f, 3.0f, colour, lit ? FULL : light);
+    }
+
+    /** An edgewise meter: a cream strip with its scale, a needle sliding along it, and a name. */
+    private void meter(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, float top, String name, float at,
+                       String[] marks, int zero, int light) {
+        Matrix4f m = pose.last().pose();
+        box(m, vc, -6f, top - 0.3f, 6f, top + 3.6f, 2.35f, 2.5f, 0xFF1C1C1C, light);
+        box(m, vc, -5.6f, top, 5.6f, top + 3.3f, 2.5f, 2.55f, 0xFFE6E1CF, light);
+        float x0 = -4.9f, x1 = 4.9f;
+        for (int i = 0; i < marks.length; i++) {
+            float x = x0 + (x1 - x0) * i / (marks.length - 1);
+            box(m, vc, x - 0.08f, top + 0.2f, x + 0.08f, top + (i == zero ? 1.4f : 1.0f), 2.55f, 2.58f,
+                    i == zero ? 0xFFC02A20 : 0xFF1A1A1A, light);
+            if (!marks[i].isEmpty()) text(pose, buffers, marks[i], x, top + 1.25f, 0.04f, 1.6f, 2.58f, 0xFF1A1A1A, light);
+        }
+        text(pose, buffers, name, 0, top + 2.3f, 0.045f, 3f, 2.58f, 0xFF5A5A5A, light);
+        float x = x0 + (x1 - x0) * Math.max(-0.02f, Math.min(1.02f, at));
+        box(m, vc, x - 0.12f, top + 0.1f, x + 0.12f, top + 3.2f, 2.58f, 2.75f, 0xFFB01E1A, light);
     }
 
     /** Three push buttons between guard rails, a round lamp above each; the selected one stays pushed in. */
@@ -217,6 +282,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Plotter.PlotterBlockEntity plotter) return Plotter.label(plotter);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.PanelBlockEntity panel) return Annunciator.label(panel, state, hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.ControlsBlockEntity controls) return Annunciator.label(controls, state, hit);
+        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof PanelControls.PanelBlockEntity panel) return PanelControls.label(panel, state, hit);
         if (!(mc.level.getBlockEntity(hit.getBlockPos()) instanceof ControlRoom.LinkedBlockEntity be)) {
             if (state.getBlock() instanceof ControlRoom.TerminalBlock) return List.of(Component.translatable(
                     state.getValue(ControlRoom.OPEN) ? "createnuclearindustrys.terminal.open" : "createnuclearindustrys.terminal.closed"));
@@ -228,6 +294,13 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
             String key = breaker.charge > 0 ? "charging" : breaker.closed() ? "closed" : be.scram ? "open_scram" : "open";
             lines.add(Component.translatable("createnuclearindustrys.trip_breaker.state." + key)
                     .withStyle(breaker.closed() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        } else if (be instanceof SourceRange.MonitorBlockEntity monitor) {
+            lines.add(Component.translatable("block.createnuclearindustrys.source_range_monitor").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            if (!monitor.reached) lines.add(Component.translatable("createnuclearindustrys.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+            else if (monitor.aboveRange()) lines.add(Component.translatable("createnuclearindustrys.source_range.above").withStyle(ChatFormatting.GOLD));
+            else lines.add(Component.translatable("createnuclearindustrys.source_range.reading",
+                    monitor.cps < 10 ? String.format(java.util.Locale.ROOT, "%.1f", monitor.cps) : String.valueOf(Math.round(monitor.cps)),
+                    String.format(java.util.Locale.ROOT, "%+.2f", monitor.dpm)).withStyle(ChatFormatting.GRAY));
         } else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) {
             lines.add(Component.translatable("block.createnuclearindustrys.scram_button").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
             lines.add(Component.translatable(state.getValue(ControlRoom.COVER_OPEN) ? "createnuclearindustrys.scram_button.armed"
