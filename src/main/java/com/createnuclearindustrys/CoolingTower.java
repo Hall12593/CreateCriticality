@@ -207,7 +207,7 @@ public final class CoolingTower {
             // The plume: vapour pouring up out of the tower and on into the sky. Forced, so it is
             // still there from far off, where the tower is a landmark
             if (random.nextFloat() < PLUME_CHANCE * busy
-                    && net.minecraft.client.Minecraft.getInstance().options.particles().get() != net.minecraft.client.ParticleStatus.MINIMAL)
+                    && BlastSteamParticle.plumesShown())
                 level.addParticle(CreateNuclearIndustrys.TOWER_PLUME_PARTICLE.get(), true, x + random.nextDouble(),
                         y + 1.2, z + random.nextDouble(), 0, 0, 0);
             // The sound of rain inside the tower, where it is loudest: the water splashing into the

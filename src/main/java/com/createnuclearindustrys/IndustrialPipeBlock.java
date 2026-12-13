@@ -177,7 +177,7 @@ public class IndustrialPipeBlock extends PipeBlock {
             out.add(p);
             for (Direction d : Direction.values()) {
                 BlockPos next = p.relative(d);
-                if (state.getValue(PROPERTY_BY_DIRECTION.get(d)) && seen.add(next)) queue.add(next);
+                if (state.getValue(PROPERTY_BY_DIRECTION.get(d)) && level.isLoaded(next) && seen.add(next)) queue.add(next);
             }
         }
         return out;
@@ -192,6 +192,10 @@ public class IndustrialPipeBlock extends PipeBlock {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         if (state.getBlock() instanceof PipeJoinerBlock) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        // A roller in the other hand does the painting, the whole line, with this dye
+        InteractionHand other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        if (player.getItemInHand(other).getItem() instanceof PaintRollerItem)
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         Paint paint;
         if (stack.getItem() instanceof DyeItem dye) paint = Paint.of(dye.getDyeColor());
         else if (isWaterBottle(stack)) paint = Paint.NONE;

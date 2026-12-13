@@ -248,7 +248,8 @@ public final class ReactorAlarm {
         public void initialize() {
             super.initialize();
             links.join();
-            LOADED.add(this);
+            // Server only: the client's alarms in the same set would race the server thread
+            if (level != null && !level.isClientSide()) LOADED.add(this);
         }
 
         @Override

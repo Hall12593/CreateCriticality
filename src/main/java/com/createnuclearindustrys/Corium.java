@@ -133,6 +133,13 @@ public final class Corium {
                 count, 0.3, 0.5, 0.3, 0.05);
     }
 
+    /** Nothing of a world left behind once it closes: the next one opened starts clean. */
+    @SubscribeEvent
+    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        POURS.clear();
+        SOAKINGS.clear();
+    }
+
     /** A water bucket emptied on or near liquid corium flashes to steam. */
     @SubscribeEvent
     public static void onUseWaterBucket(PlayerInteractEvent.RightClickItem event) {

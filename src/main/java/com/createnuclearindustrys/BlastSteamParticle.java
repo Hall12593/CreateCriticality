@@ -189,6 +189,11 @@ public class BlastSteamParticle extends TextureSheetParticle {
         }
     }
 
+    /** Whether the particle setting allows the big plumes: not on Minimal. */
+    static boolean plumesShown() {
+        return net.minecraft.client.Minecraft.getInstance().options.particles().get() != net.minecraft.client.ParticleStatus.MINIMAL;
+    }
+
     public static class TowerProvider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 

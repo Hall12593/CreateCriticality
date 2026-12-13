@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /** Finds what an industrial pipe network reaches, and moves fluid into it. */
+@net.neoforged.fml.common.EventBusSubscriber(modid = CreateNuclearIndustrys.MODID)
 public final class IndustrialPipes {
 
     /** The most pipes one network may hold; more than that and the rest is not searched. */
@@ -30,7 +31,9 @@ public final class IndustrialPipes {
     /** A network searched from {@code pos}: through one side only, or every side when null. */
     private record Key(BlockPos pos, Direction side) {}
 
-    private static int version;
+    private static final java.util.concurrent.atomic.AtomicInteger VERSION = new java.util.concurrent.atomic.AtomicInteger();
+    /** Some network was searched only up to an unloaded chunk: search again when chunks load. */
+    private static volatile boolean cutShort;
     private static final Map<Level, Cache> CACHES = new WeakHashMap<>();
 
     private static final class Cache {
@@ -42,7 +45,20 @@ public final class IndustrialPipes {
 
     /** Any pipe placed, removed or reconnected anywhere: every network is searched again. */
     static void changed() {
-        version++;
+        VERSION.incrementAndGet();
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        if (!event.getLevel().isClientSide()) chunkLoaded();
+    }
+
+    /** A chunk loaded: a network that ended at the edge of the loaded world may go on further now. */
+    static void chunkLoaded() {
+        if (cutShort) {
+            cutShort = false;
+            changed();
+        }
     }
 
     /**
@@ -80,6 +96,7 @@ public final class IndustrialPipes {
 
     private static List<Outlet> cached(Level level, Key key) {
         Cache cache = CACHES.computeIfAbsent(level, l -> new Cache());
+        int version = VERSION.get();
         if (cache.version != version) {
             cache.outlets.clear();
             cache.version = version;
@@ -103,6 +120,12 @@ public final class IndustrialPipes {
             if (!(state.getBlock() instanceof IndustrialPipeBlock)) continue;
             for (Direction d : Direction.values()) {
                 BlockPos next = pipe.relative(d);
+                // Never into an unloaded chunk: reading a block there would load it. The network
+                // ends there for now, and is searched again when chunks load
+                if (!level.isLoaded(next)) {
+                    if (state.getValue(IndustrialPipeBlock.PROPERTY_BY_DIRECTION.get(d))) cutShort = true;
+                    continue;
+                }
                 if (level.getBlockState(next).getBlock() instanceof IndustrialPipeBlock) {
                     // Only along a joint: pipes painted apart lie side by side without sharing
                     if (state.getValue(IndustrialPipeBlock.PROPERTY_BY_DIRECTION.get(d)) && seen.add(next)) queue.add(next);
