@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "SPS",
+    " C "
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "P": {
+      "item": "createnuclearindustrys:industrial_pipe"
+    },
+    "C": {
+      "item": "createnuclearindustrys:pump_casing"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:pump_nozzle",
+    "count": 1
+  }
+}

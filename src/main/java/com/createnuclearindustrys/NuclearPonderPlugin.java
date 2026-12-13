@@ -28,6 +28,10 @@ public class NuclearPonderPlugin implements PonderPlugin {
                 .addStoryBoard("reactor/rods", NuclearPonderScenes::rods);
         h.forComponents(REACTOR_PUMP_ITEM)
                 .addStoryBoard("reactor/pump", NuclearPonderScenes::pump);
+        h.forComponents(REACTOR_INTERNAL_PUMP_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM)
+                .addStoryBoard("reactor/internal_pump", NuclearPonderScenes::internalPump);
+        h.forComponents(PUMP_CASING_ITEM, PUMP_NOZZLE_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM)
+                .addStoryBoard("pumps/water_pump", NuclearPonderScenes::waterPump);
         h.forComponents(STEAM_TURBINE_ITEM, CONDENSER_ITEM, REACTOR_PORT_ITEM)
                 .addStoryBoard("reactor/steam", NuclearPonderScenes::steam);
         h.forComponents(TURBINE_BEARING_ITEM, TURBINE_CASING_ITEM, TURBINE_SHAFT_ITEM, TURBINE_STEAM_INLET_ITEM,

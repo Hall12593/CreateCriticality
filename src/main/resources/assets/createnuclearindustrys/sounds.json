@@ -291,5 +291,14 @@
     "sounds": [
       "createnuclearindustrys:source_range_click"
     ]
+  },
+  "pump_motor": {
+    "subtitle": "createnuclearindustrys.subtitle.pump_motor",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:pump_motor",
+        "stream": false
+      }
+    ]
   }
 }

@@ -521,6 +521,36 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new ReactorPumpBlockEntity(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), pos, state),
                     REACTOR_PUMP.get()).build(null));
 
+    // The big pumps: a motor of Pump Motor Casing round a Pump Motor Drive, on a Pump Casing or a Reactor Internal Pump
+    public static final DeferredBlock<Block> PUMP_CASING = BLOCKS.registerBlock("pump_casing",
+            Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> PUMP_CASING_ITEM = ITEMS.registerSimpleBlockItem("pump_casing", PUMP_CASING);
+    public static final DeferredBlock<LargePump.NozzleBlock> PUMP_NOZZLE = BLOCKS.registerBlock("pump_nozzle",
+            LargePump.NozzleBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> PUMP_NOZZLE_ITEM = ITEMS.registerSimpleBlockItem("pump_nozzle", PUMP_NOZZLE);
+    public static final DeferredBlock<LargePump.MotorCasingBlock> PUMP_MOTOR_CASING = BLOCKS.registerBlock("pump_motor_casing",
+            LargePump.MotorCasingBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> PUMP_MOTOR_CASING_ITEM = ITEMS.registerSimpleBlockItem("pump_motor_casing", PUMP_MOTOR_CASING);
+    public static final DeferredBlock<LargePump.DriveBlock> PUMP_MOTOR_DRIVE = BLOCKS.registerBlock("pump_motor_drive",
+            LargePump.DriveBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> PUMP_MOTOR_DRIVE_ITEM = ITEMS.registerSimpleBlockItem("pump_motor_drive", PUMP_MOTOR_DRIVE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LargePump.DriveBlockEntity>> PUMP_MOTOR_DRIVE_BE =
+            BLOCK_ENTITY_TYPES.register("pump_motor_drive", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new LargePump.DriveBlockEntity(CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_BE.get(), pos, state),
+                    PUMP_MOTOR_DRIVE.get()).build(null));
+    public static final DeferredBlock<LargePump.HousingBlock> REACTOR_INTERNAL_PUMP = BLOCKS.registerBlock("reactor_internal_pump",
+            LargePump.HousingBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> REACTOR_INTERNAL_PUMP_ITEM = ITEMS.registerSimpleBlockItem("reactor_internal_pump", REACTOR_INTERNAL_PUMP);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LargePump.HousingBlockEntity>> REACTOR_INTERNAL_PUMP_BE =
+            BLOCK_ENTITY_TYPES.register("reactor_internal_pump", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new LargePump.HousingBlockEntity(CreateNuclearIndustrys.REACTOR_INTERNAL_PUMP_BE.get(), pos, state),
+                    REACTOR_INTERNAL_PUMP.get()).build(null));
+
     public static final DeferredBlock<ReactorComputerBlock> REACTOR_COMPUTER = BLOCKS.registerBlock("reactor_computer",
             ReactorComputerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4.0f, 6.0f).requiresCorrectToolForDrops().lightLevel(s -> 4));
@@ -664,6 +694,8 @@ public class CreateNuclearIndustrys {
                     ResourceLocation.fromNamespaceAndPath(MODID, "reactor_prelude")));
     public static final DeferredHolder<SoundEvent, SoundEvent> VALVE_MOTOR_SOUND = SOUNDS.register("valve_motor",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_motor")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> PUMP_MOTOR_SOUND = SOUNDS.register("pump_motor",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "pump_motor")));
     public static final DeferredHolder<SoundEvent, SoundEvent> VALVE_HANDWHEEL_SOUND = SOUNDS.register("valve_handwheel",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_handwheel")));
     public static final DeferredHolder<SoundEvent, SoundEvent> STEAM_VENT_SOUND = SOUNDS.register("steam_vent",
@@ -745,8 +777,13 @@ public class CreateNuclearIndustrys {
                 output.accept(HIGH_FLOW_REACTOR_PORT_ITEM.get());
                 output.accept(INDUSTRIAL_PIPE_ITEM.get());
                 output.accept(INDUSTRIAL_PUMP_ITEM.get());
+                output.accept(PUMP_CASING_ITEM.get());
+                output.accept(PUMP_NOZZLE_ITEM.get());
+                output.accept(PUMP_MOTOR_CASING_ITEM.get());
+                output.accept(PUMP_MOTOR_DRIVE_ITEM.get());
                 output.accept(INDUSTRIAL_VALVE_ITEM.get());
                 output.accept(STEAM_VENT_ITEM.get());
+                output.accept(REACTOR_INTERNAL_PUMP_ITEM.get());
                 output.accept(REACTOR_PUMP_ITEM.get());
                 output.accept(PLANT_ANCHOR_ITEM.get());
                 output.accept(RADIO_BASE_ITEM.get());

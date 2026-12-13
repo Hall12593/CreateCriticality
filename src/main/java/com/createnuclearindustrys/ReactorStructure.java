@@ -45,7 +45,7 @@ final class ReactorStructure {
 
     static boolean isWall(Block block) {
         return block == CreateNuclearIndustrys.REACTOR_CASING.get() || block == CreateNuclearIndustrys.REACTOR_GLASS.get()
-                || block instanceof ReactorPortBlock || block instanceof ReactorPumpBlock
+                || block instanceof ReactorPortBlock || block instanceof ReactorPumpBlock || block instanceof LargePump.HousingBlock
                 || block instanceof ReactorComputerBlock || block instanceof SignalNetwork.DataPortBlock;
     }
 
@@ -105,7 +105,7 @@ final class ReactorStructure {
                 if (!pos.equals(controller)) return Result.bad("two_controllers", pos);
             } else if (block instanceof ReactorPortBlock) {
                 ports.add(pos.immutable());
-            } else if (block instanceof ReactorPumpBlock) {
+            } else if (block instanceof ReactorPumpBlock || block instanceof LargePump.HousingBlock) {
                 pumps.add(pos.immutable());
             } else if (block instanceof ReactorComputerBlock) {
                 computers.add(pos.immutable());
@@ -212,7 +212,7 @@ final class ReactorStructure {
                     if (!pos.equals(controller)) return new Shaped(Result.bad("two_controllers", pos), round);
                 } else if (block instanceof ReactorPortBlock) {
                     ports.add(pos);
-                } else if (block instanceof ReactorPumpBlock) {
+                } else if (block instanceof ReactorPumpBlock || block instanceof LargePump.HousingBlock) {
                     pumps.add(pos);
                 } else if (block instanceof ReactorComputerBlock) {
                     computers.add(pos);
@@ -299,7 +299,7 @@ final class ReactorStructure {
                     if (!pos.equals(controller)) return Result.bad("two_controllers", pos);
                 } else if (block instanceof ReactorPortBlock) {
                     ports.add(pos);
-                } else if (block instanceof ReactorPumpBlock) {
+                } else if (block instanceof ReactorPumpBlock || block instanceof LargePump.HousingBlock) {
                     pumps.add(pos);
                 } else if (block instanceof ReactorComputerBlock) {
                     computers.add(pos);

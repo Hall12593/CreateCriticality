@@ -635,6 +635,91 @@ public final class NuclearPonderScenes {
         scene.idle(100);
     }
 
+    public static void waterPump(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("water_pump", "Circulating Water Pumps");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos suction = util.grid().at(3, 2, 4), discharge = util.grid().at(5, 2, 4), drive = util.grid().at(4, 5, 4);
+        scene.world().showSection(util.select().fromTo(3, 1, 3, 5, 3, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A Circulating Water Pump moves the condenser's cooling water. Its body is a 3x3x3 of Pump Casing.")
+                .pointAt(util.vector().blockSurface(util.grid().at(3, 1, 3), Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(110)
+                .text("Pump Nozzles go in its faces, facing out. A Wrench flips them: suction (blue) draws in, discharge (orange) pushes out. It needs one of each.")
+                .pointAt(util.vector().blockSurface(suction, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(3, 4, 3, 5, 5, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("On top stands its motor: a 3x3 of Pump Motor Casing, two deep, with the Pump Motor Drive in the middle of the top layer.")
+                .pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(4, 6, 4, 4, 7, 4), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(0, 2, 4, 2, 2, 4).add(util.select().fromTo(6, 2, 4, 8, 2, 4)), Direction.DOWN);
+        scene.world().setKineticSpeed(util.select().fromTo(4, 5, 4, 4, 7, 4), 256);
+        scene.idle(15);
+        scene.overlay().showText(120)
+                .text("Turn the drive and it moves 24,000 mB per tick at 256 RPM, from what the suction pipes reach to what the discharge pipes reach.")
+                .pointAt(util.vector().blockSurface(discharge, Direction.EAST)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+        scene.overlay().showText(110)
+                .text("That is six Industrial Pumps of flow for 36 stress units per RPM, over 9,000 at full speed: a big pump does more for its power.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(drive)).placeNearTarget();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("Goggles on the drive show its flow and anything wrong with the build. A panel lever linked to the drive sets its throttle.")
+                .pointAt(util.vector().topOf(drive)).placeNearTarget();
+        scene.idle(110);
+    }
+
+    public static void internalPump(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("internal_pump", "Reactor Internal Pumps");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 10);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos housing = util.grid().at(4, 3, 3), drive = util.grid().at(2, 3, 3);
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 8, 5, 5).substract(util.select().position(housing)), Direction.DOWN);
+        scene.idle(15);
+        scene.world().showSection(util.select().position(housing), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(110)
+                .text("A Reactor Internal Pump is part of the vessel wall: its impeller turns inside the vessel, its motor stays outside, as on a modern boiling water reactor.")
+                .pointAt(util.vector().blockSurface(housing, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(2, 2, 2, 3, 4, 4), Direction.EAST);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Bolt a motor on the outside, centred on it: a 3x3 of Pump Motor Casing, two deep, with the Pump Motor Drive in the middle of the outer layer.")
+                .pointAt(util.vector().blockSurface(drive, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(0, 3, 3, 1, 3, 3), Direction.EAST);
+        scene.world().setKineticSpeed(util.select().fromTo(0, 3, 3, 2, 3, 3), 256);
+        scene.idle(15);
+        scene.overlay().showText(120)
+                .text("At 256 RPM it drives water through 512 blocks of fuel, sweeping the steam bubbles out. More flow means more power: a lever on the drive trims it, the way real plants set their power.")
+                .pointAt(util.vector().topOf(6, 5, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        scene.world().setKineticSpeed(util.select().fromTo(0, 3, 3, 2, 3, 3), 0);
+        scene.overlay().showText(100)
+                .text("If the motor stops, the flow coasts down in seconds, the bubbles build up and the fuel heats fast. The MCP TRIP window lights.")
+                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(housing, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
     public static void condensers(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("condensers", "Condensers");

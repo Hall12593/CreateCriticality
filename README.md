@@ -18,8 +18,9 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
     cools.
 - **Control rods.** Control Rod Drives in the lid move boron rods at shaft speed. They hold the
   rods only while they get a hold signal, so losing it drops them: a SCRAM.
-- **Circulation pumps.** Reactor Circulation Pumps run on Create rotation. They cool the fuel
-  faster and sweep steam bubbles out of the core.
+- **Reactor Internal Pumps.** An impeller housing in the vessel wall with a big 3x3x2 motor bolted
+  on outside, as on a modern boiling water reactor. They cool the fuel faster and sweep steam
+  bubbles out of the core; a lever on the motor trims the flow, and with it the power.
 - **Ports.** Reactor Ports take feed water. High-Flow Ports push steam into Industrial Pipes
   under the vessel's own pressure.
 - **A computer.** The Reactor Control Computer can hold k at 1 with a few rods. It has startup and
@@ -48,6 +49,8 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
     Stator Blades. Its efficiency comes from how you lay out the blades. Up to 250 SU per mB/t.
   - **Small Steam Turbine:** a single block, for small builds.
 - **Industrial Pipes** and the **Industrial Pump** for the big flows.
+- **Circulating Water Pump.** A 3x3x3 Pump Casing with suction and discharge nozzles and a 3x3x2
+  motor on top: 24,000 mB/t of cooling water at 256 RPM, with a hum to match.
 - **Industrial Valve.** A motor-operated valve. **Steam Vent:** lets steam go to the sky.
   Together they make a relief line.
 - **Condensers** turn steam back into water. **Cooling towers** (Sprayer, Fill, Basin) cool

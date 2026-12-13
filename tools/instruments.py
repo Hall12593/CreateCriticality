@@ -687,6 +687,92 @@ def source_range_texture():
     return img
 
 
+# Motor enamel, the grey-green of big electric machines, dark to light
+MOTOR = ['#1d2420', '#2b3530', '#3b4a42', '#4f6157', '#667a6e', '#83988b', '#a9bbae']
+
+
+def pump_textures():
+    """The big pumps. The Pump Casing is cast iron in the plant's blue, with a heavy split flange
+    across it and bolts along it; nozzles are a flanged bore with a coloured band (blue suction,
+    orange discharge); the motor is grey-green enamel with cooling fins running along its axis and
+    a bolted end plate; the drive is the motor's end with the coupling hub; the Reactor Internal
+    Pump is a vessel wall plate with the pump's flange and bolt ring."""
+    out = {}
+    casing = Image.new('RGBA', (16, 16)); px = casing.load()
+    bevel(px, 1, 1, 15, 15, BLUED_D[4], BLUED_D[2], BLUED_D[1], BLUED_D[0])
+    # Cast texture: a few darker pits
+    for x, y in ((3, 4), (10, 3), (6, 11), (12, 12), (4, 13), (9, 6)):
+        px[x, y] = rgba(BLUED_D[1])
+    # The split flange
+    rect(px, 1, 7, 15, 9, BLUED_D[3]); rect(px, 1, 9, 15, 10, BLUED_D[0])
+    for x in range(2, 15, 3):
+        px[x, 7] = rgba(STEEL[1]); px[x, 8] = rgba(STEEL[4])
+    out['pump_casing'] = casing
+
+    for mode, band in (('suction', '#3d7bd6'), ('discharge', '#e07a1f')):
+        img = casing.copy(); px = img.load()
+        for y in range(16):
+            for x in range(16):
+                d = math.hypot(x - 7.5, y - 7.5)
+                if d <= 7.0: px[x, y] = rgba(STEEL[3] if d > 6.0 else STEEL[2])
+                if d <= 5.0: px[x, y] = rgba(band)
+                if d <= 4.0: px[x, y] = rgba(STEEL[4])
+                if d <= 3.2: px[x, y] = rgba('#121416')
+        for a in range(8):
+            ang = a * math.pi / 4 + math.pi / 8
+            x, y = int(round(7.5 + 6.3 * math.cos(ang))), int(round(7.5 + 6.3 * math.sin(ang)))
+            px[x, y] = rgba(STEEL[0])
+        out['pump_nozzle_' + mode] = img
+
+    side = Image.new('RGBA', (16, 16)); px = side.load()
+    rect(px, 0, 0, 16, 16, MOTOR[2])
+    for x in range(16):
+        c = MOTOR[4] if x % 3 == 0 else MOTOR[3] if x % 3 == 1 else MOTOR[1]
+        rect(px, x, 1, x + 1, 15, c)
+    rect(px, 0, 0, 16, 1, MOTOR[5]); rect(px, 0, 15, 16, 16, MOTOR[0])
+    out['pump_motor_casing_side'] = side
+
+    end = Image.new('RGBA', (16, 16)); px = end.load()
+    bevel(px, 1, 1, 15, 15, MOTOR[5], MOTOR[3], MOTOR[2], MOTOR[0])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13), (7, 2), (2, 7), (13, 7), (7, 13)):
+        px[x, y] = rgba(MOTOR[6]); px[x + 1, y + 1] = rgba(MOTOR[1])
+    out['pump_motor_casing_end'] = end
+
+    drive = end.copy(); px = drive.load()
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d <= 5.6: px[x, y] = rgba(STEEL[3] if d > 4.6 else STEEL[2])
+            if d <= 2.2: px[x, y] = rgba(STEEL[4])
+    for a in range(6):
+        ang = a * math.pi / 3
+        x, y = int(round(7.5 + 3.6 * math.cos(ang))), int(round(7.5 + 3.6 * math.sin(ang)))
+        px[x, y] = rgba(STEEL[0])
+    out['pump_motor_drive_front'] = drive
+
+    plate = side.copy(); px = plate.load()
+    # The maker's plate: brass, riveted
+    bevel(px, 4, 5, 12, 10, BRASS[1], BRASS[2], BRASS[4], BRASS[5])
+    for y in (6, 8):
+        rect(px, 5, y, 11, y + 1, BRASS[4])
+    out['pump_motor_drive_side'] = plate
+
+    rip = Image.new('RGBA', (16, 16)); px = rip.load()
+    bevel(px, 1, 1, 15, 15, '#8a939d', '#4c535c', '#363c44', '#202529')
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 4.2 < d <= 6.2: px[x, y] = rgba('#5c6570' if d > 5.2 else '#6f7a86')
+            if d <= 4.2: px[x, y] = rgba('#2a2f36')
+            if d <= 2.0: px[x, y] = rgba('#3a4048')
+    for a in range(8):
+        ang = a * math.pi / 4
+        x, y = int(round(7.5 + 5.2 * math.cos(ang))), int(round(7.5 + 5.2 * math.sin(ang)))
+        px[x, y] = rgba('#d3d9df')
+    out['reactor_internal_pump'] = rip
+    return out
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -753,3 +839,5 @@ if __name__ == '__main__':
     for name, img in zip(('steam_vent_side', 'steam_vent_top', 'steam_vent_base'), vent_textures()):
         img.save(BLOCK_OUT + name + '.png')
     source_range_texture().save(OUT + 'source_range_monitor.png')
+    for name, img in pump_textures().items():
+        img.save(BLOCK_OUT + name + '.png')

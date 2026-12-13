@@ -766,6 +766,34 @@ def steam_vent():
     return out * 0.9
 
 
+def pump_motor():
+    """A loop of a big pump motor at full speed, heard close by: the 100 Hz magnetic hum of a mains
+    machine with its harmonics beating slowly, the whine of the rotor slots, the rush of its
+    cooling fan, a little bearing rumble, and under it all the water churning through the pump.
+    Every tone makes whole cycles in the loop and the noise is blended end to start, so it loops
+    without a seam; the game lowers its pitch and volume with the speed."""
+    length, blend = 4.0, 0.5
+    t = t_of(length + blend)
+    mrng = np.random.default_rng(1963)
+    mn = lambda: mrng.standard_normal(len(t))
+    # Hum: 100 Hz and harmonics, the odd ones weaker, two lines a quarter hertz apart to beat
+    hum = sum(np.sin(2 * np.pi * f * t + mrng.random() * 6) * g
+              for f, g in ((100, 1.0), (100.25, 0.35), (200, 0.55), (300, 0.3), (400, 0.18), (600, 0.08)))
+    # Rotor slot whine, a little rough
+    whine = (np.sin(2 * np.pi * 1180 * t) * 0.10 + np.sin(2 * np.pi * 2360 * t) * 0.05) * (0.8 + 0.2 * np.sin(2 * np.pi * 0.5 * t))
+    fan = bandpass(mn(), 250, 2200) * 0.25 * (0.9 + 0.1 * np.sin(2 * np.pi * 24.75 * t))
+    bearing = lowpass(mn(), 90) * 0.9
+    water = bandpass(mn(), 80, 700) * 0.55
+    x = hum * 0.55 + whine + fan + bearing + water
+    x = room(lowpass(x, 7000), 0.12, 0.5)[:len(t)]
+    nb = int(blend * RATE)
+    out = x[:int(length * RATE)].copy()
+    ramp = np.linspace(0, 1, nb)
+    out[:nb] = out[:nb] * ramp + x[int(length * RATE):int(length * RATE) + nb] * (1 - ramp)
+    out = out / (np.max(np.abs(out)) + 1e-9)
+    return out * 0.8
+
+
 def source_range_click():
     """One count through the source range monitor's tired little speaker: a sharp pop off the
     amplifier, rung through a small paper cone in a tin box, rattling a hair."""
@@ -837,6 +865,6 @@ if __name__ == '__main__':
         save('annunciator_' + name, globals()['ann_' + name]())
     for name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel'):
         save_variants(name)
-    for name in ('valve_motor', 'steam_vent'):
+    for name in ('valve_motor', 'steam_vent', 'pump_motor'):
         save(name, globals()[name]())
     save('source_range_click', source_range_click())

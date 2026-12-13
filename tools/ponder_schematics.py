@@ -348,6 +348,60 @@ def round_vessel():
     write('reactor/round', b)
 
 
+def motor(b, drive, out):
+    """A Pump Motor: a 3x3 two deep behind the drive, which faces out along axis out ('x+', 'x-', 'y+')."""
+    axis, sign = out[0], 1 if out[1] == '+' else -1
+    dx, dy, dz = drive
+    for layer in range(2):
+        for a in (-1, 0, 1):
+            for c in (-1, 0, 1):
+                if axis == 'y':
+                    pos = (dx + a, dy - sign * layer, dz + c)
+                else:
+                    pos = (dx - sign * layer, dy + a, dz + c)
+                if layer == 0 and a == 0 and c == 0:
+                    continue
+                b[pos] = M + f'pump_motor_casing[axis={axis}]'
+    facing = {'y+': 'up', 'x-': 'west', 'x+': 'east'}[out]
+    b[drive] = M + f'pump_motor_drive[facing={facing}]'
+
+
+def water_pump():
+    b = {}
+    plate(b, 9, 9)
+    for x in range(3, 6):
+        for y in range(1, 4):
+            for z in range(3, 6):
+                b[(x, y, z)] = M + 'pump_casing'
+    b[(3, 2, 4)] = M + 'pump_nozzle[facing=west,mode=suction]'
+    b[(5, 2, 4)] = M + 'pump_nozzle[facing=east,mode=discharge]'
+    for x in (0, 1, 2):
+        b[(x, 2, 4)] = pipe(('east', 'west'))
+    for x in (6, 7, 8):
+        b[(x, 2, 4)] = pipe(('east', 'west'))
+    motor(b, (4, 5, 4), 'y+')
+    b[(4, 6, 4)] = 'create:shaft[axis=y]'
+    b[(4, 7, 4)] = 'create:creative_motor[facing=down]'
+    write('pumps/water_pump', b)
+
+
+def internal_pump():
+    b = {}
+    plate(b, 10, 7)
+    box(b, 4, 1, 1, 8, 5, 5)
+    for x in range(5, 8):
+        for y in range(2, 5):
+            b[(x, y, 1)] = M + 'reactor_glass'
+            for z in range(2, 5):
+                b[(x, y, z)] = M + 'uranium_fuel_rod' if (x + z) % 2 == 1 else 'minecraft:water'
+    b[(4, 3, 3)] = M + 'reactor_internal_pump'
+    motor(b, (2, 3, 3), 'x-')
+    b[(1, 3, 3)] = 'create:shaft[axis=x]'
+    b[(0, 3, 3)] = 'create:creative_motor[facing=east]'
+    write('reactor/internal_pump', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); pump(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
+    water_pump(); internal_pump()

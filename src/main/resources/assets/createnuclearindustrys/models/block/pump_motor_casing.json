@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "createnuclearindustrys:block/pump_motor_casing_end",
+    "side": "createnuclearindustrys:block/pump_motor_casing_side"
+  }
+}

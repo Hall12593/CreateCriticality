@@ -53,6 +53,11 @@
     "createnuclearindustrys:radio_mast",
     "createnuclearindustrys:radio_antenna",
     "createnuclearindustrys:annunciator_panel",
-    "createnuclearindustrys:annunciator_controls"
+    "createnuclearindustrys:annunciator_controls",
+    "createnuclearindustrys:pump_casing",
+    "createnuclearindustrys:reactor_internal_pump",
+    "createnuclearindustrys:pump_nozzle",
+    "createnuclearindustrys:pump_motor_casing",
+    "createnuclearindustrys:pump_motor_drive"
   ]
 }

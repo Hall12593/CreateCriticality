@@ -791,8 +791,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         float pumped = 0f;
         int running = 0;
         for (BlockPos pos : pumps) {
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ReactorPumpBlockEntity pump && pump.flow() > 0f) {
-                pumped += pump.flow();
+            if (!level.isLoaded(pos)) continue;
+            // In old circulation pumps' worth: a Reactor Internal Pump with its motor drives two
+            float driven = level.getBlockEntity(pos) instanceof ReactorPumpBlockEntity pump ? pump.flow()
+                    : level.getBlockEntity(pos) instanceof LargePump.HousingBlockEntity housing ? housing.circulation() : 0f;
+            if (driven > 0f) {
+                pumped += driven;
                 running++;
             }
         }

@@ -69,7 +69,9 @@ public class ClientModEvents {
                     CreateNuclearIndustrys.REACTOR_CASING_ITEM, CreateNuclearIndustrys.REACTOR_GLASS_ITEM,
                     CreateNuclearIndustrys.REACTOR_CONTROLLER_ITEM, CreateNuclearIndustrys.REACTOR_PORT_ITEM,
                     CreateNuclearIndustrys.HIGH_FLOW_REACTOR_PORT_ITEM, CreateNuclearIndustrys.INDUSTRIAL_PIPE_ITEM,
-                    CreateNuclearIndustrys.INDUSTRIAL_PUMP_ITEM,
+                    CreateNuclearIndustrys.INDUSTRIAL_PUMP_ITEM, CreateNuclearIndustrys.PUMP_CASING_ITEM,
+                    CreateNuclearIndustrys.PUMP_NOZZLE_ITEM, CreateNuclearIndustrys.PUMP_MOTOR_CASING_ITEM,
+                    CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_ITEM, CreateNuclearIndustrys.REACTOR_INTERNAL_PUMP_ITEM,
                     CreateNuclearIndustrys.REACTOR_PUMP_ITEM, CreateNuclearIndustrys.REACTOR_COMPUTER_ITEM,
                     CreateNuclearIndustrys.TURBINE_STEAM_INLET_ITEM, CreateNuclearIndustrys.TURBINE_EXHAUST_ITEM,
                     CreateNuclearIndustrys.TURBINE_BEARING_ITEM, CreateNuclearIndustrys.TURBINE_ROTOR_BLADE_ITEM,
@@ -118,6 +120,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SWITCH_PANEL_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLOTTER_BE.get(), Plotter.Renderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), ShaftRenderer::new);
     }
 

@@ -24,6 +24,7 @@
     "createnuclearindustrys:radio_base",
     "createnuclearindustrys:annunciator_panel",
     "createnuclearindustrys:annunciator_controls",
+    "createnuclearindustrys:pump_motor_drive",
     {
       "id": "create:redstone_link",
       "required": false
