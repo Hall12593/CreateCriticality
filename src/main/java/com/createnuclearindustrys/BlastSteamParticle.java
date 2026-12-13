@@ -20,7 +20,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 public class BlastSteamParticle extends TextureSheetParticle {
 
     private final SpriteSet sprites;
-    static final int BURST = 0, JET = 1, PLUME = 2;
+    static final int BURST = 0, JET = 1, PLUME = 2, TOWER = 3;
     private final int kind;
     private final boolean burst;
     private final float startSize, endSize, maxAlpha;
@@ -39,7 +39,22 @@ public class BlastSteamParticle extends TextureSheetParticle {
         this.rCol = grey;
         this.gCol = grey;
         this.bCol = Math.min(1f, grey + 0.03f);
-        if (kind == PLUME) {
+        if (kind == TOWER) {
+            // Vapour condensing as the warm, wet air leaves a cooling tower: thick and white
+            float white = 0.93f + random.nextFloat() * 0.06f;
+            rCol = white;
+            gCol = white;
+            bCol = Math.min(1f, white + 0.02f);
+            startSize = 1.6f + random.nextFloat() * 1.2f;
+            endSize = startSize * (5f + random.nextFloat() * 3f);
+            lifetime = 500 + random.nextInt(400);
+            growTicks = lifetime;
+            maxAlpha = 0.45f + random.nextFloat() * 0.2f;
+            hasPhysics = false;
+            this.xd = (random.nextDouble() - 0.5) * 0.04;
+            this.zd = (random.nextDouble() - 0.5) * 0.04;
+            this.yd = 0.3 + random.nextDouble() * 0.15;
+        } else if (kind == PLUME) {
             rCol = 0.72f + random.nextFloat() * 0.1f;
             gCol = rCol + 0.07f;
             bCol = 0.95f;
@@ -84,6 +99,20 @@ public class BlastSteamParticle extends TextureSheetParticle {
             return;
         }
         setSpriteFromAge(sprites);
+        if (kind == TOWER) {
+            // Buoyant: leaves the throat fast, slows as it mixes with the air, and the higher it
+            // gets the more the wind carries it, all the plumes of one world leaning the same way
+            move(xd, yd, zd);
+            if (yd > 0.1) yd *= 0.993;
+            double wind = level.getGameTime() / 6000.0 + 1.7;
+            double lean = Math.min(1.0, age / 300.0) * 0.06;
+            xd = xd * 0.98 + Math.cos(wind) * lean * 0.02 + (random.nextDouble() - 0.5) * 0.004;
+            zd = zd * 0.98 + Math.sin(wind) * lean * 0.02 + (random.nextDouble() - 0.5) * 0.004;
+            float g = age / (float) lifetime;
+            quadSize = startSize + (endSize - startSize) * (float) Math.sqrt(g);
+            alpha = age < 15 ? maxAlpha * age / 15f : maxAlpha * Math.min(1f, (lifetime - age) / 250f);
+            return;
+        }
         if (kind == PLUME) {
             // Straight up, slowly spreading as it climbs and the wind takes the top
             move(xd, yd, zd);
@@ -157,6 +186,20 @@ public class BlastSteamParticle extends TextureSheetParticle {
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
                                        double vx, double vy, double vz) {
             return new BlastSteamParticle(level, x, y, z, vx, vy, vz, sprites, PLUME);
+        }
+    }
+
+    public static class TowerProvider implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet sprites;
+
+        public TowerProvider(SpriteSet sprites) {
+            this.sprites = sprites;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                                       double vx, double vy, double vz) {
+            return new BlastSteamParticle(level, x, y, z, vx, vy, vz, sprites, TOWER);
         }
     }
 }

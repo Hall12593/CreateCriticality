@@ -577,6 +577,9 @@ public class CreateNuclearIndustrys {
             PARTICLE_TYPES.register("steam_jet", () -> new SimpleParticleType(true));
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> STEAM_PLUME_PARTICLE =
             PARTICLE_TYPES.register("steam_plume", () -> new SimpleParticleType(true));
+    /** The vapour plume over a working cooling tower, seen from far off. */
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> TOWER_PLUME_PARTICLE =
+            PARTICLE_TYPES.register("tower_plume", () -> new SimpleParticleType(true));
 
     public static final DeferredBlock<BoronControlRod> BORON_CONTROL_ROD = BLOCKS.registerBlock("boron_control_rod",
             BoronControlRod::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLUE).strength(2.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());

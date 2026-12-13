@@ -48,6 +48,8 @@ public final class CoolingTower {
     static final float EVAPORATION = 0.02f;
     private static final float[] FILL_FACTOR = {0f, 0.6f, 0.85f, 1f};
     private static final int CHECK_TICKS = 40, REPORT_TICKS = 20;
+    /** Chance a working sprayer adds a puff to the plume each tick. */
+    private static final float PLUME_CHANCE = 0.08f;
 
     private CoolingTower() {}
 
@@ -183,8 +185,8 @@ public final class CoolingTower {
         }
 
         /**
-         * Rain falling out of the fill through the air gap while it works, and now and then a wisp
-         * of vapour above the sprayer for the water that evaporates.
+         * Rain falling out of the fill through the air gap while it works, and the
+         * of the vapour plume for the water that evaporates, rising out of the tower and high into the sky.
          */
         void clientTick() {
             if (flow <= 0) return;
@@ -202,12 +204,17 @@ public final class CoolingTower {
             if (random.nextFloat() < 0.6f * busy)
                 level.addParticle(ParticleTypes.DRIPPING_WATER, x + 0.1 + random.nextDouble() * 0.8, fillBottom - 0.05,
                         z + 0.1 + random.nextDouble() * 0.8, 0, 0, 0);
-            if (random.nextFloat() < 0.01f * busy)
-                level.addParticle(CreateNuclearIndustrys.STEAM_PARTICLE.get(), x + 0.5, y + 1.1, z + 0.5, 0, 0.02, 0);
-            // The sound of rain inside the tower. Only one column in four plays it, so a big tower
-            // sounds like a downpour rather than a wall of noise
+            // The plume: vapour pouring up out of the tower and on into the sky. Forced, so it is
+            // still there from far off, where the tower is a landmark
+            if (random.nextFloat() < PLUME_CHANCE * busy
+                    && net.minecraft.client.Minecraft.getInstance().options.particles().get() != net.minecraft.client.ParticleStatus.MINIMAL)
+                level.addParticle(CreateNuclearIndustrys.TOWER_PLUME_PARTICLE.get(), true, x + random.nextDouble(),
+                        y + 1.2, z + random.nextDouble(), 0, 0, 0);
+            // The sound of rain inside the tower, where it is loudest: the water splashing into the
+            // basin. Only one column in four plays it, so a big tower sounds like a downpour rather
+            // than a wall of noise
             if ((worldPosition.getX() & 1) == 0 && (worldPosition.getZ() & 1) == 0 && random.nextFloat() < 0.04f * busy)
-                level.playLocalSound(x + 0.5, fillBottom - gap / 2.0, z + 0.5, net.minecraft.sounds.SoundEvents.WEATHER_RAIN,
+                level.playLocalSound(x + 0.5, y - height + 1, z + 0.5, net.minecraft.sounds.SoundEvents.WEATHER_RAIN,
                         net.minecraft.sounds.SoundSource.BLOCKS, 0.25f + 0.15f * busy, 0.9f + random.nextFloat() * 0.2f, false);
         }
 
