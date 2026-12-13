@@ -186,7 +186,26 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     @Override
     public void lazyTick() {
-        if (level != null && !level.isClientSide()) check();
+        if (level != null && !level.isClientSide() && ready()) check();
+    }
+
+    /** Blocks around the vessel that count as part of it: pump motors, rod drive shafts, the lid's drives. */
+    private static final int REACH = 3;
+
+    /**
+     * Whether the whole vessel and what is bolted to it is loaded and ticking. While a world or
+     * the chunks around a reactor are still loading, part of it is missing: checked then, the
+     * fuel, pumps and drives in the unloaded part would count as gone and the physics would run
+     * wild for a moment. Until it is all there the reactor waits, as it was saved.
+     */
+    boolean ready() {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return true;
+        BlockPos lo = formed() ? min.offset(-REACH, -REACH, -REACH) : worldPosition.offset(-16, 0, -16);
+        BlockPos hi = formed() ? max.offset(REACH, REACH, REACH) : worldPosition.offset(16, 0, 16);
+        for (int cx = lo.getX() >> 4; cx <= hi.getX() >> 4; cx++)
+            for (int cz = lo.getZ() >> 4; cz <= hi.getZ() >> 4; cz++)
+                if (!server.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) return false;
+        return true;
     }
 
     /** Reactors loaded on the server, so a wall block can find the one it belongs to; unloaded ones drop out. */
@@ -537,7 +556,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     @Override
     public void tick() {
         super.tick();
-        if (level == null || level.isClientSide() || !formed()) return;
+        if (level == null || level.isClientSide() || !formed() || !ready()) return;
         if (level.getGameTime() % 10 == 0) update();
         step();
         if (level.getGameTime() % 10 == 0) planAuto();

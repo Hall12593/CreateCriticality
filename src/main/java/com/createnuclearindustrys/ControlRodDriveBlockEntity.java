@@ -36,8 +36,11 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
 
     final RodLinks links = new RodLinks(this, null, null, null);
 
-    // Links need a moment to find each other after loading; rods must not drop meanwhile
-    private int loading = 40;
+    // Links need a moment to find each other after loading, longer when what sends the hold sits in
+    // chunks still loading: the rods stay as they were saved until the hold comes in, for at most this
+    // long. A computer's SCRAM and open Trip Breakers still drop them meanwhile.
+    private static final int LOADING_TICKS = 600;
+    private int loading = LOADING_TICKS;
 
     private boolean powered;
     /** Why the electromagnet let go, for the goggles (synced): latch, unset, not_received. */
@@ -116,12 +119,16 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                 pendingLatch = 0;
             }
             if (level.getGameTime() % 10 == 0) links.poll();
-            boolean nowPowered = level.getGameTime() < breakerUntil ? breakerHold
-                    : level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
+            boolean hold = level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
             if (loading > 0) {
-                loading--;
-                nowPowered |= powered;
+                // The hold has come in: from now on losing it drops the rods at once
+                if (hold) loading = 0;
+                else {
+                    loading--;
+                    hold = powered;
+                }
             }
+            boolean nowPowered = level.getGameTime() < breakerUntil ? breakerHold : hold;
             long now = level.getGameTime();
             // The latch lets go once the rods are down: still, and with nowhere further to fall
             if (now >= scramUntil && now < scramLatchUntil && !running && now % RETRY_TICKS == 0 && !canMove(true))

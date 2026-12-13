@@ -103,13 +103,15 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
             }
             for (int t = 0; t <= 5; t++) {
                 float a = angle(t / 5f);
-                arc(m, vc, cx, cy, 1.85f, 2.75f, a - 2.5f, a + 2.5f, z + 0.07f, INK, light);
+                // The end marks stop at the band, clear of the reading under them, so they don't
+                // turn a 3 into an 8
+                arc(m, vc, cx, cy, t == 0 || t == 5 ? 2.3f : 1.85f, 2.75f, a - 2.5f, a + 2.5f, z + 0.07f, INK, light);
             }
             needle(m, vc, cx, cy, angle(slot.shown), 2.55f, z + 0.1f, NEEDLE, light);
             disc(m, vc, cx, cy, 0.42f, z + 0.12f, CAP, light);
         }
         text(pose, buffers, slot.title, cx, cy - 1.45f, 0.085f, 2.6f, INK, light);
-        text(pose, buffers, slot.value, cx, cy + 1.05f, 0.1f, 3.6f, INK, light);
+        text(pose, buffers, slot.value, cx, cy + 1.05f, 0.1f, 3.0f, INK, light);
     }
 
     private void drawRod(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, ReactorGauge.Slot slot,

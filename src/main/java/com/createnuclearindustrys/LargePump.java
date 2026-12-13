@@ -256,7 +256,8 @@ public final class LargePump {
                 return;
             }
             long now = level.getGameTime();
-            if (now - checkedAt >= CHECK_TICKS) {
+            // Not while the chunks around it are still loading: half a pump would read as broken
+            if (now - checkedAt >= CHECK_TICKS && ready()) {
                 checkedAt = now;
                 check();
             }
@@ -358,6 +359,16 @@ public final class LargePump {
 
         // ── Pumping ──
 
+        /** Whether every chunk the motor and what it drives could reach into is loaded and ticking. */
+        private boolean ready() {
+            if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return true;
+            BlockPos p = getBlockPos();
+            for (int cx = (p.getX() - 6) >> 4; cx <= (p.getX() + 6) >> 4; cx++)
+                for (int cz = (p.getZ() - 6) >> 4; cz <= (p.getZ() + 6) >> 4; cz++)
+                    if (!server.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) return false;
+            return true;
+        }
+
         /** Draws from what the suction nozzles' pipes reach and pushes into what the discharge nozzles' reach. */
         private int pump(int budget) {
             if (budget <= 0) return 0;
@@ -432,8 +443,9 @@ public final class LargePump {
         protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.write(tag, registries, clientPacket);
             tag.putInt("Throttle", throttle);
+            // Kept on save too, so a pump runs on from where it was while its world loads
+            tag.putInt("Kind", kind.ordinal());
             if (clientPacket) {
-                tag.putInt("Kind", kind.ordinal());
                 tag.putString("Problem", problem);
                 if (problemArgs.length == 3) tag.putIntArray("ProblemAt", new int[]{
                         (Integer) problemArgs[0], (Integer) problemArgs[1], (Integer) problemArgs[2]});
@@ -445,8 +457,8 @@ public final class LargePump {
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
             throttle = tag.contains("Throttle") ? tag.getInt("Throttle") : 100;
+            kind = Kind.values()[Math.max(0, Math.min(Kind.values().length - 1, tag.getInt("Kind")))];
             if (clientPacket) {
-                kind = Kind.values()[Math.max(0, Math.min(Kind.values().length - 1, tag.getInt("Kind")))];
                 problem = tag.getString("Problem");
                 int[] at = tag.getIntArray("ProblemAt");
                 problemArgs = at.length == 3 ? new Object[]{at[0], at[1], at[2]} : new Object[0];
