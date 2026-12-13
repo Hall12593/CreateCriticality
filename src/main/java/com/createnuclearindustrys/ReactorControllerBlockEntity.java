@@ -318,9 +318,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                     be.setChanged();
                 }
             update();
-            if (computers == 0) autoRods.clear();
+            // The choice of auto rods is kept while the computer is gone (broken, or not loaded yet):
+            // it only steers them while there is one
             autoRods.removeIf(column -> !(level.getBlockState(driveAt(column)).getBlock() instanceof ControlRodDriveBlock));
-            while (autoRods.size() > maxAutoRods()) autoRods.remove(autoRods.iterator().next());
+            if (computers > 0) while (autoRods.size() > maxAutoRods()) autoRods.remove(autoRods.iterator().next());
         } else if (was) {
             // The vessel is breached: the water is lost and the fuel is left to itself
             water = steam = power = decay = steamRate = 0;

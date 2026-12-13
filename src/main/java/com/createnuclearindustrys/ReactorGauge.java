@@ -283,13 +283,14 @@ public final class ReactorGauge {
             int newFace = 0;
             ReactorControllerBlockEntity reactor = link == null || !level.isLoaded(link) ? null
                     : ReactorControllerBlockEntity.around(level, link);
-            // Not linked, a dial reads the one reactor its cables reach
-            boolean auto = link == null && !rod && SignalNetwork.required();
-            if (auto) reactor = SignalNetwork.onlyReactor(level, List.of(at));
-            if (link == null && !auto) newState = UNLINKED;
-            else if (auto && reactor == null) newState = SignalNetwork.reactors(level, List.of(at)).isEmpty() ? NO_SIGNAL : UNLINKED;
-            else if (reactor == null || (!auto && !SignalNetwork.reaches(level, at, link))) newState = NO_SIGNAL;
-            else if (rod ? reactor.computers == 0 && !SignalNetwork.required() : !auto && !reactor.hasComputer(link)) newState = NO_COMPUTER;
+            // Not linked, a dial reads the one reactor its cables reach (named apart from the auto-rod
+            // mark below: the same name here hid that field, and the mark never changed after loading)
+            boolean cabled = link == null && !rod && SignalNetwork.required();
+            if (cabled) reactor = SignalNetwork.onlyReactor(level, List.of(at));
+            if (link == null && !cabled) newState = UNLINKED;
+            else if (cabled && reactor == null) newState = SignalNetwork.reactors(level, List.of(at)).isEmpty() ? NO_SIGNAL : UNLINKED;
+            else if (reactor == null || (!cabled && !SignalNetwork.reaches(level, at, link))) newState = NO_SIGNAL;
+            else if (rod ? reactor.computers == 0 && !SignalNetwork.required() : !cabled && !reactor.hasComputer(link)) newState = NO_COMPUTER;
             else if (rod) {
                 int column = reactor.columnOfDrive(link);
                 if (column < 0) newState = NO_SIGNAL;
@@ -301,7 +302,7 @@ public final class ReactorGauge {
                     newFraction = in / 100f;
                     newGreen = in >= FULLY_IN;
                     newRed = in <= FULLY_OUT;
-                    newAuto = reactor.autoRods.contains(column) && reactor.autoControl;
+                    newAuto = reactor.autoRods.contains(column) && reactor.autoControl && reactor.computers > 0;
                     newMoving = level.getBlockEntity(link) instanceof ControlRodDriveBlockEntity drive && drive.moving();
                 }
             } else {
