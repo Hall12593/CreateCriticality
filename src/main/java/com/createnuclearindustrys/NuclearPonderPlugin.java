@@ -39,6 +39,8 @@ public class NuclearPonderPlugin implements PonderPlugin {
                 .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::bigTurbine);
         h.forComponents(TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM, TURBINE_BEARING_ITEM)
                 .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::turbineBlades);
+        h.forComponents(INDUSTRIAL_PIPE_ITEM, PIPE_JOINER_ITEM, PAINT_ROLLER)
+                .addStoryBoard("pipes/painting", NuclearPonderScenes::painting);
         h.forComponents(HIGH_FLOW_REACTOR_PORT_ITEM, INDUSTRIAL_PIPE_ITEM, INDUSTRIAL_PUMP_ITEM)
                 .addStoryBoard("pipes/industrial", NuclearPonderScenes::industrialPiping);
         h.forComponents(CONDENSER_ITEM, CONDENSER_PORT_ITEM, WARM_WATER_BUCKET, CONTAMINATED_WATER_BUCKET)

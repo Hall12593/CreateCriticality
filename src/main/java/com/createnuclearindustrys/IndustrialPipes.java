@@ -104,7 +104,8 @@ public final class IndustrialPipes {
             for (Direction d : Direction.values()) {
                 BlockPos next = pipe.relative(d);
                 if (level.getBlockState(next).getBlock() instanceof IndustrialPipeBlock) {
-                    if (seen.add(next)) queue.add(next);
+                    // Only along a joint: pipes painted apart lie side by side without sharing
+                    if (state.getValue(IndustrialPipeBlock.PROPERTY_BY_DIRECTION.get(d)) && seen.add(next)) queue.add(next);
                 } else if (!next.equals(source) && state.getValue(IndustrialPipeBlock.PROPERTY_BY_DIRECTION.get(d))) {
                     found.add(new Outlet(next, d.getOpposite()));
                 }

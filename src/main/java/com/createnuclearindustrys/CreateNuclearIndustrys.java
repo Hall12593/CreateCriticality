@@ -376,6 +376,12 @@ public class CreateNuclearIndustrys {
             IndustrialPipeBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> INDUSTRIAL_PIPE_ITEM = ITEMS.registerSimpleBlockItem("industrial_pipe", INDUSTRIAL_PIPE);
+    public static final DeferredBlock<PipeJoinerBlock> PIPE_JOINER = BLOCKS.registerBlock("industrial_pipe_joiner",
+            PipeJoinerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> PIPE_JOINER_ITEM = ITEMS.registerSimpleBlockItem("industrial_pipe_joiner", PIPE_JOINER);
+    public static final DeferredItem<PaintRollerItem> PAINT_ROLLER = ITEMS.registerItem("paint_roller",
+            PaintRollerItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredBlock<CoolingTower.SprayerBlock> COOLING_TOWER_SPRAYER = BLOCKS.registerBlock(
             "cooling_tower_sprayer", CoolingTower.SprayerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops());
@@ -776,6 +782,8 @@ public class CreateNuclearIndustrys {
                 output.accept(REACTOR_PORT_ITEM.get());
                 output.accept(HIGH_FLOW_REACTOR_PORT_ITEM.get());
                 output.accept(INDUSTRIAL_PIPE_ITEM.get());
+                output.accept(PIPE_JOINER_ITEM.get());
+                output.accept(PAINT_ROLLER.get());
                 output.accept(INDUSTRIAL_PUMP_ITEM.get());
                 output.accept(PUMP_CASING_ITEM.get());
                 output.accept(PUMP_NOZZLE_ITEM.get());

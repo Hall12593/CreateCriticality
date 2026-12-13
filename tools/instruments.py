@@ -773,6 +773,55 @@ def pump_textures():
     return out
 
 
+def pipe_paint_textures():
+    """The painted coat of an Industrial Pipe: its own shading in light grey, for the dye's tint to
+    colour; the Pipe Joiner's collar, bare steel with a bolted brass transition band; and the Paint
+    Roller, a nap roller on a bent steel frame with a wooden handle."""
+    out = {}
+    base = Image.open(BLOCK_OUT + 'industrial_pipe.png').convert('RGBA')
+    coat = Image.new('RGBA', base.size); src, px = base.load(), coat.load()
+    lums = [0.299 * r + 0.587 * g + 0.114 * b for y in range(16) for x in range(16) for r, g, b, a in [src[x, y]]]
+    lo, hi = min(lums), max(lums)
+    for y in range(16):
+        for x in range(16):
+            r, g, b, a = src[x, y]
+            t = ((0.299 * r + 0.587 * g + 0.114 * b) - lo) / max(1, hi - lo)
+            v = int(round(255 * (0.6 + 0.4 * t)))
+            px[x, y] = (v, v, v, a)
+    out['block/industrial_pipe_painted'] = coat
+
+    joiner = base.copy(); px = joiner.load()
+    # A brass band round the middle, bolted, between two steel ribs
+    for x in range(16):
+        for y in range(16):
+            if x in (4, 11): px[x, y] = rgba(STEEL[3] if y % 3 else STEEL[1])
+            elif 5 <= x <= 10: px[x, y] = rgba(BRASS[1] if y < 3 else BRASS[2] if y < 12 else BRASS[3])
+    for y in (2, 7, 12):
+        px[7, y] = rgba(BRASS[5]); px[8, y] = rgba(BRASS[0])
+    out['block/industrial_pipe_joiner'] = joiner
+
+    roller = Image.new('RGBA', (16, 16), (0, 0, 0, 0)); px = roller.load()
+    nap = ['#f4f1ea', '#dcd8cf', '#b9b4aa', '#8d887f']
+    # The roller, across the top
+    for x in range(3, 14):
+        for y in range(1, 6):
+            px[x, y] = rgba(nap[0 if y == 1 else 1 if y < 4 else 2 if y == 4 else 3])
+    for y in range(1, 6):
+        px[2, y] = rgba(STEEL[3]); px[14, y] = rgba(STEEL[3])
+    # The frame: out of the right end, down and in to the handle
+    px[15, 3] = rgba(STEEL[1])
+    for y in range(4, 8): px[15, y] = rgba(STEEL[2])
+    for i, (x, y) in enumerate(((14, 8), (13, 8), (12, 9), (11, 9), (10, 10))):
+        px[x, y] = rgba(STEEL[1] if i % 2 else STEEL[2])
+    # The handle, wood with a ferrule
+    px[9, 10] = rgba(STEEL[2]); px[9, 11] = rgba(STEEL[3])
+    for i, (x, y) in enumerate(((8, 11), (7, 12), (6, 12), (5, 13), (4, 14), (3, 14), (2, 15))):
+        px[x, y] = rgba('#9a6a3c' if i % 2 else '#7a4f2a')
+        if y + 1 < 16: px[x, y + 1] = rgba('#4f3219')
+    out['item/paint_roller'] = roller
+    return out
+
+
 if __name__ == '__main__':
     for frame in range(13):
         geiger_front(frame).save(OUT + 'geiger_front_%d.png' % frame)
@@ -841,3 +890,5 @@ if __name__ == '__main__':
     source_range_texture().save(OUT + 'source_range_monitor.png')
     for name, img in pump_textures().items():
         img.save(BLOCK_OUT + name + '.png')
+    for name, img in pipe_paint_textures().items():
+        img.save(BLOCK_OUT + '../' + name + '.png')

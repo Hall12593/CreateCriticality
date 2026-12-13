@@ -48,7 +48,9 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
   - **Multiblock turbine:** Turbine Casing with a Bearing, a Rotor Shaft and rings of Rotor and
     Stator Blades. Its efficiency comes from how you lay out the blades. Up to 250 SU per mB/t.
   - **Small Steam Turbine:** a single block, for small builds.
-- **Industrial Pipes** and the **Industrial Pump** for the big flows.
+- **Industrial Pipes** and the **Industrial Pump** for the big flows. Paint pipes with dyes (or a **Paint
+  Roller** for a whole line) to mark what they carry: lines of different paint stay apart, and an
+  **Industrial Pipe Joiner** joins them.
 - **Circulating Water Pump.** A 3x3x3 Pump Casing with suction and discharge nozzles and a 3x3x2
   motor on top: 24,000 mB/t of cooling water at 256 RPM, with a hum to match.
 - **Industrial Valve.** A motor-operated valve. **Steam Vent:** lets steam go to the sky.

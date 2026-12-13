@@ -58,6 +58,7 @@
     "createnuclearindustrys:reactor_internal_pump",
     "createnuclearindustrys:pump_nozzle",
     "createnuclearindustrys:pump_motor_casing",
-    "createnuclearindustrys:pump_motor_drive"
+    "createnuclearindustrys:pump_motor_drive",
+    "createnuclearindustrys:industrial_pipe_joiner"
   ]
 }

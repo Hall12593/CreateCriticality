@@ -720,6 +720,36 @@ public final class NuclearPonderScenes {
         scene.idle(110);
     }
 
+    public static void painting(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("pipe_painting", "Painting Industrial Pipes");
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        scene.world().showSection(util.select().fromTo(1, 1, 1, 7, 1, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("Right-click an Industrial Pipe with a dye to paint it, as real plants mark each line by what it carries. A water bottle washes it bare.")
+                .pointAt(util.vector().topOf(4, 1, 1)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(110)
+                .text("Pipes of different paint do not join, painted and bare ones neither: lines can run side by side and stay apart.")
+                .pointAt(util.vector().topOf(4, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(120)
+                .text("A Paint Roller paints a whole line, up to 128 pipes: hold it with a dye in the other hand, one dye a pipe. A water bottle in the other hand washes the line instead.")
+                .pointAt(util.vector().topOf(2, 1, 1)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        scene.world().showSection(util.select().fromTo(1, 1, 4, 7, 1, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("To join two lines of different paint, put an Industrial Pipe Joiner between them: it joins pipes of any colour.")
+                .pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     public static void condensers(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("condensers", "Condensers");

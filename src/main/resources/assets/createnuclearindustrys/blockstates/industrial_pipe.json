@@ -1,13 +1,25 @@
 {
   "multipart": [
     {
+      "when": {
+        "paint": "none"
+      },
       "apply": {
         "model": "createnuclearindustrys:block/industrial_pipe_core"
       }
     },
     {
       "when": {
-        "north": "true"
+        "paint": "white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black"
+      },
+      "apply": {
+        "model": "createnuclearindustrys:block/industrial_pipe_core_painted"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "paint": "none"
       },
       "apply": {
         "model": "createnuclearindustrys:block/industrial_pipe_arm"
@@ -15,7 +27,17 @@
     },
     {
       "when": {
-        "east": "true"
+        "north": "true",
+        "paint": "white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black"
+      },
+      "apply": {
+        "model": "createnuclearindustrys:block/industrial_pipe_arm_painted"
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "paint": "none"
       },
       "apply": {
         "model": "createnuclearindustrys:block/industrial_pipe_arm",
@@ -24,7 +46,18 @@
     },
     {
       "when": {
-        "south": "true"
+        "east": "true",
+        "paint": "white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black"
+      },
+      "apply": {
+        "model": "createnuclearindustrys:block/industrial_pipe_arm_painted",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "paint": "none"
       },
       "apply": {
         "model": "createnuclearindustrys:block/industrial_pipe_arm",
@@ -33,7 +66,18 @@
     },
     {
       "when": {
-        "west": "true"
+        "south": "true",
+        "paint": "white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black"
+      },
+      "apply": {
+        "model": "createnuclearindustrys:block/industrial_pipe_arm_painted",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "paint": "none"
       },
       "apply": {
         "model": "createnuclearindustrys:block/industrial_pipe_arm",
@@ -42,7 +86,18 @@
     },
     {
       "when": {
-        "up": "true"
+        "west": "true",
+        "paint": "white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black"
+      },
+      "apply": {
+        "model": "createnuclearindustrys:block/industrial_pipe_arm_painted",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "paint": "none"
       },
       "apply": {
         "model": "createnuclearindustrys:block/industrial_pipe_arm",
@@ -51,10 +106,31 @@
     },
     {
       "when": {
-        "down": "true"
+        "up": "true",
+        "paint": "white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black"
+      },
+      "apply": {
+        "model": "createnuclearindustrys:block/industrial_pipe_arm_painted",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "paint": "none"
       },
       "apply": {
         "model": "createnuclearindustrys:block/industrial_pipe_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "paint": "white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black"
+      },
+      "apply": {
+        "model": "createnuclearindustrys:block/industrial_pipe_arm_painted",
         "x": 90
       }
     }

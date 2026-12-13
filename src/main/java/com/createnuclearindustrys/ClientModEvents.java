@@ -69,6 +69,7 @@ public class ClientModEvents {
                     CreateNuclearIndustrys.REACTOR_CASING_ITEM, CreateNuclearIndustrys.REACTOR_GLASS_ITEM,
                     CreateNuclearIndustrys.REACTOR_CONTROLLER_ITEM, CreateNuclearIndustrys.REACTOR_PORT_ITEM,
                     CreateNuclearIndustrys.HIGH_FLOW_REACTOR_PORT_ITEM, CreateNuclearIndustrys.INDUSTRIAL_PIPE_ITEM,
+                    CreateNuclearIndustrys.PIPE_JOINER_ITEM, CreateNuclearIndustrys.PAINT_ROLLER,
                     CreateNuclearIndustrys.INDUSTRIAL_PUMP_ITEM, CreateNuclearIndustrys.PUMP_CASING_ITEM,
                     CreateNuclearIndustrys.PUMP_NOZZLE_ITEM, CreateNuclearIndustrys.PUMP_MOTOR_CASING_ITEM,
                     CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_ITEM, CreateNuclearIndustrys.REACTOR_INTERNAL_PUMP_ITEM,
@@ -122,6 +123,16 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), ShaftRenderer::new);
+    }
+
+    /** Painted Industrial Pipes take their dye's colour over a bare grey coat (tint 0). */
+    @SubscribeEvent
+    public static void onBlockColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block event) {
+        event.register((state, level, pos, tint) -> {
+            if (tint != 0 || !state.hasProperty(IndustrialPipeBlock.PAINT)) return -1;
+            IndustrialPipeBlock.Paint paint = state.getValue(IndustrialPipeBlock.PAINT);
+            return paint.dye == null ? -1 : paint.dye.getTextureDiffuseColor();
+        }, CreateNuclearIndustrys.INDUSTRIAL_PIPE.get());
     }
 
     @SubscribeEvent

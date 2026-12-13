@@ -204,9 +204,10 @@ def turbine():
     write('turbine/big_turbine', b)
 
 
-def pipe(dirs):
-    return M + 'industrial_pipe[' + ','.join(
-        f'{d}={"true" if d in dirs else "false"}' for d in ('down', 'east', 'north', 'south', 'up', 'west')) + ']'
+def pipe(dirs, paint=None, block='industrial_pipe'):
+    props = [f'{d}={"true" if d in dirs else "false"}' for d in ('down', 'east', 'north', 'south', 'up', 'west')]
+    if paint: props.append(f'paint={paint}')
+    return M + block + '[' + ','.join(props) + ']'
 
 
 def piping():
@@ -401,7 +402,25 @@ def internal_pump():
     write('reactor/internal_pump', b)
 
 
+def painting():
+    b = {}
+    plate(b, 9, 7)
+    # Two lines side by side, painted apart: they lie together without joining
+    for x in range(1, 8):
+        ends = ('east', 'west') if 1 < x < 7 else (('east',) if x == 1 else ('west',))
+        b[(x, 1, 1)] = pipe(ends, 'yellow')
+        b[(x, 1, 2)] = pipe(ends, 'light_blue')
+    # A yellow line meeting a blue one through a joiner
+    for x in range(1, 8):
+        ends = ('east', 'west') if 1 < x < 7 else (('east',) if x == 1 else ('west',))
+        if x == 4:
+            b[(x, 1, 4)] = pipe(ends, None, 'industrial_pipe_joiner')
+        else:
+            b[(x, 1, 4)] = pipe(ends, 'yellow' if x < 4 else 'light_blue')
+    write('pipes/painting', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); pump(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump()
+    water_pump(); internal_pump(); painting()
