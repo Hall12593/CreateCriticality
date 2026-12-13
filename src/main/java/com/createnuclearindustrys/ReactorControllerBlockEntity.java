@@ -553,8 +553,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     }
 
     /**
-     * Follows the pipes from the high-flow ports through open Industrial Valves (a few in a row)
-     * to the Steam Vents they reach: true when one of those has its damper open.
+     * Follows the pipes from the high-flow ports through open Industrial Valves and running
+     * Industrial Pumps (a few in a row) to the Steam Vents they reach: true when one of those has
+     * its damper open.
      */
     private boolean relief() {
         for (BlockPos port : ports) {
@@ -565,6 +566,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return false;
     }
 
+    /**
+     * Whether these outlets lead to a Steam Vent with its damper open: straight, or on through open
+     * Industrial Valves (along their axis) and running Industrial Pumps (back to front), up to four.
+     */
     private boolean vents(List<IndustrialPipes.Outlet> outlets, int depth) {
         for (IndustrialPipes.Outlet o : outlets) {
             if (!level.isLoaded(o.pos())) continue;
@@ -573,6 +578,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             if (be instanceof IndustrialValve.ValveBlockEntity valve && depth < 4 && valve.opening > 0
                     && o.side().getAxis() == valve.getBlockState().getValue(IndustrialValve.AXIS)
                     && vents(IndustrialPipes.outlets(level, o.pos(), o.side().getOpposite()), depth + 1)) return true;
+            // A running Industrial Pump drawing from this side carries it on out of its front
+            if (be instanceof IndustrialPumpBlockEntity pump && depth < 4 && pump.capacity() > 0 && !pump.isOverStressed()) {
+                Direction out = pump.getBlockState().getValue(com.simibubi.create.content.kinetics.base.DirectionalKineticBlock.FACING);
+                if (o.side() == out.getOpposite() && vents(IndustrialPipes.outlets(level, o.pos(), out), depth + 1)) return true;
+            }
         }
         return false;
     }
