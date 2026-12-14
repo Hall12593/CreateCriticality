@@ -984,6 +984,9 @@
   "createnuclearindustrys.source_range.speaker_on": "Speaker on",
   "createnuclearindustrys.source_range.speaker_off": "Speaker off: the meters still count",
   "createnuclearindustrys.subtitle.source_range_click": "Neutron counter clicks",
+  "createnuclearindustrys.subtitle.turbine_roar": "Turbine roars",
+  "createnuclearindustrys.subtitle.turbine_whine": "Turbine rotor whines",
+  "createnuclearindustrys.subtitle.turbine_knock": "Turbine rotor knocks",
   "createnuclearindustrys.ponder.reactor_vessel.header": "Building a Reactor Vessel",
   "createnuclearindustrys.ponder.reactor_vessel.text_1": "Fuel and control rods sit inside a closed vessel. Water piped in fills the room around them.",
   "createnuclearindustrys.ponder.reactor_vessel.text_2": "Build the box from Reactor Casing and Reactor Glass: 3 to 25 blocks wide and 4 to 16 high inside. It can be round too.",
@@ -1037,6 +1040,7 @@
   "createnuclearindustrys.ponder.big_turbine.text_6": "The bearing turns whatever is attached to its front. The rotor is heavy: it takes most of a minute to come up to 256 RPM, and its power grows with its speed.",
   "createnuclearindustrys.ponder.big_turbine.text_7": "It needs a quarter of its steam to reach full speed. Cut the steam and it keeps turning for about half a minute as it runs down.",
   "createnuclearindustrys.ponder.big_turbine.text_8": "Engineer's Goggles on the bearing show its size, efficiency score, steam flow and rotor speed.",
+  "createnuclearindustrys.ponder.big_turbine.text_9": "Once it is formed, the blade blocks give way to the real rotor, turning with the steam: each ring's blades as many and as long as its blocks make them. Reactor Glass in the casing lets you watch it.",
   "createnuclearindustrys.ponder.turbine_blades.header": "Laying Out Turbine Blades",
   "createnuclearindustrys.ponder.turbine_blades.text_1": "The walls are cut away here to show the rings. Each slice across the shaft is one ring.",
   "createnuclearindustrys.ponder.turbine_blades.text_2": "Rotor Blades hold on to the shaft, or to a rotor blade that does, and turn with it. Each rotor ring is a stage that takes energy from the steam.",
@@ -1198,8 +1202,5 @@
   "createnuclearindustrys.ponder.round_reactor.text_2": "Every block beside the inside needs a wall: casing, glass, a port, a pump or the computer. Wall blocks at the outer corners of the steps are optional.",
   "createnuclearindustrys.ponder.round_reactor.text_3": "The controller goes in a side wall facing out, as on a box. It finds the round shape by itself.",
   "createnuclearindustrys.ponder.round_reactor.text_4": "The floor and the lid stay flat. Control rod drives go in the lid over the inside, as usual.",
-  "createnuclearindustrys.ponder.round_reactor.text_5": "Its water and steam room follow the real shape, and the panel map shows only the inside.",
-  "createnuclearindustrys.subtitle.turbine_roar": "Turbine roars",
-  "createnuclearindustrys.subtitle.turbine_whine": "Turbine rotor whines",
-  "createnuclearindustrys.subtitle.turbine_knock": "Turbine rotor knocks"
+  "createnuclearindustrys.ponder.round_reactor.text_5": "Its water and steam room follow the real shape, and the panel map shows only the inside."
 }

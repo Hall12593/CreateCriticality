@@ -81,7 +81,6 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
     // Average steam processed per tick (mB) — determines stress capacity
     private float steamFlow = 0f;
     private boolean active = false;
-    private float lastCapacity = 0f;
 
     public SteamTurbineBlockEntity(BlockPos pos, BlockState state) {
         super(CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(), pos, state);
@@ -99,9 +98,15 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
 
     @Override
     public float calculateAddedStressCapacity() {
-        if (!active) return 0f;
-        // Create multiplies this by RPM, so divide by SPEED to land on the configured SU at full flow
-        return (steamFlow / MAX_THROUGHPUT) * Config.TURBINE_MAX_SU.get() / SPEED;
+        // Exactly what the network was last given, kept in lastCapacityProvided as Create's own is:
+        // Create saves it, and on reload takes it off what the network remembered for its unloaded
+        // parts before counting the turbine live. Any other figure there, and it counts twice
+        return lastCapacityProvided;
+    }
+
+    /** What the steam gives now. Create multiplies it by RPM, so divide by SPEED to land on the configured SU at full flow. */
+    private float capacityNow() {
+        return !active ? 0f : (steamFlow / MAX_THROUGHPUT) * Config.TURBINE_MAX_SU.get() / SPEED;
     }
 
     // ── Per-tick processing ───────────────────────────────────────────────────
@@ -133,7 +138,7 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
 
         if (isActive != active) {
             active = isActive;
-            lastCapacity = calculateAddedStressCapacity();
+            lastCapacityProvided = capacityNow();
             // Speed crossing zero — updateGeneratedRotation handles the full network
             // rebuild. Calling notifyStressCapacityChange on the same tick would
             // reach connected block entities (e.g. stress gauge) before their network
@@ -141,9 +146,9 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
             updateGeneratedRotation();
         } else if (active && hasNetwork()) {
             // Speed unchanged, network is stable — just update the capacity value.
-            float capacity = calculateAddedStressCapacity();
-            if (Math.abs(capacity - lastCapacity) >= CAPACITY_EPSILON) {
-                lastCapacity = capacity;
+            float capacity = capacityNow();
+            if (Math.abs(capacity - lastCapacityProvided) >= CAPACITY_EPSILON) {
+                lastCapacityProvided = capacity;
                 notifyStressCapacityChange(capacity);
             }
         }
@@ -188,7 +193,7 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
                 for (int v : flowHistory) flowSum += v;
                 steamFlow = (float) flowSum / FLOW_WINDOW;
                 active = tag.getBoolean("active");
-                lastCapacity = calculateAddedStressCapacity();
+                if (!clientPacket && !tag.getCompound("Network").contains("AddedCapacity")) lastCapacityProvided = capacityNow();
             }
         } else if (!clientPacket && getSpeed() != 0 && !hasSource() && !active) {
             // Saved by an older version without the flow history, while generating (spinning with
@@ -198,7 +203,7 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
             flowSum = FLOW_WINDOW;
             steamFlow = 1f;
             active = true;
-            lastCapacity = calculateAddedStressCapacity();
+            lastCapacityProvided = capacityNow();
         }
     }
 }

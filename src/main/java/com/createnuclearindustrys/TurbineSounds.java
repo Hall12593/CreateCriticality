@@ -30,6 +30,8 @@ final class TurbineSounds {
     private TurbineSounds() {}
 
     static void update(TurbineBearingBlockEntity be) {
+        // Only in the world played in, not a Ponder scene's
+        if (be.getLevel() != Minecraft.getInstance().level) return;
         BlockPos pos = be.getBlockPos();
         boolean on = be.formed() && (be.drawnRpm > 0.5f || be.flow > 0.05f);
         Loop[] loops = PLAYING.get(pos);

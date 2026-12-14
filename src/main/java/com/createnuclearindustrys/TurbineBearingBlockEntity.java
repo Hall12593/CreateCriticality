@@ -68,7 +68,6 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     /** How fast the rotor really turns; the shaft outside follows it in steps. */
     float rpm;
     private int speed;
-    private float lastCapacity;
 
     public TurbineBearingBlockEntity(BlockPos pos, BlockState state) {
         super(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), pos, state);
@@ -193,13 +192,13 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         int stepped = rpm < SPEED_STEP / 2f ? 0 : Math.max(SPEED_STEP, Math.round(rpm / SPEED_STEP) * SPEED_STEP);
         if (stepped != speed) {
             speed = stepped;
-            lastCapacity = calculateAddedStressCapacity();
+            lastCapacityProvided = capacityNow();
             // A change of speed rebuilds the network, which takes the capacity along with it
             updateGeneratedRotation();
         } else if (speed != 0 && hasNetwork()) {
-            float capacity = calculateAddedStressCapacity();
-            if (Math.abs(capacity - lastCapacity) >= CAPACITY_EPSILON) {
-                lastCapacity = capacity;
+            float capacity = capacityNow();
+            if (Math.abs(capacity - lastCapacityProvided) >= CAPACITY_EPSILON) {
+                lastCapacityProvided = capacity;
                 notifyStressCapacityChange(capacity);
             }
         }
@@ -222,7 +221,14 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
 
     @Override
     public float calculateAddedStressCapacity() {
-        // Create multiplies this by the speed: the rotor gives its full power only at top speed
+        // Exactly what the network was last given, kept in lastCapacityProvided as Create's own is:
+        // Create saves it, and on reload takes it off what the network remembered for its unloaded
+        // parts before counting the turbine live. Any other figure there, and it counts twice
+        return lastCapacityProvided;
+    }
+
+    /** What the steam gives now. Create multiplies it by the speed: full power only at top speed. */
+    private float capacityNow() {
         return speed == 0 ? 0f : flow * ENERGY_PER_STEAM * efficiency / TOP_SPEED;
     }
 
@@ -384,6 +390,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         exhaustTank.setCapacity(capacity);
         steamTank.readFromNBT(registries, tag.getCompound("Steam"));
         exhaustTank.readFromNBT(registries, tag.getCompound("Exhaust"));
-        if (!clientPacket) lastCapacity = calculateAddedStressCapacity();
+        // Saved before it was kept: the network remembered the turbine at what it gave then
+        if (!clientPacket && !tag.getCompound("Network").contains("AddedCapacity")) lastCapacityProvided = capacityNow();
     }
 }

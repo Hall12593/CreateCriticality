@@ -452,6 +452,23 @@ public final class NuclearPonderScenes {
             scene.world().rotateSection(rotor, turn(256), 0, 0, 30);
             scene.idle(30);
         }
+
+        // Formed: the blocks give way to the drawn rotor. The roof and north wall are cut away to show it
+        scene.world().hideSection(util.select().fromTo(1, 7, 5, 16, 7, 11).add(util.select().fromTo(1, 1, 5, 16, 7, 5))
+                .substract(bottom), Direction.UP);
+        scene.idle(15);
+        scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, be -> {
+            be.check();
+            be.rpm = 0;
+        });
+        scene.world().hideIndependentSection(rotor, Direction.UP);
+        scene.world().hideSection(stators, Direction.UP);
+        scene.idle(10);
+        scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, be -> be.rpm = TurbineBearingBlockEntity.TOP_SPEED);
+        scene.overlay().showText(120)
+                .text("Once it is formed, the blade blocks give way to the real rotor, turning with the steam: each ring's blades as many and as long as its blocks make them. Reactor Glass in the casing lets you watch it.")
+                .pointAt(util.vector().topOf(8, 4, 8)).placeNearTarget().attachKeyFrame();
+        scene.idle(200);
     }
 
     public static void turbineBlades(SceneBuilder builder, SceneBuildingUtil util) {
