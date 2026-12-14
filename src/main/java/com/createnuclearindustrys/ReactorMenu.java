@@ -99,7 +99,10 @@ public class ReactorMenu extends AbstractContainerMenu {
         }
         // The map a Rod Gauge opens is only for looking
         if (highlight < 0 && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be) {
-            if (id < ACTIONS) be.toggleAutoRod(id);
+            if (id >= ReactorControllerBlockEntity.FUEL_HEIGHT_ACTION) {
+                int code = id - ReactorControllerBlockEntity.FUEL_HEIGHT_ACTION;
+                be.setFuelHeight(code / 32, code % 32);
+            } else if (id < ACTIONS) be.toggleAutoRod(id);
             else be.computerAction(id - ACTIONS);
         }
         return true;

@@ -46,14 +46,24 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
     /** Below this decay heat a spent rod is cool enough to leave the pool. */
     static final float COOLED = 0.15f;
 
-    /** A rod's history, as it rides on the item. Fresh rods carry none. */
-    public record Fuel(float burnup, float decay, long decayAt) {
+    /**
+     * A rod's history, as it rides on the item. Fresh rods carry none. Iodine and xenon are as
+     * they stood at decayAt, and decay on from there.
+     */
+    public record Fuel(float burnup, float decay, long decayAt, float iodine, float xenon) {
+        public Fuel(float burnup, float decay, long decayAt) {
+            this(burnup, decay, decayAt, 0f, 0f);
+        }
+
         public static final Codec<Fuel> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.FLOAT.fieldOf("burnup").forGetter(Fuel::burnup),
                 Codec.FLOAT.fieldOf("decay").forGetter(Fuel::decay),
-                Codec.LONG.fieldOf("decay_at").forGetter(Fuel::decayAt)).apply(i, Fuel::new));
+                Codec.LONG.fieldOf("decay_at").forGetter(Fuel::decayAt),
+                Codec.FLOAT.optionalFieldOf("iodine", 0f).forGetter(Fuel::iodine),
+                Codec.FLOAT.optionalFieldOf("xenon", 0f).forGetter(Fuel::xenon)).apply(i, Fuel::new));
         public static final StreamCodec<ByteBuf, Fuel> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.FLOAT, Fuel::burnup, ByteBufCodecs.FLOAT, Fuel::decay, ByteBufCodecs.VAR_LONG, Fuel::decayAt, Fuel::new);
+                ByteBufCodecs.FLOAT, Fuel::burnup, ByteBufCodecs.FLOAT, Fuel::decay, ByteBufCodecs.VAR_LONG, Fuel::decayAt,
+                ByteBufCodecs.FLOAT, Fuel::iodine, ByteBufCodecs.FLOAT, Fuel::xenon, Fuel::new);
 
         /** Decay heat at game time now. */
         public float decayAt(long now) {
@@ -68,6 +78,13 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
 
     float burnup, decay;
     long decayAt;
+    /**
+     * Iodine and xenon in this rod, in units of what a rod settles at running at full power. A
+     * rod's own, so a poisoned rod takes its poison out of the core with it, and a fresh one
+     * comes in clean. False only for a rod saved before rods kept their own: the reactor fills it in.
+     */
+    float iodine, xenon;
+    boolean poisonKnown = true;
     /** What the client was last sent, so a rod is synced only when the goggles would show a change. */
     private int sentBurnup = -1, sentDecay = -1;
 
@@ -105,6 +122,17 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         if (level == null) return;
         long now = level.getGameTime();
         boolean wasSpent = burnup >= 1f;
+        // Out of a reactor, or one that was not running, the poison only decayed meanwhile
+        if (decayAt > 0L && now - decayAt > ticks) decayPoison(now - decayAt - ticks);
+        // Then the ticks just run, in steps short enough to stay steady
+        for (int step = 0; step < ticks; step += 5) {
+            int dt = Math.min(5, ticks - step);
+            float l = Math.max(0f, load);
+            float i = iodine, x = xenon;
+            iodine = i + dt * (ReactorControllerBlockEntity.IODINE_MADE * l - ReactorControllerBlockEntity.IODINE_DECAY * i);
+            xenon = Math.max(0f, x + dt * (ReactorControllerBlockEntity.XENON_MADE * l + ReactorControllerBlockEntity.IODINE_DECAY * i
+                    - (ReactorControllerBlockEntity.XENON_DECAY + ReactorControllerBlockEntity.XENON_BURN * l) * x));
+        }
         burnup += Math.max(0f, load) * ticks / lifeTicks();
         float d = decayNow(decay, decayAt, now);
         if (load > d) d += (load - d) * Math.min(1f, ticks / DECAY_BUILD);
@@ -128,8 +156,18 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
             level.setBlock(worldPosition, state.setValue(UraniumFuelRod.SPENT, burnup >= 1f), Block.UPDATE_CLIENTS);
     }
 
+    /** Iodine decays into xenon and xenon decays away, over this many ticks with no neutrons. */
+    void decayPoison(long ticks) {
+        if (ticks <= 0L || iodine <= 0f && xenon <= 0f) return;
+        double li = ReactorControllerBlockEntity.IODINE_DECAY, lx = ReactorControllerBlockEntity.XENON_DECAY;
+        double ei = Math.exp(-li * ticks), ex = Math.exp(-lx * ticks);
+        float i0 = iodine;
+        iodine = (float) (i0 * ei);
+        xenon = (float) (xenon * ex + i0 * li / (lx - li) * (ei - ex));
+    }
+
     Fuel fuel() {
-        return new Fuel(burnup, decay, decayAt);
+        return new Fuel(burnup, decay, decayAt, iodine, xenon);
     }
 
     // ── Saving, syncing and the item ─────────────────────────────────────────
@@ -140,6 +178,8 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         tag.putFloat("Burnup", burnup);
         tag.putFloat("Decay", decay);
         tag.putLong("DecayAt", decayAt);
+        tag.putFloat("Iodine", iodine);
+        tag.putFloat("Xenon", xenon);
     }
 
     @Override
@@ -148,6 +188,9 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         burnup = tag.getFloat("Burnup");
         decay = tag.getFloat("Decay");
         decayAt = tag.getLong("DecayAt");
+        iodine = tag.getFloat("Iodine");
+        xenon = tag.getFloat("Xenon");
+        poisonKnown = tag.contains("Xenon");
     }
 
     @Override
@@ -170,12 +213,24 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         burnup = fuel.burnup();
         decay = fuel.decay();
         decayAt = fuel.decayAt();
+        iodine = fuel.iodine();
+        xenon = fuel.xenon();
+        poisonKnown = true;
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (burnup > 0f || decay > 0f) components.set(CreateNuclearIndustrys.FUEL.get(), fuel());
+        if (irradiated()) components.set(CreateNuclearIndustrys.FUEL.get(), fuel());
+    }
+
+    /**
+     * Whether the rod has seen enough neutrons to tell from a fresh one. A rod that sat in a core
+     * that never really ran (shut down, or still being loaded) picks up only a trace of burnup and
+     * poison: it comes out as a plain fresh rod, so such rods stack again.
+     */
+    boolean irradiated() {
+        return burnup >= 1e-5f || decayNow() >= 1e-3f || xenon >= 0.01f || iodine >= 0.01f;
     }
 
     @Override
@@ -183,6 +238,8 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         tag.remove("Burnup");
         tag.remove("Decay");
         tag.remove("DecayAt");
+        tag.remove("Iodine");
+        tag.remove("Xenon");
     }
 
     // ── Reading it ───────────────────────────────────────────────────────────

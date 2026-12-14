@@ -314,6 +314,15 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     }
 
     /** Lowering needs room under the rods; raising needs rope to wind in. */
+    /** At rest with its rods as low as they go: on the vessel floor, or on something under them. */
+    boolean fullyIn() {
+        if (level == null || running) return false;
+        BlockPos below = worldPosition.below(ropeLength() + 1);
+        while (level.getBlockState(below).getBlock() instanceof BoronControlRod) below = below.below();
+        BlockState state = level.getBlockState(below);
+        return level.isOutsideBuildHeight(below) || !(state.isAir() || state.canBeReplaced());
+    }
+
     private boolean canMove(boolean down) {
         // Rods glued to something else would be picked up and set straight back down: say so instead
         BlockPos glued = gluedTo();

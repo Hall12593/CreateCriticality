@@ -65,14 +65,14 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
      * Amounts are in units of the xenon a core holds at full power, settled.
      */
     private static final float FULL_POWER_PER_FUEL = 60f;          // HU/t per fuel block counted as full power
-    private static final float IODINE_DECAY = (float) (Math.log(2) / 3000);  // half-life 3000 ticks
-    private static final float XENON_DECAY = (float) (Math.log(2) / 4200);   // half-life 4200 ticks
+    static final float IODINE_DECAY = (float) (Math.log(2) / 3000);  // half-life 3000 ticks
+    static final float XENON_DECAY = (float) (Math.log(2) / 4200);   // half-life 4200 ticks
     // Burn-off at full power. Burning, not decay, is what keeps xenon down while running (about
     // 7 to 1 here): cut the power and that sink is gone while the iodine keeps coming, so the
     // xenon climbs to about twice its running worth within a few minutes, then takes most of a
     // day to clear.
-    private static final float XENON_BURN = 7f * XENON_DECAY;
-    private static final float IODINE_MADE = 0.95f * 8f * XENON_DECAY, XENON_MADE = 0.05f * 8f * XENON_DECAY;
+    static final float XENON_BURN = 7f * XENON_DECAY;
+    static final float IODINE_MADE = 0.95f * 8f * XENON_DECAY, XENON_MADE = 0.05f * 8f * XENON_DECAY;
     private static final float XENON_WORTH = 0.03f;                // k lost at the full-power amount
 
     private String problem = "unchecked";
@@ -92,6 +92,16 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** Share of the core the pumps can push water through, 0 (natural circulation) to 1. */
     float flow;
     int pumpCount, pumpsRunning;
+    /** Map columns (x * depth + z) marked on the panel for a Fuel Handling Machine to load with fuel. */
+    final Set<Integer> fuelPlan = new LinkedHashSet<>();
+    /** Rods a Fuel Handling Machine stacks in a marked column, where set; the rest take autoFuelHeight. */
+    final java.util.Map<Integer, Integer> fuelHeight = new java.util.HashMap<>();
+    /**
+     * Rods per column when not set: as long as the control rods, so that fully in they cover the
+     * whole fuel; with no rods, as high as the fuel already in; with neither, one short of the lid.
+     */
+    int autoFuelHeight = 1;
+    static final int FUEL_HEIGHT_ACTION = 20000;
     /** Map columns (x * depth + z) whose drives the computer moves to hold k at 1. */
     final Set<Integer> autoRods = new LinkedHashSet<>();
     int computers, autoCommand;
@@ -348,6 +358,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             if (!result.min().equals(min) || !result.max().equals(max) || !java.util.Arrays.equals(result.footprint(), footprint)) {
                 waterHeight = 0;
                 autoRods.clear();
+                fuelPlan.clear();
+                fuelHeight.clear();
             }
             min = result.min();
             max = result.max();
@@ -423,6 +435,31 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     }
 
     /** A button on the panel or the computer: modes 0 to 2, the settings from 10, reset at 30. */
+    /**
+     * Whether there is a block of water over the top of the fuel (or the vessel is full), to shield
+     * fuel handling. Lifting rods out leaves room the water has to fill, so this is a height, not a share.
+     */
+    boolean fuelCovered() {
+        int ny = max.getY() - min.getY() + 1;
+        int top = 0;
+        for (BlockPos pos : fuel) top = Math.max(top, pos.getY() - min.getY() + 1);
+        if (top == 0) top = autoFuelHeight;
+        return waterHeight >= Math.min(ny - 0.02f, top + 1f);
+    }
+
+    /** Rods in a marked column: 0 for the automatic height. */
+    void setFuelHeight(int column, int height) {
+        if (!fuelPlan.contains(column)) return;
+        int ny = max.getY() - min.getY() + 1;
+        if (height <= 0) fuelHeight.remove(column);
+        else fuelHeight.put(column, Math.min(height, ny));
+        sendData();
+    }
+
+    int fuelHeight(int column) {
+        return fuelHeight.getOrDefault(column, autoFuelHeight);
+    }
+
     void computerAction(int action) {
         // A SCRAM from the button stands with or without a computer, so it can always be reset
         if (level == null || !formed() || (computers == 0 && action != 30)) return;
@@ -524,6 +561,13 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     void toggleAutoRod(int column) {
         if (level == null || !formed() || column < 0 || column >= mapKind.length) return;
+        // A water column (or one already planned) is marked for fuel instead
+        if (mapKind[column] == MAP_WATER || fuelPlan.contains(column)) {
+            if (!fuelPlan.remove(column)) fuelPlan.add(column);
+            else fuelHeight.remove(column);
+            sendData();
+            return;
+        }
         if (autoRods.remove(column)) {
             sendData();
             return;
@@ -783,6 +827,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             burnMost = Math.max(burnMost, rod.burnup);
         }
         burnupAverage = fuel.isEmpty() ? 0f : burnSum / fuel.size();
+        if (fuel.isEmpty()) iodine = xenon = 0f;
         burnupMost = burnMost;
         // Rods held or moving by a drive are an entity, not blocks, and can stop between two
         // cells: each cell gets the share of the rod inside it
@@ -869,6 +914,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         for (int i = 0; i < fuel.size(); i++) total += share[i] = dense.flux()[index(fuel.get(i), ny, nz)];
         for (int i = 0; i < share.length; i++) share[i] = total > 0 ? share[i] * share.length / total : 0;
 
+        poison();
+
         // Rod temperatures drive their glow and the radiation they give off
         if (level instanceof ServerLevel server) {
             RadiationManager radiation = RadiationManager.get(server);
@@ -888,6 +935,33 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             if (level.getBlockEntity(fuel.get(i)) instanceof FuelRodBlockEntity rod) rod.burn(share[i] * load, ticks);
     }
 
+    /**
+     * The core's iodine and xenon: each rod's own, weighted by the flux through it, since xenon
+     * where the neutrons are takes the most. Rods from a save made before each rod kept its own
+     * take the core's amount.
+     */
+    private void poison() {
+        float weight = 0f, i = 0f, x = 0f;
+        for (int n = 0; n < fuel.size() && n < share.length; n++) {
+            if (!(level.getBlockEntity(fuel.get(n)) instanceof FuelRodBlockEntity rod)) continue;
+            if (!rod.poisonKnown) {
+                rod.iodine = iodine;
+                rod.xenon = xenon;
+                rod.poisonKnown = true;
+                rod.setChanged();
+            }
+            float w = share[n] > 0f ? share[n] : 1e-3f;
+            weight += w;
+            i += w * rod.iodine;
+            x += w * rod.xenon;
+        }
+        if (weight <= 0f) return;
+        float was = xenon;
+        iodine = i / weight;
+        xenon = x / weight;
+        xenonTrend = Math.abs(xenon - was) < 2e-5f ? 0 : xenon > was ? 1 : -1;
+    }
+
     /** MC days of full power the fuel has left before its average reaches its rated life. */
     float fuelDaysLeft() {
         return Math.max(0f, 1f - burnupAverage) * Config.FUEL_LIFE_DAYS.get();
@@ -900,6 +974,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             low = Math.min(low, pos.getY() - min.getY());
             high = Math.max(high, pos.getY() - min.getY());
         }
+        boolean fuelled = high >= low;
+        int fuelTop = high + 1;
         // Insertion is measured along the fuel; with no fuel loaded yet, along the whole vessel
         if (high < low) {
             low = 0;
@@ -909,6 +985,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         mapDepth = nz;
         mapKind = new byte[nx * nz];
         mapRod = new byte[nx * nz];
+        int rodLength = 0;
         for (int x = 0; x < nx; x++)
             for (int z = 0; z < nz; z++) {
                 int column = x * nz + z;
@@ -917,19 +994,22 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                     continue;
                 }
                 boolean hasFuel = false, hasRod = false;
-                float inserted = 0;
+                float inserted = 0, length = 0;
                 for (int y = 0; y < ny; y++) {
                     int i = (x * ny + y) * nz + z;
                     float rod = cells[i] == ReactorCore.BORON ? 1f : boron[i];
                     hasFuel |= cells[i] == ReactorCore.FUEL;
                     hasRod |= rod > 0f;
+                    length += rod;
                     if (y >= low && y <= high) inserted += rod;
                 }
+                rodLength = Math.max(rodLength, Math.round(length));
                 BlockState lid = level.getBlockState(new BlockPos(min.getX() + x, max.getY() + 1, min.getZ() + z));
                 hasRod |= lid.getBlock() instanceof ControlRodDriveBlock;
                 mapKind[column] = (byte) (hasFuel ? MAP_FUEL : hasRod ? MAP_ROD : MAP_WATER);
                 mapRod[column] = (byte) (high < low ? 0 : Math.round(100f * inserted / (high - low + 1)));
             }
+        autoFuelHeight = Math.max(1, rodLength > 0 ? Math.min(rodLength, ny) : fuelled ? fuelTop : ny - 1);
     }
 
     /** Fuel temperature of each column, from how the power splits between the blocks. */
@@ -948,6 +1028,25 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     private int index(BlockPos pos, int ny, int nz) {
         return ((pos.getX() - min.getX()) * ny + pos.getY() - min.getY()) * nz + pos.getZ() - min.getZ();
+    }
+
+    /**
+     * Whether a rod column is all the way in: nearly all along the fuel, or, where that cannot
+     * tell (no fuel yet, rods shorter than the vessel), resting as low as its drive takes it.
+     */
+    boolean rodsIn(int column) {
+        if (column < 0 || column >= mapRod.length) return true;
+        if (mapRod[column] >= 95) return true;
+        BlockPos pos = driveAt(column);
+        if (level == null || !level.isLoaded(pos)) return false;
+        // Rods with no drive over them cannot be drawn out
+        if (!(level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive)) return true;
+        return drive.fullyIn();
+    }
+
+    /** k of the core as it stands, cold water and rods where they are: the shutdown margin while refuelling. */
+    float kShutdown() {
+        return kDense;
     }
 
     /** k the xenon is taking away right now. */
@@ -994,11 +1093,6 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         float voidShare = wetFuel > 0 ? steamRate / (steamRate + BUBBLES * wetFuel * (1f + 3f * flow)) : 1f;
         float moderator = density * (1f - voidShare);
         float load = fuelCount > 0 ? power / (FULL_POWER_PER_FUEL * fuelCount) : 0f;
-        iodine += IODINE_MADE * load - IODINE_DECAY * iodine;
-        xenon += XENON_MADE * load + IODINE_DECAY * iodine - (XENON_DECAY + XENON_BURN * load) * xenon;
-        float xenonChange = IODINE_DECAY * iodine + XENON_MADE * load - (XENON_DECAY + XENON_BURN * load) * xenon;
-        xenonTrend = Math.abs(xenonChange) < 2e-6f ? 0 : xenonChange > 0 ? 1 : -1;
-        xenon = Math.max(0f, xenon);
         k = wetFuel == 0 ? 0f : Math.max(0f, (kDense + (moderator - 1f) * (kDense - kLight) / 0.4f)
                 * (1f - DOPPLER * (fuelTemp - AMBIENT)) - xenonWorth());
 
@@ -1302,6 +1396,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putFloat("SteamRate", steamRate);
         tag.putFloat("Flow", flow);
         tag.putIntArray("AutoRods", autoRods.stream().mapToInt(Integer::intValue).toArray());
+        tag.putIntArray("FuelPlan", fuelPlan.stream().mapToInt(Integer::intValue).toArray());
+        tag.putIntArray("FuelHeights", fuelHeight.entrySet().stream().flatMapToInt(e -> java.util.stream.IntStream.of(e.getKey(), e.getValue())).toArray());
+        tag.putInt("AutoFuelHeight", autoFuelHeight);
         tag.putInt("Computers", computers);
         tag.putInt("AutoCommand", autoCommand);
         tag.putBoolean("AutoStuck", autoStuck);
@@ -1384,6 +1481,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         flow = tag.getFloat("Flow");
         autoRods.clear();
         for (int column : tag.getIntArray("AutoRods")) autoRods.add(column);
+        fuelPlan.clear();
+        for (int column : tag.getIntArray("FuelPlan")) fuelPlan.add(column);
+        fuelHeight.clear();
+        int[] heights = tag.getIntArray("FuelHeights");
+        for (int i = 0; i + 1 < heights.length; i += 2) fuelHeight.put(heights[i], heights[i + 1]);
+        if (tag.contains("AutoFuelHeight")) autoFuelHeight = tag.getInt("AutoFuelHeight");
         computers = tag.getInt("Computers");
         autoCommand = tag.getInt("AutoCommand");
         autoStuck = tag.getBoolean("AutoStuck");

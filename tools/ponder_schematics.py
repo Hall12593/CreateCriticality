@@ -162,6 +162,26 @@ def spent_fuel():
     write('fuel/spent_fuel_pool', b)
 
 
+def refuelling():
+    """A small reactor with glass on the north and west sides to look in: four fuel columns, a
+    Refuelling Hatch in the lid over the water column in the middle, the machine on it."""
+    b = {}
+    plate(b, 7, 7)
+    box(b, 0, 1, 0, 6, 6, 6)
+    for x in range(1, 6):
+        for y in range(2, 6):
+            b[(x, y, 0)] = M + 'reactor_glass'
+    for z in range(1, 6):
+        for y in range(2, 6):
+            b[(0, y, z)] = M + 'reactor_glass'
+    for x, z in ((2, 2), (4, 2), (2, 4), (4, 4)):
+        for y in range(2, 5):
+            b[(x, y, z)] = M + 'uranium_fuel_rod'
+    b[(3, 6, 3)] = M + 'refuelling_hatch'
+    b[(3, 7, 3)] = M + 'fuel_handling_machine[facing=up]'
+    write('fuel/refuelling', b)
+
+
 # Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
 # Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
 EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
@@ -444,4 +464,4 @@ def painting():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling()

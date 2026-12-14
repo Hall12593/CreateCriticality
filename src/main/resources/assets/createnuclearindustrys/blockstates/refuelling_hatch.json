@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "createnuclearindustrys:block/refuelling_hatch"
+    },
+    "open=true": {
+      "model": "createnuclearindustrys:block/refuelling_hatch_open"
+    }
+  }
+}

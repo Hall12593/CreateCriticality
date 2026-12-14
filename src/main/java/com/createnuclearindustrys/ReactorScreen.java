@@ -21,7 +21,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
 
     private static final int MAP = 190, PAD = 8, SIDE = 170, MODES = 20;
     private static final int BG = 0xF0101216, FRAME = 0xFF3A3F48, TEXT = 0xFFE6E6E6, DIM = 0xFF8C929C;
-    private static final int WATER = 0xFF1D3F73, ROD_EMPTY = 0xFF2A2D33, ROD = 0xFF5B4BB5, AUTO = 0xFFFF3030;
+    private static final int WATER = 0xFF1D3F73, ROD_EMPTY = 0xFF2A2D33, ROD = 0xFF5B4BB5, AUTO = 0xFFFF3030, PLANNED = 0xFF5CEF5A;
     private static final int GRAPH_HEAT = 0xFFF0A020, GRAPH_FUEL = 0xFFE02424, GRAPH_PRESSURE = 0xFFC8CDD4, GRAPH_WATER = 0xFF3F76E4,
             GRAPH_XENON = 0xFFB26CF0;
 
@@ -114,6 +114,16 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
                     case ReactorControllerBlockEntity.MAP_OUTSIDE -> {}
                     default -> graphics.fill(cx, cz, x1, z1, WATER);
                 }
+                // Marked for a Fuel Handling Machine to load
+                if (be.fuelPlan.contains(column) && be.mapKind[column] != ReactorControllerBlockEntity.MAP_OUTSIDE) {
+                    graphics.renderOutline(cx, cz, x1 - cx, z1 - cz, PLANNED);
+                    // How many rods go in, when the cell is big enough to say
+                    if (size >= 10) {
+                        String n = String.valueOf(be.fuelHeight(column));
+                        graphics.drawString(font, n, cx + (x1 - cx - font.width(n)) / 2 + 1, cz + (z1 - cz - 8) / 2 + 1,
+                                be.fuelHeight.containsKey(column) ? 0xFFFFFFFF : 0xFF9FE79D, false);
+                    }
+                }
             }
         // The rod a Rod Gauge was clicked for, blinking
         if (menu.highlight >= 0 && menu.highlight < be.mapKind.length && (System.currentTimeMillis() / 400) % 2 == 0) {
@@ -201,6 +211,19 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
                 }
             }
         }
+        // A water column: mark it for fuel, or take the mark off
+        if (be != null && !picking() && !mapOnly() && button == 0 && minecraft != null && minecraft.gameMode != null) {
+            int[] at = hovered(be, (int) mouseX, (int) mouseY);
+            if (at != null && be.mapKind.length == be.mapWidth * be.mapDepth) {
+                int column = at[0] * be.mapDepth + at[1];
+                if (be.mapKind[column] == ReactorControllerBlockEntity.MAP_WATER || be.fuelPlan.contains(column)) {
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, column);
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
+                    return true;
+                }
+            }
+        }
         if (be != null && !mapOnly() && button == 0 && be.computers > 0 && minecraft != null && minecraft.gameMode != null) {
             int[] box = modeBox();
             for (int mode = 0; mode < 3; mode++) {
@@ -224,6 +247,31 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // Over a marked column: how many rods go in
+        ReactorControllerBlockEntity be = reactor();
+        if (be != null && !picking() && !mapOnly() && scrollY != 0 && minecraft != null && minecraft.gameMode != null) {
+            int[] at = hovered(be, (int) mouseX, (int) mouseY);
+            if (at != null && be.mapKind.length == be.mapWidth * be.mapDepth) {
+                int column = at[0] * be.mapDepth + at[1];
+                if (be.fuelPlan.contains(column)) {
+                    int ny = be.max().getY() - be.min().getY() + 1;
+                    int now = be.fuelHeight.getOrDefault(column, 0);
+                    // Down from automatic starts at its height; up past the vessel goes back to automatic
+                    int next = now == 0 ? be.autoFuelHeight + (scrollY > 0 ? 1 : -1) : now + (scrollY > 0 ? 1 : -1);
+                    if (next < 1 || next > ny) next = 0;
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                            ReactorControllerBlockEntity.FUEL_HEIGHT_ACTION + column * 32 + next);
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.4f));
+                    return true;
+                }
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     private void mapTooltip(GuiGraphics graphics, ReactorControllerBlockEntity be, int mouseX, int mouseY) {
@@ -251,6 +299,15 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
             }
             default -> lines.add(Component.translatable("createnuclearindustrys.panel.water").withStyle(ChatFormatting.AQUA));
         }
+        if (be.fuelPlan.contains(column)) {
+            lines.add(Component.translatable("createnuclearindustrys.panel.fuel_planned").withStyle(ChatFormatting.GREEN));
+            lines.add(Component.translatable(be.fuelHeight.containsKey(column) ? "createnuclearindustrys.panel.fuel_height"
+                    : "createnuclearindustrys.panel.fuel_height_auto", be.fuelHeight(column)).withStyle(ChatFormatting.WHITE));
+            if (!mapOnly())
+                lines.add(Component.translatable("createnuclearindustrys.panel.fuel_height_scroll").withStyle(ChatFormatting.GRAY));
+        }
+        else if (be.mapKind[column] == ReactorControllerBlockEntity.MAP_WATER && !mapOnly())
+            lines.add(Component.translatable("createnuclearindustrys.panel.fuel_plan_click").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("createnuclearindustrys.panel.position",
                 be.min().getX() + at[0], be.min().getZ() + at[1]).withStyle(ChatFormatting.DARK_GRAY));
         graphics.renderComponentTooltip(font, lines, mouseX, mouseY);

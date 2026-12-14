@@ -532,6 +532,37 @@ def fuel_cycle():
     diagonal('#9aa3a8', '#c6ced2', '#6c7478', None, open_end=True).save(os.path.join(out_item, 'incomplete_uranium_fuel_rod.png'))
 
 
+def fuel_handling(reactor):
+    """The Refuelling Hatch (a bolted plug in the casing, and the open hole) and the Fuel Handling
+    Machine's sides: casing with a hazard band and a window onto the cable drum."""
+    r = lambda: Canvas(reactor)
+    c = r()
+    c.ring(8, 8, 6.5, 4.5, STEEL)
+    c.disc(8, 8, 4.5, STEEL[3])
+    c.ring(8, 8, 3, 2, STEEL)
+    for x, y in ((8, 2), (8, 13), (2, 8), (13, 8), (4, 4), (11, 4), (4, 11), (11, 11)):
+        c.set(x, y, STEEL[6])
+    save(c.im, 'refuelling_hatch_top')
+    c = r()
+    c.ring(8, 8, 6.5, 4.5, STEEL)
+    c.disc(8, 8, 4.5, '#0b1a2c')
+    for x, y in ((7, 6), (9, 8), (6, 9)):
+        c.set(x, y, '#2d5f9a')
+    save(c.im, 'refuelling_hatch_open')
+
+    c = r()
+    for x in range(1, 15):
+        for y in (12, 13):
+            c.set(x, y, HAZARD[((x + y) // 2) % 2])
+    c.rect(1, 11, 14, 11, STEEL[5]); c.rect(1, 14, 14, 14, STEEL[1])
+    # Window onto the cable drum
+    c.bevel(3, 2, 12, 9, STEEL, inset=True)
+    for y in range(3, 9):
+        c.rect(4, y, 11, y, '#6f6252' if y % 2 else '#8d7e6a')
+    c.rect(4, 3, 11, 3, '#3a3128')
+    save(c.im, 'fuel_handling_machine')
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -543,6 +574,7 @@ def main():
     rotor_metal()
     tier_blades()
     fuel_cycle()
+    fuel_handling(reactor)
 
 
 if __name__ == '__main__':

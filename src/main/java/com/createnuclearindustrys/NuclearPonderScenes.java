@@ -396,6 +396,73 @@ public final class NuclearPonderScenes {
         scene.idle(120);
     }
 
+    // ── Refuelling: 7x7 vessel, fuel at (2|4, 2..4, 2|4), hatch at (3, 6, 3), machine on it ──
+
+    public static void refuelling(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("refuelling", "Refuelling a Reactor");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.7f);
+        scene.showBasePlate();
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(0, 1, 0, 6, 6, 6).substract(util.select().position(3, 6, 3)), Direction.DOWN);
+        scene.idle(15);
+
+        BlockPos hatch = util.grid().at(3, 6, 3), machine = util.grid().at(3, 7, 3);
+        scene.world().showSection(util.select().position(hatch), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("A Refuelling Hatch goes in the lid like casing, over any column.")
+                .pointAt(util.vector().topOf(hatch)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().position(machine), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("The Fuel Handling Machine stands on it and runs on rotation. Its grapple reaches every column under the lid.")
+                .pointAt(util.vector().topOf(machine)).placeNearTarget();
+        scene.idle(110);
+        scene.overlay().showText(120)
+                .text("It works only in Shutdown, with every control rod in, the fuel under 100°C, no pressure and at least a block of water over the fuel, which shields the work.")
+                .colored(PonderPalette.RED).pointAt(util.vector().centerOf(machine)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        scene.overlay().showControls(util.vector().blockSurface(machine, Direction.NORTH), Pointing.DOWN, 90).rightClick()
+                .withItem(new ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
+        scene.overlay().showText(100)
+                .text("Pick its mode on its side: replace spent columns, replace the most burnt third, unload, or load.")
+                .pointAt(util.vector().blockSurface(machine, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        // A spent column comes out from the top down and fresh rods go in from the bottom up
+        BlockState hatchOpen = CreateNuclearIndustrys.REFUELLING_HATCH.get().defaultBlockState().setValue(FuelHandling.HatchBlock.OPEN, true);
+        scene.world().setBlock(hatch, hatchOpen, false);
+        scene.overlay().showText(110)
+                .text("Each outage it opens the hatch and works column by column, as real fuel assemblies are handled.")
+                .pointAt(util.vector().topOf(hatch)).placeNearTarget().attachKeyFrame();
+        BlockState spent = CreateNuclearIndustrys.URANIUM_FUEL_ROD.get().defaultBlockState().setValue(UraniumFuelRod.SPENT, true);
+        scene.world().setBlocks(util.select().fromTo(2, 2, 2, 2, 4, 2), spent, false);
+        scene.idle(30);
+        for (int y = 4; y >= 2; y--) {
+            scene.world().setBlock(util.grid().at(2, y, 2), Blocks.AIR.defaultBlockState(), true);
+            scene.idle(15);
+        }
+        scene.overlay().showControls(util.vector().topOf(machine), Pointing.DOWN, 60).withItem(new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()));
+        scene.idle(30);
+        for (int y = 2; y <= 4; y++) {
+            scene.world().setBlock(util.grid().at(2, y, 2), CreateNuclearIndustrys.URANIUM_FUEL_ROD.get().defaultBlockState(), true);
+            scene.idle(15);
+        }
+        scene.overlay().showText(110)
+                .text("Spent rods come out of the machine, for funnels, chutes and belts to take to the Spent Fuel Rack. Feed it fresh rods the same way.")
+                .pointAt(util.vector().topOf(machine)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.world().setBlock(hatch, CreateNuclearIndustrys.REFUELLING_HATCH.get().defaultBlockState(), false);
+        scene.overlay().showText(110)
+                .text("To load a new core, click water columns on the controller's map to mark them, and set the machine to load. Each gets as many rods as the control rods are long; scroll over a column to change it. It stops if the core comes too near critical.")
+                .pointAt(util.vector().topOf(3, 4, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     // ── Big turbine: 7x7x16 along x, bearing at x = 1, rings in slices x = 2..15 ──
 
     /** Rotor rings of the expert layout, one per odd slice, as in tools/ponder_schematics.py. */

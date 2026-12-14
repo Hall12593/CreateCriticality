@@ -65,6 +65,8 @@ public class CommonModEvents {
         );
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, CreateNuclearIndustrys.SPENT_FUEL_RACK_BE.get(),
                 (be, side) -> be.automation());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, CreateNuclearIndustrys.FUEL_MACHINE_BE.get(),
+                (be, side) -> be.automation());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CreateNuclearIndustrys.INDUSTRIAL_VALVE_BE.get(),
                 (be, side) -> be.handler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CreateNuclearIndustrys.STEAM_VENT_BE.get(),
@@ -100,6 +102,7 @@ public class CommonModEvents {
                 com.simibubi.create.api.behaviour.display.DisplaySource.BY_BLOCK.add(block.get(),
                         CreateNuclearIndustrys.REACTOR_DISPLAY_SOURCE.get());
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.CONTROL_ROD_DRIVE.get(), () -> 4.0);
+            BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.FUEL_HANDLING_MACHINE.get(), () -> 8.0);
             // Twice a Create pump's load: it moves ten times the fluid
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.INDUSTRIAL_PUMP.get(), () -> 8.0);
             // A big motor: 24,000 mB/t of cooling water, or 512 blocks of fuel, for 36 SU per RPM

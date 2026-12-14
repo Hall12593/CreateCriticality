@@ -608,6 +608,19 @@ public class CreateNuclearIndustrys {
             ITEMS.register("incomplete_uranium_fuel_rod",
                     () -> new com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem(new Item.Properties()));
 
+    public static final DeferredBlock<FuelHandling.HatchBlock> REFUELLING_HATCH = BLOCKS.registerBlock("refuelling_hatch",
+            FuelHandling.HatchBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0f, 1200.0f)
+                    .requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> REFUELLING_HATCH_ITEM = ITEMS.registerSimpleBlockItem("refuelling_hatch", REFUELLING_HATCH);
+    public static final DeferredBlock<FuelHandling.MachineBlock> FUEL_HANDLING_MACHINE = BLOCKS.registerBlock("fuel_handling_machine",
+            FuelHandling.MachineBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(4.0f, 8.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> FUEL_HANDLING_MACHINE_ITEM = ITEMS.registerSimpleBlockItem("fuel_handling_machine", FUEL_HANDLING_MACHINE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FuelHandling.MachineBlockEntity>> FUEL_MACHINE_BE =
+            BLOCK_ENTITY_TYPES.register("fuel_handling_machine", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new FuelHandling.MachineBlockEntity(CreateNuclearIndustrys.FUEL_MACHINE_BE.get(), pos, state),
+                    FUEL_HANDLING_MACHINE.get()).build(null));
+
     public static final DeferredBlock<SpentFuelRack.RackBlock> SPENT_FUEL_RACK = BLOCKS.registerBlock("spent_fuel_rack",
             SpentFuelRack.RackBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0f, 8.0f)
                     .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -728,6 +741,11 @@ public class CreateNuclearIndustrys {
             ATTACHMENTS.register("body_dose", () -> AttachmentType.builder(() -> 0f).serialize(Codec.FLOAT).build());
 
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final DeferredRegister<com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType> ARM_POINTS =
+            DeferredRegister.create(com.simibubi.create.api.registry.CreateRegistries.ARM_INTERACTION_POINT_TYPE, MODID);
+    public static final DeferredHolder<com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType, FuelHandling.ArmPoint> FUEL_MACHINE_ARM_POINT =
+            ARM_POINTS.register("fuel_handling_machine", FuelHandling.ArmPoint::new);
+
     public static final DeferredRegister<com.simibubi.create.api.behaviour.display.DisplaySource> DISPLAY_SOURCES =
             DeferredRegister.create(com.simibubi.create.api.registry.CreateRegistries.DISPLAY_SOURCE, MODID);
     public static final DeferredHolder<com.simibubi.create.api.behaviour.display.DisplaySource, ReactorDisplaySource> REACTOR_DISPLAY_SOURCE =
@@ -839,6 +857,8 @@ public class CreateNuclearIndustrys {
                 output.accept(URANIUM_FUEL_ROD_ITEM.get());
                 output.accept(COOLED_SPENT_FUEL.get());
                 output.accept(SPENT_FUEL_RACK_ITEM.get());
+                output.accept(REFUELLING_HATCH_ITEM.get());
+                output.accept(FUEL_HANDLING_MACHINE_ITEM.get());
                 output.accept(BORON_CONTROL_ROD_ITEM.get());
                 output.accept(CONTROL_ROD_DRIVE_ITEM.get());
                 output.accept(ROD_LEVER_ITEM.get());
@@ -940,6 +960,7 @@ public class CreateNuclearIndustrys {
         ATTACHMENTS.register(modEventBus);
         SOUNDS.register(modEventBus);
         DISPLAY_SOURCES.register(modEventBus);
+        ARM_POINTS.register(modEventBus);
         MENUS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    "PCP",
+    " P "
+  ],
+  "key": {
+    "T": {
+      "item": "minecraft:iron_trapdoor"
+    },
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "item": "createnuclearindustrys:reactor_casing"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:refuelling_hatch",
+    "count": 1
+  }
+}

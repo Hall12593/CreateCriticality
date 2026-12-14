@@ -56,10 +56,17 @@ public class FuelRodItem extends BlockItem {
     /** Hot spent fuel in the inventory sets its carrier alight, hazmat suit or not. */
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (level.isClientSide() || level.getGameTime() % 20 != 0 || !(entity instanceof ServerPlayer player)
-                || player.isCreative() || player.isSpectator()) return;
+        if (level.isClientSide() || level.getGameTime() % 20 != 0) return;
         FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
         if (fuel == null) return;
+        // A fresh rod that only picked up a trace in an idle core (saved before such rods came out
+        // plain) is a fresh rod again, so it stacks
+        if (this == CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get() && fuel.burnup() < 1e-5f
+                && fuel.decayAt(level.getGameTime()) < 1e-3f && fuel.xenon() < 0.01f && fuel.iodine() < 0.01f) {
+            stack.remove(CreateNuclearIndustrys.FUEL.get());
+            return;
+        }
+        if (!(entity instanceof ServerPlayer player) || player.isCreative() || player.isSpectator()) return;
         float heat = fuel.decayAt(level.getGameTime());
         if (heat < FuelRodBlockEntity.COOLED) return;
         player.igniteForSeconds(heat >= 0.6f ? 4 : 2);

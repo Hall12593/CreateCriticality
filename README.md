@@ -38,6 +38,10 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
 - **Spent fuel.** It leaves the core hot with decay heat and very radioactive: in open air it melts.
   A Spent Fuel Rack under three blocks of water shields and cools it into Cooled Spent Fuel. A
   pool that runs dry is a meltdown of its own.
+- **Refuelling.** A Fuel Handling Machine on a Refuelling Hatch in the lid changes the fuel during
+  an outage: spent columns or the most burnt third out, fresh rods in, or a whole new core loaded
+  from a plan marked on the controller's map, as deep as the control rods reach or as you set it. Mechanical Arms can feed it. Each rod keeps its own xenon, so new fuel comes in
+  clean.
 
 ## When it goes wrong
 
