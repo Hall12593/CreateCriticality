@@ -32,6 +32,12 @@ public class RadiationManager extends SavedData {
     // Water also cools: a submerged rod sheds heat about 3x faster than one in air.
     private static final float COOLING_IN_AIR = 0.999f;
     private static final float COOLING_IN_WATER = 0.997f;
+    /**
+     * °C a tick that decay heat adds to a loose rod at full decay heat. In air it settles past
+     * melting (about 1600°C), in water near 550°C: fresh spent fuel belongs in a Spent Fuel Rack.
+     */
+    private static final float DECAY_HEATING = 1.6f;
+    private final List<BlockPos> melted = new ArrayList<>();
 
     private final Map<UUID, RadiationParticle> particles = new LinkedHashMap<>();
     private final Set<BlockPos> rods = new HashSet<>();
@@ -188,8 +194,19 @@ public class RadiationManager extends SavedData {
             float ambient = getAmbientHeat(level, entry.getKey());
             float cooling = isWaterlogged(level.getBlockState(entry.getKey()))
                     ? COOLING_IN_WATER : COOLING_IN_AIR;
-            entry.setValue(ambient + (heat - ambient) * cooling);
+            // Spent fuel keeps heating itself with the decay of what fission left in it
+            float decay = level.getBlockEntity(entry.getKey()) instanceof FuelRodBlockEntity fuel ? fuel.decayNow() : 0f;
+            entry.setValue(ambient + (heat - ambient) * cooling + DECAY_HEATING * decay);
+            if (entry.getValue() >= MELTDOWN_TEMP) melted.add(entry.getKey());
         }
+        // Spent fuel left in the open, too hot to hold together: it slumps into corium where it
+        // stands. Fresh fuel never gets here; only fission or decay heat does this.
+        for (BlockPos pos : melted) {
+            removeRod(pos, level);
+            level.setBlock(pos, CreateNuclearIndustrys.CORIUM_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LAVA_EXTINGUISH, net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.6f);
+        }
+        melted.clear();
 
         // Vertical conduction between stacked uranium rods
         for (BlockPos pos : new ArrayList<>(rods)) {
@@ -221,6 +238,9 @@ public class RadiationManager extends SavedData {
             if (!level.isLoaded(rod)) continue;
             if (!(level.getBlockState(rod).getBlock() instanceof UraniumFuelRod)) continue;
             float heatFrac = Math.max(0f, Math.min(1f, rodHeat.getOrDefault(rod, 0f) / MELTDOWN_TEMP));
+            // Fission products: burnt fuel is far more radioactive than fresh, even cold
+            if (level.getBlockEntity(rod) instanceof FuelRodBlockEntity fuel)
+                heatFrac = Math.max(heatFrac, Math.min(0.9f, 0.3f * Math.min(1f, fuel.burnup) + 0.6f * fuel.decayNow()));
             // interval shrinks from 10 (cold) down to 1 (at meltdown temp) — 10× more particles
             int interval = Math.max(1, (int)(EMIT_INTERVAL * (1f - heatFrac * 0.9f)));
             if (rng.nextInt(interval) != 0) continue;
@@ -288,7 +308,7 @@ public class RadiationManager extends SavedData {
         pendingBroadcast.add(p);
     }
 
-    private void emitFromRod(BlockPos pos) {
+    void emitFromRod(BlockPos pos) {
         if (particles.size() >= Config.MAX_PARTICLES.get()) return;
         double theta = rng.nextDouble() * Math.PI * 2;
         double phi   = Math.acos(2.0 * rng.nextDouble() - 1.0);

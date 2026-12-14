@@ -323,6 +323,79 @@ public final class NuclearPonderScenes {
         scene.idle(90);
     }
 
+    // ── Spent fuel pool: 7x5, racks at x = 2..4, z = 2, under three blocks of water ──
+
+    public static void spentFuel(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("spent_fuel", "Burnup and the Spent Fuel Pool");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos middle = util.grid().at(3, 1, 2);
+        Vec3 over = util.vector().topOf(3, 3, 2);
+        scene.overlay().showControls(over, Pointing.DOWN, 90).withItem(new ItemStack(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get()));
+        scene.overlay().showText(100)
+                .text("Fuel rods burn up as their reactor makes power: the more power, the faster. Nothing burns while it is shut down.")
+                .pointAt(over).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showControls(over, Pointing.DOWN, 90).withItem(new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()));
+        scene.overlay().showText(110)
+                .text("Past their rated life, one Minecraft year at full power by default, they are spent: the reactor slowly coasts down until it is refuelled.")
+                .pointAt(over).placeNearTarget();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 0, 6, 3, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("Spent fuel leaves the core hot with decay heat and far more radioactive than fresh fuel. In open air it heats until it melts.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(middle)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .text("A Spent Fuel Rack holds nine rods on the floor of a pool, under three blocks of water counting its own.")
+                .pointAt(util.vector().centerOf(middle)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.overlay().showControls(util.vector().topOf(middle), Pointing.DOWN, 70).withItem(new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get())).rightClick();
+        for (int x = 2; x <= 4; x++) {
+            int n = x == 3 ? 9 : 5;
+            scene.world().modifyBlockEntity(util.grid().at(x, 1, 2), SpentFuelRack.RackBlockEntity.class, be -> {
+                for (int i = 0; i < n; i++) be.inventory.setStackInSlot(i, new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()));
+            });
+            scene.idle(8);
+        }
+        scene.overlay().showText(90)
+                .text("Right-click with a rod to put it in, or bring the rods in with funnels and chutes.")
+                .pointAt(util.vector().topOf(middle)).placeNearTarget();
+        scene.idle(100);
+        scene.overlay().showText(110)
+                .text("The water shields the rods and carries their heat away. Once cool, about an hour of play later, a spent rod becomes Cooled Spent Fuel.")
+                .colored(PonderPalette.BLUE).pointAt(util.vector().centerOf(middle)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showControls(util.vector().blockSurface(util.grid().at(4, 1, 2), Direction.EAST), Pointing.RIGHT, 80)
+                .withItem(new ItemStack(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()));
+        scene.overlay().showText(90)
+                .text("Cooled Spent Fuel is all a funnel can take out of a rack: the rest stays in to cool.")
+                .pointAt(util.vector().centerOf(4, 1, 2)).placeNearTarget();
+        scene.idle(100);
+
+        // The pool drains
+        scene.world().setBlocks(util.select().fromTo(1, 1, 1, 5, 3, 3), Blocks.AIR.defaultBlockState(), false);
+        for (int x = 2; x <= 4; x++)
+            scene.world().setBlock(util.grid().at(x, 1, 2), CreateNuclearIndustrys.SPENT_FUEL_RACK.get().defaultBlockState(), false);
+        for (int x = 2; x <= 4; x++) {
+            int n = x == 3 ? 9 : 5;
+            scene.world().modifyBlockEntity(util.grid().at(x, 1, 2), SpentFuelRack.RackBlockEntity.class, be -> {
+                for (int i = 0; i < n; i++) be.inventory.setStackInSlot(i, new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()));
+            });
+        }
+        scene.idle(10);
+        scene.overlay().showText(110)
+                .text("If the pool runs dry the racks heat up and give off radiation. Full of fresh spent fuel, they melt down into corium.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(middle)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     // ── Big turbine: 7x7x16 along x, bearing at x = 1, rings in slices x = 2..15 ──
 
     /** Rotor rings of the expert layout, one per odd slice, as in tools/ponder_schematics.py. */

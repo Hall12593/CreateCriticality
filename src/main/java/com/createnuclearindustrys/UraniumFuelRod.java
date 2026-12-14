@@ -1,6 +1,12 @@
 package com.createnuclearindustrys;
 
+import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -19,14 +25,16 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock {
+public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock, IBE<FuelRodBlockEntity> {
     public static final IntegerProperty HEAT_LEVEL = IntegerProperty.create("heat_level", 0, 15);
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
+    /** Past its rated life: the burnt-out look. The burnup itself is on the block entity. */
+    public static final BooleanProperty SPENT = BooleanProperty.create("spent");
     private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 16, 12);
 
     public UraniumFuelRod(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(HEAT_LEVEL, 0).setValue(WATERLOGGED, false));
+        registerDefaultState(stateDefinition.any().setValue(HEAT_LEVEL, 0).setValue(WATERLOGGED, false).setValue(SPENT, false));
     }
 
     /** Glows with heat; a submerged hot rod lights the pool more, backing up the Cherenkov glow. */
@@ -37,7 +45,7 @@ public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(HEAT_LEVEL, WATERLOGGED);
+        builder.add(HEAT_LEVEL, WATERLOGGED, SPENT);
     }
 
     /**
@@ -49,6 +57,38 @@ public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         boolean inWater = context.getLevel().getFluidState(context.getClickedPos()).getType() == Fluids.WATER;
         return defaultBlockState().setValue(WATERLOGGED, inWater);
+    }
+
+    /** A rod placed from an item takes the item's history: show it spent if it is. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        withBlockEntityDo(level, pos, be -> {
+            // A spent rod with no history (from the creative tab) counts as just spent
+            if (stack.is(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()) && be.burnup < 1f) be.burnup = 1f;
+            be.markSpent();
+        });
+    }
+
+    /** Picking a rod keeps its history, so a spent one is not passed off as fresh. */
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        return new ItemStack(state.getValue(SPENT) ? CreateNuclearIndustrys.SPENT_FUEL_ROD.get() : asItem());
+    }
+
+    @Override
+    public Class<FuelRodBlockEntity> getBlockEntityClass() {
+        return FuelRodBlockEntity.class;
+    }
+
+    @Override
+    public BlockEntityType<? extends FuelRodBlockEntity> getBlockEntityType() {
+        return CreateNuclearIndustrys.FUEL_ROD_BE.get();
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        IBE.onRemove(state, level, pos, newState);
     }
 
     @Override

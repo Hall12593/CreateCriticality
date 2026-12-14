@@ -61,6 +61,7 @@
     "createnuclearindustrys:industrial_pipe_joiner",
     "createnuclearindustrys:setpoint_keypad",
     "createnuclearindustrys:machined_turbine_rotor_blade",
-    "createnuclearindustrys:precision_turbine_rotor_blade"
+    "createnuclearindustrys:precision_turbine_rotor_blade",
+    "createnuclearindustrys:spent_fuel_rack"
   ]
 }

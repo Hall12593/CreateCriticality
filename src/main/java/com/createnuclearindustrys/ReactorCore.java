@@ -26,9 +26,10 @@ final class ReactorCore {
 
     /**
      * {@code density} is the water's, 0 to 1: hot or boiling water moderates less. {@code boron}
-     * is the share of each water cell taken by a rod part way in, 0 to 1.
+     * is the share of each water cell taken by a rod part way in, 0 to 1. {@code strength} is how
+     * strongly each fuel cell still fissions as it burns up, 1 when fresh; null for all fresh.
      */
-    static Solution solve(byte[] cells, float[] boron, int nx, int ny, int nz, float density) {
+    static Solution solve(byte[] cells, float[] boron, float[] strength, int nx, int ny, int nz, float density) {
         int n = cells.length;
         float[] fission = new float[n], absorb = new float[n], flux = new float[n], source = new float[n];
         // Six neighbours per cell, flat, in the order +x -x +y -y +z -z; -1 for a wall
@@ -55,7 +56,7 @@ final class ReactorCore {
                         int j = near[i * 6 + d];
                         if (j >= 0 && cells[j] == WATER) moderation += density * (1f - boron[j]);
                     }
-                    fission[i] = NU_SIGMA_F * Math.min(1f, moderation / FULL_MODERATION);
+                    fission[i] = NU_SIGMA_F * Math.min(1f, moderation / FULL_MODERATION) * (strength == null ? 1f : strength[i]);
                     absorb[i] = ABSORB_FUEL;
                 }
                 // A dry cell can still hold part of a rod

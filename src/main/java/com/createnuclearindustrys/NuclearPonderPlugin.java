@@ -32,6 +32,8 @@ public class NuclearPonderPlugin implements PonderPlugin {
                 List.of(new Scene("reactor/vessel", NuclearPonderScenes::vessel, REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM, REACTOR_PORT_ITEM),
                         new Scene("reactor/round", NuclearPonderScenes::round, REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM),
                         new Scene("reactor/core", NuclearPonderScenes::core, URANIUM_FUEL_ROD_ITEM, BORON_CONTROL_ROD_ITEM, REACTOR_CONTROLLER_ITEM),
+                        new Scene("fuel/spent_fuel_pool", NuclearPonderScenes::spentFuel, SPENT_FUEL_RACK_ITEM, SPENT_FUEL_ROD, COOLED_SPENT_FUEL,
+                                URANIUM_FUEL_ROD_ITEM),
                         new Scene("reactor/rods", NuclearPonderScenes::rods, CONTROL_ROD_DRIVE_ITEM, ROD_LEVER_ITEM, BORON_CONTROL_ROD_ITEM),
                         new Scene("reactor/internal_pump", NuclearPonderScenes::internalPump, REACTOR_INTERNAL_PUMP_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM),
                         new Scene("reactor/computer", NuclearPonderScenes::computer, REACTOR_COMPUTER_ITEM, REACTOR_CONTROLLER_ITEM)),

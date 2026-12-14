@@ -27,6 +27,11 @@ public class ClientModEvents {
                             / (float) GeigerCounterItem.NEEDLE_STEPS);
             registerTooltip(CreateNuclearIndustrys.BORON_CONTROL_ROD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.SPENT_FUEL_ROD.get());
+            registerTooltip(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get());
+            registerTooltip(CreateNuclearIndustrys.SPENT_FUEL_RACK_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.YELLOWCAKE.get());
+            registerTooltip(CreateNuclearIndustrys.DEPLETED_URANIUM.get());
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.WARM_WATER_BUCKET.get());
@@ -127,6 +132,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), TurbineRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.SPENT_FUEL_RACK_BE.get(), SpentFuelRackRenderer::new);
     }
 
     /** Painted Industrial Pipes take their dye's colour over a bare grey coat (tint 0). */

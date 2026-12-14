@@ -145,6 +145,23 @@ def radiation():
     write('radiation/basics', b)
 
 
+def spent_fuel():
+    """A small spent fuel pool: three racks on the floor under three blocks of water, glass on
+    the north side to look in through."""
+    b = {}
+    plate(b, 7, 5)
+    for x in range(7):
+        for y in range(1, 4):
+            for z in range(5):
+                if x in (0, 6) or z in (0, 4):
+                    b[(x, y, z)] = 'minecraft:glass' if z == 0 and 0 < x < 6 else 'minecraft:gray_concrete'
+                else:
+                    b[(x, y, z)] = 'minecraft:water[level=0]'
+    for x in (2, 3, 4):
+        b[(x, 1, 2)] = M + 'spent_fuel_rack[waterlogged=true]'
+    write('fuel/spent_fuel_pool', b)
+
+
 # Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
 # Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
 EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
@@ -427,4 +444,4 @@ def painting():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel()

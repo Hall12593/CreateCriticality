@@ -1,0 +1,32 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    {
+      "item": "createnuclearindustrys:yellowcake"
+    },
+    {
+      "item": "createnuclearindustrys:yellowcake"
+    },
+    {
+      "item": "createnuclearindustrys:yellowcake"
+    },
+    {
+      "item": "createnuclearindustrys:yellowcake"
+    },
+    {
+      "item": "createnuclearindustrys:yellowcake"
+    },
+    {
+      "item": "createnuclearindustrys:yellowcake"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnuclearindustrys:enriched_uranium_nugget"
+    },
+    {
+      "id": "createnuclearindustrys:depleted_uranium"
+    }
+  ]
+}

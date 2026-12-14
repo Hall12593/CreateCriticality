@@ -1,0 +1,17 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    {
+      "item": "createnuclearindustrys:crushed_raw_uranium"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnuclearindustrys:yellowcake"
+    },
+    {
+      "id": "createnuclearindustrys:yellowcake",
+      "chance": 0.25
+    }
+  ]
+}

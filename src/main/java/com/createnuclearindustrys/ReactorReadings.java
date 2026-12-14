@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /** The numbers a reactor can show outside its panel: on Display Links and on Reactor Gauges. */
 enum ReactorReadings {
-    HEAT, BOILING, K, FUEL_TEMP, WATER, WATER_TEMP, PRESSURE, XENON, RODS, STATUS;
+    HEAT, BOILING, K, FUEL_TEMP, WATER, WATER_TEMP, PRESSURE, XENON, RODS, STATUS, BURNUP;
 
     /** Heat counted as full on a gauge, per fuel block: a little over full power. */
     private static final float GAUGE_HEAT_PER_FUEL = 90f;
@@ -29,6 +29,7 @@ enum ReactorReadings {
             case XENON -> "XENON";
             case RODS -> "RODS";
             case STATUS -> "STATE";
+            case BURNUP -> "BURNUP";
         };
     }
 
@@ -48,6 +49,7 @@ enum ReactorReadings {
             case PRESSURE -> Component.literal(Math.round(reactor.pressure() * 100f) + "%");
             case XENON -> Component.literal(String.format(Locale.ROOT, "-%.2f%% k", reactor.xenonWorth() * 100f));
             case RODS -> Component.literal(reactor.averageRod() + "% in");
+            case BURNUP -> Component.literal(Math.round(reactor.burnupAverage * 100f) + "%");
             case STATUS -> reactor.computers > 0 && !reactor.scram.isEmpty()
                     ? Component.translatable("createnuclearindustrys.display_source.reactor.scram",
                             Component.translatable("createnuclearindustrys.scram." + reactor.scram))
@@ -70,6 +72,7 @@ enum ReactorReadings {
             case XENON -> reactor.xenonWorth() / 0.06f;
             case RODS -> reactor.averageRod() / 100f;
             case STATUS -> -1f;
+            case BURNUP -> Math.min(1f, reactor.burnupAverage);
         };
     }
 

@@ -26,6 +26,19 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
 - **A computer.** The Reactor Control Computer can hold k at 1 with a few rods. It has startup and
   running modes, automatic SCRAM trips, and a panel with the core map, gauges and graphs.
 
+## Fuel
+
+- **From ore to fuel.** Crush Uranium Ore, wash it into Yellowcake, enrich six Yellowcake over a
+  superheated burner into a nugget (leaving Depleted Uranium), compact nine nuggets, and build the
+  Uranium Fuel Rod by sequenced assembly.
+- **Burnup.** Rods burn with the power they make, and only while their reactor runs. They last
+  one Minecraft year at full power by default (config `fuelLifeDays`; 1095 is closer to a real
+  reactor). Spent fuel makes the reactor coast down rather than stop. The controller, gauges and
+  annunciator show how much is left.
+- **Spent fuel.** It leaves the core hot with decay heat and very radioactive: in open air it melts.
+  A Spent Fuel Rack under three blocks of water shields and cools it into Cooled Spent Fuel. A
+  pool that runs dry is a meltdown of its own.
+
 ## When it goes wrong
 
 - **Meltdown.** Fuel at 1200°C melts into Corium. Past 1100°C there is a point of no return,
@@ -93,7 +106,8 @@ its **Reactor Data Port**. A **Radio Base** with masts carries the network over 
 - **Particles.** Radiation travels as particles that walls shield.
 - **Dose and sickness.** Doses build up, and radiation sickness gets worse with the total.
 - **Protection.** The Geiger Counter, the Dosimeter and the Hazmat suit.
-- **Radioactive items.** Uranium items and Corium are radioactive.
+- **Radioactive items.** Uranium items and Corium are radioactive; spent fuel much more so, and
+  hot spent fuel burns whoever carries it.
 
 ## Building
 

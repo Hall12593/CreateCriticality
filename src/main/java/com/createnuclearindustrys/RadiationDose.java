@@ -204,7 +204,15 @@ public final class RadiationDose {
 
     /** Dose rate of a uranium or solid corium stack in contact, in mSv/h. */
     private static float uraniumRate(ItemStack stack) {
+        // Burnt fuel is full of fission products: far worse than fresh, and worst straight out of the core
+        FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
+        if (fuel != null && stack.getItem() instanceof FuelRodItem)
+            return (20f + 120f * Math.min(1.5f, fuel.burnup()) + 400f * fuel.decayAt(gameTime())) * stack.getCount();
         float each = stack.is(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get()) ? 20f
+                : stack.is(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()) ? 120f
+                : stack.is(CreateNuclearIndustrys.YELLOWCAKE.get()) ? 0.5f
+                : stack.is(CreateNuclearIndustrys.CRUSHED_URANIUM.get()) ? 1f
+                : stack.is(CreateNuclearIndustrys.DEPLETED_URANIUM.get()) ? 0.5f
                 : stack.is(CreateNuclearIndustrys.ENRICHED_URANIUM.get()) ? 18f
                 : stack.is(CreateNuclearIndustrys.ENRICHED_URANIUM_NUGGET.get()) ? 2f
                 : stack.is(CreateNuclearIndustrys.SOLID_CORIUM_ITEM.get()) ? 50f
@@ -214,6 +222,11 @@ public final class RadiationDose {
     }
 
     private static final float CORIUM_BUCKET_RATE = 3000f;
+
+    private static long gameTime() {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        return server == null ? 0L : server.overworld().getGameTime();
+    }
 
     static boolean isRadioactive(ItemStack stack) {
         return uraniumRate(stack) > 0f || stack.is(CreateNuclearIndustrys.CORIUM_BUCKET.get());

@@ -2,6 +2,7 @@
   "type": "minecraft:block",
   "pools": [
     {
+      "rolls": 1.0,
       "bonus_rolls": 0.0,
       "conditions": [
         {
@@ -10,11 +11,46 @@
       ],
       "entries": [
         {
-          "type": "minecraft:item",
-          "name": "createnuclearindustrys:uranium_fuel_rod"
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "createnuclearindustrys:spent_fuel_rod",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "createnuclearindustrys:uranium_fuel_rod",
+                  "properties": {
+                    "spent": "true"
+                  }
+                }
+              ],
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity",
+                  "include": [
+                    "createnuclearindustrys:fuel"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "createnuclearindustrys:uranium_fuel_rod",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity",
+                  "include": [
+                    "createnuclearindustrys:fuel"
+                  ]
+                }
+              ]
+            }
+          ]
         }
-      ],
-      "rolls": 1.0
+      ]
     }
   ]
 }

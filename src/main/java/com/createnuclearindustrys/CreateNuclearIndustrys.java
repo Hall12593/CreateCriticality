@@ -594,7 +594,28 @@ public class CreateNuclearIndustrys {
     public static final DeferredBlock<UraniumFuelRod> URANIUM_FUEL_ROD = BLOCKS.registerBlock("uranium_fuel_rod",
             UraniumFuelRod::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GREEN).strength(1.5f, 6.0f).requiresCorrectToolForDrops().noOcclusion()
                     .lightLevel(UraniumFuelRod::lightLevel));
-    public static final DeferredItem<BlockItem> URANIUM_FUEL_ROD_ITEM = ITEMS.registerSimpleBlockItem("uranium_fuel_rod", URANIUM_FUEL_ROD);
+    public static final DeferredItem<FuelRodItem> URANIUM_FUEL_ROD_ITEM = ITEMS.register("uranium_fuel_rod",
+            () -> new FuelRodItem(URANIUM_FUEL_ROD.get(), new Item.Properties(), false));
+    /** The same block past its rated life: an item of its own, so recipes and racks can tell it apart. */
+    public static final DeferredItem<FuelRodItem> SPENT_FUEL_ROD = ITEMS.register("spent_fuel_rod",
+            () -> new FuelRodItem(URANIUM_FUEL_ROD.get(), new Item.Properties(), true));
+    public static final DeferredItem<Item> COOLED_SPENT_FUEL = ITEMS.registerSimpleItem("cooled_spent_fuel", new Item.Properties());
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FuelRodBlockEntity>> FUEL_ROD_BE =
+            BLOCK_ENTITY_TYPES.register("uranium_fuel_rod", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new FuelRodBlockEntity(CreateNuclearIndustrys.FUEL_ROD_BE.get(), pos, state),
+                    URANIUM_FUEL_ROD.get()).build(null));
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_FUEL_ROD =
+            ITEMS.register("incomplete_uranium_fuel_rod",
+                    () -> new com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem(new Item.Properties()));
+
+    public static final DeferredBlock<SpentFuelRack.RackBlock> SPENT_FUEL_RACK = BLOCKS.registerBlock("spent_fuel_rack",
+            SpentFuelRack.RackBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0f, 8.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> SPENT_FUEL_RACK_ITEM = ITEMS.registerSimpleBlockItem("spent_fuel_rack", SPENT_FUEL_RACK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpentFuelRack.RackBlockEntity>> SPENT_FUEL_RACK_BE =
+            BLOCK_ENTITY_TYPES.register("spent_fuel_rack", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new SpentFuelRack.RackBlockEntity(CreateNuclearIndustrys.SPENT_FUEL_RACK_BE.get(), pos, state),
+                    SPENT_FUEL_RACK.get()).build(null));
 
     public static final DeferredBlock<UraniumOreBlock> URANIUM_ORE_BLOCK = BLOCKS.registerBlock("uranium_ore_block",
             UraniumOreBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.STONE)
@@ -602,6 +623,9 @@ public class CreateNuclearIndustrys {
     public static final DeferredItem<BlockItem> URANIUM_ORE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("uranium_ore_block", URANIUM_ORE_BLOCK);
 
     public static final DeferredItem<Item> URANIUM_ORE = ITEMS.registerSimpleItem("uranium_ore", new Item.Properties());
+    public static final DeferredItem<Item> CRUSHED_URANIUM = ITEMS.registerSimpleItem("crushed_raw_uranium", new Item.Properties());
+    public static final DeferredItem<Item> YELLOWCAKE = ITEMS.registerSimpleItem("yellowcake", new Item.Properties());
+    public static final DeferredItem<Item> DEPLETED_URANIUM = ITEMS.registerSimpleItem("depleted_uranium", new Item.Properties());
     public static final DeferredItem<Item> ENRICHED_URANIUM_NUGGET = ITEMS.registerSimpleItem("enriched_uranium_nugget", new Item.Properties());
     public static final DeferredItem<Item> ENRICHED_URANIUM = ITEMS.registerSimpleItem("enriched_uranium", new Item.Properties());
 
@@ -688,6 +712,10 @@ public class CreateNuclearIndustrys {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> NEEDLE =
             DATA_COMPONENTS.register("needle", () -> DataComponentType.<Integer>builder()
                     .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    /** A fuel rod's burnup and decay heat, carried on the item. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<FuelRodBlockEntity.Fuel>> FUEL =
+            DATA_COMPONENTS.register("fuel", () -> DataComponentType.<FuelRodBlockEntity.Fuel>builder()
+                    .persistent(FuelRodBlockEntity.Fuel.CODEC).networkSynchronized(FuelRodBlockEntity.Fuel.STREAM_CODEC).build());
     /** Dose counted by a dosimeter, in mSv. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> DOSE =
             DATA_COMPONENTS.register("dose", () -> DataComponentType.<Float>builder()
@@ -803,9 +831,14 @@ public class CreateNuclearIndustrys {
             .displayItems((parameters, output) -> {
                 output.accept(URANIUM_ORE_BLOCK_ITEM.get());
                 output.accept(URANIUM_ORE.get());
+                output.accept(CRUSHED_URANIUM.get());
+                output.accept(YELLOWCAKE.get());
                 output.accept(ENRICHED_URANIUM_NUGGET.get());
                 output.accept(ENRICHED_URANIUM.get());
+                output.accept(DEPLETED_URANIUM.get());
                 output.accept(URANIUM_FUEL_ROD_ITEM.get());
+                output.accept(COOLED_SPENT_FUEL.get());
+                output.accept(SPENT_FUEL_RACK_ITEM.get());
                 output.accept(BORON_CONTROL_ROD_ITEM.get());
                 output.accept(CONTROL_ROD_DRIVE_ITEM.get());
                 output.accept(ROD_LEVER_ITEM.get());

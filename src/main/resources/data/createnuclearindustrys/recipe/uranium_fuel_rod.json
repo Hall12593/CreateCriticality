@@ -1,16 +1,75 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "I",
-    "U",
-    "I"
-  ],
-  "key": {
-    "I": {"item": "create:iron_sheet"},
-    "U": {"item": "createnuclearindustrys:enriched_uranium"}
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "c:plates/iron"
   },
-  "result": {
-    "id": "createnuclearindustrys:uranium_fuel_rod",
-    "count": 1
+  "loops": 1,
+  "results": [
+    {
+      "id": "createnuclearindustrys:uranium_fuel_rod"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        },
+        {
+          "item": "createnuclearindustrys:enriched_uranium"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        },
+        {
+          "tag": "c:plates/iron"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_uranium_fuel_rod"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "createnuclearindustrys:incomplete_uranium_fuel_rod"
   }
 }

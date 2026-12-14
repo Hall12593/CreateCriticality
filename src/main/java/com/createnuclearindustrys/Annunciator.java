@@ -83,7 +83,9 @@ public final class Annunciator {
         ROD_DROP("ROD", "DROP", AMBER, 5),
         TRIP_BREAKER("TRIP BKR", "OPEN", AMBER, 5),
         // Last, so panels saved before it keep their windows in place
-        LEVEL_LOW("RX LEVEL", "LOW", AMBER, 6);
+        LEVEL_LOW("RX LEVEL", "LOW", AMBER, 6),
+        // The fuel is near the end of its rated life: plan a refuel before it coasts down
+        FUEL_BURNUP("FUEL", "BURNUP HI", WHITE, 7);
 
         final String top, bottom;
         final int colour, sound;
@@ -123,6 +125,7 @@ public final class Annunciator {
                 case ROD_DROP -> r.rodsDropped > 0;
                 case TRIP_BREAKER -> r.getLevel() != null && r.breakers() == 2;
                 case XENON_HIGH -> r.xenonWorth() > 0.02f;
+                case FUEL_BURNUP -> r.fuelBlocks > 0 && r.burnupAverage >= ReactorControllerBlockEntity.BURNUP_WARN;
                 case AUTO_OFF -> r.computers > 0 && !r.autoControl;
                 case RELIEF_OPEN -> r.reliefOpen;
                 case TRIP_BYPASS -> r.computers > 0 && (!r.autoScram || !r.tripPrompt || !r.tripFuel || !r.tripWater || !r.tripPressure);

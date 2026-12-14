@@ -22,6 +22,7 @@
     "createnuclearindustrys:turbine_bearing",
     "createnuclearindustrys:high_flow_reactor_port",
     "createnuclearindustrys:machined_turbine_rotor_blade",
-    "createnuclearindustrys:precision_turbine_rotor_blade"
+    "createnuclearindustrys:precision_turbine_rotor_blade",
+    "createnuclearindustrys:spent_fuel_rack"
   ]
 }

@@ -114,5 +114,13 @@ public class Config {
             .comment("Most chunks one reactor keeps running that way; its own come first, then the nearest")
             .defineInRange("reactorKeepLoadedMaxChunks", 64, 1, 1024);
 
+    public static final ModConfigSpec.IntValue FUEL_LIFE_DAYS = BUILDER
+            .comment("Rated life of a fuel rod, in Minecraft days at full power (a day is 20 minutes).",
+                    "Burnup counts the energy made: nothing burns while a reactor is shut down or its world is off,",
+                    "and at half power a rod lasts twice as long. Past its rated life a rod's reactor coasts down",
+                    "rather than stopping. 365 is one Minecraft year, about 122 hours of play at full power;",
+                    "1095 (three years) is closer to a real reactor's cycle and leaves a plant alone for longer.")
+            .defineInRange("fuelLifeDays", 365, 1, 100000);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }

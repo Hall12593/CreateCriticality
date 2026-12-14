@@ -478,6 +478,60 @@ def rotor_metal():
     save(im, 'turbine_rotor_metal')
 
 
+def fuel_cycle():
+    """The fuel cycle: the spent rod (pellets gone dark, cladding dulled), the Spent Fuel Rack's
+    steel, and the items from ore to spent fuel. Crushed ore and yellowcake recolour Create's own
+    crushed ore and flour; depleted uranium is our enriched uranium gone grey."""
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+    SPENT = ['#141618', '#22262a', '#3a3530', '#5a4a3a', '#6e5a44']
+    c = Canvas(blank())
+    c.rect(4, 0, 11, 15, '#7d8286')
+    for y in range(0, 16, 4):
+        c.rect(5, y + 1, 10, y + 2, SPENT[2]); c.rect(5, y + 1, 10, y + 1, SPENT[3])
+        c.rect(4, y, 11, y, '#9a9ea2')
+    c.rect(4, 0, 4, 15, '#9a9ea2'); c.rect(11, 0, 11, 15, '#55595c')
+    save(c.im, 'spent_fuel_rod')
+
+    # The rack: dull stainless steel, lighter on the edges of each bar
+    c = Canvas(blank())
+    for y in range(16):
+        for x in range(16):
+            c.set(x, y, STEEL[4] if (x * 7 + y * 3) % 11 else STEEL[3])
+    c.rect(0, 0, 15, 0, STEEL[5]); c.rect(0, 15, 15, 15, STEEL[2])
+    c.rect(0, 0, 0, 15, STEEL[5]); c.rect(15, 0, 15, 15, STEEL[2])
+    save(c.im, 'spent_fuel_rack')
+
+    def item(n, path='assets/create/textures/item/'):
+        with jar.open(path + n + '.png') as f:
+            return Image.open(io.BytesIO(f.read())).convert('RGBA')
+    PITCH = ['#16180f', '#22281a', '#323b24', '#465332', '#5d6b40', '#7b8a52', '#9fae6c']
+    YELLOW = ['#5e4a0c', '#8a6c12', '#b28f1a', '#d4ae26', '#ecc83c', '#f7de6a', '#fff19e']
+    DULL = ['#25282a', '#34383b', '#454a4d', '#575d61', '#6c7276', '#848a8e', '#a0a6aa']
+    recolour([item('crushed_raw_zinc')], PITCH, PITCH)[0].save(os.path.join(out_item, 'crushed_raw_uranium.png'))
+    recolour([item('wheat_flour')], YELLOW, YELLOW)[0].save(os.path.join(out_item, 'yellowcake.png'))
+    enriched = Image.open(os.path.join(out_item, 'enriched_uranium.png')).convert('RGBA')
+    recolour([enriched], DULL, DULL)[0].save(os.path.join(out_item, 'depleted_uranium.png'))
+
+    def diagonal(cladding, light, dark, pellet, open_end=False):
+        """A rod lying corner to corner, as items are drawn: four pixels thick, outlined."""
+        im = Image.new('RGBA', (16, 16))
+        px = im.load()
+        for y in range(16):
+            for x in range(16):
+                d, along = x + y - 15, x - y
+                if abs(d) > 2 or abs(along) > 13:
+                    continue
+                col = '#202326' if abs(d) == 2 or abs(along) >= 12 else light if d == -1 else dark if d == 1 else cladding
+                if pellet and abs(d) <= 1 and abs(along) < 10 and along % 5 not in (0,):
+                    col = pellet if d >= 0 else light
+                if open_end and along >= 10 and abs(d) <= 1:
+                    col = '#2a2d30' if d == 0 else col
+                px[x, y] = hex_rgb(col) + (255,)
+        return im
+    diagonal('#5d6164', '#868b8f', '#3c3f42', '#3a3530').save(os.path.join(out_item, 'cooled_spent_fuel.png'))
+    diagonal('#9aa3a8', '#c6ced2', '#6c7478', None, open_end=True).save(os.path.join(out_item, 'incomplete_uranium_fuel_rod.png'))
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -488,6 +542,7 @@ def main():
     blocks(reactor, turbine)
     rotor_metal()
     tier_blades()
+    fuel_cycle()
 
 
 if __name__ == '__main__':

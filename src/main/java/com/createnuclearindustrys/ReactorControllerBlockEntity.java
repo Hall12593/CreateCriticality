@@ -170,6 +170,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     private final List<BlockPos> fuel = new ArrayList<>();
     private float[] share = new float[0];
+    /** Burnup of the fuel, in rated lives: the average and the most burnt rod (synced). */
+    float burnupAverage, burnupMost;
+    /** Average burnup past which the FUEL BURNUP window lights: time to plan a refuel. */
+    static final float BURNUP_WARN = 0.9f;
+    private float[] solvedStrength;
     private float kDense, kLight;
     /** The last core solved, and its answers: reused while the core is unchanged. */
     private byte[] solvedCells;
@@ -689,7 +694,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         // Before waiting on the chunks round it: holding them is what lets it go on
         keepAlive();
         if (!formed() || !ready()) return;
-        if (level.getGameTime() % 10 == 0) update();
+        if (level.getGameTime() % 10 == 0) {
+            update();
+            burnFuel(10);
+        }
         step();
         if (level.getGameTime() % 10 == 0) planAuto();
         driveAuto();
@@ -763,6 +771,19 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                 cells[i] = ReactorCore.WATER;
             }
         }
+        // Burnt fuel fissions less. Rounded, so the core is solved again only when a rod has
+        // burnt enough to matter, not on every update
+        float[] strength = new float[cells.length];
+        java.util.Arrays.fill(strength, 1f);
+        float burnSum = 0f, burnMost = 0f;
+        for (BlockPos pos : fuel) {
+            if (!(level.getBlockEntity(pos) instanceof FuelRodBlockEntity rod)) continue;
+            strength[index(pos, ny, nz)] = Math.round(FuelRodBlockEntity.reactivity(rod.burnup) * 1000f) / 1000f;
+            burnSum += rod.burnup;
+            burnMost = Math.max(burnMost, rod.burnup);
+        }
+        burnupAverage = fuel.isEmpty() ? 0f : burnSum / fuel.size();
+        burnupMost = burnMost;
         // Rods held or moving by a drive are an entity, not blocks, and can stop between two
         // cells: each cell gets the share of the rod inside it
         float[] boron = new float[cells.length];
@@ -824,15 +845,17 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         // Solving is the costly part, and the core is mostly unchanged between updates: solve again
         // only when the cells differ, with the dense and light water solves side by side
         ReactorCore.Solution dense;
-        if (solvedCells != null && java.util.Arrays.equals(cells, solvedCells) && java.util.Arrays.equals(boron, solvedBoron)) {
+        if (solvedCells != null && java.util.Arrays.equals(cells, solvedCells) && java.util.Arrays.equals(boron, solvedBoron)
+                && java.util.Arrays.equals(strength, solvedStrength)) {
             dense = solvedDense;
         } else {
             java.util.concurrent.CompletableFuture<Float> light = java.util.concurrent.CompletableFuture.supplyAsync(
-                    () -> ReactorCore.solve(cells, boron, nx, ny, nz, 0.6f).k());
-            dense = ReactorCore.solve(cells, boron, nx, ny, nz, 1f);
+                    () -> ReactorCore.solve(cells, boron, strength, nx, ny, nz, 0.6f).k());
+            dense = ReactorCore.solve(cells, boron, strength, nx, ny, nz, 1f);
             solvedKLight = light.join();
             solvedCells = cells;
             solvedBoron = boron;
+            solvedStrength = strength;
             solvedDense = dense;
         }
         kDense = dense.k();
@@ -853,6 +876,21 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             for (int i = 0; i < fuel.size(); i++)
                 radiation.manage(fuel.get(i), waterTemp + (fuelTemp - waterTemp) * share[i], until, worldPosition);
         }
+    }
+
+    /**
+     * Each rod burns with the power it makes: its share of the core's, which is what the neutron
+     * detectors read. Nothing burns while the reactor is shut down or its world is not running.
+     */
+    private void burnFuel(int ticks) {
+        float load = powerShare();
+        for (int i = 0; i < fuel.size() && i < share.length; i++)
+            if (level.getBlockEntity(fuel.get(i)) instanceof FuelRodBlockEntity rod) rod.burn(share[i] * load, ticks);
+    }
+
+    /** MC days of full power the fuel has left before its average reaches its rated life. */
+    float fuelDaysLeft() {
+        return Math.max(0f, 1f - burnupAverage) * Config.FUEL_LIFE_DAYS.get();
     }
 
     /** Kind of each column seen from above, and for rod columns how far the rods are in. */
@@ -1221,6 +1259,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tooltip.add(line("xenon", xenonWorth() >= 0.04f ? ChatFormatting.RED : xenonWorth() >= 0.02f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
                 String.format("%.2f", xenonWorth() * 100f)));
         tooltip.add(line("fuel_temp", fuelTemp > 800 ? ChatFormatting.RED : ChatFormatting.GRAY, Math.round(fuelTemp)));
+        if (fuelBlocks > 0) {
+            ChatFormatting c = burnupAverage >= 1f ? ChatFormatting.RED : burnupAverage >= BURNUP_WARN ? ChatFormatting.GOLD : ChatFormatting.GRAY;
+            tooltip.add(line("burnup", c, String.format("%.2f", burnupAverage * 100f), String.format("%.2f", burnupMost * 100f)));
+            tooltip.add(burnupAverage >= 1f ? line("burnup_spent", ChatFormatting.RED)
+                    : line("burnup_left", c, Math.round(fuelDaysLeft()), String.format("%.1f", fuelDaysLeft() / 3f)));
+        }
         tooltip.add(line("water", water <= 0 ? ChatFormatting.RED : ChatFormatting.AQUA,
                 String.format("%.1f", water / 1000f), waterCapacity / 1000, Math.round(waterTemp)));
         float pressure = steam / steamCapacity();
@@ -1288,6 +1332,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putFloat("Iodine", iodine);
         tag.putFloat("Xenon", xenon);
         tag.putInt("XenonTrend", xenonTrend);
+        if (clientPacket) {
+            tag.putFloat("BurnupAverage", burnupAverage);
+            tag.putFloat("BurnupMost", burnupMost);
+        }
         tag.putFloat("WaterTemp", waterTemp);
         tag.putFloat("WaterHeight", waterHeight);
         if (clientPacket) {
@@ -1357,6 +1405,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             for (long c : tag.getLongArray("KeptChunks")) keptChunks.add(c);
         } else {
             keptCount = tag.getInt("KeptCount");
+            burnupAverage = tag.getFloat("BurnupAverage");
+            burnupMost = tag.getFloat("BurnupMost");
             keptCapped = tag.getBoolean("KeptCapped");
         }
         if (!clientPacket) {
