@@ -33,6 +33,9 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.REFUELLING_HATCH_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.FUEL_HANDLING_MACHINE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.POOL_CRANE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.DRY_CASK_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.LEAD_BLOCK_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.DUST_FILTER.get());
             registerTooltip(CreateNuclearIndustrys.CRANE_RAIL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.FUEL_TRANSFER_TUBE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.FUEL_TRANSFER_PORT_ITEM.get());

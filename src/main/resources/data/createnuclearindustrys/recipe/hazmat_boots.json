@@ -2,9 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "pattern": [
     "K K",
-    "KYK"
+    "LYL"
   ],
   "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
     "K": {
       "item": "minecraft:dried_kelp"
     },

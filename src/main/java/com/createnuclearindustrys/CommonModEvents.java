@@ -71,6 +71,8 @@ public class CommonModEvents {
                 (be, side) -> be.automation());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, CreateNuclearIndustrys.POOL_CRANE_BE.get(),
                 (be, side) -> be.automation());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, CreateNuclearIndustrys.DRY_CASK_BE.get(),
+                (be, side) -> be.automation());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CreateNuclearIndustrys.INDUSTRIAL_VALVE_BE.get(),
                 (be, side) -> be.handler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CreateNuclearIndustrys.STEAM_VENT_BE.get(),

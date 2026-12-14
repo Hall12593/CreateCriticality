@@ -214,6 +214,19 @@ def pool_crane():
     write('fuel/pool_crane', b)
 
 
+def dry_cask():
+    """A storage pad: a cask in front, two more behind it, and a lead wall to one side."""
+    b = {}
+    plate(b, 5, 5)
+    b[(2, 1, 1)] = M + 'dry_cask'
+    b[(1, 1, 3)] = M + 'dry_cask'
+    b[(3, 1, 3)] = M + 'dry_cask'
+    for z in range(1, 4):
+        for y in (1, 2):
+            b[(4, y, z)] = M + 'lead_block'
+    write('fuel/dry_cask', b)
+
+
 # Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
 # Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
 EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
@@ -496,4 +509,4 @@ def painting():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask()

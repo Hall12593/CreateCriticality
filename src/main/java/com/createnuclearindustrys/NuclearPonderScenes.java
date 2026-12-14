@@ -547,6 +547,41 @@ public final class NuclearPonderScenes {
         scene.idle(110);
     }
 
+    // ── Dry cask: front cask (2, 1, 1), two behind at (1|3, 1, 3), lead wall x 4 ──
+
+    public static void dryCask(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("dry_cask", "Dry Cask Storage");
+        scene.configureBasePlate(0, 0, 5);
+        scene.showBasePlate();
+        scene.idle(10);
+        BlockPos cask = util.grid().at(2, 1, 1);
+        scene.world().showSection(util.select().position(cask), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Once fuel has cooled in the pool it can leave the water. A Dry Cask holds 64 Cooled Spent Fuel, sealed in steel, concrete and lead.")
+                .pointAt(util.vector().topOf(cask)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showControls(util.vector().topOf(cask), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()));
+        scene.overlay().showText(90)
+                .text("Fill it by hand, funnel or Mechanical Arm, straight from the pool crane. Hot rods are refused: they must cool under water first.")
+                .pointAt(util.vector().topOf(cask)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().fromTo(1, 1, 3, 3, 1, 3), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Air cools it, and only a trace of radiation gets out. Broken, it keeps its fuel, so full casks can be carried to a storage yard. They are very heavy.")
+                .pointAt(util.vector().topOf(1, 1, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.world().showSection(util.select().fromTo(4, 1, 1, 4, 2, 3), Direction.WEST);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Lead is the best shield to build with: a block of lead cuts radiation to a sixteenth, where stone only halves it.")
+                .pointAt(util.vector().blockSurface(util.grid().at(4, 2, 2), Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
     // ── Big turbine: 7x7x16 along x, bearing at x = 1, rings in slices x = 2..15 ──
 
     /** Rotor rings of the expert layout, one per odd slice, as in tools/ponder_schematics.py. */

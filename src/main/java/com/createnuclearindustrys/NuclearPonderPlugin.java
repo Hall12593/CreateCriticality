@@ -35,6 +35,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
                         new Scene("fuel/spent_fuel_pool", NuclearPonderScenes::spentFuel, SPENT_FUEL_RACK_ITEM, SPENT_FUEL_ROD, COOLED_SPENT_FUEL,
                                 URANIUM_FUEL_ROD_ITEM),
                         new Scene("fuel/pool_crane", NuclearPonderScenes::poolCrane, POOL_CRANE_ITEM, CRANE_RAIL_ITEM, SPENT_FUEL_RACK_ITEM),
+                        new Scene("fuel/dry_cask", NuclearPonderScenes::dryCask, DRY_CASK_ITEM, LEAD_BLOCK_ITEM, COOLED_SPENT_FUEL),
                         new Scene("fuel/transfer_tube", NuclearPonderScenes::transferTube, FUEL_TRANSFER_TUBE_ITEM, FUEL_TRANSFER_PORT_ITEM),
                         new Scene("fuel/refuelling", NuclearPonderScenes::refuelling, FUEL_HANDLING_MACHINE_ITEM, REFUELLING_HATCH_ITEM,
                                 URANIUM_FUEL_ROD_ITEM, SPENT_FUEL_ROD),

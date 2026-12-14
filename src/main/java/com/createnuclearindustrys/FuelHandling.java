@@ -721,7 +721,8 @@ public final class FuelHandling {
         @Override
         public boolean canCreatePoint(net.minecraft.world.level.Level level, BlockPos pos, BlockState state) {
             return state.getBlock() instanceof MachineBlock || state.getBlock() instanceof FuelTransfer.PortBlock
-                    || state.getBlock() instanceof PoolCrane.CraneBlock || state.getBlock() instanceof SpentFuelRack.RackBlock;
+                    || state.getBlock() instanceof PoolCrane.CraneBlock || state.getBlock() instanceof SpentFuelRack.RackBlock
+                    || state.getBlock() instanceof DryCask.CaskBlock;
         }
 
         @Override

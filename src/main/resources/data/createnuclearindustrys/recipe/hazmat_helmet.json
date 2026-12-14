@@ -1,10 +1,14 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "KYK",
-    "KGK"
+    "LYL",
+    "KGK",
+    " F "
   ],
   "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
     "K": {
       "item": "minecraft:dried_kelp"
     },
@@ -13,6 +17,9 @@
     },
     "G": {
       "item": "minecraft:glass_pane"
+    },
+    "F": {
+      "item": "createnuclearindustrys:dust_filter"
     }
   },
   "result": {

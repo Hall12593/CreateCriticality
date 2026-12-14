@@ -68,6 +68,10 @@
     "createnuclearindustrys:fuel_transfer_tube",
     "createnuclearindustrys:fuel_transfer_port",
     "createnuclearindustrys:pool_crane",
-    "createnuclearindustrys:crane_rail"
+    "createnuclearindustrys:crane_rail",
+    "createnuclearindustrys:lead_ore",
+    "createnuclearindustrys:deepslate_lead_ore",
+    "createnuclearindustrys:lead_block",
+    "createnuclearindustrys:dry_cask"
   ]
 }

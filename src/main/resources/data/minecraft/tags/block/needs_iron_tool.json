@@ -29,6 +29,7 @@
     "createnuclearindustrys:fuel_transfer_tube",
     "createnuclearindustrys:fuel_transfer_port",
     "createnuclearindustrys:pool_crane",
-    "createnuclearindustrys:crane_rail"
+    "createnuclearindustrys:crane_rail",
+    "createnuclearindustrys:dry_cask"
   ]
 }

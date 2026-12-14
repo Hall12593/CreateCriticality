@@ -180,12 +180,18 @@ public final class RadiationDose {
         return shielding(level, from, to);
     }
 
+    /** Blocks that shield as lead does: lead blocks from this mod or any other. */
+    static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> LEAD_SHIELDING =
+            net.minecraft.tags.BlockTags.create(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(CreateNuclearIndustrys.MODID, "lead_shielding"));
+    /** On top of the half every solid block stops, a lead block lets through only this much: 1/16 in all, like four blocks of stone. */
+    static final double LEAD_FACTOR = 0.125;
+
     private static double shielding(Level level, Vec3 from, Vec3 to) {
         Vec3 line = to.subtract(from);
         int steps = (int) Math.ceil(line.length() * 4);
         BlockPos source = BlockPos.containing(from);
         BlockPos last = source;
-        int layers = 0, water = 0;
+        int layers = 0, water = 0, lead = 0;
         for (int i = 1; i < steps && layers < 24; i++) {
             BlockPos pos = BlockPos.containing(from.add(line.scale((double) i / steps)));
             if (pos.equals(last)) continue;
@@ -199,8 +205,9 @@ public final class RadiationDose {
                 continue;
             }
             layers++;
+            if (state.is(LEAD_SHIELDING)) lead++;
         }
-        return Math.pow(0.5, layers) * Math.pow(0.7, water);
+        return Math.pow(0.5, layers) * Math.pow(LEAD_FACTOR, lead) * Math.pow(0.7, water);
     }
 
     private static Vec3 body(ServerPlayer player) {

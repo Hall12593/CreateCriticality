@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CPC",
+    "L L",
+    "CLC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:light_gray_concrete"
+    },
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "L": {
+      "tag": "c:storage_blocks/lead"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:dry_cask",
+    "count": 1
+  }
+}

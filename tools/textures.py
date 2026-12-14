@@ -736,6 +736,82 @@ def handling_parts():
     c.rect(10, 0, 11, 1, STEEL[3])
     save(c.im, 'grapple')
 
+LEADC = ['#1f1f2a', '#2c2d3b', '#3c3e50', '#505368', '#676b82', '#83879e', '#a4a8bc']
+
+
+def lead_and_cask():
+    """Lead: ore, raw lead, ingot, nugget, sheet and block, recoloured from Create's zinc set in
+    a dull blue grey, with galena's grey cubes in the ore. The dust filter (a round charcoal
+    cartridge in a steel rim). The Dry Cask: a concrete overpack with steel bands, air vents at
+    foot and head, and a bolted steel lid."""
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+
+    def item(n):
+        with jar.open('assets/create/textures/item/' + n + '.png') as f:
+            return Image.open(io.BytesIO(f.read())).convert('RGBA')
+    # Keep the stone of the ore as it is: only the zinc's pale green crystals become galena, the
+    # grey cubes of lead ore, lit on their top left
+    GALENA = ['#2a2b33', '#4a4c58', '#6f7282', '#9a9eae', '#c4c8d4']
+
+    def crystal(c):
+        h, l, sat = colorsys.rgb_to_hls(*(v / 255 for v in c[:3]))
+        return sat > 0.08 and l > 0.25 or l > 0.62
+
+    for src, name in ((template('zinc_ore'), 'lead_ore'), (template('deepslate_zinc_ore'), 'deepslate_lead_ore')):
+        o = src.copy()
+        px, op = src.load(), o.load()
+        ls = sorted(lum(px[x, y]) for y in range(16) for x in range(16) if crystal(px[x, y]))
+        lo, hi = ls[0], ls[-1]
+        for y in range(16):
+            for x in range(16):
+                if crystal(px[x, y]):
+                    t = (lum(px[x, y]) - lo) / max(1, hi - lo)
+                    op[x, y] = hex_rgb(GALENA[round(t * (len(GALENA) - 1))]) + (255,)
+        save(o, name)
+    recolour([template('zinc_block')], LEADC, LEADC)[0].save(os.path.join(OUT, 'lead_block.png'))
+    for src, name in (('raw_zinc', 'raw_lead'), ('zinc_ingot', 'lead_ingot'), ('zinc_nugget', 'lead_nugget'), ('iron_sheet', 'lead_sheet')):
+        recolour([item(src)], LEADC, LEADC)[0].save(os.path.join(out_item, name + '.png'))
+
+    # Dust filter: a round cartridge, charcoal behind a steel mesh, a threaded collar
+    im = blank()
+    c = Canvas(im)
+    c.ring(8, 8, 6.5, 5, STEEL)
+    c.disc(8, 8, 5, '#1b1b1d')
+    for y in range(4, 13):
+        for x in range(4, 13):
+            if ((x + .5 - 8) ** 2 + (y + .5 - 8) ** 2) <= 20 and (x + y) % 2 == 0:
+                c.set(x, y, '#3b3b3f')
+    c.rect(6, 13, 9, 15, STEEL[2]); c.rect(6, 14, 9, 14, STEEL[4])
+    c.im.save(os.path.join(out_item, 'dust_filter.png'))
+
+    # Cask side: concrete, two steel bands, vent slots at foot and head
+    CON = ['#5f6062', '#6d6e70', '#7b7c7e', '#87888a', '#939496']
+    c = Canvas(blank())
+    for y in range(16):
+        for x in range(16):
+            c.set(x, y, CON[(x * 5 + y * 3 + (x * y) % 7) % 5 // 2 + 1])
+    for y in (4, 11):
+        c.rect(0, y, 15, y, STEEL[4]); c.rect(0, y + 1, 15, y + 1, STEEL[2])
+    for x0 in (2, 7, 12):
+        c.rect(x0, 1, x0 + 1, 2, '#1d1f22'); c.rect(x0, 14, x0 + 1, 14, '#1d1f22')
+    c.rect(0, 0, 15, 0, CON[4]); c.rect(0, 15, 15, 15, CON[0])
+    for y in (5, 6, 7, 8, 9, 10):
+        if y % 3 == 0: c.set(0, y, CON[0]); c.set(15, y, CON[0])
+    save(c.im, 'dry_cask_side')
+    # Lid: steel disc with a ring of bolts, on the concrete rim
+    c = Canvas(blank())
+    c.rect(0, 0, 15, 15, CON[2])
+    c.disc(8, 8, 6.5, STEEL[3])
+    c.ring(8, 8, 6.5, 5.5, STEEL)
+    c.disc(8, 8, 2, STEEL[4]); c.set(7, 7, STEEL[6])
+    for x, y in ((8, 3), (8, 12), (3, 8), (12, 8), (5, 5), (11, 5), (5, 11), (11, 11)):
+        c.set(x - 1 if x > 8 else x, y - 1 if y > 8 else y, STEEL[6])
+    save(c.im, 'dry_cask_top')
+    c = Canvas(blank())
+    c.rect(0, 0, 15, 15, CON[1])
+    save(c.im, 'dry_cask_bottom')
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -751,6 +827,7 @@ def main():
     fuel_transfer(reactor)
     pool_crane(reactor)
     handling_parts()
+    lead_and_cask()
 
 
 if __name__ == '__main__':

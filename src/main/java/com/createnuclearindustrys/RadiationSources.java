@@ -176,8 +176,10 @@ final class RadiationSources {
         if (stack.isEmpty()) return 0f;
         float rate = RadiationDose.uraniumRate(stack);
         ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
-        if (contents != null)
-            for (ItemStack inner : contents.nonEmptyItems()) rate += RadiationDose.uraniumRate(inner) * stack.getCount();
+        if (contents != null) {
+            float leak = stack.getItem() instanceof DryCask.CaskItem ? DryCask.LEAK : 1f;
+            for (ItemStack inner : contents.nonEmptyItems()) rate += RadiationDose.uraniumRate(inner) * stack.getCount() * leak;
+        }
         if (PackageItem.isPackage(stack)) {
             var inside = PackageItem.getContents(stack);
             for (int i = 0; i < inside.getSlots(); i++) rate += RadiationDose.uraniumRate(inside.getStackInSlot(i)) * stack.getCount();

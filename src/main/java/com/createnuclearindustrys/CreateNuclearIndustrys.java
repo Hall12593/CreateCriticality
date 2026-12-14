@@ -634,6 +634,37 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new FuelTransfer.PortBlockEntity(CreateNuclearIndustrys.TRANSFER_PORT_BE.get(), pos, state),
                     FUEL_TRANSFER_PORT.get()).build(null));
 
+    // ── Lead ─────────────────────────────────────────────────────────────────
+
+    public static final DeferredBlock<Block> LEAD_ORE = BLOCKS.registerBlock("lead_ore", Block::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.0f, 3.0f).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> LEAD_ORE_ITEM = ITEMS.registerSimpleBlockItem("lead_ore", LEAD_ORE);
+    public static final DeferredBlock<Block> DEEPSLATE_LEAD_ORE = BLOCKS.registerBlock("deepslate_lead_ore", Block::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE).strength(4.5f, 3.0f).requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.DEEPSLATE));
+    public static final DeferredItem<BlockItem> DEEPSLATE_LEAD_ORE_ITEM = ITEMS.registerSimpleBlockItem("deepslate_lead_ore", DEEPSLATE_LEAD_ORE);
+    /** Lead is soft but dense: easy to mine, the best shield a block can be. */
+    public static final DeferredBlock<Block> LEAD_BLOCK = BLOCKS.registerBlock("lead_block", Block::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(4.0f, 9.0f).requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> LEAD_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("lead_block", LEAD_BLOCK);
+    public static final DeferredItem<Item> RAW_LEAD = ITEMS.registerSimpleItem("raw_lead", new Item.Properties());
+    public static final DeferredItem<Item> LEAD_INGOT = ITEMS.registerSimpleItem("lead_ingot", new Item.Properties());
+    public static final DeferredItem<Item> LEAD_NUGGET = ITEMS.registerSimpleItem("lead_nugget", new Item.Properties());
+    public static final DeferredItem<Item> LEAD_SHEET = ITEMS.registerSimpleItem("lead_sheet", new Item.Properties());
+    /** The hazmat helmet's breathing filter. */
+    public static final DeferredItem<Item> DUST_FILTER = ITEMS.registerSimpleItem("dust_filter", new Item.Properties());
+
+    public static final DeferredBlock<DryCask.CaskBlock> DRY_CASK = BLOCKS.registerBlock("dry_cask",
+            DryCask.CaskBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(8.0f, 1200.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<DryCask.CaskItem> DRY_CASK_ITEM = ITEMS.register("dry_cask",
+            () -> new DryCask.CaskItem(DRY_CASK.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DryCask.CaskBlockEntity>> DRY_CASK_BE =
+            BLOCK_ENTITY_TYPES.register("dry_cask", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new DryCask.CaskBlockEntity(CreateNuclearIndustrys.DRY_CASK_BE.get(), pos, state),
+                    DRY_CASK.get()).build(null));
+
     /** Parts the crane and the Fuel Handling Machine draw; never placed in the world. */
     public static final DeferredBlock<Block> CRANE_GIRDER = part("crane_girder");
     public static final DeferredBlock<Block> CRANE_TRUCK = part("crane_truck");
@@ -885,6 +916,13 @@ public class CreateNuclearIndustrys {
             .icon(() -> URANIUM_FUEL_ROD_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(URANIUM_ORE_BLOCK_ITEM.get());
+                output.accept(LEAD_ORE_ITEM.get());
+                output.accept(DEEPSLATE_LEAD_ORE_ITEM.get());
+                output.accept(RAW_LEAD.get());
+                output.accept(LEAD_INGOT.get());
+                output.accept(LEAD_NUGGET.get());
+                output.accept(LEAD_SHEET.get());
+                output.accept(LEAD_BLOCK_ITEM.get());
                 output.accept(URANIUM_ORE.get());
                 output.accept(CRUSHED_URANIUM.get());
                 output.accept(YELLOWCAKE.get());
@@ -899,6 +937,7 @@ public class CreateNuclearIndustrys {
                 output.accept(FUEL_TRANSFER_TUBE_ITEM.get());
                 output.accept(FUEL_TRANSFER_PORT_ITEM.get());
                 output.accept(POOL_CRANE_ITEM.get());
+                output.accept(DRY_CASK_ITEM.get());
                 output.accept(CRANE_RAIL_ITEM.get());
                 output.accept(BORON_CONTROL_ROD_ITEM.get());
                 output.accept(CONTROL_ROD_DRIVE_ITEM.get());
@@ -971,6 +1010,7 @@ public class CreateNuclearIndustrys {
                 output.accept(CONTAMINATED_WATER_BUCKET.get());
                 output.accept(GEIGER_COUNTER.get());
                 output.accept(DOSIMETER.get());
+                output.accept(DUST_FILTER.get());
                 output.accept(HAZMAT_HELMET.get());
                 output.accept(HAZMAT_CHESTPLATE.get());
                 output.accept(HAZMAT_LEGGINGS.get());

@@ -43,6 +43,8 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
   from a plan marked on the controller's map, as deep as the control rods reach or as you set it. Mechanical Arms can feed it.
 - **Moving fuel.** Rods on belts, in chutes, chests or a Mechanical Arm's hand radiate in full;
   a sealed Fuel Transfer Tube between two ports lets out a twentieth.
+- **Lead and dry casks.** Lead ore and lead blocks, the best shield you can build; a hazmat
+  suit lined with lead; dry casks to store cooled fuel out of the pool and carry it away.
 - **Spent fuel pool.** Racks under water glow blue while their rods are hot; a crane on rails
   over the pool puts spent rods away and brings cooled ones out. Each rod keeps its own xenon, so new fuel comes in
   clean.
