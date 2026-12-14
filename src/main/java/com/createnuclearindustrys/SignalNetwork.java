@@ -193,6 +193,32 @@ public final class SignalNetwork extends SavedData {
         return reaches(level, List.of(from), target);
     }
 
+    /**
+     * Whether from is on one network with any of targets (the blocks of one machine), or joined to
+     * it through a reactor as {@link #connected} allows. Each network is looked at once, so a big
+     * condenser group costs little more than one block.
+     */
+    static boolean reachesAny(Level level, BlockPos from, Collection<BlockPos> targets) {
+        if (!required()) return true;
+        if (!(level instanceof ServerLevel server) || from == null) return false;
+        Map<BlockPos, Integer> c = of(server).components();
+        Integer mine = c.get(from);
+        if (mine == null) return false;
+        Map<Integer, BlockPos> others = new HashMap<>();
+        for (BlockPos p : targets) {
+            Integer id = c.get(p);
+            if (id == null) continue;
+            if (id.equals(mine)) return true;
+            others.putIfAbsent(id, p);
+        }
+        if (others.isEmpty()) return false;
+        List<ReactorControllerBlockEntity> reactors = reactors(level, List.of(from));
+        if (reactors.isEmpty()) return false;
+        for (BlockPos p : others.values())
+            for (ReactorControllerBlockEntity r : reactors(level, List.of(p))) if (reactors.contains(r)) return true;
+        return false;
+    }
+
     // ── Changes ───────────────────────────────────────────────────────────────
 
     int cablesAt(BlockPos pos) {

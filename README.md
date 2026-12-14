@@ -66,12 +66,15 @@ its **Reactor Data Port**. A **Radio Base** with masts carries the network over 
 
 - **Readings:**
   - Reactor Gauges and Rod Gauges (four to a block face);
+  - Machine Gauges, which read condensers, pumps and their motors, turbines, cooling towers, steam vents
+    and valves, on the reactor's network or one of their own;
   - the Core Heat Display;
   - a Plotter chart recorder;
   - the Annunciator Panel, with backlit alarm windows, tones, acknowledge and reset;
   - the Source Range Monitor, which clicks every neutron count during startup.
 - **Controls:**
   - SCRAM Button, Mode Panel, Switch Panel and Computer Terminal;
+  - the Setpoint Keypad, which sets the reactor's steam target with a number pad;
   - Reactor Trip Breakers, which feed the rods' electromagnets;
   - Control Rod Levers.
 - **Panel controls.** Speed Lever, Switch Lever, Control Knob and Push Button, four to a face.

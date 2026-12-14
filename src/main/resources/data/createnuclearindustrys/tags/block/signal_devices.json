@@ -25,6 +25,11 @@
     "createnuclearindustrys:annunciator_panel",
     "createnuclearindustrys:annunciator_controls",
     "createnuclearindustrys:pump_motor_drive",
+    "createnuclearindustrys:setpoint_keypad",
+    "createnuclearindustrys:condenser",
+    "createnuclearindustrys:turbine_bearing",
+    "createnuclearindustrys:cooling_tower_sprayer",
+    "createnuclearindustrys:cooling_tower_basin",
     {
       "id": "create:redstone_link",
       "required": false

@@ -49,6 +49,8 @@ public class NuclearPonderPlugin implements PonderPlugin {
                 .addStoryBoard("reactor/computer", NuclearPonderScenes::computer);
         h.forComponents(REACTOR_GAUGE_ITEM, ROD_GAUGE_ITEM)
                 .addStoryBoard("reactor/gauges", NuclearPonderScenes::gauges);
+        h.forComponents(MACHINE_GAUGE_ITEM, SETPOINT_KEYPAD_ITEM)
+                .addStoryBoard("control_room/plant_gauges", NuclearPonderScenes::plantGauges);
         h.forComponents(SIGNAL_CABLE, CABLE_HUB_ITEM)
                 .addStoryBoard("signal_cable/network", NuclearPonderScenes::signalNetwork);
         h.forComponents(SPEED_LEVER_ITEM, SWITCH_LEVER_ITEM, CONTROL_KNOB_ITEM, PUSH_BUTTON_ITEM, PANEL_RELAY_ITEM)

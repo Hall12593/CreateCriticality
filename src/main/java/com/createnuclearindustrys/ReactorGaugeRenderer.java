@@ -99,7 +99,8 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
             for (int s = 0; s < steps; s++) {
                 float f0 = s / (float) steps, f1 = (s + 1) / (float) steps;
                 arc(m, vc, cx, cy, 2.2f, 2.75f, angle(f0), angle(f1), z + 0.06f,
-                        slot.reading.colour((f0 + f1) / 2f) | 0xFF000000, light);
+                        (slot.machine ? Metered.Scale.of(slot.scale).colour((f0 + f1) / 2f)
+                                : slot.reading.colour((f0 + f1) / 2f)) | 0xFF000000, light);
             }
             for (int t = 0; t <= 5; t++) {
                 float a = angle(t / 5f);
@@ -181,12 +182,12 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
     }
 
     /** A filled circle, as a fan of thin quads. */
-    private static void disc(Matrix4f m, VertexConsumer vc, float cx, float cy, float r, float z, int colour, int light) {
+    static void disc(Matrix4f m, VertexConsumer vc, float cx, float cy, float r, float z, int colour, int light) {
         arc(m, vc, cx, cy, 0f, r, 0f, 360f, z, colour, light);
     }
 
     /** A ring segment between two radii and two angles (degrees, clockwise from the right). */
-    private static void arc(Matrix4f m, VertexConsumer vc, float cx, float cy, float r0, float r1, float a0, float a1,
+    static void arc(Matrix4f m, VertexConsumer vc, float cx, float cy, float r0, float r1, float a0, float a1,
                             float z, int colour, int light) {
         int steps = Math.max(2, (int) Math.ceil((a1 - a0) / 15f));
         for (int s = 0; s < steps; s++) {
@@ -206,7 +207,7 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
                 ty - dx * w * 0.3f, bx + dy * w, by - dx * w, z, colour, light);
     }
 
-    private static void quad(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int colour,
+    static void quad(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int colour,
                              int light) {
         both(m, vc, x0, y0, x0, y1, x1, y1, x1, y0, z, colour, light);
     }
@@ -224,7 +225,7 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
     }
 
     /** One flat quad, sent in both windings so it shows whichever way the mount turned it. */
-    private static void both(Matrix4f m, VertexConsumer vc, float ax, float ay, float bx, float by, float cx, float cy,
+    static void both(Matrix4f m, VertexConsumer vc, float ax, float ay, float bx, float by, float cx, float cy,
                              float dx, float dy, float z, int colour, int light) {
         vertex(m, vc, ax, ay, z, colour, light);
         vertex(m, vc, bx, by, z, colour, light);
@@ -236,7 +237,7 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
         vertex(m, vc, ax, ay, z, colour, light);
     }
 
-    private static void vertex(Matrix4f m, VertexConsumer vc, float x, float y, float z, int colour, int light) {
+    static void vertex(Matrix4f m, VertexConsumer vc, float x, float y, float z, int colour, int light) {
         vc.addVertex(m, x, y, z).setColor(colour).setLight(light);
     }
 }

@@ -217,10 +217,24 @@ public class CreateNuclearIndustrys {
             () -> new ReactorGauge.GaugeItem(false, new Item.Properties()));
     public static final DeferredItem<ReactorGauge.GaugeItem> ROD_GAUGE_ITEM = ITEMS.register("rod_gauge",
             () -> new ReactorGauge.GaugeItem(true, new Item.Properties()));
+    public static final DeferredItem<ReactorGauge.GaugeItem> MACHINE_GAUGE_ITEM = ITEMS.register("machine_gauge",
+            () -> new ReactorGauge.GaugeItem(false, true, new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorGauge.PanelBlockEntity>> GAUGE_PANEL_BE =
             BLOCK_ENTITY_TYPES.register("gauge_panel", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new ReactorGauge.PanelBlockEntity(CreateNuclearIndustrys.GAUGE_PANEL_BE.get(), pos, state),
                     GAUGE_PANEL.get()).build(null));
+
+    // ── Setpoint Keypad ───────────────────────────────────────────────────────
+
+    public static final DeferredBlock<SetpointKeypad.KeypadBlock> SETPOINT_KEYPAD = BLOCKS.registerBlock("setpoint_keypad",
+            SetpointKeypad.KeypadBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f)
+                    .noOcclusion().sound(net.minecraft.world.level.block.SoundType.COPPER));
+    public static final DeferredItem<SetpointKeypad.KeypadItem> SETPOINT_KEYPAD_ITEM = ITEMS.register("setpoint_keypad",
+            () -> new SetpointKeypad.KeypadItem(SETPOINT_KEYPAD.get(), new Item.Properties()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SetpointKeypad.KeypadBlockEntity>> SETPOINT_KEYPAD_BE =
+            BLOCK_ENTITY_TYPES.register("setpoint_keypad", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new SetpointKeypad.KeypadBlockEntity(CreateNuclearIndustrys.SETPOINT_KEYPAD_BE.get(), pos, state),
+                    SETPOINT_KEYPAD.get()).build(null));
 
     // ── Panel controls ────────────────────────────────────────────────────────
 
@@ -823,6 +837,8 @@ public class CreateNuclearIndustrys {
                 output.accept(BLACK_BOX_ITEM.get());
                 output.accept(BLACK_BOX_LOCATOR.get());
                 output.accept(ROD_GAUGE_ITEM.get());
+                output.accept(MACHINE_GAUGE_ITEM.get());
+                output.accept(SETPOINT_KEYPAD_ITEM.get());
                 output.accept(SPEED_LEVER_ITEM.get());
                 output.accept(SWITCH_LEVER_ITEM.get());
                 output.accept(CONTROL_KNOB_ITEM.get());

@@ -43,11 +43,16 @@ final class RodLinks {
         for (Channel listener : members) {
             if (!listener.isListening()) continue;
             int power = 0;
+            java.util.List<BlockPos> from = new java.util.ArrayList<>();
             for (Channel sender : members)
                 if (!sender.isListening() && (cables ? SignalNetwork.reaches(level, sender.getLocation(), listener.getLocation())
-                        : range == 0 || sender.getLocation().closerThan(listener.getLocation(), range)))
-                    power = Math.max(power, sender.getTransmittedStrength());
+                        : range == 0 || sender.getLocation().closerThan(listener.getLocation(), range))) {
+                    int strength = sender.getTransmittedStrength();
+                    power = Math.max(power, strength);
+                    if (strength > 0) from.add(sender.getLocation().immutable());
+                }
             listener.ownStrength = power;
+            if (power > 0) listener.ownFrom = from;
         }
     }
 
@@ -63,15 +68,34 @@ final class RodLinks {
         int range = Config.ROD_LINK_RANGE.get();
         boolean cables = SignalNetwork.required();
         int power = 0;
+        java.util.List<BlockPos> from = new java.util.ArrayList<>();
         for (var sender : senders) {
             if (sender instanceof Channel || sender.isListening() || !sender.isAlive()) continue;
             int strength = sender.getTransmittedStrength();
-            if (strength <= power) continue;
+            if (strength <= 0) continue;
             if (cables ? SignalNetwork.reaches(level, sender.getLocation(), listener.getLocation())
-                    : range == 0 || sender.getLocation().closerThan(listener.getLocation(), range))
-                power = strength;
+                    : range == 0 || sender.getLocation().closerThan(listener.getLocation(), range)) {
+                power = Math.max(power, strength);
+                from.add(sender.getLocation().immutable());
+            }
         }
+        if (power > 0) listener.farFrom = from;
         return power;
+    }
+
+    /**
+     * Whether what last sent this channel now lies in a chunk that is not loaded. Create takes an
+     * unloaded transmitter off its network, which would read as the signal cut: a drive whose hold
+     * comes from a control room the player has walked away from keeps its rods instead. A sender
+     * that is loaded and stops, or is broken, still cuts it.
+     */
+    boolean senderAway(int channel) {
+        Channel c = channels[channel];
+        Level level = owner.getLevel();
+        if (level == null) return false;
+        for (BlockPos p : c.ownFrom) if (!level.isLoaded(p)) return true;
+        for (BlockPos p : c.farFrom) if (!level.isLoaded(p)) return true;
+        return false;
     }
 
     /** Looks again at Create's transmitters, which tell us nothing when they change. */
@@ -182,11 +206,26 @@ final class RodLinks {
 
     void save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put("Links", ContainerHelper.saveAllItems(new CompoundTag(), items, registries));
+        // Where each channel was last heard from, so a sender still unloaded after a world load is known
+        for (Channel c : channels) {
+            if (!c.isListening() || (c.ownFrom.isEmpty() && c.farFrom.isEmpty())) continue;
+            long[] at = new long[c.ownFrom.size() + c.farFrom.size()];
+            int i = 0;
+            for (BlockPos p : c.ownFrom) at[i++] = p.asLong();
+            for (BlockPos p : c.farFrom) at[i++] = p.asLong();
+            tag.putLongArray("HeardFrom" + c.index, at);
+        }
     }
 
     void load(CompoundTag tag, HolderLookup.Provider registries) {
         items.clear();
         ContainerHelper.loadAllItems(tag.getCompound("Links"), items, registries);
+        for (Channel c : channels) {
+            java.util.List<BlockPos> heard = new java.util.ArrayList<>();
+            for (long at : tag.getLongArray("HeardFrom" + c.index)) heard.add(BlockPos.of(at));
+            c.ownFrom = heard;
+            c.farFrom = java.util.List.of();
+        }
     }
 
     private final class Channel implements IRedstoneLinkable {
@@ -194,6 +233,8 @@ final class RodLinks {
         private final IntSupplier output;
         private int strength, ownStrength, farStrength;
         private boolean onCreate;
+        /** Where the signal was last heard from, while it was on; kept when it goes off. */
+        private java.util.List<BlockPos> ownFrom = java.util.List.of(), farFrom = java.util.List.of();
 
         private Channel(int index, IntSupplier output) {
             this.index = index;

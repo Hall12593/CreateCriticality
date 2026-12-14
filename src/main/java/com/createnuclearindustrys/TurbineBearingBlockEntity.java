@@ -22,7 +22,7 @@ import java.util.List;
  * to the exhausts and turns the rotor. The rotor is heavy: it takes most of a minute to come up
  * to full speed and half a minute to run down once the steam stops.
  */
-public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity {
+public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity implements Metered {
 
     static final float TOP_SPEED = 256f;
     /** Stress units each mB of steam per tick gives at full speed through a perfect turbine. */
@@ -168,6 +168,25 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity {
     }
 
     // ── Readings ─────────────────────────────────────────────────────────────
+
+    /** For a Machine Gauge: steam through it, rotor speed, power out, efficiency and the exhaust backing up. */
+    @Override
+    public List<Meter> meters() {
+        int most = Math.max(1, throughput);
+        float su = calculateAddedStressCapacity() * Math.abs(speed);
+        float exhaust = exhaustTank.getCapacity() <= 0 ? 0f : exhaustTank.getFluidAmount() / (float) exhaustTank.getCapacity();
+        return List.of(Metered.rate("turbine_steam", "STEAM", flow, most, Metered.Scale.LOAD),
+                Metered.rpm(rpm, TOP_SPEED),
+                new Meter("turbine_power", "POWER", Math.round(su) + " su",
+                        Math.min(1f, su / Math.max(1f, most * ENERGY_PER_STEAM * Math.max(0.01f, efficiency))), Metered.Scale.LOAD),
+                Metered.percent("turbine_efficiency", "EFF", efficiency * 100, Metered.Scale.PLAIN),
+                new Meter("turbine_exhaust", "EXHST", Math.round(exhaust * 100) + "%", exhaust, Metered.Scale.BUILDUP));
+    }
+
+    @Override
+    public Component meteredName() {
+        return Component.translatable("block.createnuclearindustrys.turbine_bearing");
+    }
 
     Component status() {
         if (formed())

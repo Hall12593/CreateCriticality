@@ -39,7 +39,7 @@ public class ReactorComputerScreen extends AbstractContainerScreen<ReactorMenu> 
     protected void init() {
         // Tall enough for every row and the hint however many lines it wraps to in this language
         int hint = font.split(Component.translatable("createnuclearindustrys.computer.hint"), imageWidth - PAD * 2).size();
-        imageHeight = PAD + 16 + ROW * 9 + 4 + 2 + hint * font.lineHeight + PAD;
+        imageHeight = PAD + 16 + ROW * 10 + 4 + 2 + hint * font.lineHeight + PAD;
         super.init();
     }
 
@@ -92,6 +92,12 @@ public class ReactorComputerScreen extends AbstractContainerScreen<ReactorMenu> 
         limit(graphics, y, 22, be.powerTarget > 0 ? be.powerTarget + " mB" : Component.translatable(
                 "createnuclearindustrys.computer.target_off").getString(), mouseX, mouseY);
         graphics.drawString(font, Component.translatable("createnuclearindustrys.computer.power_target"), x + 14, y + 2,
+                be.powerTarget > 0 ? TEXT : DIM, false);
+        y += ROW;
+        // How close it must come: one percent of the target, down to 10 mB/t for the tightest plants
+        limit(graphics, y, 24, be.targetBand > 0 ? "\u00b1" + be.targetBand + " mB" : Component.translatable(
+                "createnuclearindustrys.computer.band_auto").getString(), mouseX, mouseY);
+        graphics.drawString(font, Component.translatable("createnuclearindustrys.computer.target_band"), x + 26, y + 2,
                 be.powerTarget > 0 ? TEXT : DIM, false);
         y += ROW;
         y = toggle(graphics, x, y, 11, be.autoScram, "auto_scram", mouseX, mouseY);

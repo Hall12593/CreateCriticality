@@ -34,6 +34,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.CONDENSER_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.ROD_GAUGE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.MACHINE_GAUGE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.SETPOINT_KEYPAD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.SPEED_LEVER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.SWITCH_LEVER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.CONTROL_KNOB_ITEM.get());
@@ -106,6 +108,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.CONTROL_ROD_DRIVE_BE.get(), ControlRodDriveRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_CONTROLLER_BE.get(), ReactorControllerRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.GAUGE_PANEL_BE.get(), ReactorGaugeRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.SETPOINT_KEYPAD_BE.get(), SetpointKeypadRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.CONTROL_PANEL_BE.get(), PanelControlsRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.HEAT_DISPLAY_BE.get(), HeatDisplayRenderer::new);
         event.registerBlockEntityRenderer(

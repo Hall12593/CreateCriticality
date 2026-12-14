@@ -16,7 +16,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import java.util.List;
 
 /** Pulls from whatever the pipes behind it reach and pushes into whatever the pipes in front reach. */
-public class IndustrialPumpBlockEntity extends KineticBlockEntity implements PanelControls.Target {
+public class IndustrialPumpBlockEntity extends KineticBlockEntity implements PanelControls.Target, Metered {
 
     /** Flow at full speed; less in proportion below it. */
     static final int FULL_FLOW = 4000;
@@ -59,6 +59,18 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     @Override
     public Component targetName() {
         return Component.translatable("block.createnuclearindustrys.industrial_pump");
+    }
+
+    @Override
+    public List<Meter> meters() {
+        return List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Metered.Scale.LOAD),
+                Metered.percent("throttle", "THROT", throttle, Metered.Scale.PLAIN),
+                Metered.rpm(getSpeed(), FULL_SPEED));
+    }
+
+    @Override
+    public Component meteredName() {
+        return targetName();
     }
 
     @Override

@@ -120,6 +120,9 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
             }
             if (level.getGameTime() % 10 == 0) links.poll();
             boolean hold = level.hasNeighborSignal(worldPosition) || links.received(RodLinks.HOLD);
+            // The hold's sender has only gone out of loaded chunks (the player walked away from the
+            // control room): it hasn't let go, so neither do the rods
+            if (!hold && powered && links.senderAway(RodLinks.HOLD)) hold = true;
             if (loading > 0) {
                 // The hold has come in: from now on losing it drops the rods at once
                 if (hold) loading = 0;

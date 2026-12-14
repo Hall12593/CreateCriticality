@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "N N",
+    "BMB",
+    "SES"
+  ],
+  "key": {
+    "N": {
+      "item": "create:nixie_tube"
+    },
+    "B": {
+      "item": "minecraft:stone_button"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:setpoint_keypad",
+    "count": 1
+  }
+}

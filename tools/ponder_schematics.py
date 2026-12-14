@@ -295,6 +295,25 @@ def gauges():
     b[(2, 2, 3)] = M + 'gauge_panel[face=wall,facing=north]'
     write('reactor/gauges', b)
 
+def plant_gauges():
+    """A group of condensers with a Cable Hub against it, and a control-room wall with an empty
+    gauge panel over a second hub and a Setpoint Keypad; the scene fills them in."""
+    b = {}
+    plate(b, 9, 7)
+    for x in range(5, 7):
+        for y in range(1, 3):
+            for z in range(2, 4):
+                b[(x, y, z)] = M + 'condenser'
+    b[(4, 1, 2)] = M + 'cable_hub'
+    for x in range(0, 4):
+        for y in range(1, 4):
+            b[(x, y, 5)] = 'minecraft:white_concrete'
+    b[(1, 2, 4)] = M + 'gauge_panel[face=wall,facing=north]'
+    b[(1, 1, 4)] = M + 'cable_hub'
+    b[(2, 2, 4)] = M + 'setpoint_keypad[face=wall,facing=north]'
+    write('control_room/plant_gauges', b)
+
+
 def round_plan():
     """The floor plan of the round vessel: a circle 7 across, centred on (5, 5)."""
     return {(5 + dx, 5 + dz) for dx in range(-3, 4) for dz in range(-3, 4) if dx * dx + dz * dz <= 10}
@@ -408,4 +427,4 @@ def painting():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting()
+    water_pump(); internal_pump(); painting(); plant_gauges()

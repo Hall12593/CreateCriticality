@@ -38,7 +38,7 @@ import java.util.function.Function;
  * of them, and a fan on any side of the group cools the whole group. Each block still keeps its own
  * share of the fluids, so breaking one loses only that block's share.
  */
-public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInformation, Metered {
 
     private static final int STEAM_CAPACITY = 8000, WATER_CAPACITY = 4000, COOLANT_CAPACITY = 8000;
     /** Steam per tick condensed by still air alone, per block. */
@@ -70,6 +70,10 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     /** This block's share of the group's fans. */
     private float fanCooling, carry;
     private int condensedThisSecond, lastFlow, lastCapacity;
+    /** Steam that came in this second, and per tick over the last one. */
+    private int receivedThisSecond, lastReceived;
+    /** The group's steam in, per tick over the last second, for a Machine Gauge; server only. */
+    private int received;
     // The whole group, as the goggles show it
     private int flow, capacity, fans, size = 1;
     private boolean coolantFlowing;
@@ -122,7 +126,10 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
                     int share = Math.max(1, Math.ceilDiv(left, all.size() - i));
                     CondenserBlockEntity be = all.get(i);
                     int filled = which.apply(be).fill(resource.copyWithAmount(Math.min(share, left)), action);
-                    if (filled > 0 && action.execute()) be.setChanged();
+                    if (filled > 0 && action.execute()) {
+                        be.setChanged();
+                        if (isSteam(resource.getFluid())) be.receivedThisSecond += filled;
+                    }
                     left -= filled;
                 }
             }
@@ -250,6 +257,8 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
 
         if (level.getGameTime() % REPORT_TICKS == 0) {
             lastFlow = Math.round(condensedThisSecond / (float) REPORT_TICKS);
+            lastReceived = Math.round(receivedThisSecond / (float) REPORT_TICKS);
+            receivedThisSecond = 0;
             lastCapacity = Math.round(air + byCoolant);
             ownLimit = limit(byCoolant);
             condensedThisSecond = 0;
@@ -308,10 +317,11 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
 
     /** The leader adds up the group's last second and hands the totals to every block for the goggles. */
     private void report(List<CondenserBlockEntity> all) {
-        int totalFlow = 0, totalCapacity = 0;
+        int totalFlow = 0, totalCapacity = 0, totalIn = 0;
         boolean anyCoolant = false;
         Limit worst = Limit.KEEPING_UP;
         for (CondenserBlockEntity be : all) {
+            totalIn += be.lastReceived;
             totalFlow += be.lastFlow;
             totalCapacity += be.lastCapacity;
             anyCoolant |= be.ownCoolant;
@@ -321,6 +331,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         if (worst == Limit.KEEPING_UP && totalFlow == 0) worst = Limit.NO_STEAM;
         // Short of cooling water with a pump on its line that isn't running: that is likely why
         if (worst == Limit.COOLANT_SHORT && pumpAsleep(all)) worst = Limit.COOLANT_FAR;
+        for (CondenserBlockEntity be : all) be.received = totalIn;
         for (CondenserBlockEntity be : all)
             be.show(totalFlow, totalCapacity, fans, all.size(), anyCoolant, worst);
     }
@@ -348,6 +359,33 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     }
 
     public IFluidHandler getFluidHandler() { return handler; }
+
+    /**
+     * For a Machine Gauge, the whole group: steam coming in and condensed against what it can
+     * condense, the cooling water waiting and the warm water and condensed water backing up.
+     */
+    @Override
+    public List<Meter> meters() {
+        float most = Math.max(1, capacity);
+        return List.of(
+                Metered.rate("condenser_steam_in", "STEAM", received, most, Metered.Scale.LOAD),
+                Metered.rate("condenser_condensed", "COND", flow, most, Metered.Scale.LOAD),
+                Metered.tank("condenser_cold", "COLD", handler, 2, Metered.Scale.SUPPLY),
+                Metered.tank("condenser_warm", "WARM", handler, 3, Metered.Scale.BUILDUP),
+                Metered.tank("condenser_water", "H2O", handler, 1, Metered.Scale.BUILDUP),
+                Metered.tank("condenser_waiting", "WAIT", handler, 0, Metered.Scale.BUILDUP));
+    }
+
+    @Override
+    public java.util.Collection<BlockPos> signalPoints() {
+        return members().stream().map(BlockEntity::getBlockPos).toList();
+    }
+
+    @Override
+    public Component meteredName() {
+        return Component.translatable(size > 1 ? "createnuclearindustrys.condenser.title_group"
+                : "createnuclearindustrys.condenser.title", size);
+    }
 
     /** The group's tanks to look at, for Jade and the like: nothing goes in or out this way. */
     public IFluidHandler getReadOnlyHandler() {

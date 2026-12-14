@@ -73,7 +73,7 @@ public final class SteamVent {
         }
     }
 
-    public static class VentBlockEntity extends SmartBlockEntity implements PanelControls.Target, IHaveGoggleInformation {
+    public static class VentBlockEntity extends SmartBlockEntity implements PanelControls.Target, IHaveGoggleInformation, Metered {
         int setting = 100;
         /** Let go per tick over the last half second; the client draws and plays it. */
         int flow;
@@ -156,6 +156,17 @@ public final class SteamVent {
         @Override
         public Component targetName() {
             return Component.translatable("block.createnuclearindustrys.steam_vent");
+        }
+
+        @Override
+        public List<Meter> meters() {
+            return List.of(Metered.rate("vent_flow", "VENT", flow, FULL_FLOW, Metered.Scale.LOAD),
+                    Metered.percent("damper", "DAMPR", setting, Metered.Scale.PLAIN));
+        }
+
+        @Override
+        public Component meteredName() {
+            return targetName();
         }
 
         @Override

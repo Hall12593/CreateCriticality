@@ -112,7 +112,7 @@ public final class CoolingTower {
         return new Column("", fills, gap, height, at.immutable());
     }
 
-    public static class SprayerBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+    public static class SprayerBlockEntity extends BlockEntity implements IHaveGoggleInformation, Metered {
         private static final int CAPACITY = 4000;
 
         private final FluidTank tank = new FluidTank(CAPACITY,
@@ -149,6 +149,24 @@ public final class CoolingTower {
 
         IFluidHandler getFluidHandler() {
             return handler;
+        }
+
+        /** For a Machine Gauge: water cooled, warm water waiting, the basin's level and what spills over. */
+        @Override
+        public List<Meter> meters() {
+            List<Meter> list = new java.util.ArrayList<>();
+            list.add(Metered.rate("tower_cooled", "COOL", flow, Math.max(1, rate), Metered.Scale.LOAD));
+            list.add(Metered.tank("tower_waiting", "WARM", handler, 0, Metered.Scale.BUILDUP));
+            if (column != null && column.basin() != null && level != null && level.isLoaded(column.basin())
+                    && level.getBlockEntity(column.basin()) instanceof BasinBlockEntity basin)
+                list.add(Metered.tank("tower_basin", "BASIN", basin.handler, 0, Metered.Scale.SUPPLY));
+            list.add(Metered.rate("tower_overflow", "SPILL", overflow, Math.max(1, rate), Metered.Scale.BUILDUP));
+            return list;
+        }
+
+        @Override
+        public Component meteredName() {
+            return Component.translatable("block.createnuclearindustrys.cooling_tower_sprayer");
         }
 
         void tick() {
@@ -324,7 +342,7 @@ public final class CoolingTower {
     }
 
     /** Catches the cooled water; pipes take it from here, and only from here. */
-    public static class BasinBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+    public static class BasinBlockEntity extends BlockEntity implements IHaveGoggleInformation, Metered {
         private static final int CAPACITY = 8000;
 
         private final FluidTank tank = new FluidTank(CAPACITY, stack -> stack.getFluid() == Fluids.WATER);
@@ -355,6 +373,16 @@ public final class CoolingTower {
         }
 
         /** Takes what fits of {@code amount} cold water, and says how much. */
+        @Override
+        public List<Meter> meters() {
+            return List.of(Metered.tank("tower_basin", "BASIN", handler, 0, Metered.Scale.SUPPLY));
+        }
+
+        @Override
+        public Component meteredName() {
+            return Component.translatable("block.createnuclearindustrys.cooling_tower_basin");
+        }
+
         int accept(int amount) {
             int filled = tank.fill(new FluidStack(Fluids.WATER, amount), IFluidHandler.FluidAction.EXECUTE);
             if (filled > 0) setChanged();

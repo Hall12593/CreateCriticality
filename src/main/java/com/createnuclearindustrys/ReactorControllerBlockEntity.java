@@ -125,6 +125,14 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     int fuelLimit = 900, waterLimit = 50, pressureLimit = 100;
     /** Steam made per tick the auto rods steer for in Running; 0 holds the power where it is. */
     int powerTarget;
+    /**
+     * How close the steam must come to the target, in mB/t; 0 for one percent of it. Inside it the
+     * auto rods leave the power alone. The closest takes TARGET_BANDS' last step.
+     */
+    int targetBand;
+    /** Extra k the auto rods aim off 1, built up slowly while the steam stays outside the band. */
+    private float targetTrim;
+    private float trimSteam = -1f;
     /** Why the computer tripped a SCRAM, or empty while it has not. */
     String scram = "";
     private static final int SHUTDOWN_AUTO_TARGET = 50;
@@ -135,6 +143,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     // the steam gap (as a share of the target), and at most; slow enough to stay clear of PERIOD SHORT
     private static final float TARGET_GAIN = 0.01f, TARGET_K_MAX = 0.0015f;
     static final int TARGET_STEP = 1000, TARGET_MAX = 100000;
+    /** The tolerances the computer steps through, in mB/t; 0 is one percent of the target. */
+    static final int[] TARGET_BANDS = {0, 500, 250, 100, 50, 25, 10};
+    /** How fast the trim builds, in k per half second, and how soon an approach counts as arriving. */
+    private static final float TRIM_STEP = 0.00001f, TRIM_ARRIVE_STEPS = 20f;
     private float lastAutoK = 1f;
 
     private final List<BlockPos> fuel = new ArrayList<>();
@@ -409,9 +421,44 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             case 21 -> pressureLimit = Math.min(120, pressureLimit + 5);
             case 22 -> powerTarget = Math.max(0, powerTarget - TARGET_STEP);
             case 23 -> powerTarget = Math.min(TARGET_MAX, powerTarget + TARGET_STEP);
+            // Minus widens the tolerance back toward one percent, plus tightens it toward 10 mB/t
+            case 24 -> targetBand = looserBand(targetBand);
+            case 25 -> targetBand = tighterBand(targetBand);
             case 30 -> scram = "";
             default -> { return; }
         }
+        setChanged();
+        sendData();
+    }
+
+    /** The next step looser than band (a keypad can set any value between): one percent past 500. */
+    static int looserBand(int band) {
+        if (band <= 0) return 0;
+        for (int i = TARGET_BANDS.length - 1; i > 0; i--) if (TARGET_BANDS[i] > band) return TARGET_BANDS[i];
+        return 0;
+    }
+
+    static int tighterBand(int band) {
+        if (band <= 0) return TARGET_BANDS[1];
+        for (int i = 1; i < TARGET_BANDS.length; i++) if (TARGET_BANDS[i] < band) return TARGET_BANDS[i];
+        return TARGET_BANDS[TARGET_BANDS.length - 1];
+    }
+
+    /** Sets the tolerance from a Setpoint Keypad: 0 for one percent, otherwise 10 to 500 mB/t. */
+    void setTargetBand(int band) {
+        targetBand = band <= 0 ? 0 : Mth.clamp(band, TARGET_BANDS[TARGET_BANDS.length - 1], TARGET_BANDS[1]);
+        setChanged();
+        sendData();
+    }
+
+    /** The tolerance in mB/t the auto rods hold the steam to now. */
+    float targetBandNow() {
+        return targetBand > 0 ? targetBand : Math.max(1f, powerTarget * 0.01f);
+    }
+
+    /** Sets the steam target from a Setpoint Keypad: 0 holds power where it is. */
+    void setPowerTarget(int target) {
+        powerTarget = Mth.clamp(target, 0, TARGET_MAX);
         setChanged();
         sendData();
     }
@@ -496,10 +543,24 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             // Steer by where k is heading, not only where it is: a k already falling back to 1
             // needs no more rods, or they overshoot and k swings back past 1 the other way
             // With a power target, k is let off 1 a little, the way the steam has to go to reach it
+            // Outside the tolerance a trim builds up slowly on top, so even a small gap is closed in
+            // the end; it stops growing while the steam is already on its way, and eases off as it
+            // nears, so it does not run past the target
             float want = 1f;
             if (powerTarget > 0) {
-                float gap = (powerTarget - steamRate) / powerTarget;
-                want = 1f + Mth.clamp(gap * TARGET_GAIN, -TARGET_K_MAX, TARGET_K_MAX);
+                float off = powerTarget - steamRate, gap = off / powerTarget;
+                float approach = trimSteam < 0 ? 0f : (steamRate - trimSteam) * Math.signum(off);
+                trimSteam = steamRate;
+                if (Math.abs(off) <= targetBandNow()) targetTrim *= 0.5f;
+                else if (approach * TRIM_ARRIVE_STEPS > Math.abs(off)) targetTrim *= 0.8f;
+                else if (approach <= 0f || approach * TRIM_ARRIVE_STEPS * 4 < Math.abs(off))
+                    targetTrim = Mth.clamp(targetTrim + Math.signum(off) * TRIM_STEP, -TARGET_K_MAX, TARGET_K_MAX);
+                // The trim always pushes toward the target, never away from it
+                if (targetTrim * off < 0) targetTrim = 0f;
+                want = 1f + Mth.clamp(gap * TARGET_GAIN + targetTrim, -TARGET_K_MAX, TARGET_K_MAX);
+            } else {
+                targetTrim = 0f;
+                trimSteam = -1f;
             }
             float error = k - want + (k - lastAutoK) * AUTO_LOOKAHEAD;
             lastAutoK = k;
@@ -1144,7 +1205,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putInt("Mode", mode);
         tag.putString("Scram", scram);
         tag.putIntArray("ComputerSettings", new int[]{autoControl ? 1 : 0, autoScram ? 1 : 0, tripPrompt ? 1 : 0,
-                tripFuel ? 1 : 0, tripWater ? 1 : 0, tripPressure ? 1 : 0, fuelLimit, waterLimit, pressureLimit, powerTarget});
+                tripFuel ? 1 : 0, tripWater ? 1 : 0, tripPressure ? 1 : 0, fuelLimit, waterLimit, pressureLimit, powerTarget, targetBand});
         tag.putInt("PumpCount", pumpCount);
         tag.putInt("PumpsRunning", pumpsRunning);
         tag.putFloat("K", k);
@@ -1212,6 +1273,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             tripFuel = settings[3] != 0; tripWater = settings[4] != 0; tripPressure = settings[5] != 0;
             fuelLimit = settings[6]; waterLimit = settings[7]; pressureLimit = settings[8];
             powerTarget = settings.length >= 10 ? settings[9] : 0;
+            targetBand = settings.length >= 11 ? settings[10] : 0;
         }
         pumpCount = tag.getInt("PumpCount");
         pumpsRunning = tag.getInt("PumpsRunning");

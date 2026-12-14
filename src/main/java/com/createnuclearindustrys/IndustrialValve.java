@@ -162,7 +162,7 @@ public final class IndustrialValve {
         }
     }
 
-    public static class ValveBlockEntity extends SmartBlockEntity implements PanelControls.Target, IHaveGoggleInformation {
+    public static class ValveBlockEntity extends SmartBlockEntity implements PanelControls.Target, IHaveGoggleInformation, Metered {
         /** Where the controls (or the handwheel) set it, and where it stands, in percent. */
         int setting = 100;
         float opening = 100;
@@ -246,6 +246,17 @@ public final class IndustrialValve {
         @Override
         public Component targetName() {
             return Component.translatable("block.createnuclearindustrys.industrial_valve");
+        }
+
+        @Override
+        public List<Meter> meters() {
+            return List.of(Metered.percent("valve_open", "OPEN", opening, Metered.Scale.PLAIN),
+                    Metered.rate("valve_flow", "FLOW", flow, FULL_FLOW, Metered.Scale.LOAD));
+        }
+
+        @Override
+        public Component meteredName() {
+            return targetName();
         }
 
         /** Fluid pushed in at {@code in} leaves by the other end, as far as the opening lets it this tick. */

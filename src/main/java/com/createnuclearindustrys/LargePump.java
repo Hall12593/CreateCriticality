@@ -217,7 +217,7 @@ public final class LargePump {
         }
     }
 
-    public static class DriveBlockEntity extends KineticBlockEntity implements PanelControls.Target {
+    public static class DriveBlockEntity extends KineticBlockEntity implements PanelControls.Target, Metered {
         Kind kind = Kind.NONE;
         /** What is wrong with the build, as a lang key and its arguments; empty when it works. */
         String problem = "createnuclearindustrys.large_pump.problem.unchecked";
@@ -411,6 +411,25 @@ public final class LargePump {
         public Component targetName() {
             return Component.translatable(kind == Kind.REACTOR ? "createnuclearindustrys.large_pump.internal"
                     : kind == Kind.WATER ? "createnuclearindustrys.large_pump.water" : "block.createnuclearindustrys.pump_motor_drive");
+        }
+
+        /** A Machine Gauge on the motor: what it moves, its throttle, its speed and how hard it is pulling. */
+        @Override
+        public List<Meter> meters() {
+            Meter moved = kind == Kind.REACTOR
+                    ? new Meter("pump_core", "CORE", Math.round(circulation() * 256) + " fuel",
+                            circulation() / INTERNAL_PUMP_SHARE, Metered.Scale.LOAD)
+                    : Metered.rate("pump_flow", "FLOW", flow, WATER_FLOW, Metered.Scale.LOAD);
+            float load = speedShare() * throttle / 100f;
+            return List.of(moved, Metered.percent("throttle", "THROT", throttle, Metered.Scale.PLAIN),
+                    Metered.rpm(getSpeed(), FULL_SPEED),
+                    new Meter("motor_load", "LOAD", isOverStressed() ? "OVER" : Math.round(load * 100) + "%",
+                            isOverStressed() ? 1f : load, Metered.Scale.BUILDUP));
+        }
+
+        @Override
+        public Component meteredName() {
+            return targetName();
         }
 
         // ── Goggles and saving ──

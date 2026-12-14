@@ -188,6 +188,15 @@ public final class ReactorGauge {
                 ReactorMenu.openFromGauge(player, reactor.getBlockPos(), column, pos, index);
                 return InteractionResult.SUCCESS;
             }
+            if (slot.machine) {
+                slot.meter += player.isShiftKeyDown() ? -1 : 1;
+                panel.refresh(true);
+                level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.4f);
+                player.displayClientMessage(slot.state == OK
+                        ? Component.translatable("createnuclearindustrys.gauge.showing", Component.translatable(slot.meterKey))
+                        : Component.translatable("createnuclearindustrys.gauge.no_signal_machine").withStyle(ChatFormatting.RED), true);
+                return InteractionResult.SUCCESS;
+            }
             slot.reading = ReactorReadings.of(slot.reading.ordinal() + (player.isShiftKeyDown() ? -1 : 1));
             panel.refresh(true);
             level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.4f);
@@ -253,8 +262,15 @@ public final class ReactorGauge {
 
     static class Slot {
         boolean rod;
+        /** A Machine Gauge: it reads a plant machine (see {@link Metered}) rather than a reactor. */
+        boolean machine;
         BlockPos link;
         ReactorReadings reading = ReactorReadings.HEAT;
+        /** Which of its machine's meters a Machine Gauge shows. */
+        int meter;
+        /** Client: a Machine Gauge's scale colouring and the lang key of what it shows. */
+        int scale;
+        String meterKey = "";
         // What the client draws
         int state = UNLINKED;
         String title = "", value = "";
@@ -268,7 +284,8 @@ public final class ReactorGauge {
         float shown = -1f;
 
         ItemStack toStack() {
-            ItemStack stack = new ItemStack(rod ? CreateNuclearIndustrys.ROD_GAUGE_ITEM.get() : CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
+            ItemStack stack = new ItemStack(machine ? CreateNuclearIndustrys.MACHINE_GAUGE_ITEM.get()
+                    : rod ? CreateNuclearIndustrys.ROD_GAUGE_ITEM.get() : CreateNuclearIndustrys.REACTOR_GAUGE_ITEM.get());
             if (link != null) GaugeItem.setLink(stack, link);
             if (paint >= 0) GaugeItem.setPaint(stack, paint);
             return stack;
@@ -276,6 +293,7 @@ public final class ReactorGauge {
 
         /** Reads the reactor again; true if anything the client shows changed. */
         boolean read(Level level, BlockPos at) {
+            if (machine) return readMachine(level, at);
             int newState;
             String newTitle = "", newValue = "";
             float newFraction = -1f;
@@ -328,9 +346,49 @@ public final class ReactorGauge {
             return changed;
         }
 
+        /** The machine it is linked to, if that is loaded and can be read. */
+        Metered machine(Level level) {
+            if (link == null || !level.isLoaded(link)) return null;
+            return level.getBlockEntity(link) instanceof Metered m ? m : null;
+        }
+
+        /** A Machine Gauge reads its machine, over the cables; true if anything the client shows changed. */
+        private boolean readMachine(Level level, BlockPos at) {
+            int newState, newScale = 0;
+            String newTitle = "", newValue = "", newKey = "";
+            float newFraction = -1f;
+            Metered target = machine(level);
+            List<Metered.Meter> meters = target == null ? List.of() : target.meters();
+            if (link == null) newState = UNLINKED;
+            else if (meters.isEmpty() || !SignalNetwork.reachesAny(level, at, target.signalPoints())) newState = NO_SIGNAL;
+            else {
+                newState = OK;
+                meter = Math.floorMod(meter, meters.size());
+                Metered.Meter one = meters.get(meter);
+                newTitle = one.label();
+                newValue = one.value();
+                newFraction = one.fraction();
+                newScale = one.scale().ordinal();
+                newKey = one.key();
+            }
+            boolean changed = newState != state || !newTitle.equals(title) || !newValue.equals(value)
+                    || Math.abs(newFraction - fraction) > 0.002f || newScale != scale || !newKey.equals(meterKey);
+            state = newState;
+            title = newTitle;
+            value = newValue;
+            fraction = newFraction;
+            scale = newScale;
+            meterKey = newKey;
+            return changed;
+        }
+
         CompoundTag save(boolean client) {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean("Rod", rod);
+            if (machine) {
+                tag.putBoolean("Machine", true);
+                tag.putInt("Meter", meter);
+            }
             if (link != null) tag.putLong("Link", link.asLong());
             tag.putInt("Reading", reading.ordinal());
             tag.putInt("Paint", paint);
@@ -344,6 +402,8 @@ public final class ReactorGauge {
                 tag.putBoolean("Auto", auto);
                 tag.putBoolean("Moving", moving);
                 tag.putInt("Face", face);
+                tag.putInt("Scale", scale);
+                tag.putString("MeterKey", meterKey);
             }
             return tag;
         }
@@ -351,6 +411,8 @@ public final class ReactorGauge {
         static Slot load(CompoundTag tag) {
             Slot slot = new Slot();
             slot.rod = tag.getBoolean("Rod");
+            slot.machine = tag.getBoolean("Machine");
+            slot.meter = tag.getInt("Meter");
             slot.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             slot.reading = ReactorReadings.of(tag.getInt("Reading"));
             slot.paint = tag.contains("Paint") ? tag.getInt("Paint") : -1;
@@ -364,6 +426,8 @@ public final class ReactorGauge {
                 slot.auto = tag.getBoolean("Auto");
                 slot.moving = tag.getBoolean("Moving");
                 slot.face = tag.getInt("Face");
+                slot.scale = tag.getInt("Scale");
+                slot.meterKey = tag.getString("MeterKey");
             }
             return slot;
         }
@@ -435,6 +499,9 @@ public final class ReactorGauge {
                                     case NO_COMPUTER -> "screen_no_computer";
                                     default -> "not_linked";
                                 })).withStyle(ChatFormatting.RED)
+                        : slot.machine
+                        ? Component.translatable("createnuclearindustrys.gauge.goggles_reading", where,
+                                Component.translatable(slot.meterKey), slot.value).withStyle(ChatFormatting.GRAY)
                         : slot.rod
                         ? Component.translatable(slot.auto ? "createnuclearindustrys.gauge.goggles_rod_auto"
                                 : "createnuclearindustrys.gauge.goggles_rod", where, slot.title, slot.value).withStyle(ChatFormatting.GRAY)
@@ -502,11 +569,16 @@ public final class ReactorGauge {
      * anywhere. Placed against a panel that has room, it goes into the quarter you clicked.
      */
     public static class GaugeItem extends Item {
-        final boolean rod;
+        final boolean rod, machine;
 
         public GaugeItem(boolean rod, Item.Properties properties) {
+            this(rod, false, properties);
+        }
+
+        public GaugeItem(boolean rod, boolean machine, Item.Properties properties) {
             super(properties);
             this.rod = rod;
+            this.machine = machine;
         }
 
         static BlockPos link(ItemStack stack) {
@@ -534,7 +606,8 @@ public final class ReactorGauge {
             Player player = context.getPlayer();
             BlockState clickedState = level.getBlockState(pos);
             Block clicked = clickedState.getBlock();
-            boolean target = rod ? clicked instanceof ControlRodDriveBlock : clicked instanceof ReactorComputerBlock;
+            boolean target = machine ? level.getBlockEntity(pos) instanceof Metered
+                    : rod ? clicked instanceof ControlRodDriveBlock : clicked instanceof ReactorComputerBlock;
             if (target && player != null && player.isShiftKeyDown()) return link(context);
 
             // Into a free quarter of a panel that faces the way we clicked: the panel itself, or the
@@ -573,6 +646,7 @@ public final class ReactorGauge {
         private void insert(PanelBlockEntity panel, int index, ItemStack stack, Player player) {
             Slot slot = new Slot();
             slot.rod = rod;
+            slot.machine = machine;
             slot.link = link(stack);
             slot.paint = paint(stack);
             panel.slots[index] = slot;
@@ -586,6 +660,15 @@ public final class ReactorGauge {
             BlockPos pos = context.getClickedPos();
             Player player = context.getPlayer();
             if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (machine) {
+                if (!(level.getBlockEntity(pos) instanceof Metered target)) return InteractionResult.FAIL;
+                setLink(context.getItemInHand(), pos);
+                player.displayClientMessage(Component.translatable(SignalNetwork.required()
+                        ? "createnuclearindustrys.gauge.linked_machine_cable" : "createnuclearindustrys.gauge.linked_machine",
+                        target.meteredName()).withStyle(ChatFormatting.GREEN), true);
+                level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, 1.6f);
+                return InteractionResult.SUCCESS;
+            }
             ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, pos);
             String problem = reactor == null ? "no_reactor"
                     : rod && reactor.computers == 0 ? "no_computer"
@@ -608,7 +691,8 @@ public final class ReactorGauge {
             super.appendHoverText(stack, context, tooltip, flag);
             BlockPos link = link(stack);
             tooltip.add(link == null
-                    ? Component.translatable(rod ? "createnuclearindustrys.gauge.unlinked_rod" : "createnuclearindustrys.gauge.unlinked")
+                    ? Component.translatable(machine ? "createnuclearindustrys.gauge.unlinked_machine"
+                            : rod ? "createnuclearindustrys.gauge.unlinked_rod" : "createnuclearindustrys.gauge.unlinked")
                             .withStyle(ChatFormatting.GOLD)
                     : Component.translatable("createnuclearindustrys.gauge.linked_at", link.getX(), link.getY(), link.getZ())
                             .withStyle(ChatFormatting.GREEN));

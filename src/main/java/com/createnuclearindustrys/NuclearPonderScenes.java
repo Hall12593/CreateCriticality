@@ -1100,6 +1100,115 @@ public final class NuclearPonderScenes {
         scene.idle(100);
     }
 
+    /** A Machine Gauge dial, as the panel's NBT holds it. */
+    private static net.minecraft.nbt.CompoundTag machineDial(int index, String title, String value, float fraction,
+                                                            Metered.Scale scale) {
+        net.minecraft.nbt.CompoundTag tag = dial(index, false, 0, title, value, fraction, false, false, 0);
+        tag.putBoolean("Machine", true);
+        tag.putInt("Scale", scale.ordinal());
+        return tag;
+    }
+
+    private static void keypad(CreateSceneBuilder scene, Selection keypad, int actual, int target, String entry, int status) {
+        scene.world().modifyBlockEntityNBT(keypad, SetpointKeypad.KeypadBlockEntity.class, nbt -> {
+            nbt.putInt("State", ReactorGauge.OK);
+            nbt.putInt("Actual", actual);
+            nbt.putInt("Target", target);
+            nbt.putString("Entry", entry);
+            nbt.putInt("Status", status);
+            nbt.putInt("Pressed", -1);
+        });
+    }
+
+    public static void plantGauges(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("plant_gauges", "Machine Gauges and the Setpoint Keypad");
+        scene.scaleSceneView(0.85f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos condenser = util.grid().at(5, 2, 2), panel = util.grid().at(1, 2, 4), keypadPos = util.grid().at(2, 2, 4);
+        Selection panelSel = util.select().position(panel), keypadSel = util.select().position(keypadPos);
+        Vec3 condenserFace = util.vector().blockSurface(condenser, Direction.NORTH);
+        Vec3 panelFace = util.vector().blockSurface(panel, Direction.NORTH).add(0, 0, 0.4);
+        Vec3 keypadFace = util.vector().blockSurface(keypadPos, Direction.NORTH).add(0, 0, 0.4);
+        ItemStack gauge = new ItemStack(CreateNuclearIndustrys.MACHINE_GAUGE_ITEM.get());
+
+        scene.world().showSection(util.select().fromTo(4, 1, 2, 6, 2, 3), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Machine Gauges read the plant's machines: Condensers, pumps and their motors, Turbine Bearings, cooling towers, Steam Vents and valves.")
+                .pointAt(condenserFace).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showControls(condenserFace, Pointing.DOWN, 70).rightClick().whileSneaking().withItem(gauge);
+        scene.overlay().showText(80)
+                .text("Sneak and right-click a machine with a Machine Gauge to link it. On a Condenser, it reads the whole group.")
+                .pointAt(condenserFace).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 4, 3, 3, 5), Direction.DOWN);
+        scene.idle(15);
+        net.minecraft.nbt.CompoundTag steamIn = machineDial(0, "STEAM", "5200 mB/t", 0.65f, Metered.Scale.LOAD);
+        setDials(scene, panelSel, steamIn);
+        scene.idle(10);
+        scene.overlay().showBigLine(PonderPalette.WHITE, util.vector().topOf(4, 1, 2), util.vector().topOf(1, 1, 4), 120);
+        scene.overlay().showText(110)
+                .text("Like the other gauges, it reads over Signal Cables: string one from the machine to a Cable Hub, on the reactor's network or on a network of its own.")
+                .pointAt(util.vector().topOf(4, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.overlay().showControls(panelFace, Pointing.DOWN, 60).rightClick();
+        scene.idle(10);
+        setDials(scene, panelSel, machineDial(0, "COND", "5200 mB/t", 0.65f, Metered.Scale.LOAD));
+        scene.idle(20);
+        setDials(scene, panelSel, machineDial(0, "COLD", "82%", 0.82f, Metered.Scale.SUPPLY));
+        scene.overlay().showText(110)
+                .text("Right-click it to step through what the machine shows. A Condenser has steam coming in and condensed, cooling water, warm water, condensed water and steam waiting.")
+                .pointAt(panelFace).placeNearTarget();
+        scene.idle(60);
+        setDials(scene, panelSel, machineDial(0, "WARM", "35%", 0.35f, Metered.Scale.BUILDUP));
+        scene.idle(60);
+
+        keypad(scene, keypadSel, 4210, 0, "", SetpointKeypad.HOLDING);
+        scene.overlay().showText(100)
+                .text("The Setpoint Keypad sets the reactor's steam target from the control room. It reaches the reactor like a Reactor Gauge does.")
+                .pointAt(keypadFace).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.overlay().showControls(keypadFace.add(0.15, -0.05, 0), Pointing.DOWN, 40).rightClick();
+        keypad(scene, keypadSel, 4210, 0, "5", SetpointKeypad.HOLDING);
+        scene.idle(12);
+        keypad(scene, keypadSel, 4210, 0, "5000", SetpointKeypad.HOLDING);
+        scene.overlay().showText(90)
+                .text("The top readouts show the steam made and the target. Type a number on the keys: 000 adds three zeros, and the arrow takes back a digit.")
+                .pointAt(keypadFace).placeNearTarget();
+        scene.idle(100);
+
+        scene.overlay().showControls(keypadFace.add(-0.3, -0.2, 0), Pointing.DOWN, 40).rightClick();
+        keypad(scene, keypadSel, 4210, 5000, "", SetpointKeypad.TRACKING);
+        scene.idle(30);
+        keypad(scene, keypadSel, 4600, 5000, "", SetpointKeypad.TRACKING);
+        scene.overlay().showText(100)
+                .text("Press SET to make it the target. While the reactor is Running, the auto rods bring the steam to it, slowly.")
+                .colored(PonderPalette.GREEN).pointAt(keypadFace).placeNearTarget().attachKeyFrame();
+        scene.idle(50);
+        keypad(scene, keypadSel, 4980, 5000, "", SetpointKeypad.TRACKING);
+        scene.idle(60);
+
+        scene.overlay().showText(90)
+                .text("SET with nothing typed holds the power where it is. RESET clears what you typed.")
+                .pointAt(keypadFace).placeNearTarget();
+        scene.idle(100);
+
+        scene.overlay().showControls(keypadFace.add(-0.3, -0.2, 0), Pointing.DOWN, 40).rightClick().whileSneaking();
+        scene.overlay().showText(110)
+                .text("The steam settles within 1 percent of the target. For more precision, type a tolerance in mB/t, down to 10, and sneak-press SET.")
+                .pointAt(keypadFace).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     public static void signalNetwork(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("signal_network", "Wiring the Plant");

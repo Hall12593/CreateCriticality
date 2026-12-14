@@ -208,6 +208,65 @@ def gauge_item(rod):
     return im
 
 
+def machine_gauge_item():
+    """A Machine Gauge: the dial on its plate with a blue scale, and a pipe stub under it for the plant's water."""
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    rect(px, 1, 1, 15, 15, STEEL[3])
+    rect(px, 1, 1, 15, 2, STEEL[2]); rect(px, 1, 1, 2, 15, STEEL[2])
+    rect(px, 1, 14, 15, 15, STEEL[4]); rect(px, 14, 1, 15, 15, STEEL[4])
+    cx, cy, r = 7.5, 6.5, 5.0
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - cx, y - cy)
+            if d <= r: px[x, y] = rgba('#26282c')
+            if d <= r - 1: px[x, y] = rgba('#e6e1cf')
+    zones = ['#3f76e4', '#3f76e4', '#3f76e4', '#e0a030']
+    for k in range(9):
+        a = math.radians(135 + 270 * k / 8)
+        x, y = round(cx + math.cos(a) * (r - 1.6)), round(cy + math.sin(a) * (r - 1.6))
+        px[x, y] = rgba(zones[min(3, k * 4 // 9)])
+    a = math.radians(135 + 270 * 0.4)
+    for t in range(0, 4):
+        px[round(cx + math.cos(a) * t), round(cy + math.sin(a) * t)] = rgba('#1e1e1e')
+    px[round(cx), round(cy)] = rgba('#2b2b2b')
+    # The pipe stub along the bottom, with its flange
+    rect(px, 2, 12, 14, 14, '#b4643a')
+    rect(px, 2, 12, 14, 13, '#e28a52')
+    rect(px, 2, 11, 3, 15, '#8a4628'); rect(px, 13, 11, 14, 15, '#8a4628')
+    rect(px, 7, 11, 9, 12, '#5c5f5a')
+    return im
+
+
+def keypad_item():
+    """The Setpoint Keypad: a beige plate, two red readouts on top, the entry readout and two buttons, and the keys."""
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    rect(px, 0, 0, 16, 16, '#8a8577')
+    rect(px, 0, 0, 16, 1, '#a49f90'); rect(px, 0, 0, 1, 16, '#a49f90')
+    rect(px, 0, 15, 16, 16, '#5e5a50'); rect(px, 15, 0, 16, 16, '#5e5a50')
+    # Readouts: steam and target, then entry
+    for x0, x1 in ((1, 7), (9, 15)):
+        rect(px, x0, 1, x1, 4, '#121212')
+        for x in range(x0 + 1, x1 - 1, 2):
+            px[x, 2] = rgba('#ff3b24')
+    rect(px, 1, 5, 7, 8, '#121212')
+    for x in (3, 5):
+        px[x, 6] = rgba('#ff3b24')
+    # SET (grey) and RESET (red) buttons with their black labels
+    for y, cap in ((10, '#3a3a3a'), (13, '#c8261c')):
+        rect(px, 1, y, 3, y + 2, cap)
+        rect(px, 4, y, 7, y + 2, '#1c1c1c')
+        px[5, y] = rgba('#e8e8e0')
+    # The keys, three by four
+    rect(px, 8, 5, 15, 15, '#2e2e2e')
+    for row in range(4):
+        for col in range(3):
+            x, y = 9 + col * 2, 6 + row * 2
+            px[x, y] = rgba('#d2d0c8')
+    return im
+
+
 BLOCK_OUT = 'src/main/resources/assets/createnuclearindustrys/textures/block/'
 
 
@@ -924,3 +983,5 @@ if __name__ == '__main__':
         img.save(BLOCK_OUT + name + '.png')
     for name, img in pipe_paint_textures().items():
         img.save(BLOCK_OUT + '../' + name + '.png')
+    machine_gauge_item().save(OUT + 'machine_gauge.png')
+    keypad_item().save(OUT + 'setpoint_keypad.png')
