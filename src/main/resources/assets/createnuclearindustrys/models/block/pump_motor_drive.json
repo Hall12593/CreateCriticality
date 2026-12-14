@@ -1,11 +1,13 @@
 {
   "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "createnuclearindustrys:block/pump_motor_casing_side",
     "front": "createnuclearindustrys:block/pump_motor_drive_front",
     "back": "createnuclearindustrys:block/pump_motor_casing_end",
     "side": "createnuclearindustrys:block/pump_motor_casing_side",
-    "plate": "createnuclearindustrys:block/pump_motor_drive_side"
+    "plate": "createnuclearindustrys:block/pump_motor_drive_side",
+    "port_inner": "createnuclearindustrys:block/shaft_port_inner",
+    "particle": "createnuclearindustrys:block/pump_motor_casing_side"
   },
   "elements": [
     {
@@ -48,8 +50,8 @@
             16
           ],
           "texture": "#side",
-          "rotation": 90,
-          "cullface": "east"
+          "cullface": "east",
+          "rotation": 90
         },
         "west": {
           "uv": [
@@ -59,8 +61,8 @@
             16
           ],
           "texture": "#side",
-          "rotation": 90,
-          "cullface": "west"
+          "cullface": "west",
+          "rotation": 90
         },
         "up": {
           "uv": [
@@ -81,6 +83,126 @@
           ],
           "texture": "#side",
           "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        5,
+        3
+      ],
+      "to": [
+        11,
+        11,
+        3
+      ],
+      "shade": true,
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#port_inner"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        5,
+        0
+      ],
+      "to": [
+        5,
+        11,
+        3
+      ],
+      "shade": true,
+      "faces": {
+        "east": {
+          "uv": [
+            0,
+            0,
+            6,
+            3
+          ],
+          "texture": "#port_inner"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        5,
+        0
+      ],
+      "to": [
+        11,
+        11,
+        3
+      ],
+      "shade": true,
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            0,
+            6,
+            3
+          ],
+          "texture": "#port_inner"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        5,
+        0
+      ],
+      "to": [
+        11,
+        5,
+        3
+      ],
+      "shade": true,
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            6,
+            3
+          ],
+          "texture": "#port_inner"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        11,
+        0
+      ],
+      "to": [
+        11,
+        11,
+        3
+      ],
+      "shade": true,
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            6,
+            3
+          ],
+          "texture": "#port_inner"
         }
       }
     }

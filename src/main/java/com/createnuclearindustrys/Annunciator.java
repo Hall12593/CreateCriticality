@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Annunciator Panel: sixteen backlit windows, each naming one thing wrong with the reactor its
+ * The Annunciator Panel: seventeen backlit windows, each naming one thing wrong with the reactor its
  * cables reach. A window that comes on flashes fast and sounds its own tone until acknowledged,
  * then stays lit while the trouble lasts; once it clears it flashes slowly until reset.
  * Right-clicking the panel acknowledges and resets at once; sneak-right-click tests every lamp.
@@ -59,6 +59,9 @@ public final class Annunciator {
     /** Window states. */
     static final byte OFF = 0, NEW = 1, LIT = 2, CLEARED = 3;
 
+    /** RX LEVEL LOW lights this many percent above the water trip limit (LO LO at ReactorAlarm.WATER_MARGIN). */
+    static final int LEVEL_LOW_MARGIN = 20;
+
     static final int RED = 0xFFE8453A, AMBER = 0xFFF2A52C, WHITE = 0xFFEDEBDF;
 
     /** The windows in reading order, four across and four down; earlier ones sound first. */
@@ -67,7 +70,7 @@ public final class Annunciator {
         BREACH("VESSEL", "BREACH", RED, 1),
         FUEL_HOT("FUEL", "TEMP HI", RED, 2),
         PRESSURE_HIGH("PRESS", "HIGH", RED, 3),
-        WATER_LOW("WATER", "LEVEL LO", AMBER, 4),
+        WATER_LOW("RX LEVEL", "LO LO", AMBER, 4),
         PUMP_TRIP("MCP", "TRIP", AMBER, 5),
         PERIOD_SHORT("PERIOD", "SHORT", AMBER, 6),
         RELIEF_OPEN("RELIEF VLV", "OPEN", AMBER, 6),
@@ -78,7 +81,9 @@ public final class Annunciator {
         NO_COMPUTER("NO", "COMPUTER", WHITE, 7),
         SIGNAL_LOST("SIGNAL", "LOST", WHITE, 7),
         ROD_DROP("ROD", "DROP", AMBER, 5),
-        TRIP_BREAKER("TRIP BKR", "OPEN", AMBER, 5);
+        TRIP_BREAKER("TRIP BKR", "OPEN", AMBER, 5),
+        // Last, so panels saved before it keep their windows in place
+        LEVEL_LOW("RX LEVEL", "LOW", AMBER, 6);
 
         final String top, bottom;
         final int colour, sound;
@@ -109,6 +114,9 @@ public final class Annunciator {
                 case PRESSURE_HIGH -> r.pressure() * 100f >= r.pressureLimit * ReactorAlarm.WARN_FRACTION;
                 case WATER_LOW -> r.waterCapacity() > 0
                         && r.water * 100f / r.waterCapacity() <= r.waterLimit + ReactorAlarm.WATER_MARGIN;
+                // Below the normal band, well before the trip: time to add feedwater
+                case LEVEL_LOW -> r.waterCapacity() > 0
+                        && r.water * 100f / r.waterCapacity() <= r.waterLimit + LEVEL_LOW_MARGIN;
                 case PUMP_TRIP -> r.pumpsRunning < r.pumpCount;
                 case PERIOD_SHORT -> r.k > 1.003f;
                 case ROD_STUCK -> r.autoStuck;
@@ -133,11 +141,11 @@ public final class Annunciator {
     /**
      * How the windows are laid out on a panel of width by height blocks: the grid, among those
      * holding all the named windows, whose windows come out nearest a little wider than tall. So a
-     * single block is four by four, and a long strip spreads them out in two rows. Coordinates are
+     * single block is four by five, and a long strip spreads them out in two rows. Coordinates are
      * pixels of the whole panel from its top left.
      */
     record Layout(int cols, int rows, int width, int height) {
-        static final int[][] GRIDS = {{4, 4}, {8, 2}, {7, 2}, {16, 1}, {14, 1}, {5, 3}, {3, 5}, {2, 7}, {2, 8}, {1, 14}};
+        static final int[][] GRIDS = {{5, 4}, {4, 5}, {9, 2}, {6, 3}, {3, 6}, {17, 1}, {2, 9}, {1, 17}};
         static final float ASPECT = 1.15f;
 
         static Layout of(int width, int height) {

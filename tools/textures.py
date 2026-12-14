@@ -323,28 +323,15 @@ def blocks(reactor, turbine):
     c.disc(8, 8, 2.5, '#0b0d10')
     save(c.im, 'control_rod_drive_bottom')
     # The top is open in the middle for the half shaft, which would flicker against a face there
-    c.clear(6, 6, 9, 9)
+    c.clear(5, 5, 10, 10)
     save(c.im, 'control_rod_drive_top')
-
-    # Pump: steel housing, the side with a flow arrow, the end with an impeller
-    c = r()
-    c.rect(2, 5, 13, 8, LEAD[1])
-    c.rect(3, 6, 10, 7, '#3f76e4'); c.rect(11, 5, 11, 8, '#3f76e4'); c.rect(12, 6, 12, 7, '#3f76e4')
-    c.rect(3, 6, 10, 6, '#7aa6f0')
-    save(c.im, 'reactor_pump_side')
-    c = r()
-    c.ring(8, 8, 6, 4.5, STEEL)
-    c.disc(8, 8, 4.5, LEAD[1])
-    for x, y in [(8, 5), (8, 6), (10, 8), (11, 8), (7, 10), (6, 11), (5, 7), (6, 7)]:
-        c.set(x, y, STEEL[5])
-    c.disc(8, 8, 1.2, BRASS[4])
-    save(c.im, 'reactor_pump_end')
 
     # Turbine bearing: a brass bearing ring; the middle is open for the shaft
     c = t()
     c.ring(8, 8, 6.5, 3.2, BRASS)
     c.ring(8, 8, 3.2, 2.2, STEEL[:4])
-    c.clear(6, 6, 9, 9)
+    # Open in the middle, round the shaft, onto a recess the model draws behind it
+    c.clear(5, 5, 10, 10)
     save(c.im, 'turbine_bearing_front')
 
     # Steam inlet: copper mouth; exhaust: a grille

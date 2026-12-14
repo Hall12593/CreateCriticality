@@ -93,12 +93,11 @@ public class CommonModEvents {
             // A Display Link on any part of a reactor's walls, lid or floor reads the reactor
             for (var block : java.util.List.of(CreateNuclearIndustrys.REACTOR_CASING, CreateNuclearIndustrys.REACTOR_GLASS,
                     CreateNuclearIndustrys.REACTOR_CONTROLLER, CreateNuclearIndustrys.REACTOR_PORT,
-                    CreateNuclearIndustrys.HIGH_FLOW_REACTOR_PORT, CreateNuclearIndustrys.REACTOR_PUMP, CreateNuclearIndustrys.REACTOR_INTERNAL_PUMP,
+                    CreateNuclearIndustrys.HIGH_FLOW_REACTOR_PORT, CreateNuclearIndustrys.REACTOR_INTERNAL_PUMP,
                     CreateNuclearIndustrys.REACTOR_COMPUTER, CreateNuclearIndustrys.CONTROL_ROD_DRIVE))
                 com.simibubi.create.api.behaviour.display.DisplaySource.BY_BLOCK.add(block.get(),
                         CreateNuclearIndustrys.REACTOR_DISPLAY_SOURCE.get());
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.CONTROL_ROD_DRIVE.get(), () -> 4.0);
-            BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.REACTOR_PUMP.get(), () -> 4.0);
             // Twice a Create pump's load: it moves ten times the fluid
             BlockStressValues.IMPACTS.register(CreateNuclearIndustrys.INDUSTRIAL_PUMP.get(), () -> 8.0);
             // A big motor: 24,000 mB/t of cooling water, or 512 blocks of fuel, for 36 SU per RPM

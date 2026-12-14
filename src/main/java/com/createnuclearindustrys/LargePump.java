@@ -58,7 +58,7 @@ public final class LargePump {
     /** A Circulating Water Pump's flow at full speed, and the speed. */
     static final int WATER_FLOW = 24_000;
     static final float FULL_SPEED = 256f;
-    /** What one Reactor Internal Pump drives at full speed, in old circulation pumps (256 fuel each). */
+    /** What one Reactor Internal Pump drives at full speed, in units of 256 fuel blocks served. */
     static final float INTERNAL_PUMP_SHARE = 2f;
     private static final int CHECK_TICKS = 40, REPORT_TICKS = 20;
 
@@ -173,7 +173,7 @@ public final class LargePump {
             return null;
         }
 
-        /** What it drives through the core now, in old circulation pumps' worth. */
+        /** What it drives through the core now, in units of 256 fuel blocks served. */
         float circulation() {
             DriveBlockEntity drive = drive();
             return drive == null ? 0f : drive.circulation();
@@ -242,7 +242,7 @@ public final class LargePump {
             return kind != Kind.WATER ? 0 : Math.round(WATER_FLOW * speedShare() * throttle / 100f);
         }
 
-        /** A Reactor Internal Pump's flow through the core, in old circulation pumps' worth. */
+        /** A Reactor Internal Pump's flow through the core, in units of 256 fuel blocks served. */
         float circulation() {
             return kind != Kind.REACTOR ? 0f : INTERNAL_PUMP_SHARE * speedShare() * throttle / 100f;
         }

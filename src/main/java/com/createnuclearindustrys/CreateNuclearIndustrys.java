@@ -518,14 +518,6 @@ public class CreateNuclearIndustrys {
             BLOCK_ENTITY_TYPES.register("plant_anchor", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new PlantAnchor.AnchorBlockEntity(CreateNuclearIndustrys.PLANT_ANCHOR_BE.get(), pos, state),
                     PLANT_ANCHOR.get()).build(null));
-    public static final DeferredBlock<ReactorPumpBlock> REACTOR_PUMP = BLOCKS.registerBlock("reactor_pump",
-            ReactorPumpBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-                    .strength(4.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
-    public static final DeferredItem<BlockItem> REACTOR_PUMP_ITEM = ITEMS.registerSimpleBlockItem("reactor_pump", REACTOR_PUMP);
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorPumpBlockEntity>> REACTOR_PUMP_BE =
-            BLOCK_ENTITY_TYPES.register("reactor_pump", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new ReactorPumpBlockEntity(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), pos, state),
-                    REACTOR_PUMP.get()).build(null));
 
     // The big pumps: a motor of Pump Motor Casing round a Pump Motor Drive, on a Pump Casing or a Reactor Internal Pump
     public static final DeferredBlock<Block> PUMP_CASING = BLOCKS.registerBlock("pump_casing",
@@ -795,7 +787,6 @@ public class CreateNuclearIndustrys {
                 output.accept(INDUSTRIAL_VALVE_ITEM.get());
                 output.accept(STEAM_VENT_ITEM.get());
                 output.accept(REACTOR_INTERNAL_PUMP_ITEM.get());
-                output.accept(REACTOR_PUMP_ITEM.get());
                 output.accept(PLANT_ANCHOR_ITEM.get());
                 output.accept(RADIO_BASE_ITEM.get());
                 output.accept(RADIO_MAST_ITEM.get());

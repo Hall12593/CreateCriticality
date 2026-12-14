@@ -123,12 +123,18 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     // Its settings, set on the computer itself
     boolean autoControl = true, autoScram = true, tripPrompt = true, tripFuel = true, tripWater = true, tripPressure = true;
     int fuelLimit = 900, waterLimit = 50, pressureLimit = 100;
+    /** Steam made per tick the auto rods steer for in Running; 0 holds the power where it is. */
+    int powerTarget;
     /** Why the computer tripped a SCRAM, or empty while it has not. */
     String scram = "";
     private static final int SHUTDOWN_AUTO_TARGET = 50;
     private static final float AUTO_DEADBAND = 0.0001f;   // k this close to 1 is left alone
     private static final float AUTO_GAIN = 2000f;         // ticks of rod travel per unit of k off
     private static final float AUTO_LOOKAHEAD = 3f;       // k updates ahead the computer steers for
+    // Power target: how far above or below 1 the computer lets k sit to move the power, per unit of
+    // the steam gap (as a share of the target), and at most; slow enough to stay clear of PERIOD SHORT
+    private static final float TARGET_GAIN = 0.01f, TARGET_K_MAX = 0.0015f;
+    static final int TARGET_STEP = 1000, TARGET_MAX = 100000;
     private float lastAutoK = 1f;
 
     private final List<BlockPos> fuel = new ArrayList<>();
@@ -401,6 +407,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             case 19 -> tripPressure = !tripPressure;
             case 20 -> pressureLimit = Math.max(30, pressureLimit - 5);
             case 21 -> pressureLimit = Math.min(120, pressureLimit + 5);
+            case 22 -> powerTarget = Math.max(0, powerTarget - TARGET_STEP);
+            case 23 -> powerTarget = Math.min(TARGET_MAX, powerTarget + TARGET_STEP);
             case 30 -> scram = "";
             default -> { return; }
         }
@@ -487,7 +495,13 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (mode == MODE_RUNNING) {
             // Steer by where k is heading, not only where it is: a k already falling back to 1
             // needs no more rods, or they overshoot and k swings back past 1 the other way
-            float error = k - 1f + (k - lastAutoK) * AUTO_LOOKAHEAD;
+            // With a power target, k is let off 1 a little, the way the steam has to go to reach it
+            float want = 1f;
+            if (powerTarget > 0) {
+                float gap = (powerTarget - steamRate) / powerTarget;
+                want = 1f + Mth.clamp(gap * TARGET_GAIN, -TARGET_K_MAX, TARGET_K_MAX);
+            }
+            float error = k - want + (k - lastAutoK) * AUTO_LOOKAHEAD;
             lastAutoK = k;
             if (wetFuel > 0 && Math.abs(error) >= AUTO_DEADBAND) {
                 autoCommand = error > 0 ? 1 : -1;
@@ -812,9 +826,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         int running = 0;
         for (BlockPos pos : pumps) {
             if (!level.isLoaded(pos)) continue;
-            // In old circulation pumps' worth: a Reactor Internal Pump with its motor drives two
-            float driven = level.getBlockEntity(pos) instanceof ReactorPumpBlockEntity pump ? pump.flow()
-                    : level.getBlockEntity(pos) instanceof LargePump.HousingBlockEntity housing ? housing.circulation() : 0f;
+            // In units of 256 fuel blocks served: a Reactor Internal Pump with its motor serves 512
+            float driven = level.getBlockEntity(pos) instanceof LargePump.HousingBlockEntity housing ? housing.circulation() : 0f;
             if (driven > 0f) {
                 pumped += driven;
                 running++;
@@ -1131,7 +1144,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putInt("Mode", mode);
         tag.putString("Scram", scram);
         tag.putIntArray("ComputerSettings", new int[]{autoControl ? 1 : 0, autoScram ? 1 : 0, tripPrompt ? 1 : 0,
-                tripFuel ? 1 : 0, tripWater ? 1 : 0, tripPressure ? 1 : 0, fuelLimit, waterLimit, pressureLimit});
+                tripFuel ? 1 : 0, tripWater ? 1 : 0, tripPressure ? 1 : 0, fuelLimit, waterLimit, pressureLimit, powerTarget});
         tag.putInt("PumpCount", pumpCount);
         tag.putInt("PumpsRunning", pumpsRunning);
         tag.putFloat("K", k);
@@ -1194,10 +1207,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         mode = tag.contains("Mode") ? tag.getInt("Mode") : MODE_SHUTDOWN;
         scram = tag.getString("Scram");
         int[] settings = tag.getIntArray("ComputerSettings");
-        if (settings.length == 9) {
+        if (settings.length >= 9) {
             autoControl = settings[0] != 0; autoScram = settings[1] != 0; tripPrompt = settings[2] != 0;
             tripFuel = settings[3] != 0; tripWater = settings[4] != 0; tripPressure = settings[5] != 0;
             fuelLimit = settings[6]; waterLimit = settings[7]; pressureLimit = settings[8];
+            powerTarget = settings.length >= 10 ? settings[9] : 0;
         }
         pumpCount = tag.getInt("PumpCount");
         pumpsRunning = tag.getInt("PumpsRunning");

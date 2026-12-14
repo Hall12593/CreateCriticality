@@ -229,54 +229,6 @@ public final class NuclearPonderScenes {
         scene.idle(120);
     }
 
-    public static void pump(SceneBuilder builder, SceneBuildingUtil util) {
-        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
-        scene.title("reactor_pump", "Circulation Pumps");
-        scene.scaleSceneView(0.85f);
-        scene.configureBasePlate(0, 0, 9);
-        scene.showBasePlate();
-        scene.idle(10);
-
-        BlockPos pump = util.grid().at(3, 3, 3);
-        Selection kinetics = util.select().fromTo(1, 3, 3, 3, 3, 3);
-        scene.world().showSection(util.select().fromTo(3, 1, 1, 7, 5, 5).substract(util.select().position(pump)), Direction.DOWN);
-        scene.idle(15);
-        scene.world().showSection(util.select().position(pump), Direction.DOWN);
-        scene.idle(10);
-        scene.overlay().showText(80)
-                .text("The Reactor Circulation Pump is part of the vessel wall. Its shaft faces out.")
-                .pointAt(util.vector().blockSurface(pump, Direction.WEST)).placeNearTarget().attachKeyFrame();
-        scene.idle(90);
-
-        scene.world().showSection(util.select().fromTo(1, 3, 3, 2, 3, 3), Direction.DOWN);
-        scene.idle(10);
-        scene.world().setKineticSpeed(kinetics, 64);
-        scene.overlay().showText(90)
-                .text("Give it rotation. It drives water through the core and takes 4 stress units per RPM.")
-                .pointAt(util.vector().topOf(2, 3, 3)).placeNearTarget().attachKeyFrame();
-        scene.idle(100);
-
-        scene.world().setKineticSpeed(kinetics, 256);
-        scene.overlay().showText(110)
-                .text("More flow takes heat off the fuel faster and sweeps the steam bubbles away. One pump at 256 RPM serves 256 fuel blocks; bigger cores need more pumps.")
-                .pointAt(util.vector().blockSurface(pump, Direction.WEST)).placeNearTarget().attachKeyFrame();
-        scene.idle(120);
-        scene.overlay().showText(100)
-                .text("Fewer bubbles leave more water around the fuel, so power rises a little. Pump speed works as a fine power control.")
-                .pointAt(util.vector().topOf(5, 5, 3)).placeNearTarget();
-        scene.idle(110);
-
-        scene.world().setKineticSpeed(kinetics, 0);
-        scene.overlay().showText(100)
-                .text("If a pump stops, the flow fades within seconds and the fuel heats up fast. Lower the rods.")
-                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(pump, Direction.WEST)).placeNearTarget().attachKeyFrame();
-        scene.idle(110);
-        scene.overlay().showText(80)
-                .text("The controller's panel shows the flow and how many pumps are running.")
-                .pointAt(util.vector().topOf(5, 5, 3)).placeNearTarget();
-        scene.idle(90);
-    }
-
     public static void steam(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("steam_cycle", "The Steam Cycle");
@@ -718,6 +670,11 @@ public final class NuclearPonderScenes {
                 .text("If the motor stops, the flow coasts down in seconds, the bubbles build up and the fuel heats fast. The MCP TRIP window lights.")
                 .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(housing, Direction.WEST)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
+
+        scene.overlay().showText(120)
+                .text("It works in the side walls or in the floor. Real boiling water reactors set them in the bottom of the vessel, ringed round the core, with the motors hanging underneath: build the motor below the pump the same way.")
+                .pointAt(util.vector().blockSurface(util.grid().at(6, 1, 3), Direction.DOWN)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
     }
 
     public static void painting(SceneBuilder builder, SceneBuildingUtil util) {

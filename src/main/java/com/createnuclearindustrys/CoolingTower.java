@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -139,6 +140,8 @@ public final class CoolingTower {
         // Shown on the goggles and used for the spray on the client
         private int flow, rate, fills, gap, height;
         private String problem = "unchecked";
+        /** Client side: how much the air lets the plume show, from plumeAir(). */
+        private float plumeAir;
 
         public SprayerBlockEntity(BlockPos pos, BlockState state) {
             super(CreateNuclearIndustrys.COOLING_TOWER_SPRAYER_BE.get(), pos, state);
@@ -206,16 +209,38 @@ public final class CoolingTower {
                         z + 0.1 + random.nextDouble() * 0.8, 0, 0, 0);
             // The plume: vapour pouring up out of the tower and on into the sky. Forced, so it is
             // still there from far off, where the tower is a landmark
-            if (random.nextFloat() < PLUME_CHANCE * busy
+            // How much of the vapour stays visible depends on the air it meets: cold, wet air keeps
+            // a long, thick plume; hot, dry air takes it up within a few blocks
+            if (level.getGameTime() % 100 == 0 || plumeAir == 0f) plumeAir = plumeAir();
+            if (random.nextFloat() < PLUME_CHANCE * busy * Math.min(1.5f, plumeAir)
                     && BlastSteamParticle.plumesShown())
                 level.addParticle(CreateNuclearIndustrys.TOWER_PLUME_PARTICLE.get(), true, x + random.nextDouble(),
-                        y + 1.2, z + random.nextDouble(), 0, 0, 0);
+                        y + 1.2, z + random.nextDouble(), plumeAir, 0, 0);
             // The sound of rain inside the tower, where it is loudest: the water splashing into the
             // basin. Only one column in four plays it, so a big tower sounds like a downpour rather
             // than a wall of noise
             if ((worldPosition.getX() & 1) == 0 && (worldPosition.getZ() & 1) == 0 && random.nextFloat() < 0.04f * busy)
                 level.playLocalSound(x + 0.5, y - height + 1, z + 0.5, net.minecraft.sounds.SoundEvents.WEATHER_RAIN,
                         net.minecraft.sounds.SoundSource.BLOCKS, 0.25f + 0.15f * busy, 0.9f + random.nextFloat() * 0.2f, false);
+        }
+
+        /**
+         * How long and thick the plume shows, 1 for ordinary air: more in rain, cold, wet climates
+         * and at night, less in hot, dry ones like a desert.
+         */
+        private float plumeAir() {
+            BlockPos top = worldPosition.above();
+            var biome = level.getBiome(top).value();
+            float temperature = biome.getBaseTemperature();
+            float downfall = biome.getModifiedClimateSettings().downfall();
+            float air = 1f;
+            if (temperature < 0.3f) air += 0.5f;
+            else if (temperature > 1.0f) air -= 0.45f;
+            air += (downfall - 0.4f) * 0.5f;
+            if (level.isRaining()) air += level.isThundering() ? 0.8f : 0.6f;
+            long time = level.getDayTime() % 24000;
+            if (time > 13000 && time < 23000) air += 0.2f;
+            return Mth.clamp(air, 0.3f, 2f);
         }
 
         @Override

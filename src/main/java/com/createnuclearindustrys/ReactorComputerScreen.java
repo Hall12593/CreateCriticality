@@ -39,7 +39,7 @@ public class ReactorComputerScreen extends AbstractContainerScreen<ReactorMenu> 
     protected void init() {
         // Tall enough for every row and the hint however many lines it wraps to in this language
         int hint = font.split(Component.translatable("createnuclearindustrys.computer.hint"), imageWidth - PAD * 2).size();
-        imageHeight = PAD + 16 + ROW * 8 + 4 + 2 + hint * font.lineHeight + PAD;
+        imageHeight = PAD + 16 + ROW * 9 + 4 + 2 + hint * font.lineHeight + PAD;
         super.init();
     }
 
@@ -88,6 +88,12 @@ public class ReactorComputerScreen extends AbstractContainerScreen<ReactorMenu> 
         y += ROW + 4;
 
         y = toggle(graphics, x, y, 10, be.autoControl, "auto_control", mouseX, mouseY);
+        // The steam the auto rods steer for in Running, or OFF to hold the power where it is
+        limit(graphics, y, 22, be.powerTarget > 0 ? be.powerTarget + " mB" : Component.translatable(
+                "createnuclearindustrys.computer.target_off").getString(), mouseX, mouseY);
+        graphics.drawString(font, Component.translatable("createnuclearindustrys.computer.power_target"), x + 14, y + 2,
+                be.powerTarget > 0 ? TEXT : DIM, false);
+        y += ROW;
         y = toggle(graphics, x, y, 11, be.autoScram, "auto_scram", mouseX, mouseY);
         int sub = x + 12;
         y = toggle(graphics, sub, y, 12, be.tripPrompt, "trip_prompt", mouseX, mouseY);

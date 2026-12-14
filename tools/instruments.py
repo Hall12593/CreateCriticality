@@ -342,7 +342,10 @@ def plant_anchor_textures():
     rect(q, 6, 6, 10, 10, STEEL[5])
     for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
         q[x, y] = rgba(STEEL[0])
-    return side, end
+    # The end the shaft comes out of
+    shaft_end = end.copy()
+    port(shaft_end.load())
+    return side, end, shaft_end
 
 
 def signal_textures():
@@ -489,6 +492,31 @@ def radio_textures():
     lamp = Image.new('RGBA', (16, 16)); n = lamp.load()
     rect(n, 0, 0, 16, 16, '#ff3020'); rect(n, 4, 4, 12, 12, '#ff8a70')
     return side, top, lattice, mast, lamp
+
+
+def port(px):
+    """Opens the middle of a face for a shaft: 6 by 6, clear, so the shaft turns in a recess the
+    model draws behind it instead of flickering against a flat face."""
+    for y in range(5, 11):
+        for x in range(5, 11):
+            px[x, y] = (0, 0, 0, 0)
+
+
+def shaft_port_textures():
+    """The inside of a shaft opening, darker towards the back, and the Radio Base's shaft face."""
+    inner = Image.new('RGBA', (16, 16)); px = inner.load()
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = rgba(STEEL[4] if y < 2 else STEEL[5])
+    for x in range(0, 16, 4):
+        px[x, 0] = rgba(STEEL[3])
+    radio = Image.new('RGBA', (16, 16)); q = radio.load()
+    bevel(q, 1, 1, 15, 15, STEEL[2], STEEL[3], STEEL[4], STEEL[5])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        q[x, y] = rgba(STEEL[0])
+    rect(q, 3, 3, 13, 13, STEEL[5]); rect(q, 4, 4, 12, 12, STEEL[3])
+    port(q)
+    return {'shaft_port_inner': inner, 'radio_base_port': radio}
 
 
 def radio_detector_texture():
@@ -748,6 +776,7 @@ def pump_textures():
         ang = a * math.pi / 3
         x, y = int(round(7.5 + 3.6 * math.cos(ang))), int(round(7.5 + 3.6 * math.sin(ang)))
         px[x, y] = rgba(STEEL[0])
+    port(px)
     out['pump_motor_drive_front'] = drive
 
     plate = side.copy(); px = plate.load()
@@ -843,9 +872,10 @@ if __name__ == '__main__':
     screen.save(BLOCK_OUT + 'core_heat_display.png')
     frame_side.save(BLOCK_OUT + 'core_heat_display_side.png')
 
-    anchor_side, anchor_end = plant_anchor_textures()
+    anchor_side, anchor_end, anchor_port = plant_anchor_textures()
     anchor_side.save(BLOCK_OUT + 'plant_anchor_side.png')
     anchor_end.save(BLOCK_OUT + 'plant_anchor_end.png')
+    anchor_port.save(BLOCK_OUT + 'plant_anchor_port.png')
 
     hub, coil = signal_textures()
     hub.save(BLOCK_OUT + 'cable_hub.png')
@@ -889,6 +919,8 @@ if __name__ == '__main__':
         img.save(BLOCK_OUT + name + '.png')
     source_range_texture().save(OUT + 'source_range_monitor.png')
     for name, img in pump_textures().items():
+        img.save(BLOCK_OUT + name + '.png')
+    for name, img in shaft_port_textures().items():
         img.save(BLOCK_OUT + name + '.png')
     for name, img in pipe_paint_textures().items():
         img.save(BLOCK_OUT + '../' + name + '.png')

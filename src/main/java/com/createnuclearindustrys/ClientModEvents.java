@@ -73,7 +73,7 @@ public class ClientModEvents {
                     CreateNuclearIndustrys.INDUSTRIAL_PUMP_ITEM, CreateNuclearIndustrys.PUMP_CASING_ITEM,
                     CreateNuclearIndustrys.PUMP_NOZZLE_ITEM, CreateNuclearIndustrys.PUMP_MOTOR_CASING_ITEM,
                     CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_ITEM, CreateNuclearIndustrys.REACTOR_INTERNAL_PUMP_ITEM,
-                    CreateNuclearIndustrys.REACTOR_PUMP_ITEM, CreateNuclearIndustrys.REACTOR_COMPUTER_ITEM,
+                    CreateNuclearIndustrys.REACTOR_COMPUTER_ITEM,
                     CreateNuclearIndustrys.TURBINE_STEAM_INLET_ITEM, CreateNuclearIndustrys.TURBINE_EXHAUST_ITEM,
                     CreateNuclearIndustrys.TURBINE_BEARING_ITEM, CreateNuclearIndustrys.TURBINE_ROTOR_BLADE_ITEM,
                     CreateNuclearIndustrys.TURBINE_STATOR_BLADE_ITEM,
@@ -111,7 +111,6 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(
                 CreateNuclearIndustrys.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);
-        event.registerBlockEntityRenderer(CreateNuclearIndustrys.REACTOR_PUMP_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.RADIO_BASE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.ANNUNCIATOR_BE.get(), Annunciator.Renderer::new);

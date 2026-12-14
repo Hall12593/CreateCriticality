@@ -22,7 +22,14 @@ public class IndustrialPumpBlock extends DirectionalAxisKineticBlock implements 
     /** Pumps away from the player, or towards them when sneaking. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction flow = context.getNearestLookingDirection();
+        // In line with the pipe, flowing the way the player looks along it
+        Direction.Axis axis = IndustrialPipeBlock.placementAxis(context);
+        Direction flow = Direction.NORTH;
+        for (Direction look : context.getNearestLookingDirections())
+            if (look.getAxis() == axis) {
+                flow = look;
+                break;
+            }
         if (context.getPlayer() != null && context.getPlayer().isShiftKeyDown()) flow = flow.getOpposite();
         BlockState state = super.getStateForPlacement(context);
         if (state == null) state = defaultBlockState();

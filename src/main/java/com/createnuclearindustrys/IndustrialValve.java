@@ -45,6 +45,8 @@ public final class IndustrialValve {
 
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
+    /** Which way the handwheel points on an upright valve, towards whoever placed it. */
+    public static final EnumProperty<Direction> WHEEL = EnumProperty.create("wheel", Direction.class, Direction.Plane.HORIZONTAL);
 
     /** Flow at full opening, as an Industrial Pump's. */
     static final int FULL_FLOW = IndustrialPumpBlockEntity.FULL_FLOW;
@@ -53,39 +55,64 @@ public final class IndustrialValve {
     static final int STEP = 10;
 
     public static class ValveBlock extends Block implements IBE<ValveBlockEntity> {
-        private static final VoxelShape[] SHAPES = new VoxelShape[3];
+        // X, Z, then upright with the wheel north, east, south, west
+        private static final VoxelShape[] SHAPES = new VoxelShape[6];
 
         static {
-            for (Direction.Axis axis : Direction.Axis.values()) {
-                VoxelShape pipe = switch (axis) {
-                    case X -> Block.box(0, 5, 5, 16, 11, 11);
-                    case Y -> Block.box(5, 0, 5, 11, 16, 11);
-                    case Z -> Block.box(5, 5, 0, 11, 11, 16);
-                };
-                VoxelShape body = Block.box(3, 3, 3, 13, 13, 13);
-                VoxelShape yoke = axis == Direction.Axis.Y ? Block.box(6, 6, 0, 10, 10, 3) : Block.box(6, 13, 6, 10, 16, 10);
-                SHAPES[axis.ordinal()] = Shapes.or(pipe, body, yoke);
-            }
+            VoxelShape body = Block.box(3, 3, 3, 13, 13, 13);
+            VoxelShape top = Block.box(6, 13, 6, 10, 16, 10);
+            SHAPES[0] = Shapes.or(Block.box(0, 5, 5, 16, 11, 11), body, top);
+            SHAPES[1] = Shapes.or(Block.box(5, 5, 0, 11, 11, 16), body, top);
+            VoxelShape upright = Shapes.or(Block.box(5, 0, 5, 11, 16, 11), body);
+            SHAPES[2] = Shapes.or(upright, Block.box(6, 6, 0, 10, 10, 3));
+            SHAPES[3] = Shapes.or(upright, Block.box(13, 6, 6, 16, 10, 10));
+            SHAPES[4] = Shapes.or(upright, Block.box(6, 6, 13, 10, 10, 16));
+            SHAPES[5] = Shapes.or(upright, Block.box(0, 6, 6, 3, 10, 10));
         }
 
         public ValveBlock(Properties properties) {
             super(properties);
-            registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z).setValue(OPEN, true));
+            registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z).setValue(OPEN, true)
+                    .setValue(WHEEL, Direction.NORTH));
         }
 
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            builder.add(AXIS, OPEN);
+            builder.add(AXIS, OPEN, WHEEL);
         }
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return defaultBlockState().setValue(AXIS, context.getNearestLookingDirection().getAxis());
+            return defaultBlockState().setValue(AXIS, IndustrialPipeBlock.placementAxis(context))
+                    .setValue(WHEEL, context.getHorizontalDirection().getOpposite());
+        }
+
+        @Override
+        protected BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+            Direction.Axis axis = state.getValue(AXIS);
+            if (axis != Direction.Axis.Y && (rotation == net.minecraft.world.level.block.Rotation.CLOCKWISE_90
+                    || rotation == net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90))
+                axis = axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
+            return state.setValue(AXIS, axis).setValue(WHEEL, rotation.rotate(state.getValue(WHEEL)));
+        }
+
+        @Override
+        protected BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+            return state.setValue(WHEEL, mirror.mirror(state.getValue(WHEEL)));
         }
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return SHAPES[state.getValue(AXIS).ordinal()];
+            return switch (state.getValue(AXIS)) {
+                case X -> SHAPES[0];
+                case Z -> SHAPES[1];
+                case Y -> SHAPES[switch (state.getValue(WHEEL)) {
+                    case EAST -> 3;
+                    case SOUTH -> 4;
+                    case WEST -> 5;
+                    default -> 2;
+                }];
+            };
         }
 
         /**

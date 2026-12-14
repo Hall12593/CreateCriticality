@@ -183,6 +183,32 @@ public class IndustrialPipeBlock extends PipeBlock {
         return out;
     }
 
+    /** A block a valve or pump lines up with: a pipe, a valve or a pump. */
+    static boolean pipeLike(BlockState state) {
+        return state.getBlock() instanceof IndustrialPipeBlock || state.getBlock() instanceof IndustrialValve.ValveBlock
+                || state.getBlock() instanceof IndustrialPumpBlock;
+    }
+
+    /**
+     * The axis a valve or pump goes in when placed: in line with the pipe clicked; else with the
+     * pipes next to it, the one nearest the way the player looks first; else the way they look.
+     */
+    static Direction.Axis placementAxis(net.minecraft.world.item.context.BlockPlaceContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Direction clicked = context.getClickedFace();
+        if (!context.replacingClickedOnBlock() && pipeLike(level.getBlockState(pos.relative(clicked.getOpposite()))))
+            return clicked.getAxis();
+        Direction.Axis best = null;
+        for (Direction look : context.getNearestLookingDirections()) {
+            if (pipeLike(level.getBlockState(pos.relative(look))) || pipeLike(level.getBlockState(pos.relative(look.getOpposite())))) {
+                best = look.getAxis();
+                break;
+            }
+        }
+        return best != null ? best : context.getNearestLookingDirection().getAxis();
+    }
+
     static boolean isWaterBottle(ItemStack stack) {
         return stack.is(Items.POTION) && stack.has(DataComponents.POTION_CONTENTS)
                 && stack.get(DataComponents.POTION_CONTENTS).is(Potions.WATER);

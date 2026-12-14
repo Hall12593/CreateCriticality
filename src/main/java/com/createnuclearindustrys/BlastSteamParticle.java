@@ -45,11 +45,13 @@ public class BlastSteamParticle extends TextureSheetParticle {
             rCol = white;
             gCol = white;
             bCol = Math.min(1f, white + 0.02f);
+            // The spawn's x speed carries how much the air lets the plume show: 1 is ordinary
+            float air = vx > 0 ? (float) vx : 1f;
             startSize = 1.6f + random.nextFloat() * 1.2f;
-            endSize = startSize * (5f + random.nextFloat() * 3f);
-            lifetime = 500 + random.nextInt(400);
+            endSize = startSize * (5f + random.nextFloat() * 3f) * (float) Math.sqrt(air);
+            lifetime = Math.round((500 + random.nextInt(400)) * air);
             growTicks = lifetime;
-            maxAlpha = 0.45f + random.nextFloat() * 0.2f;
+            maxAlpha = Math.min(0.75f, (0.45f + random.nextFloat() * 0.2f) * (0.7f + 0.3f * air));
             hasPhysics = false;
             this.xd = (random.nextDouble() - 0.5) * 0.04;
             this.zd = (random.nextDouble() - 0.5) * 0.04;
@@ -110,7 +112,7 @@ public class BlastSteamParticle extends TextureSheetParticle {
             zd = zd * 0.98 + Math.sin(wind) * lean * 0.02 + (random.nextDouble() - 0.5) * 0.004;
             float g = age / (float) lifetime;
             quadSize = startSize + (endSize - startSize) * (float) Math.sqrt(g);
-            alpha = age < 15 ? maxAlpha * age / 15f : maxAlpha * Math.min(1f, (lifetime - age) / 250f);
+            alpha = age < 15 ? maxAlpha * age / 15f : maxAlpha * Math.min(1f, (lifetime - age) / Math.min(250f, lifetime / 2f));
             return;
         }
         if (kind == PLUME) {

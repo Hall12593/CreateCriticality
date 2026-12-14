@@ -1,22 +1,10 @@
 {
   "variants": {
-    "facing=down": {
-      "model": "createnuclearindustrys:block/radio_base"
-    },
-    "facing=north": {
-      "model": "createnuclearindustrys:block/radio_base"
-    },
-    "facing=south": {
-      "model": "createnuclearindustrys:block/radio_base"
-    },
-    "facing=east": {
-      "model": "createnuclearindustrys:block/radio_base"
-    },
-    "facing=west": {
-      "model": "createnuclearindustrys:block/radio_base"
-    },
-    "facing=up": {
-      "model": "createnuclearindustrys:block/radio_base"
-    }
+    "facing=down": { "model": "createnuclearindustrys:block/radio_base_down" },
+    "facing=up": { "model": "createnuclearindustrys:block/radio_base_down" },
+    "facing=north": { "model": "createnuclearindustrys:block/radio_base" },
+    "facing=south": { "model": "createnuclearindustrys:block/radio_base", "y": 180 },
+    "facing=east": { "model": "createnuclearindustrys:block/radio_base", "y": 90 },
+    "facing=west": { "model": "createnuclearindustrys:block/radio_base", "y": 270 }
   }
 }

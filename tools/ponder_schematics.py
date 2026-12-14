@@ -122,21 +122,6 @@ def rods():
     write('reactor/rods', b)
 
 
-def pump():
-    b = {}
-    plate(b, 9, 7)
-    box(b, 3, 1, 1, 7, 5, 5)
-    for x in range(4, 7):
-        for y in range(2, 5):
-            b[(x, y, 1)] = M + 'reactor_glass'
-            for z in range(2, 5):
-                b[(x, y, z)] = M + 'uranium_fuel_rod' if (x + z) % 2 == 1 else 'minecraft:water'
-    b[(3, 3, 3)] = M + 'reactor_pump[facing=west]'
-    b[(2, 3, 3)] = 'create:shaft[axis=x]'
-    b[(1, 3, 3)] = 'create:creative_motor[facing=east]'
-    write('reactor/pump', b)
-
-
 def steam():
     b = {}
     plate(b, 11, 5)
@@ -421,6 +406,6 @@ def painting():
 
 
 if __name__ == '__main__':
-    vessel(); core(); rods(); pump(); steam(); radiation(); turbine()
+    vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
     water_pump(); internal_pump(); painting()
