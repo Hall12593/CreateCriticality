@@ -828,6 +828,92 @@ def source_range_demo():
     return x[:int(total * RATE)] / max(1.0, np.max(np.abs(x)))
 
 
+# ── Big turbine ───────────────────────────────────────────────────────────────
+
+trng = np.random.default_rng(1956)
+
+
+def tnoise(seconds):
+    return trng.standard_normal(int(seconds * RATE))
+
+
+def blend_loop(x, length, blend):
+    """Blends what runs past the loop's end back over its start, so it loops without a seam."""
+    n, nb = int(length * RATE), int(blend * RATE)
+    out = x[:n].copy()
+    ramp = np.linspace(0, 1, nb)
+    out[:nb] = out[:nb] * ramp + x[n:n + nb] * (1 - ramp)
+    return out
+
+
+def hall(x, wet=0.3, t60=1.4):
+    """The turbine hall: a big, hard, concrete room with a long, dark tail."""
+    n = int(t60 * RATE)
+    ir = trng.standard_normal(n) * np.exp(-6.9 * np.arange(n) / n)
+    ir = lowpass(ir, 2500)
+    tail = np.convolve(x, ir)[:len(x)]
+    return x + wet * tail / (np.max(np.abs(tail)) + 1e-9) * np.max(np.abs(x))
+
+
+def turbine_roar():
+    """A loop of a big steam turbine taking its steam, heard in its hall: the deep, broad roar of
+    the steam tearing through the stages, churning slowly, a duller rush over it from the inlet
+    valves, the rotor's own turning at 50 Hz and the generator's 100 Hz hum faint underneath. The
+    game sets its loudness by the steam going through."""
+    length, blend = 6.0, 1.0
+    t = t_of(length + blend)
+    churn = np.abs(lowpass(tnoise(length + blend), 2.5))
+    churn = 0.7 + 0.3 * churn / churn.max()
+    bed = lowpass(tnoise(length + blend), 160, 2) * 3.0
+    body = bandpass(tnoise(length + blend), 140, 900) * 1.0 * churn
+    rush = bandpass(tnoise(length + blend), 900, 4200) * 0.22 * (0.85 + 0.15 * churn)
+    tones = sum(np.sin(2 * np.pi * f * t + trng.random() * 6) * g for f, g in ((50, 0.10), (100, 0.07), (150, 0.03), (200, 0.02)))
+    x = bed + body + rush + tones * np.std(bed)
+    x = hall(lowpass(x, 5000), 0.3, 1.4)
+    out = blend_loop(x, length, blend)
+    return out / (np.max(np.abs(out)) + 1e-9) * 0.85
+
+
+def turbine_whine():
+    """A loop of the rotor's whine at middling speed: the blades of each stage chopping past the
+    stator vanes make a tone each, a little rough as the air over them is, the stages a few tones
+    apart, with a faint harmonic. The game raises its pitch with the rotor's speed, so it sweeps up
+    as the turbine runs up and slowly down for half a minute as it coasts. Every tone makes whole
+    cycles in the loop."""
+    length, blend = 4.0, 0.5
+    t = t_of(length + blend)
+    wob = 1 + 0.08 * np.sin(2 * np.pi * 0.5 * t) + 0.04 * np.sin(2 * np.pi * 1.25 * t + 1)
+    x = np.zeros_like(t)
+    for f, g in ((600, 0.4), (800, 1.0), (1040, 0.55), (1355, 0.3), (1600, 0.1)):
+        tone = np.sin(2 * np.pi * f * t + trng.random() * 6) * 0.55
+        rough = bandpass(tnoise(length + blend), f * 0.985, f * 1.015, 2)
+        rough = rough / (np.std(rough) + 1e-9) * 0.3
+        x += (tone + rough) * g
+    x = lowpass(x * wob, 3200)
+    x += bandpass(tnoise(length + blend), 300, 2500) * 0.06
+    x = hall(x, 0.25, 1.2)
+    out = blend_loop(x, length, blend)
+    return out / (np.max(np.abs(out)) + 1e-9) * 0.7
+
+
+def turbine_knock():
+    """The rotor rolling over in its last slow turns: a heavy, dull knock through tons of steel,
+    deep and short, with a faint ring of the casing and the hall after it."""
+    n = int(1.4 * RATE)
+    hit = np.zeros(n)
+    w = int(0.006 * RATE)
+    hit[int(0.01 * RATE):int(0.01 * RATE) + w] = np.hanning(w) + trng.standard_normal(w) * 0.15
+    modes = ((46, 0.45, 1.0), (77, 0.35, 0.8), (128, 0.22, 0.5), (213, 0.12, 0.3), (517, 0.06, 0.12), (1190, 0.03, 0.05))
+    y = np.zeros(n)
+    for f, t60, g in modes:
+        r = 10 ** (-3 / (t60 * RATE))
+        wv = 2 * np.pi * f / RATE
+        y += lfilter([(1 - r * r) * g], [1, -2 * r * np.cos(wv), r * r], hit)
+    y = hall(lowpass(y, 2500), 0.3, 1.0)
+    y = fade(y / (np.max(np.abs(y)) + 1e-9) * 0.9, 0.0005, 0.2)
+    return y
+
+
 def save_variants(name):
     """Saves a few takes of a mechanical sound, name_1, name_2..., so no two presses are alike."""
     for v in range(1, VARIANTS + 1):
@@ -868,3 +954,5 @@ if __name__ == '__main__':
     for name in ('valve_motor', 'steam_vent', 'pump_motor'):
         save(name, globals()[name]())
     save('source_range_click', source_range_click())
+    for name in ('turbine_roar', 'turbine_whine', 'turbine_knock'):
+        save(name, globals()[name]())

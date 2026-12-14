@@ -620,15 +620,15 @@ public class CreateNuclearIndustrys {
 
     public static final DeferredBlock<Block> TURBINE_CASING = BLOCKS.registerSimpleBlock("turbine_casing", turbinePart());
     public static final DeferredItem<BlockItem> TURBINE_CASING_ITEM = ITEMS.registerSimpleBlockItem("turbine_casing", TURBINE_CASING);
-    public static final DeferredBlock<RotatedPillarBlock> TURBINE_SHAFT = BLOCKS.registerBlock("turbine_shaft",
-            RotatedPillarBlock::new, turbinePart());
+    public static final DeferredBlock<TurbinePartBlock.Shaft> TURBINE_SHAFT = BLOCKS.registerBlock("turbine_shaft",
+            TurbinePartBlock.Shaft::new, turbinePart().noOcclusion());
     public static final DeferredItem<BlockItem> TURBINE_SHAFT_ITEM = ITEMS.registerSimpleBlockItem("turbine_shaft", TURBINE_SHAFT);
-    public static final DeferredBlock<Block> TURBINE_ROTOR_BLADE = BLOCKS.registerSimpleBlock("turbine_rotor_blade",
-            turbinePart().noOcclusion());
+    public static final DeferredBlock<TurbinePartBlock> TURBINE_ROTOR_BLADE = BLOCKS.registerBlock("turbine_rotor_blade",
+            TurbinePartBlock::new, turbinePart().noOcclusion());
     public static final DeferredItem<BlockItem> TURBINE_ROTOR_BLADE_ITEM =
             ITEMS.registerSimpleBlockItem("turbine_rotor_blade", TURBINE_ROTOR_BLADE);
-    public static final DeferredBlock<Block> TURBINE_STATOR_BLADE = BLOCKS.registerSimpleBlock("turbine_stator_blade",
-            turbinePart().noOcclusion());
+    public static final DeferredBlock<TurbinePartBlock> TURBINE_STATOR_BLADE = BLOCKS.registerBlock("turbine_stator_blade",
+            TurbinePartBlock::new, turbinePart().noOcclusion());
     public static final DeferredItem<BlockItem> TURBINE_STATOR_BLADE_ITEM =
             ITEMS.registerSimpleBlockItem("turbine_stator_blade", TURBINE_STATOR_BLADE);
     public static final DeferredBlock<TurbinePortBlock> TURBINE_STEAM_INLET = BLOCKS.registerBlock("turbine_steam_inlet",
@@ -711,6 +711,12 @@ public class CreateNuclearIndustrys {
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_motor")));
     public static final DeferredHolder<SoundEvent, SoundEvent> PUMP_MOTOR_SOUND = SOUNDS.register("pump_motor",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "pump_motor")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> TURBINE_ROAR_SOUND = SOUNDS.register("turbine_roar",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "turbine_roar")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> TURBINE_WHINE_SOUND = SOUNDS.register("turbine_whine",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "turbine_whine")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> TURBINE_KNOCK_SOUND = SOUNDS.register("turbine_knock",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "turbine_knock")));
     public static final DeferredHolder<SoundEvent, SoundEvent> VALVE_HANDWHEEL_SOUND = SOUNDS.register("valve_handwheel",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_handwheel")));
     public static final DeferredHolder<SoundEvent, SoundEvent> STEAM_VENT_SOUND = SOUNDS.register("steam_vent",

@@ -418,6 +418,23 @@ def blocks(reactor, turbine):
     save(c.im, 'rod_lever_handle')
 
 
+def rotor_metal():
+    """Brushed steel for the drawn turbine rotor: light grey, streaked along u (the blade's chord),
+    with a darker edge at each end of v (root and tip). The renderer tints it for each part."""
+    import random
+    rnd = random.Random(1957)
+    im = Image.new('RGBA', (16, 16))
+    streak = [rnd.randint(-9, 9) for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            g = 206 + streak[y] + rnd.randint(-4, 4)
+            if y in (0, 15): g -= 26
+            elif y in (1, 14): g -= 10
+            if x in (0, 15): g -= 8
+            im.putpixel((x, y), (g, g + 2, g + 5, 255))
+    save(im, 'turbine_rotor_metal')
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -426,6 +443,7 @@ def main():
     casings()
     turbine = Image.open(os.path.join(OUT, 'turbine_casing.png')).convert('RGBA')
     blocks(reactor, turbine)
+    rotor_metal()
 
 
 if __name__ == '__main__':

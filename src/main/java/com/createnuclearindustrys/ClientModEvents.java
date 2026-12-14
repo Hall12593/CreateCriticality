@@ -125,7 +125,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PLOTTER_BE.get(), Plotter.Renderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.PUMP_MOTOR_DRIVE_BE.get(), ShaftRenderer::new);
-        event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), TurbineRenderer::new);
     }
 
     /** Painted Industrial Pipes take their dye's colour over a bare grey coat (tint 0). */

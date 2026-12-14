@@ -36,6 +36,13 @@ public class TurbineBearingBlock extends DirectionalKineticBlock implements IBE<
     }
 
     @Override
+    public void onRemove(BlockState state, net.minecraft.world.level.Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof TurbineBearingBlockEntity bearing)
+            bearing.showBlades();
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+    @Override
     public Class<TurbineBearingBlockEntity> getBlockEntityClass() {
         return TurbineBearingBlockEntity.class;
     }

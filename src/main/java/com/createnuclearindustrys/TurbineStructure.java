@@ -29,6 +29,8 @@ public final class TurbineStructure {
     static final int STEAM_PER_BLADE = 50;
 
     static final float NO_STATOR = 0.3f;
+    /** Radius of the rotor's hub discs, which the rotor blades stand on. */
+    static final float HUB = 0.42f;
 
     /** One rotor ring, from the inlet end on. */
     record Stage(int blades, float stator, float expansion) {
@@ -37,10 +39,17 @@ public final class TurbineStructure {
         }
     }
 
+    /**
+     * One ring of blades as it is drawn: how far along the shaft it is (1 next to the bearing),
+     * rotor or stator, how many blade blocks it has, and the radius its blades reach in to and out
+     * to, in blocks from the shaft's middle.
+     */
+    record Ring(int at, boolean rotor, int blocks, float inner, float outer) {}
+
     record Result(String problem, BlockPos where, int width, int length, List<Stage> stages, float efficiency,
-                  int throughput, List<BlockPos> inlets, List<BlockPos> exhausts) {
+                  int throughput, List<BlockPos> inlets, List<BlockPos> exhausts, List<Ring> rings) {
         static Result fail(String problem, BlockPos where) {
-            return new Result(problem, where, 0, 0, List.of(), 0f, 0, List.of(), List.of());
+            return new Result(problem, where, 0, 0, List.of(), 0f, 0, List.of(), List.of(), List.of());
         }
     }
 
@@ -176,10 +185,32 @@ public final class TurbineStructure {
             }
         }
         if (stages.isEmpty()) return Result.fail("no_rotor", first);
+
+        // The rings as drawn: round, inside the casing's walls
+        List<Ring> rings = new ArrayList<>();
+        float wall = radius + 0.5f;
+        for (int a = 0; a < length; a++) {
+            byte[] slice = grid[a];
+            int count = 0;
+            byte kind = 0;
+            float near = Float.MAX_VALUE, far = 0;
+            for (int k = 0; k < slice.length; k++) {
+                if (slice[k] == 0) continue;
+                kind = slice[k];
+                count++;
+                float d = (float) Math.sqrt(Math.pow(k / side - radius, 2) + Math.pow(k % side - radius, 2));
+                near = Math.min(near, d);
+                far = Math.max(far, d);
+            }
+            if (count == 0) continue;
+            if (kind == 1) rings.add(new Ring(a + 1, true, count, HUB, Math.min(wall - 0.06f, far + 0.5f)));
+            else rings.add(new Ring(a + 1, false, count, Math.max(HUB + 0.08f, Math.min(wall - 0.3f, near - 0.5f)), wall));
+        }
         float work = 0;
         for (Stage stage : stages) work += stage.work();
         float efficiency = Math.min(1f, work / IDEAL_STAGES);
-        return new Result("", bearing, side + 2, length + 2, stages, efficiency, biggest * STEAM_PER_BLADE, inlets, exhausts);
+        return new Result("", bearing, side + 2, length + 2, stages, efficiency, biggest * STEAM_PER_BLADE, inlets, exhausts,
+                rings);
     }
 
     private static BlockPos cell(BlockPos centre, Direction u, Direction v, int index, int side, int radius) {

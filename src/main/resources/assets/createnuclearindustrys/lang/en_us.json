@@ -215,7 +215,7 @@
   "block.createnuclearindustrys.turbine_bearing.tooltip.condition1": "Building",
   "block.createnuclearindustrys.turbine_bearing.tooltip.behaviour1": "A _Rotor Shaft_ line runs from its back to the far end. Each slice across the shaft is a _ring_ of _Rotor_ or _Stator Blades_.",
   "block.createnuclearindustrys.turbine_bearing.tooltip.condition2": "Running",
-  "block.createnuclearindustrys.turbine_bearing.tooltip.behaviour2": "The rotor _spins up_ over most of a minute, to _256 RPM_ at a quarter of its steam, and _runs down_ when the steam stops.",
+  "block.createnuclearindustrys.turbine_bearing.tooltip.behaviour2": "The rotor _spins up_ over most of a minute, to _256 RPM_ at a quarter of its steam, and _runs down_ when the steam stops. Once formed, the blade blocks give way to the _real rotor_, turning: watch it through _Reactor Glass_ in the casing.",
   "block.createnuclearindustrys.turbine_bearing.tooltip.condition3": "With Goggles",
   "block.createnuclearindustrys.turbine_bearing.tooltip.behaviour3": "Shows the _efficiency score_; _sneak_ to see every stage.",
   "block.createnuclearindustrys.turbine_rotor_blade.tooltip": "TURBINE ROTOR BLADE",
@@ -233,7 +233,7 @@
   "block.createnuclearindustrys.turbine_shaft.tooltip": "TURBINE ROTOR SHAFT",
   "block.createnuclearindustrys.turbine_shaft.tooltip.summary": "Runs down the middle of a big turbine, from the _Turbine Bearing_ to the far end.",
   "block.createnuclearindustrys.turbine_casing.tooltip": "TURBINE CASING",
-  "block.createnuclearindustrys.turbine_casing.tooltip.summary": "Walls of a _big steam turbine_. _Reactor Glass_ works too, to watch the blades.",
+  "block.createnuclearindustrys.turbine_casing.tooltip.summary": "Walls of a _big steam turbine_. _Reactor Glass_ works too, to watch the rotor turn.",
   "block.createnuclearindustrys.turbine_steam_inlet.tooltip": "TURBINE STEAM INLET",
   "block.createnuclearindustrys.turbine_steam_inlet.tooltip.summary": "Part of a turbine wall. _Pipe steam in_ here.",
   "block.createnuclearindustrys.turbine_steam_inlet.tooltip.condition1": "Placement",
@@ -1198,5 +1198,8 @@
   "createnuclearindustrys.ponder.round_reactor.text_2": "Every block beside the inside needs a wall: casing, glass, a port, a pump or the computer. Wall blocks at the outer corners of the steps are optional.",
   "createnuclearindustrys.ponder.round_reactor.text_3": "The controller goes in a side wall facing out, as on a box. It finds the round shape by itself.",
   "createnuclearindustrys.ponder.round_reactor.text_4": "The floor and the lid stay flat. Control rod drives go in the lid over the inside, as usual.",
-  "createnuclearindustrys.ponder.round_reactor.text_5": "Its water and steam room follow the real shape, and the panel map shows only the inside."
+  "createnuclearindustrys.ponder.round_reactor.text_5": "Its water and steam room follow the real shape, and the panel map shows only the inside.",
+  "createnuclearindustrys.subtitle.turbine_roar": "Turbine roars",
+  "createnuclearindustrys.subtitle.turbine_whine": "Turbine rotor whines",
+  "createnuclearindustrys.subtitle.turbine_knock": "Turbine rotor knocks"
 }

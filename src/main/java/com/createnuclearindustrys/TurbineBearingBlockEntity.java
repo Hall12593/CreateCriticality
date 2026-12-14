@@ -41,6 +41,12 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     private int width, length;
     private List<TurbineStructure.Stage> stages = List.of();
     private List<BlockPos> ports = List.of();
+    /** The rings as drawn (synced). */
+    List<TurbineStructure.Ring> rings = List.of();
+    /** The inside of the turbine whose blade blocks are hidden, corner to corner, or null. */
+    private BlockPos hiddenFrom, hiddenTo;
+    /** Client: the rotor's turn in degrees, and the speed it is drawn at, easing after the synced rpm. */
+    float angle, lastAngle, drawnRpm;
     float efficiency;
     int throughput;
 
@@ -72,6 +78,11 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
 
+    /** Blocks of shaft inside the casing, so far as the rings are drawn. */
+    int interiorLength() {
+        return Math.max(0, length - 2);
+    }
+
     boolean formed() {
         return problem.isEmpty();
     }
@@ -94,6 +105,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         width = result.width();
         length = result.length();
         stages = result.stages();
+        rings = result.rings();
         efficiency = result.efficiency();
         throughput = result.throughput();
         List<BlockPos> all = new ArrayList<>(result.inlets());
@@ -104,7 +116,42 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         int capacity = Math.max(4000, throughput * 20);
         steamTank.setCapacity(capacity);
         exhaustTank.setCapacity(capacity);
+        if (formed()) {
+            int r = (width - 3) / 2;
+            Direction in = facing.getOpposite();
+            BlockPos a = worldPosition.relative(in), b = worldPosition.relative(in, length - 2);
+            BlockPos from = new BlockPos(Math.min(a.getX(), b.getX()) - (in.getAxis() == Direction.Axis.X ? 0 : r),
+                    Math.min(a.getY(), b.getY()) - (in.getAxis() == Direction.Axis.Y ? 0 : r),
+                    Math.min(a.getZ(), b.getZ()) - (in.getAxis() == Direction.Axis.Z ? 0 : r));
+            BlockPos to = new BlockPos(Math.max(a.getX(), b.getX()) + (in.getAxis() == Direction.Axis.X ? 0 : r),
+                    Math.max(a.getY(), b.getY()) + (in.getAxis() == Direction.Axis.Y ? 0 : r),
+                    Math.max(a.getZ(), b.getZ()) + (in.getAxis() == Direction.Axis.Z ? 0 : r));
+            if (hiddenFrom != null && (!hiddenFrom.equals(from) || !hiddenTo.equals(to))) showBlades();
+            hiddenFrom = from;
+            hiddenTo = to;
+            setHidden(from, to, true);
+        } else {
+            showBlades();
+        }
         sendData();
+    }
+
+    /** Shows the blade blocks again: the turbine came apart, or its bearing was broken. */
+    void showBlades() {
+        if (hiddenFrom == null || level == null) return;
+        setHidden(hiddenFrom, hiddenTo, false);
+        hiddenFrom = hiddenTo = null;
+        setChanged();
+    }
+
+    private void setHidden(BlockPos from, BlockPos to, boolean hidden) {
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+            if (!level.isLoaded(p)) continue;
+            BlockState state = level.getBlockState(p);
+            if (TurbinePartBlock.hideable(state) && state.getValue(TurbinePartBlock.HIDDEN) != hidden)
+                // Drawn again or not: no neighbour needs to hear of it
+                level.setBlock(p, state.setValue(TurbinePartBlock.HIDDEN, hidden), 2 | 16);
+        }
     }
 
     // ── Rotor ────────────────────────────────────────────────────────────────
@@ -112,7 +159,19 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     @Override
     public void tick() {
         super.tick();
-        if (level == null || level.isClientSide()) return;
+        if (level == null) return;
+        if (level.isClientSide()) {
+            // A heavy rotor: what is drawn eases after the speed the server sends now and then
+            drawnRpm += (rpm - drawnRpm) * 0.05f;
+            lastAngle = angle;
+            angle += drawnRpm * 0.3f;
+            if (angle >= 360f) {
+                angle -= 360f;
+                lastAngle -= 360f;
+            }
+            TurbineSounds.update(this);
+            return;
+        }
 
         int used = 0;
         if (formed()) {
@@ -264,6 +323,23 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         tag.putIntArray("StageBlades", blades);
         tag.putIntArray("StageStator", stator);
         tag.putIntArray("StageExpansion", expansion);
+        int[] ringAt = new int[rings.size()], ringBlocks = new int[rings.size()], ringIn = new int[rings.size()],
+                ringOut = new int[rings.size()];
+        for (int i = 0; i < rings.size(); i++) {
+            TurbineStructure.Ring ring = rings.get(i);
+            ringAt[i] = ring.rotor() ? ring.at() : -ring.at();
+            ringBlocks[i] = ring.blocks();
+            ringIn[i] = Math.round(ring.inner() * 1000);
+            ringOut[i] = Math.round(ring.outer() * 1000);
+        }
+        tag.putIntArray("RingAt", ringAt);
+        tag.putIntArray("RingBlocks", ringBlocks);
+        tag.putIntArray("RingIn", ringIn);
+        tag.putIntArray("RingOut", ringOut);
+        if (!clientPacket && hiddenFrom != null) {
+            tag.putLong("HiddenFrom", hiddenFrom.asLong());
+            tag.putLong("HiddenTo", hiddenTo.asLong());
+        }
         tag.putFloat("Flow", flow);
         tag.putFloat("Rpm", rpm);
         // Saved so a reloaded turbine keeps turning at the speed its network was saved with
@@ -287,8 +363,21 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         for (int i = 0; i < blades.length && i < stator.length && i < expansion.length; i++)
             loaded.add(new TurbineStructure.Stage(blades[i], stator[i] / 1000f, expansion[i] / 1000f));
         stages = loaded;
+        int[] ringAt = tag.getIntArray("RingAt"), ringBlocks = tag.getIntArray("RingBlocks"),
+                ringIn = tag.getIntArray("RingIn"), ringOut = tag.getIntArray("RingOut");
+        List<TurbineStructure.Ring> drawn = new ArrayList<>();
+        for (int i = 0; i < ringAt.length && i < ringBlocks.length && i < ringIn.length && i < ringOut.length; i++)
+            drawn.add(new TurbineStructure.Ring(Math.abs(ringAt[i]), ringAt[i] > 0, ringBlocks[i], ringIn[i] / 1000f,
+                    ringOut[i] / 1000f));
+        rings = drawn;
+        if (!clientPacket) {
+            hiddenFrom = tag.contains("HiddenFrom") ? BlockPos.of(tag.getLong("HiddenFrom")) : null;
+            hiddenTo = tag.contains("HiddenTo") ? BlockPos.of(tag.getLong("HiddenTo")) : null;
+            if (hiddenTo == null) hiddenFrom = null;
+        }
         flow = tag.getFloat("Flow");
         rpm = tag.getFloat("Rpm");
+        if (clientPacket && drawnRpm == 0 && angle == 0) drawnRpm = rpm;
         speed = tag.getInt("Speed");
         int capacity = Math.max(4000, throughput * 20);
         steamTank.setCapacity(capacity);

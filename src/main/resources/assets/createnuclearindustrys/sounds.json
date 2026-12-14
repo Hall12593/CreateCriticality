@@ -300,5 +300,32 @@
         "stream": false
       }
     ]
+  },
+  "turbine_roar": {
+    "subtitle": "createnuclearindustrys.subtitle.turbine_roar",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:turbine_roar",
+        "stream": false
+      }
+    ]
+  },
+  "turbine_whine": {
+    "subtitle": "createnuclearindustrys.subtitle.turbine_whine",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:turbine_whine",
+        "stream": false
+      }
+    ]
+  },
+  "turbine_knock": {
+    "subtitle": "createnuclearindustrys.subtitle.turbine_knock",
+    "sounds": [
+      {
+        "name": "createnuclearindustrys:turbine_knock",
+        "stream": false
+      }
+    ]
   }
 }
