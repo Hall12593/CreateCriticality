@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "createnuclearindustrys:deepslate_lead_ore"
+    "createnuclearindustrys:deepslate_lead_ore",
+    "createnuclearindustrys:deepslate_uranium_ore"
   ]
 }

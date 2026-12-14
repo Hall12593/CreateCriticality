@@ -30,6 +30,7 @@
     "createnuclearindustrys:fuel_transfer_port",
     "createnuclearindustrys:pool_crane",
     "createnuclearindustrys:crane_rail",
-    "createnuclearindustrys:dry_cask"
+    "createnuclearindustrys:dry_cask",
+    "createnuclearindustrys:deepslate_uranium_ore"
   ]
 }

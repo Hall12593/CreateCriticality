@@ -1,0 +1,26 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    {
+      "item": "createnuclearindustrys:high_level_waste"
+    },
+    {
+      "item": "createnuclearindustrys:high_level_waste"
+    },
+    {
+      "tag": "c:sands"
+    },
+    {
+      "tag": "c:sands"
+    },
+    {
+      "item": "createnuclearindustrys:boron_carbide"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnuclearindustrys:vitrified_waste"
+    }
+  ]
+}

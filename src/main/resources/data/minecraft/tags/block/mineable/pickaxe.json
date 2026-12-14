@@ -72,6 +72,7 @@
     "createnuclearindustrys:lead_ore",
     "createnuclearindustrys:deepslate_lead_ore",
     "createnuclearindustrys:lead_block",
-    "createnuclearindustrys:dry_cask"
+    "createnuclearindustrys:dry_cask",
+    "createnuclearindustrys:deepslate_uranium_ore"
   ]
 }

@@ -30,7 +30,7 @@
           "item": "createnuclearindustrys:incomplete_uranium_fuel_rod"
         },
         {
-          "item": "createnuclearindustrys:enriched_uranium"
+          "tag": "createnuclearindustrys:fissile_fuel"
         }
       ],
       "results": [

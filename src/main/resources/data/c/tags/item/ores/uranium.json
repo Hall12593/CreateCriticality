@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "createnuclearindustrys:uranium_ore_block",
+    "createnuclearindustrys:deepslate_uranium_ore"
+  ]
+}

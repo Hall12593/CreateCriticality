@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "createnuclearindustrys:lead_ore"
+    "createnuclearindustrys:lead_ore",
+    "createnuclearindustrys:uranium_ore_block"
   ]
 }

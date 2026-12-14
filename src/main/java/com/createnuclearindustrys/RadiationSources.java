@@ -126,6 +126,13 @@ final class RadiationSources {
             sink.add(centre, rate);
             return;
         }
+        // Dissolved fuel in tanks, basins and pipes; a tank's blocks share one store: count it once
+        var fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, be.getBlockPos(), be.getBlockState(), be, null);
+        if (fluids != null && seen.add(fluids)) {
+            float rate = 0f;
+            for (int i = 0; i < fluids.getTanks() && i < 64; i++) rate += Reprocessing.rate(fluids.getFluidInTank(i));
+            sink.add(centre, rate);
+        }
         IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, be.getBlockPos(), be.getBlockState(), be, null);
         // Blocks of one store (vaults, multiblocks) hand out the same inventory: count it once
         if (items == null || !seen.add(items)) return;

@@ -153,7 +153,8 @@ public final class RadiationDose {
         net.minecraft.world.level.material.Fluid type = fluid.getType();
         return !fluid.isEmpty() && (type.isSame(CreateNuclearIndustrys.STEAM_STILL.get())
                 || type.isSame(CreateNuclearIndustrys.EXHAUST_STEAM_STILL.get())
-                || type.isSame(CreateNuclearIndustrys.CONTAMINATED_WATER_STILL.get()));
+                || type.isSame(CreateNuclearIndustrys.CONTAMINATED_WATER_STILL.get())
+                || Reprocessing.isDissolvedFuel(type));
     }
 
     /**
@@ -233,8 +234,17 @@ public final class RadiationDose {
                 : stack.is(CreateNuclearIndustrys.ENRICHED_URANIUM.get()) ? 18f
                 : stack.is(CreateNuclearIndustrys.ENRICHED_URANIUM_NUGGET.get()) ? 2f
                 : stack.is(CreateNuclearIndustrys.SOLID_CORIUM_ITEM.get()) ? 50f
+                // Reprocessing: a rod's 120 shared out between what it is split into
+                : stack.is(CreateNuclearIndustrys.SPENT_FUEL_PELLETS.get()) ? 30f
+                : stack.is(CreateNuclearIndustrys.HIGH_LEVEL_WASTE.get()) ? 50f
+                : stack.is(CreateNuclearIndustrys.VITRIFIED_WASTE.get()) ? 90f
+                : stack.is(CreateNuclearIndustrys.PLUTONIUM_DIOXIDE.get()) ? 3f
+                : stack.is(CreateNuclearIndustrys.MOX_FUEL.get()) ? 25f
+                : stack.is(CreateNuclearIndustrys.REPROCESSED_URANIUM.get()) ? 0.5f
+                : stack.is(CreateNuclearIndustrys.DISSOLVED_FUEL_BUCKET.get()) ? 1000 * Reprocessing.DISSOLVED_RATE_PER_MB
                 : stack.is(CreateNuclearIndustrys.URANIUM_ORE.get())
-                  || stack.is(CreateNuclearIndustrys.URANIUM_ORE_BLOCK_ITEM.get()) ? 1f : 0f;
+                  || stack.is(CreateNuclearIndustrys.URANIUM_ORE_BLOCK_ITEM.get())
+                  || stack.is(CreateNuclearIndustrys.DEEPSLATE_URANIUM_ORE_ITEM.get()) ? 1f : 0f;
         return each * stack.getCount();
     }
 

@@ -163,6 +163,48 @@ public class CreateNuclearIndustrys {
                 .bucket(() -> CONTAMINATED_WATER_BUCKET.get());
     }
 
+    // ── Reprocessing fluids: nitric acid, and spent fuel dissolved in it ────────
+
+    public static final DeferredHolder<FluidType, WarmWater.Type> NITRIC_ACID_FLUID_TYPE =
+            FLUID_TYPES.register("nitric_acid", () -> new WarmWater.Type(FluidType.Properties.create()
+                    .density(1500).viscosity(1100).canSwim(true).canDrown(true), 0xCCE6DDA0));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> NITRIC_ACID_STILL =
+            FLUIDS.register("nitric_acid", () -> new BaseFlowingFluid.Source(nitricAcidProperties()));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> NITRIC_ACID_FLOWING =
+            FLUIDS.register("flowing_nitric_acid", () -> new BaseFlowingFluid.Flowing(nitricAcidProperties()));
+    public static final DeferredBlock<Reprocessing.AcidBlock> NITRIC_ACID_BLOCK =
+            BLOCKS.registerBlock("nitric_acid", p -> new Reprocessing.AcidBlock(NITRIC_ACID_STILL.get(), p, false),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).noCollission().strength(100f)
+                            .noLootTable().replaceable().liquid().pushReaction(PushReaction.DESTROY));
+    public static final DeferredItem<BucketItem> NITRIC_ACID_BUCKET =
+            ITEMS.register("nitric_acid_bucket", () -> new BucketItem(NITRIC_ACID_STILL.get(),
+                    new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    private static BaseFlowingFluid.Properties nitricAcidProperties() {
+        return new BaseFlowingFluid.Properties(() -> NITRIC_ACID_FLUID_TYPE.get(), () -> NITRIC_ACID_STILL.get(),
+                () -> NITRIC_ACID_FLOWING.get()).block(() -> NITRIC_ACID_BLOCK.get()).bucket(() -> NITRIC_ACID_BUCKET.get());
+    }
+
+    public static final DeferredHolder<FluidType, WarmWater.Type> DISSOLVED_FUEL_FLUID_TYPE =
+            FLUID_TYPES.register("dissolved_fuel", () -> new WarmWater.Type(FluidType.Properties.create()
+                    .density(1800).viscosity(1300).temperature(340).canSwim(true).canDrown(true), 0xDDB8C43A));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> DISSOLVED_FUEL_STILL =
+            FLUIDS.register("dissolved_fuel", () -> new BaseFlowingFluid.Source(dissolvedFuelProperties()));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> DISSOLVED_FUEL_FLOWING =
+            FLUIDS.register("flowing_dissolved_fuel", () -> new BaseFlowingFluid.Flowing(dissolvedFuelProperties()));
+    public static final DeferredBlock<Reprocessing.AcidBlock> DISSOLVED_FUEL_BLOCK =
+            BLOCKS.registerBlock("dissolved_fuel", p -> new Reprocessing.AcidBlock(DISSOLVED_FUEL_STILL.get(), p, true),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_GREEN).noCollission().strength(100f)
+                            .noLootTable().replaceable().liquid().pushReaction(PushReaction.DESTROY).lightLevel(s -> 4));
+    public static final DeferredItem<BucketItem> DISSOLVED_FUEL_BUCKET =
+            ITEMS.register("dissolved_fuel_bucket", () -> new BucketItem(DISSOLVED_FUEL_STILL.get(),
+                    new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    private static BaseFlowingFluid.Properties dissolvedFuelProperties() {
+        return new BaseFlowingFluid.Properties(() -> DISSOLVED_FUEL_FLUID_TYPE.get(), () -> DISSOLVED_FUEL_STILL.get(),
+                () -> DISSOLVED_FUEL_FLOWING.get()).block(() -> DISSOLVED_FUEL_BLOCK.get()).bucket(() -> DISSOLVED_FUEL_BUCKET.get());
+    }
+
     // ── Condenser port ────────────────────────────────────────────────────────
 
     public static final DeferredBlock<CondenserPortBlock> CONDENSER_PORT = BLOCKS.registerBlock("condenser_port",
@@ -712,6 +754,10 @@ public class CreateNuclearIndustrys {
             UraniumOreBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.STONE)
                     .strength(3.0f, 3.0f).requiresCorrectToolForDrops().randomTicks());
     public static final DeferredItem<BlockItem> URANIUM_ORE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("uranium_ore_block", URANIUM_ORE_BLOCK);
+    public static final DeferredBlock<UraniumOreBlock> DEEPSLATE_URANIUM_ORE = BLOCKS.registerBlock("deepslate_uranium_ore",
+            UraniumOreBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
+                    .strength(4.5f, 3.0f).sound(net.minecraft.world.level.block.SoundType.DEEPSLATE).requiresCorrectToolForDrops().randomTicks());
+    public static final DeferredItem<BlockItem> DEEPSLATE_URANIUM_ORE_ITEM = ITEMS.registerSimpleBlockItem("deepslate_uranium_ore", DEEPSLATE_URANIUM_ORE);
 
     public static final DeferredItem<Item> URANIUM_ORE = ITEMS.registerSimpleItem("uranium_ore", new Item.Properties());
     public static final DeferredItem<Item> CRUSHED_URANIUM = ITEMS.registerSimpleItem("crushed_raw_uranium", new Item.Properties());
@@ -719,6 +765,14 @@ public class CreateNuclearIndustrys {
     public static final DeferredItem<Item> DEPLETED_URANIUM = ITEMS.registerSimpleItem("depleted_uranium", new Item.Properties());
     public static final DeferredItem<Item> ENRICHED_URANIUM_NUGGET = ITEMS.registerSimpleItem("enriched_uranium_nugget", new Item.Properties());
     public static final DeferredItem<Item> ENRICHED_URANIUM = ITEMS.registerSimpleItem("enriched_uranium", new Item.Properties());
+
+    // Reprocessing: spent fuel chopped, dissolved and split into uranium, plutonium and waste
+    public static final DeferredItem<Item> SPENT_FUEL_PELLETS = ITEMS.registerSimpleItem("spent_fuel_pellets", new Item.Properties());
+    public static final DeferredItem<Item> REPROCESSED_URANIUM = ITEMS.registerSimpleItem("reprocessed_uranium", new Item.Properties());
+    public static final DeferredItem<Item> PLUTONIUM_DIOXIDE = ITEMS.registerSimpleItem("plutonium_dioxide", new Item.Properties());
+    public static final DeferredItem<Item> HIGH_LEVEL_WASTE = ITEMS.registerSimpleItem("high_level_waste", new Item.Properties());
+    public static final DeferredItem<Item> VITRIFIED_WASTE = ITEMS.registerSimpleItem("vitrified_waste", new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Item> MOX_FUEL = ITEMS.registerSimpleItem("mox_fuel", new Item.Properties());
 
     public static final DeferredBlock<SteamTurbineBlock> STEAM_TURBINE = BLOCKS.registerBlock("steam_turbine",
             SteamTurbineBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0f, 8.0f).requiresCorrectToolForDrops().noOcclusion());
@@ -926,6 +980,7 @@ public class CreateNuclearIndustrys {
             .icon(() -> URANIUM_FUEL_ROD_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(URANIUM_ORE_BLOCK_ITEM.get());
+                output.accept(DEEPSLATE_URANIUM_ORE_ITEM.get());
                 output.accept(LEAD_ORE_ITEM.get());
                 output.accept(DEEPSLATE_LEAD_ORE_ITEM.get());
                 output.accept(RAW_LEAD.get());
@@ -942,6 +997,14 @@ public class CreateNuclearIndustrys {
                 output.accept(DEPLETED_URANIUM.get());
                 output.accept(URANIUM_FUEL_ROD_ITEM.get());
                 output.accept(COOLED_SPENT_FUEL.get());
+                output.accept(SPENT_FUEL_PELLETS.get());
+                output.accept(NITRIC_ACID_BUCKET.get());
+                output.accept(DISSOLVED_FUEL_BUCKET.get());
+                output.accept(REPROCESSED_URANIUM.get());
+                output.accept(PLUTONIUM_DIOXIDE.get());
+                output.accept(MOX_FUEL.get());
+                output.accept(HIGH_LEVEL_WASTE.get());
+                output.accept(VITRIFIED_WASTE.get());
                 output.accept(SPENT_FUEL_RACK_ITEM.get());
                 output.accept(REFUELLING_HATCH_ITEM.get());
                 output.accept(FUEL_HANDLING_MACHINE_ITEM.get());

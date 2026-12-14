@@ -41,6 +41,14 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.FUEL_TRANSFER_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.YELLOWCAKE.get());
             registerTooltip(CreateNuclearIndustrys.DEPLETED_URANIUM.get());
+            registerTooltip(CreateNuclearIndustrys.SPENT_FUEL_PELLETS.get());
+            registerTooltip(CreateNuclearIndustrys.NITRIC_ACID_BUCKET.get());
+            registerTooltip(CreateNuclearIndustrys.DISSOLVED_FUEL_BUCKET.get());
+            registerTooltip(CreateNuclearIndustrys.REPROCESSED_URANIUM.get());
+            registerTooltip(CreateNuclearIndustrys.PLUTONIUM_DIOXIDE.get());
+            registerTooltip(CreateNuclearIndustrys.MOX_FUEL.get());
+            registerTooltip(CreateNuclearIndustrys.HIGH_LEVEL_WASTE.get());
+            registerTooltip(CreateNuclearIndustrys.VITRIFIED_WASTE.get());
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.CONDENSER_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.WARM_WATER_BUCKET.get());

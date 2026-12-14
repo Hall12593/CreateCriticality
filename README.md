@@ -28,7 +28,7 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
 
 ## Fuel
 
-- **From ore to fuel.** Crush Uranium Ore, wash it into Yellowcake, enrich six Yellowcake over a
+- **From ore to fuel.** Uranium Ore lies deep, in stone and in deepslate. Crush it, wash it into Yellowcake, enrich six Yellowcake over a
   superheated burner into a nugget (leaving Depleted Uranium), compact nine nuggets, and build the
   Uranium Fuel Rod by sequenced assembly.
 - **Burnup.** Rods burn with the power they make, and only while their reactor runs. They last
@@ -44,7 +44,12 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
 - **Moving fuel.** Rods on belts, in chutes, chests or a Mechanical Arm's hand radiate in full;
   a sealed Fuel Transfer Tube between two ports lets out a twentieth.
 - **Lead and dry casks.** Lead ore and lead blocks, the best shield you can build; a hazmat
-  suit lined with lead; dry casks to store cooled fuel out of the pool and carry it away.
+  suit lined with lead; dry casks to store cooled fuel or vitrified waste out of the pool and carry it away.
+- **Reprocessing.** Saw cooled fuel into pellets, dissolve them in nitric acid over a heated
+  burner, and let a mixer split the solution into reprocessed uranium, plutonium dioxide and
+  high-level waste. Plutonium carried in reprocessed or depleted uranium makes MOX Fuel for new
+  rods: a spent rod comes back as nearly a whole new one. The waste is melted into glass for a
+  dry cask. Dissolved fuel is as radioactive as the rods it came from.
 - **Spent fuel pool.** Racks under water glow blue while their rods are hot; a crane on rails
   over the pool puts spent rods away and brings cooled ones out. Each rod keeps its own xenon, so new fuel comes in
   clean.

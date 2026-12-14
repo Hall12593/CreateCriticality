@@ -559,7 +559,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().position(cask), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(90)
-                .text("Once fuel has cooled in the pool it can leave the water. A Dry Cask holds 64 Cooled Spent Fuel, sealed in steel, concrete and lead.")
+                .text("Once fuel has cooled in the pool it can leave the water. A Dry Cask holds 64 Cooled Spent Fuel or Vitrified Waste, sealed in steel, concrete and lead.")
                 .pointAt(util.vector().topOf(cask)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showControls(util.vector().topOf(cask), Pointing.DOWN, 60)
@@ -580,6 +580,83 @@ public final class NuclearPonderScenes {
                 .text("Lead is the best shield to build with: a block of lead cuts radiation to a sixteenth, where stone only halves it.")
                 .pointAt(util.vector().blockSurface(util.grid().at(4, 2, 2), Direction.WEST)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
+    }
+
+    public static void reprocessing(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("reprocessing", "Reprocessing Spent Fuel");
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+        BlockPos saw = util.grid().at(1, 1, 2);
+        scene.world().showSection(util.select().position(saw), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Spent fuel need not be stored for ever. Reprocessing takes its uranium and plutonium back out, and nearly all of it comes back as new fuel.")
+                .pointAt(util.vector().topOf(saw)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().setKineticSpeed(util.select().position(saw), 64);
+        scene.overlay().showControls(util.vector().topOf(saw), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()));
+        scene.overlay().showText(90)
+                .text("First a Mechanical Saw chops Cooled Spent Fuel into 4 Spent Fuel Pellets. The cladding is left behind as iron nuggets.")
+                .pointAt(util.vector().topOf(saw)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        BlockPos dissolver = util.grid().at(3, 2, 2);
+        scene.world().showSection(util.select().fromTo(3, 1, 2, 3, 4, 2).add(util.select().position(2, 4, 2)), Direction.DOWN);
+        scene.idle(10);
+        scene.world().setKineticSpeed(util.select().position(3, 4, 2), 64);
+        scene.world().setKineticSpeed(util.select().position(2, 4, 2), -64);
+        scene.overlay().showControls(util.vector().topOf(dissolver), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.NITRIC_ACID_BUCKET.get()));
+        scene.overlay().showText(100)
+                .text("Over a heated burner a Mechanical Mixer makes Nitric Acid from water and gunpowder, then dissolves each pellet in 250 mB of it.")
+                .pointAt(util.vector().blockSurface(dissolver, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        BlockPos separator = util.grid().at(5, 2, 2);
+        scene.world().showSection(util.select().fromTo(5, 1, 2, 5, 4, 2).add(util.select().position(4, 4, 2)), Direction.DOWN);
+        scene.idle(10);
+        scene.world().setKineticSpeed(util.select().position(5, 4, 2), 64);
+        scene.world().setKineticSpeed(util.select().position(4, 4, 2), -64);
+        scene.overlay().showControls(util.vector().topOf(separator), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.PLUTONIUM_DIOXIDE.get()));
+        scene.overlay().showText(110)
+                .text("A second mixer splits the Dissolved Fuel: each 500 mB gives 4 Reprocessed Uranium, 1 to 2 Plutonium Dioxide and 1 High-Level Waste.")
+                .pointAt(util.vector().blockSurface(separator, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(90)
+                .colored(PonderPalette.RED)
+                .text("Dissolved Fuel is as radioactive as the rods it came from, in tanks and pipes as well as spilled.")
+                .pointAt(util.vector().topOf(separator)).placeNearTarget();
+        scene.idle(100);
+
+        BlockPos mox = util.grid().at(7, 2, 2);
+        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 4, 2).add(util.select().position(6, 4, 2)), Direction.DOWN);
+        scene.idle(10);
+        scene.world().setKineticSpeed(util.select().position(7, 4, 2), 64);
+        scene.world().setKineticSpeed(util.select().position(6, 4, 2), -64);
+        scene.overlay().showControls(util.vector().topOf(mox), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.MOX_FUEL.get()));
+        scene.overlay().showText(110)
+                .text("Over a superheated burner, 3 Plutonium Dioxide carried in 6 Reprocessed or Depleted Uranium make MOX Fuel, which goes into fuel rods in place of enriched uranium.")
+                .pointAt(util.vector().blockSurface(mox, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(90)
+                .text("Reprocessed uranium left over is like yellowcake: six of it make an enriched uranium nugget.")
+                .pointAt(util.vector().topOf(mox)).placeNearTarget();
+        scene.idle(100);
+
+        BlockPos cask = util.grid().at(7, 1, 4);
+        scene.world().showSection(util.select().position(cask), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showControls(util.vector().topOf(cask), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.VITRIFIED_WASTE.get()));
+        scene.overlay().showText(110)
+                .text("The High-Level Waste does not go away. Melted into glass with sand and boron carbide over a superheated burner, it goes into a Dry Cask for good.")
+                .pointAt(util.vector().topOf(cask)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
     }
 
     // ── Big turbine: 7x7x16 along x, bearing at x = 1, rings in slices x = 2..15 ──

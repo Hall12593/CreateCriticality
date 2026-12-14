@@ -227,6 +227,23 @@ def dry_cask():
     write('fuel/dry_cask', b)
 
 
+def reprocessing():
+    """A reprocessing line along z = 2: a saw facing up, the dissolver (heated), the separator
+    (unheated, on a casing), the MOX mixer (superheated), and a Dry Cask for the glass."""
+    b = {}
+    plate(b, 9, 5)
+    b[(1, 1, 2)] = 'create:mechanical_saw[axis_along_first=false,facing=up,flipped=false]'
+    for x, under in ((3, 'create:blaze_burner[blaze=kindled]'), (5, 'create:andesite_casing'),
+                     (7, 'create:blaze_burner[blaze=seething]')):
+        b[(x, 1, 2)] = under
+        b[(x, 2, 2)] = 'create:basin'
+        b[(x, 4, 2)] = 'create:mechanical_mixer'
+        # Mixers mesh like cogwheels on their sides: each is driven by the cog to its west
+        b[(x - 1, 4, 2)] = 'create:cogwheel[axis=y]'
+    b[(7, 1, 4)] = M + 'dry_cask'
+    write('fuel/reprocessing', b)
+
+
 # Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
 # Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
 EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
@@ -509,4 +526,4 @@ def painting():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing()

@@ -55,7 +55,7 @@ public final class DryCask {
     static final float LEAK = 0.002f;
 
     static boolean accepts(ItemStack stack) {
-        return stack.is(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get());
+        return stack.is(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()) || stack.is(CreateNuclearIndustrys.VITRIFIED_WASTE.get());
     }
 
     static int count(ItemContainerContents contents) {

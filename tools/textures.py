@@ -816,6 +816,97 @@ def lead_and_cask():
     save(c.im, 'dry_cask_bottom')
 
 
+def reprocessing():
+    """Deepslate uranium ore (deepslate zinc ore with its crystals turned to the uranium ore's
+    yellow green), and the reprocessing items: chopped spent pellets, the dark green-black oxide
+    of reprocessed uranium, khaki plutonium dioxide, dark high-level waste, MOX fuel (an ingot of
+    dark mixed oxide), vitrified waste in its steel canister, and buckets of nitric acid and of
+    dissolved fuel."""
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+
+    def item(n):
+        with jar.open('assets/create/textures/item/' + n + '.png') as f:
+            return Image.open(io.BytesIO(f.read())).convert('RGBA')
+
+    def crystal(c):
+        h, l, sat = colorsys.rgb_to_hls(*(v / 255 for v in c[:3]))
+        return sat > 0.08 and l > 0.25 or l > 0.62
+    # Deepslate under the stone ore's own specks, so both ores read as one: the zinc crystals are
+    # filled with the deepslate beside them, then the uranium specks are laid on where they sit
+    src = template('deepslate_zinc_ore')
+    o = src.copy()
+    px, op = src.load(), o.load()
+    for y in range(16):
+        for x in range(16):
+            if crystal(px[x, y]):
+                for dx in range(1, 16):
+                    for x2 in (x - dx, x + dx):
+                        if 0 <= x2 < 16 and not crystal(px[x2, y]):
+                            op[x, y] = px[x2, y]
+                            break
+                    else:
+                        continue
+                    break
+    stone = Image.open(os.path.join(OUT, 'uranium_ore_block.png')).convert('RGBA').load()
+    for y in range(16):
+        for x in range(16):
+            h, l, sat = colorsys.rgb_to_hls(*(v / 255 for v in stone[x, y][:3]))
+            if sat > 0.3:
+                op[x, y] = stone[x, y]
+    save(o, 'deepslate_uranium_ore')
+
+    # Spent pellets: stubby dark cylinders, rust brown with fission, chopped free of the cladding
+    im = blank()
+    c = Canvas(im)
+    PEL = ['#1a1612', '#2c241c', '#433528', '#5c4834', '#776048']
+    for x0, y0 in ((2, 9), (7, 10), (11, 8), (4, 4), (9, 3)):
+        c.rect(x0, y0, x0 + 3, y0 + 3, PEL[2])
+        c.rect(x0, y0, x0 + 3, y0, PEL[4]); c.rect(x0, y0 + 1, x0, y0 + 3, PEL[3])
+        c.rect(x0 + 3, y0 + 1, x0 + 3, y0 + 3, PEL[1]); c.rect(x0 + 1, y0 + 3, x0 + 3, y0 + 3, PEL[1])
+        c.set(x0 + 4, y0 + 1, PEL[0]); c.set(x0 + 4, y0 + 2, PEL[0]); c.rect(x0 + 1, y0 + 4, x0 + 3, y0 + 4, PEL[0])
+    c.set(9, 13, '#9aa0a4'); c.set(3, 13, '#9aa0a4')
+    c.im.save(os.path.join(out_item, 'spent_fuel_pellets.png'))
+
+    REPU = ['#0f130d', '#1a2117', '#263023', '#344131', '#465641', '#5c6e55', '#788c6e']
+    PUO2 = ['#2a2410', '#40361a', '#5a4c26', '#756434', '#907c44', '#ab9658', '#c8b274']
+    HLW = ['#120c0a', '#1f1410', '#2e1d16', '#40271c', '#5a3422', '#7a4628', '#a2622e']
+    recolour([item('wheat_flour')], REPU, REPU)[0].save(os.path.join(out_item, 'reprocessed_uranium.png'))
+    recolour([item('wheat_flour')], PUO2, PUO2)[0].save(os.path.join(out_item, 'plutonium_dioxide.png'))
+    recolour([item('cinder_flour')], HLW, HLW)[0].save(os.path.join(out_item, 'high_level_waste.png'))
+    MOX = ['#1c1816', '#2a2421', '#3a322d', '#4c423b', '#61554b', '#7a6b5e', '#978676']
+    enriched = Image.open(os.path.join(out_item, 'enriched_uranium.png')).convert('RGBA')
+    recolour([enriched], MOX, MOX)[0].save(os.path.join(out_item, 'mox_fuel.png'))
+
+    # Vitrified waste: an upright steel canister, its welded lid, and the black glass seen through a band
+    im = blank()
+    c = Canvas(im)
+    for x in range(4, 12):
+        shade = STEEL[2] if x in (4, 11) else STEEL[3] if x in (5, 10) else STEEL[5] if x == 6 else STEEL[4]
+        c.rect(x, 2, x, 14, shade)
+    c.rect(4, 1, 11, 1, STEEL[5]); c.rect(5, 0, 10, 0, STEEL[3])
+    c.rect(4, 15, 11, 15, STEEL[1])
+    c.rect(5, 6, 10, 10, '#101214')
+    c.set(6, 7, '#3c4652'); c.set(7, 7, '#2a3038'); c.set(8, 9, '#4a2e1a')
+    for x in (4, 11):
+        c.set(x, 4, STEEL[1]); c.set(x, 12, STEEL[1])
+    c.im.save(os.path.join(out_item, 'vitrified_waste.png'))
+
+    # Buckets: the warm water bucket with its water recoloured
+    bucket = Image.open(os.path.join(out_item, 'warm_water_bucket.png')).convert('RGBA')
+    for name, pal in (('nitric_acid_bucket', ['#8a8450', '#b8b070', '#ddd498', '#f4eec0']),
+                      ('dissolved_fuel_bucket', ['#5a6a10', '#8aa01c', '#b8cc34', '#dcec6a'])):
+        o = bucket.copy()
+        px = o.load()
+        water = [(x, y) for y in range(16) for x in range(16)
+                 if px[x, y][3] and colorsys.rgb_to_hls(*(v / 255 for v in px[x, y][:3]))[2] > 0.25
+                 and px[x, y][2] > px[x, y][0] + 30]
+        ls = sorted(lum(px[p]) for p in water)
+        for p in water:
+            t = (lum(px[p]) - ls[0]) / max(1, ls[-1] - ls[0])
+            px[p] = hex_rgb(pal[round(t * (len(pal) - 1))]) + (255,)
+        o.save(os.path.join(out_item, name + '.png'))
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -832,6 +923,7 @@ def main():
     pool_crane(reactor)
     handling_parts()
     lead_and_cask()
+    reprocessing()
 
 
 if __name__ == '__main__':
