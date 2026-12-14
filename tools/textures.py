@@ -530,6 +530,10 @@ def fuel_cycle():
         return im
     diagonal('#5d6164', '#868b8f', '#3c3f42', '#3a3530').save(os.path.join(out_item, 'cooled_spent_fuel.png'))
     diagonal('#9aa3a8', '#c6ced2', '#6c7478', None, open_end=True).save(os.path.join(out_item, 'incomplete_uranium_fuel_rod.png'))
+    # Boron: black ceramic powder, and the control rod's tube half packed with it
+    CARBIDE = ['#0d0e10', '#16181b', '#202328', '#2b2f35', '#383d45', '#4a505a', '#626a76']
+    recolour([item('powdered_obsidian')], CARBIDE, CARBIDE)[0].save(os.path.join(out_item, 'boron_carbide.png'))
+    diagonal('#6c7276', '#959b9f', '#474c50', '#1a1c1f', open_end=True).save(os.path.join(out_item, 'incomplete_boron_control_rod.png'))
 
 
 def fuel_handling(reactor):

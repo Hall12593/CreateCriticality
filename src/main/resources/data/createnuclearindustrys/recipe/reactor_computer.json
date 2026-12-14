@@ -1,18 +1,81 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "createnuclearindustrys:reactor_casing"
+  },
+  "loops": 1,
+  "results": [
     {
-      "item": "createnuclearindustrys:reactor_casing"
-    },
-    {
-      "item": "create:precision_mechanism"
-    },
-    {
-      "item": "create:electron_tube"
+      "id": "createnuclearindustrys:reactor_computer"
     }
   ],
-  "result": {
-    "id": "createnuclearindustrys:reactor_computer",
-    "count": 1
-  }
+  "transitional_item": {
+    "id": "createnuclearindustrys:incomplete_reactor_computer"
+  },
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_reactor_computer"
+        },
+        {
+          "item": "create:precision_mechanism"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_reactor_computer"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_reactor_computer"
+        },
+        {
+          "item": "create:electron_tube"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_reactor_computer"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_reactor_computer"
+        },
+        {
+          "item": "minecraft:comparator"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_reactor_computer"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_reactor_computer"
+        },
+        {
+          "tag": "c:glass_panes/colorless"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_reactor_computer"
+        }
+      ]
+    }
+  ]
 }

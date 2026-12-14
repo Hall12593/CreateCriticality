@@ -1,20 +1,23 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "SIS",
-    "I I",
-    "SIS"
+    "PLP",
+    "PIP",
+    "PLP"
   ],
   "key": {
-    "S": {
-      "item": "minecraft:smooth_stone"
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "L": {
+      "tag": "c:plates/lead"
     },
     "I": {
-      "item": "create:iron_sheet"
+      "item": "create:industrial_iron_block"
     }
   },
   "result": {
     "id": "createnuclearindustrys:reactor_casing",
-    "count": 8
+    "count": 4
   }
 }

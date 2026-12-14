@@ -1,13 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    " G ",
+    "NGN",
     "GCG",
-    " G "
+    "NGN"
   ],
   "key": {
+    "N": {
+      "tag": "c:nuggets/lead"
+    },
     "G": {
-      "item": "minecraft:glass"
+      "tag": "c:glass_blocks/colorless"
     },
     "C": {
       "item": "createnuclearindustrys:reactor_casing"

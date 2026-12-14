@@ -2,15 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "pattern": [
     "SPS",
-    "PTP",
-    "SPS"
+    "PCP",
+    "STS"
   ],
   "key": {
     "S": {
-      "item": "create:copper_sheet"
+      "tag": "c:plates/copper"
     },
     "P": {
       "item": "create:fluid_pipe"
+    },
+    "C": {
+      "item": "create:copper_casing"
     },
     "T": {
       "item": "create:fluid_tank"
@@ -18,6 +21,6 @@
   },
   "result": {
     "id": "createnuclearindustrys:condenser",
-    "count": 1
+    "count": 2
   }
 }

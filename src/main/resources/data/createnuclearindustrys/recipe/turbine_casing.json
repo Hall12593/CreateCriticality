@@ -1,20 +1,23 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "SIS",
-    "I I",
-    "SIS"
+    "PNP",
+    "NAN",
+    "PNP"
   ],
   "key": {
-    "S": {
-      "item": "minecraft:iron_ingot"
+    "P": {
+      "tag": "c:plates/iron"
     },
-    "I": {
-      "item": "create:iron_sheet"
+    "N": {
+      "tag": "c:ingots/iron"
+    },
+    "A": {
+      "item": "create:andesite_casing"
     }
   },
   "result": {
     "id": "createnuclearindustrys:turbine_casing",
-    "count": 8
+    "count": 4
   }
 }

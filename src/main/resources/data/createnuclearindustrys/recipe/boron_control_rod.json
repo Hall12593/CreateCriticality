@@ -1,16 +1,91 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "I",
-    "L",
-    "I"
-  ],
-  "key": {
-    "I": {"item": "create:iron_sheet"},
-    "L": {"item": "minecraft:lapis_lazuli"}
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "c:plates/iron"
   },
-  "result": {
-    "id": "createnuclearindustrys:boron_control_rod",
-    "count": 1
-  }
+  "loops": 1,
+  "results": [
+    {
+      "id": "createnuclearindustrys:boron_control_rod"
+    }
+  ],
+  "transitional_item": {
+    "id": "createnuclearindustrys:incomplete_boron_control_rod"
+  },
+  "sequence": [
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_boron_control_rod"
+        },
+        {
+          "item": "createnuclearindustrys:boron_carbide"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_boron_control_rod"
+        },
+        {
+          "item": "createnuclearindustrys:boron_carbide"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_boron_control_rod"
+        },
+        {
+          "tag": "c:plates/iron"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ]
+    }
+  ]
 }

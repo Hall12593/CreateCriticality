@@ -604,6 +604,16 @@ public class CreateNuclearIndustrys {
             BLOCK_ENTITY_TYPES.register("uranium_fuel_rod", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new FuelRodBlockEntity(CreateNuclearIndustrys.FUEL_ROD_BE.get(), pos, state),
                     URANIUM_FUEL_ROD.get()).build(null));
+    /** Boron carbide, the neutron absorber packed into control rods. */
+    public static final DeferredItem<Item> BORON_CARBIDE = ITEMS.registerSimpleItem("boron_carbide", new Item.Properties());
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_BORON_ROD = incomplete("incomplete_boron_control_rod");
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_CONTROLLER = incomplete("incomplete_reactor_controller");
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_COMPUTER = incomplete("incomplete_reactor_computer");
+
+    private static DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> incomplete(String name) {
+        return ITEMS.register(name, () -> new com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem(new Item.Properties()));
+    }
+
     public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_FUEL_ROD =
             ITEMS.register("incomplete_uranium_fuel_rod",
                     () -> new com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem(new Item.Properties()));
@@ -926,6 +936,7 @@ public class CreateNuclearIndustrys {
                 output.accept(URANIUM_ORE.get());
                 output.accept(CRUSHED_URANIUM.get());
                 output.accept(YELLOWCAKE.get());
+                output.accept(BORON_CARBIDE.get());
                 output.accept(ENRICHED_URANIUM_NUGGET.get());
                 output.accept(ENRICHED_URANIUM.get());
                 output.accept(DEPLETED_URANIUM.get());
