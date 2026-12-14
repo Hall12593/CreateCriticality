@@ -47,7 +47,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
                 frame.normal().x, frame.normal().y, frame.normal().z, 0,
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
         if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) breaker(pose, buffers, vc, breaker, partialTick, light);
         else if (be instanceof SourceRange.MonitorBlockEntity monitor) sourceRange(pose, buffers, vc, monitor, light);
         else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) button(pose, buffers, vc, be, state, light);

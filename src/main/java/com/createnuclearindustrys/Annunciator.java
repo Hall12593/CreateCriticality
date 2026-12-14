@@ -664,7 +664,7 @@ public final class Annunciator {
                     frame.normal().x, frame.normal().y, frame.normal().z, 0,
                     0, 0, 0, 1));
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
             Matrix4f m = pose.last().pose();
             ControlRoomRenderer.box(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF3A3D40, light);
             for (int i = 0; i <= 3; i++) {
@@ -740,7 +740,7 @@ public final class Annunciator {
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
             // Panel pixels from its top left
             pose.translate(-8f, -8f, 0f);
-            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
             Matrix4f m = pose.last().pose();
             float w = screen.width() * 16f, h = screen.height() * 16f;
             ControlRoomRenderer.box(m, vc, 0f, 0.6f, w, h - 0.6f, 0f, 1.2f, 0xFF3A3D40, light);

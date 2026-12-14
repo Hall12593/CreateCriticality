@@ -47,7 +47,7 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
                 frame.normal().x, frame.normal().y, frame.normal().z, 0,
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
         for (int i = 0; i < 4; i++) {
             ReactorGauge.Slot slot = panel.slots[i];
             if (slot == null) continue;

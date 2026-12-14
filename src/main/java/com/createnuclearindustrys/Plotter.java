@@ -241,7 +241,7 @@ public final class Plotter {
             pose.scale(-1 / 16f, 1 / 16f, 1 / 16f);
             // Now x across (right as seen from the front), z towards the reader at the front, y up
             Matrix4f m = pose.last().pose();
-            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
             flat(m, vc, -6f, -6f, 6f, 6f, 0f, 0xFFF2ECDC, light);
             for (int i = 1; i < 6; i++) {
                 float x = -6f + i * 2f;

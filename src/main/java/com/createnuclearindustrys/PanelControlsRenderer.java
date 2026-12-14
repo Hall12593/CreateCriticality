@@ -46,7 +46,7 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
                 frame.normal().x, frame.normal().y, frame.normal().z, 0,
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
         float time = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime() + partialTick;
         for (int i = 0; i < 4; i++) {
             PanelControls.Slot slot = panel.slots[i];

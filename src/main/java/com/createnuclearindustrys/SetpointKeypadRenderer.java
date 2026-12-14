@@ -50,7 +50,7 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         // From the top left corner, as the layout is given
         pose.translate(-8f, -8f, 0f);
-        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
         Matrix4f m = pose.last().pose();
         float z = DEPTH;
 

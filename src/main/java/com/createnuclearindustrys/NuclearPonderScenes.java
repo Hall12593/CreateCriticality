@@ -1160,7 +1160,8 @@ public final class NuclearPonderScenes {
     public static void coolingTower(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("cooling_tower", "Cooling Towers");
-        scene.scaleSceneView(0.75f);
+        scene.scaleSceneView(0.55f);
+        scene.setSceneOffsetY(-2);
         scene.configureBasePlate(0, 0, 7);
         scene.showBasePlate();
         scene.idle(10);

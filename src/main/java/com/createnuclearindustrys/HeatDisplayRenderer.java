@@ -49,7 +49,7 @@ public class HeatDisplayRenderer implements BlockEntityRenderer<HeatDisplay.Disp
         // From here on, screen pixels: this block covers x0..x0+16, y0..y0+16
         float x0 = place[0] * 16f, y0 = place[1] * 16f;
         pose.translate(-8f - x0, -8f - y0, 0f);
-        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
         Matrix4f m = pose.last().pose();
         int glow = LightTexture.FULL_BRIGHT;
         float w = screen.width() * 16f, h = screen.height() * 16f;
