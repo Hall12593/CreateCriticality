@@ -621,6 +621,19 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new FuelHandling.MachineBlockEntity(CreateNuclearIndustrys.FUEL_MACHINE_BE.get(), pos, state),
                     FUEL_HANDLING_MACHINE.get()).build(null));
 
+    public static final DeferredBlock<FuelTransfer.TubeBlock> FUEL_TRANSFER_TUBE = BLOCKS.registerBlock("fuel_transfer_tube",
+            FuelTransfer.TubeBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0f, 12.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> FUEL_TRANSFER_TUBE_ITEM = ITEMS.registerSimpleBlockItem("fuel_transfer_tube", FUEL_TRANSFER_TUBE);
+    public static final DeferredBlock<FuelTransfer.PortBlock> FUEL_TRANSFER_PORT = BLOCKS.registerBlock("fuel_transfer_port",
+            FuelTransfer.PortBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(5.0f, 12.0f)
+                    .requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> FUEL_TRANSFER_PORT_ITEM = ITEMS.registerSimpleBlockItem("fuel_transfer_port", FUEL_TRANSFER_PORT);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FuelTransfer.PortBlockEntity>> TRANSFER_PORT_BE =
+            BLOCK_ENTITY_TYPES.register("fuel_transfer_port", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new FuelTransfer.PortBlockEntity(CreateNuclearIndustrys.TRANSFER_PORT_BE.get(), pos, state),
+                    FUEL_TRANSFER_PORT.get()).build(null));
+
     public static final DeferredBlock<SpentFuelRack.RackBlock> SPENT_FUEL_RACK = BLOCKS.registerBlock("spent_fuel_rack",
             SpentFuelRack.RackBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0f, 8.0f)
                     .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -859,6 +872,8 @@ public class CreateNuclearIndustrys {
                 output.accept(SPENT_FUEL_RACK_ITEM.get());
                 output.accept(REFUELLING_HATCH_ITEM.get());
                 output.accept(FUEL_HANDLING_MACHINE_ITEM.get());
+                output.accept(FUEL_TRANSFER_TUBE_ITEM.get());
+                output.accept(FUEL_TRANSFER_PORT_ITEM.get());
                 output.accept(BORON_CONTROL_ROD_ITEM.get());
                 output.accept(CONTROL_ROD_DRIVE_ITEM.get());
                 output.accept(ROD_LEVER_ITEM.get());

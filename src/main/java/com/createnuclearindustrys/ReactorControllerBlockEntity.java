@@ -443,7 +443,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         int ny = max.getY() - min.getY() + 1;
         int top = 0;
         for (BlockPos pos : fuel) top = Math.max(top, pos.getY() - min.getY() + 1);
-        if (top == 0) top = autoFuelHeight;
+        // With no fuel in, a block of water is enough to start loading; it must rise as the fuel does
         return waterHeight >= Math.min(ny - 0.02f, top + 1f);
     }
 
@@ -561,8 +561,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     void toggleAutoRod(int column) {
         if (level == null || !formed() || column < 0 || column >= mapKind.length) return;
-        // A water column (or one already planned) is marked for fuel instead
-        if (mapKind[column] == MAP_WATER || fuelPlan.contains(column)) {
+        // A water or fuel column is marked for a Fuel Handling Machine to fill to its count instead
+        if (mapKind[column] == MAP_WATER || mapKind[column] == MAP_FUEL || fuelPlan.contains(column)) {
             if (!fuelPlan.remove(column)) fuelPlan.add(column);
             else fuelHeight.remove(column);
             sendData();

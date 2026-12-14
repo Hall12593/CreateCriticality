@@ -40,7 +40,9 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
   pool that runs dry is a meltdown of its own.
 - **Refuelling.** A Fuel Handling Machine on a Refuelling Hatch in the lid changes the fuel during
   an outage: spent columns or the most burnt third out, fresh rods in, or a whole new core loaded
-  from a plan marked on the controller's map, as deep as the control rods reach or as you set it. Mechanical Arms can feed it. Each rod keeps its own xenon, so new fuel comes in
+  from a plan marked on the controller's map, as deep as the control rods reach or as you set it. Mechanical Arms can feed it.
+- **Moving fuel.** Rods on belts, in chutes, chests or a Mechanical Arm's hand radiate in full;
+  a sealed Fuel Transfer Tube between two ports lets out a twentieth. Each rod keeps its own xenon, so new fuel comes in
   clean.
 
 ## When it goes wrong

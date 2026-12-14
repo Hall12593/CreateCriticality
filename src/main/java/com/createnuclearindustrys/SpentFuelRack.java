@@ -160,7 +160,11 @@ public final class SpentFuelRack {
 
     // ── Block entity ─────────────────────────────────────────────────────────
 
-    public static class RackBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+    public static class RackBlockEntity extends BlockEntity implements IHaveGoggleInformation, RadiationSources.Shielded {
+        /** Under water the pool shields it; run dry, its rods radiate as reactor rods do, by particles. */
+        @Override
+        public void emit(RadiationSources.Sink sink) {}
+
         final ItemStackHandler inventory = new ItemStackHandler(SLOTS) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {

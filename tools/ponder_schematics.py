@@ -182,6 +182,17 @@ def refuelling():
     write('fuel/refuelling', b)
 
 
+def transfer_tube():
+    """A Fuel Transfer Tube along x between two ports, on a 9x5 plate."""
+    b = {}
+    plate(b, 9, 5)
+    b[(1, 1, 2)] = M + 'fuel_transfer_port[facing=east]'
+    for x in range(2, 7):
+        b[(x, 1, 2)] = M + 'fuel_transfer_tube[axis=x]'
+    b[(7, 1, 2)] = M + 'fuel_transfer_port[facing=west]'
+    write('fuel/transfer_tube', b)
+
+
 # Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
 # Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
 EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
@@ -464,4 +475,4 @@ def painting():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube()

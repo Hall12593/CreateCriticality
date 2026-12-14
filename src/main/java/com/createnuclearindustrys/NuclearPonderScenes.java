@@ -458,8 +458,49 @@ public final class NuclearPonderScenes {
         scene.idle(120);
         scene.world().setBlock(hatch, CreateNuclearIndustrys.REFUELLING_HATCH.get().defaultBlockState(), false);
         scene.overlay().showText(110)
-                .text("To load a new core, click water columns on the controller's map to mark them, and set the machine to load. Each gets as many rods as the control rods are long; scroll over a column to change it. It stops if the core comes too near critical.")
+                .text("To load a new core, click columns on the controller's map to mark them, and set the machine to load. Each gets as many rods as the control rods are long; scroll over a column to change it. It stops if the core comes too near critical.")
                 .pointAt(util.vector().topOf(3, 4, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
+    // ── Fuel Transfer Tube: ports at (1, 1, 2) and (7, 1, 2), tube between along x ──
+
+    public static void transferTube(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("transfer_tube", "Moving Fuel Safely");
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+        BlockPos from = util.grid().at(1, 1, 2), to = util.grid().at(7, 1, 2);
+        scene.overlay().showText(100)
+                .text("Spent rods are fiercely radioactive. On belts, in chutes, on depots, in chests or in a Mechanical Arm's hand, they radiate in full.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(4, 0, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.world().showSection(util.select().fromTo(2, 1, 2, 6, 1, 2), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("A Fuel Transfer Tube is sealed: lay it in a straight line, any direction, up to 64 blocks.")
+                .pointAt(util.vector().topOf(4, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().position(from), Direction.DOWN);
+        scene.world().showSection(util.select().position(to), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("A Fuel Transfer Port goes on each end, its mouth facing the tube.")
+                .pointAt(util.vector().topOf(from)).placeNearTarget();
+        scene.idle(100);
+        scene.overlay().showControls(util.vector().topOf(from), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()));
+        scene.overlay().showText(110)
+                .text("Rods put into one port, by hand, funnel or Mechanical Arm, ride to the other one at a time and wait there to be taken out.")
+                .pointAt(util.vector().topOf(from)).placeNearTarget().attachKeyFrame();
+        scene.idle(70);
+        scene.overlay().showControls(util.vector().topOf(to), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()));
+        scene.idle(60);
+        scene.overlay().showText(110)
+                .text("Only a twentieth of their radiation gets through the tube, and a tenth through the ports. Break the tube with rods inside, and they fall out.")
+                .colored(PonderPalette.GREEN).pointAt(util.vector().centerOf(4, 1, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
     }
 

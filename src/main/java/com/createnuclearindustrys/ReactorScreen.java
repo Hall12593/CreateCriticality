@@ -211,12 +211,13 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
                 }
             }
         }
-        // A water column: mark it for fuel, or take the mark off
+        // A water or fuel column: mark it for fuel, or take the mark off
         if (be != null && !picking() && !mapOnly() && button == 0 && minecraft != null && minecraft.gameMode != null) {
             int[] at = hovered(be, (int) mouseX, (int) mouseY);
             if (at != null && be.mapKind.length == be.mapWidth * be.mapDepth) {
                 int column = at[0] * be.mapDepth + at[1];
-                if (be.mapKind[column] == ReactorControllerBlockEntity.MAP_WATER || be.fuelPlan.contains(column)) {
+                if (be.mapKind[column] == ReactorControllerBlockEntity.MAP_WATER || be.mapKind[column] == ReactorControllerBlockEntity.MAP_FUEL
+                        || be.fuelPlan.contains(column)) {
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId, column);
                     minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                             net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
@@ -306,7 +307,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
             if (!mapOnly())
                 lines.add(Component.translatable("createnuclearindustrys.panel.fuel_height_scroll").withStyle(ChatFormatting.GRAY));
         }
-        else if (be.mapKind[column] == ReactorControllerBlockEntity.MAP_WATER && !mapOnly())
+        else if ((be.mapKind[column] == ReactorControllerBlockEntity.MAP_WATER || be.mapKind[column] == ReactorControllerBlockEntity.MAP_FUEL) && !mapOnly())
             lines.add(Component.translatable("createnuclearindustrys.panel.fuel_plan_click").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("createnuclearindustrys.panel.position",
                 be.min().getX() + at[0], be.min().getZ() + at[1]).withStyle(ChatFormatting.DARK_GRAY));

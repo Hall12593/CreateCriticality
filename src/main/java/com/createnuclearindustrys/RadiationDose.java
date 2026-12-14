@@ -66,6 +66,7 @@ public final class RadiationDose {
         float received; // mSv/h reaching the body, after the suit
         float soaked;   // mSv the suit has stopped and not yet paid for in durability
         int vomiting;   // ticks left in the current bout of vomiting
+        float items = -1f; // mSv/h from radioactive things around, refreshed each second
     }
 
     private static final Map<UUID, Reading> READINGS = new HashMap<>();
@@ -175,22 +176,31 @@ public final class RadiationDose {
     }
 
     /** Fraction getting through: every solid block in the way halves it. */
+    static double shieldingOf(Level level, Vec3 from, Vec3 to) {
+        return shielding(level, from, to);
+    }
+
     private static double shielding(Level level, Vec3 from, Vec3 to) {
         Vec3 line = to.subtract(from);
         int steps = (int) Math.ceil(line.length() * 4);
         BlockPos source = BlockPos.containing(from);
         BlockPos last = source;
-        int layers = 0;
+        int layers = 0, water = 0;
         for (int i = 1; i < steps && layers < 24; i++) {
             BlockPos pos = BlockPos.containing(from.add(line.scale((double) i / steps)));
             if (pos.equals(last)) continue;
             last = pos;
             if (pos.equals(source) || !level.isLoaded(pos)) continue;
             BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof SolidCoriumBlock || state.getCollisionShape(level, pos).isEmpty()) continue;
+            if (state.getBlock() instanceof SolidCoriumBlock) continue;
+            if (state.getCollisionShape(level, pos).isEmpty()) {
+                // Water shields too, less than a solid block
+                if (level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) water++;
+                continue;
+            }
             layers++;
         }
-        return Math.pow(0.5, layers);
+        return Math.pow(0.5, layers) * Math.pow(0.7, water);
     }
 
     private static Vec3 body(ServerPlayer player) {
@@ -203,11 +213,11 @@ public final class RadiationDose {
     }
 
     /** Dose rate of a uranium or solid corium stack in contact, in mSv/h. */
-    private static float uraniumRate(ItemStack stack) {
+    static float uraniumRate(ItemStack stack) {
         // Burnt fuel is full of fission products: far worse than fresh, and worst straight out of the core
         FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
         if (fuel != null && stack.getItem() instanceof FuelRodItem)
-            return (20f + 120f * Math.min(1.5f, fuel.burnup()) + 400f * fuel.decayAt(gameTime())) * stack.getCount();
+            return fuelRate(fuel.burnup(), fuel.decayAt(gameTime())) * stack.getCount();
         float each = stack.is(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get()) ? 20f
                 : stack.is(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()) ? 120f
                 : stack.is(CreateNuclearIndustrys.YELLOWCAKE.get()) ? 0.5f
@@ -221,6 +231,11 @@ public final class RadiationDose {
         return each * stack.getCount();
     }
 
+    /** One fuel rod at a block's distance, in mSv/h, by burnup and decay heat. */
+    static float fuelRate(float burnup, float decay) {
+        return 20f + 120f * Math.min(1.5f, burnup) + 400f * decay;
+    }
+
     private static final float CORIUM_BUCKET_RATE = 3000f;
 
     private static long gameTime() {
@@ -232,20 +247,10 @@ public final class RadiationDose {
         return uraniumRate(stack) > 0f || stack.is(CreateNuclearIndustrys.CORIUM_BUCKET.get());
     }
 
-    /** Radioactive items lying on the ground, weakening with the square of the distance. */
-    private static float measureDropped(ServerPlayer player) {
-        Vec3 body = body(player);
-        float total = 0f;
-        for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class,
-                player.getBoundingBox().inflate(8), e -> isRadioactive(e.getItem()))) {
-            Vec3 source = item.position().add(0, 0.25, 0);
-            if (blocked(player, source, body)) continue;
-            ItemStack stack = item.getItem();
-            float rate = stack.is(CreateNuclearIndustrys.CORIUM_BUCKET.get())
-                    ? CORIUM_BUCKET_RATE : Math.min(600f, uraniumRate(stack));
-            total += (float) (rate / Math.max(1.0, source.distanceToSqr(body)));
-        }
-        return total;
+    /** Radioactive things around that are not reactor blocks; worked out once a second. */
+    private static float measureItems(ServerPlayer player, Reading r) {
+        if (player.tickCount % 20 == 0 || r.items < 0f) r.items = RadiationSources.measure(player, body(player));
+        return r.items;
     }
 
     /** Dumped radioactive items do not simply despawn. */
@@ -303,7 +308,7 @@ public final class RadiationDose {
         r.particles += (measure(player) - r.particles) * 0.2f;
         if (r.particles < 0.001f) r.particles = 0f;
 
-        float outside = r.particles + measureCorium(player) + measureDropped(player) + measureReactorFluids(player);
+        float outside = r.particles + measureCorium(player) + measureItems(player, r) + measureReactorFluids(player);
         float uranium = carriedUranium(player);
         float bucket = carriedCorium(player);
         r.field = outside + uranium + bucket;

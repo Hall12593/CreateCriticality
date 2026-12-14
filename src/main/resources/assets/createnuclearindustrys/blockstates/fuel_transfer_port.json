@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createnuclearindustrys:block/fuel_transfer_port"
+    },
+    "facing=south": {
+      "model": "createnuclearindustrys:block/fuel_transfer_port",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "createnuclearindustrys:block/fuel_transfer_port",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "createnuclearindustrys:block/fuel_transfer_port",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "createnuclearindustrys:block/fuel_transfer_port",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "createnuclearindustrys:block/fuel_transfer_port",
+      "x": 90
+    }
+  }
+}

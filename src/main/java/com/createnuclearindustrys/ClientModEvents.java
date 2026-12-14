@@ -32,6 +32,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.SPENT_FUEL_RACK_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REFUELLING_HATCH_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.FUEL_HANDLING_MACHINE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.FUEL_TRANSFER_TUBE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.FUEL_TRANSFER_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.YELLOWCAKE.get());
             registerTooltip(CreateNuclearIndustrys.DEPLETED_URANIUM.get());
             registerTooltip(CreateNuclearIndustrys.STEAM_TURBINE_ITEM.get());

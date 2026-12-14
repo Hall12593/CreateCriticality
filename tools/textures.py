@@ -563,6 +563,47 @@ def fuel_handling(reactor):
     save(c.im, 'fuel_handling_machine')
 
 
+def fuel_transfer(reactor):
+    """The Fuel Transfer Tube (a sealed steel pipe with bolted flanges and a hazard band) and its
+    Transfer Port (casing with the tube's mouth on the front, a hatch window on the sides)."""
+    r = lambda: Canvas(reactor)
+    c = Canvas(blank())
+    # Pipe side, drawn across the middle 10 pixels and banded where the sections are bolted
+    for x in range(3, 13):
+        shade = STEEL[2] if x in (3, 12) else STEEL[3] if x in (4, 11) else STEEL[4] if x in (5, 10) else STEEL[5]
+        c.rect(x, 0, x, 15, shade)
+    for y in (0, 15):
+        c.rect(3, y, 12, y, STEEL[1])
+    for y in (6, 7, 8):
+        for x in range(3, 13):
+            c.set(x, y, HAZARD[((x + y) // 2) % 2])
+    for x in (4, 11):
+        c.set(x, 2, STEEL[6]); c.set(x, 13, STEEL[6])
+    save(c.im, 'fuel_transfer_tube')
+    c = Canvas(blank())
+    c.disc(8, 8, 5.5, STEEL[2])
+    c.ring(8, 8, 5.5, 3.5, STEEL)
+    c.disc(8, 8, 3.5, '#15181c')
+    for x, y in ((8, 3), (8, 12), (3, 8), (12, 8)):
+        c.set(x, y, STEEL[6])
+    save(c.im, 'fuel_transfer_tube_end')
+
+    c = r()
+    c.ring(8, 8, 6.5, 4.5, STEEL)
+    c.ring(8, 8, 4.5, 3.5, HAZARD)
+    c.disc(8, 8, 3.5, '#15181c')
+    save(c.im, 'fuel_transfer_port_front')
+    c = r()
+    for x in range(1, 15):
+        for y in (12, 13):
+            c.set(x, y, HAZARD[((x + y) // 2) % 2])
+    c.rect(1, 11, 14, 11, STEEL[5]); c.rect(1, 14, 14, 14, STEEL[1])
+    c.bevel(4, 2, 11, 9, STEEL, inset=True)
+    c.rect(5, 3, 10, 8, '#1d2126')
+    c.rect(5, 5, 10, 6, STEEL[3])
+    save(c.im, 'fuel_transfer_port_side')
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -575,6 +616,7 @@ def main():
     tier_blades()
     fuel_cycle()
     fuel_handling(reactor)
+    fuel_transfer(reactor)
 
 
 if __name__ == '__main__':

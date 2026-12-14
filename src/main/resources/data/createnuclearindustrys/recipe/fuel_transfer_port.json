@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " F ",
+    "IMI",
+    " T "
+  ],
+  "key": {
+    "F": {
+      "item": "create:brass_funnel"
+    },
+    "I": {
+      "item": "create:industrial_iron_block"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "T": {
+      "item": "createnuclearindustrys:fuel_transfer_tube"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:fuel_transfer_port",
+    "count": 1
+  }
+}

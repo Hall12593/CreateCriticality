@@ -64,6 +64,8 @@
     "createnuclearindustrys:precision_turbine_rotor_blade",
     "createnuclearindustrys:spent_fuel_rack",
     "createnuclearindustrys:refuelling_hatch",
-    "createnuclearindustrys:fuel_handling_machine"
+    "createnuclearindustrys:fuel_handling_machine",
+    "createnuclearindustrys:fuel_transfer_tube",
+    "createnuclearindustrys:fuel_transfer_port"
   ]
 }

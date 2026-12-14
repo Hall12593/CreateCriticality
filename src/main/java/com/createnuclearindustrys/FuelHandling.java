@@ -172,7 +172,13 @@ public final class FuelHandling {
 
     // ── Machine block entity ─────────────────────────────────────────────────
 
-    public static class MachineBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation {
+    public static class MachineBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation, RadiationSources.Shielded {
+        /** Shielded like a transfer cask: a tenth of what it holds gets out. */
+        @Override
+        public void emit(RadiationSources.Sink sink) {
+            sink.add(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * 0.1f);
+        }
+
 
         ScrollOptionBehaviour<Mode> mode;
 
@@ -285,12 +291,26 @@ public final class FuelHandling {
             if (!(level instanceof ServerLevel server)) return;
             ReactorControllerBlockEntity r = reactor();
             String was = status;
+            if (level.getGameTime() % 10 == 5) pushToPorts();
             if (target != null) {
                 continueMove(server, r);
             } else if (level.getGameTime() % 10 == 0) {
                 think(r);
             }
             if (!status.equals(was)) sendData();
+        }
+
+        /** What it lifts out goes straight into a Fuel Transfer Port beside it, if there is one. */
+        private void pushToPorts() {
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                if (!(level.getBlockEntity(worldPosition.relative(dir)) instanceof FuelTransfer.PortBlockEntity port)) continue;
+                for (int i = INPUT; i < INPUT + OUTPUT; i++) {
+                    ItemStack stack = inventory.getStackInSlot(i);
+                    if (stack.isEmpty()) continue;
+                    ItemStack left = port.automation().insertItem(0, stack.copy(), false);
+                    if (left.getCount() != stack.getCount()) inventory.setStackInSlot(i, left);
+                }
+            }
         }
 
         /** Between moves: is it safe, is there work, and what next. */
@@ -700,7 +720,7 @@ public final class FuelHandling {
     public static class ArmPoint extends com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType {
         @Override
         public boolean canCreatePoint(net.minecraft.world.level.Level level, BlockPos pos, BlockState state) {
-            return state.getBlock() instanceof MachineBlock;
+            return state.getBlock() instanceof MachineBlock || state.getBlock() instanceof FuelTransfer.PortBlock;
         }
 
         @Override
