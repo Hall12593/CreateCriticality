@@ -504,6 +504,49 @@ public final class NuclearPonderScenes {
         scene.idle(120);
     }
 
+    // ── Pool crane: pool walls x 1..8, z 1..5, racks at (3|5|7, 1, 3), rails at y 4 on z 1 and 5, crane (1, 4, 1) ──
+
+    public static void poolCrane(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("pool_crane", "The Spent Fuel Pool Crane");
+        scene.configureBasePlate(0, 0, 9);
+        scene.scaleSceneView(0.8f);
+        scene.showBasePlate();
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(1, 1, 1, 8, 3, 5), Direction.UP);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A big pool holds many Spent Fuel Racks. Under water, fresh spent rods glow blue, dimming as they cool.")
+                .pointAt(util.vector().topOf(5, 1, 3)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().fromTo(2, 4, 1, 8, 4, 1), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(2, 4, 5, 8, 4, 5), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("Lay two straight lines of Crane Rail along opposite sides of the pool.")
+                .pointAt(util.vector().topOf(5, 4, 5)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        BlockPos crane = util.grid().at(1, 4, 1);
+        scene.world().showSection(util.select().position(crane), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("The crane goes at the start of one rail and runs on rotation. Its bridge rides the rails and its grapple reaches every rack below, however deep.")
+                .pointAt(util.vector().topOf(crane)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showControls(util.vector().topOf(crane), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()));
+        scene.overlay().showText(110)
+                .text("Spent rods given to it, or arriving at a Fuel Transfer Port beside it, go into the racks, the hottest spread apart. They stay under water all the way.")
+                .pointAt(util.vector().topOf(crane)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showControls(util.vector().topOf(crane), Pointing.DOWN, 60)
+                .withItem(new ItemStack(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()));
+        scene.overlay().showText(100)
+                .text("Rods that have cooled come back out to the crane, for funnels and Mechanical Arms to take on.")
+                .pointAt(util.vector().topOf(crane)).placeNearTarget();
+        scene.idle(110);
+    }
+
     // ── Big turbine: 7x7x16 along x, bearing at x = 1, rings in slices x = 2..15 ──
 
     /** Rotor rings of the expert layout, one per odd slice, as in tools/ponder_schematics.py. */

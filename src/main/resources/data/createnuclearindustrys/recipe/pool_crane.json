@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IEI",
+    "PCP",
+    "IRI"
+  ],
+  "key": {
+    "I": {
+      "item": "create:industrial_iron_block"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    },
+    "C": {
+      "item": "create:gantry_carriage"
+    },
+    "R": {
+      "item": "create:rope_pulley"
+    }
+  },
+  "result": {
+    "id": "createnuclearindustrys:pool_crane",
+    "count": 1
+  }
+}

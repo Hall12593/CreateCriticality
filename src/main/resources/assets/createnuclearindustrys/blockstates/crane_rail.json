@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "createnuclearindustrys:block/crane_rail"
+    },
+    "axis=x": {
+      "model": "createnuclearindustrys:block/crane_rail",
+      "y": 90
+    }
+  }
+}

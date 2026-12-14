@@ -27,6 +27,8 @@
     "createnuclearindustrys:refuelling_hatch",
     "createnuclearindustrys:fuel_handling_machine",
     "createnuclearindustrys:fuel_transfer_tube",
-    "createnuclearindustrys:fuel_transfer_port"
+    "createnuclearindustrys:fuel_transfer_port",
+    "createnuclearindustrys:pool_crane",
+    "createnuclearindustrys:crane_rail"
   ]
 }

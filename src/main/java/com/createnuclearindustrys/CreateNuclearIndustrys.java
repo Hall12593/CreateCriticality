@@ -634,6 +634,30 @@ public class CreateNuclearIndustrys {
                     (pos, state) -> new FuelTransfer.PortBlockEntity(CreateNuclearIndustrys.TRANSFER_PORT_BE.get(), pos, state),
                     FUEL_TRANSFER_PORT.get()).build(null));
 
+    /** Parts the crane and the Fuel Handling Machine draw; never placed in the world. */
+    public static final DeferredBlock<Block> CRANE_GIRDER = part("crane_girder");
+    public static final DeferredBlock<Block> CRANE_TRUCK = part("crane_truck");
+    public static final DeferredBlock<Block> CRANE_TROLLEY = part("crane_trolley");
+    public static final DeferredBlock<Block> GRAPPLE = part("grapple");
+
+    private static DeferredBlock<Block> part(String name) {
+        return BLOCKS.registerBlock(name, Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                .strength(1.5f).noOcclusion().noLootTable().sound(net.minecraft.world.level.block.SoundType.METAL));
+    }
+
+    public static final DeferredBlock<PoolCrane.RailBlock> CRANE_RAIL = BLOCKS.registerBlock("crane_rail",
+            PoolCrane.RailBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0f, 8.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> CRANE_RAIL_ITEM = ITEMS.registerSimpleBlockItem("crane_rail", CRANE_RAIL);
+    public static final DeferredBlock<PoolCrane.CraneBlock> POOL_CRANE = BLOCKS.registerBlock("pool_crane",
+            PoolCrane.CraneBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(4.0f, 8.0f)
+                    .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> POOL_CRANE_ITEM = ITEMS.registerSimpleBlockItem("pool_crane", POOL_CRANE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PoolCrane.CraneBlockEntity>> POOL_CRANE_BE =
+            BLOCK_ENTITY_TYPES.register("pool_crane", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new PoolCrane.CraneBlockEntity(CreateNuclearIndustrys.POOL_CRANE_BE.get(), pos, state),
+                    POOL_CRANE.get()).build(null));
+
     public static final DeferredBlock<SpentFuelRack.RackBlock> SPENT_FUEL_RACK = BLOCKS.registerBlock("spent_fuel_rack",
             SpentFuelRack.RackBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0f, 8.0f)
                     .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -874,6 +898,8 @@ public class CreateNuclearIndustrys {
                 output.accept(FUEL_HANDLING_MACHINE_ITEM.get());
                 output.accept(FUEL_TRANSFER_TUBE_ITEM.get());
                 output.accept(FUEL_TRANSFER_PORT_ITEM.get());
+                output.accept(POOL_CRANE_ITEM.get());
+                output.accept(CRANE_RAIL_ITEM.get());
                 output.accept(BORON_CONTROL_ROD_ITEM.get());
                 output.accept(CONTROL_ROD_DRIVE_ITEM.get());
                 output.accept(ROD_LEVER_ITEM.get());

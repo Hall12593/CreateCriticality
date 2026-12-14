@@ -108,6 +108,15 @@ public class CherenkovGlowRenderer {
     private static final int RAYCAST_EVERY_FRAMES = 4;
     private static int frame = 0;
 
+    /** Racks in a pool, by how bright their rods glow, and when they were last drawn. */
+    private static final Map<BlockPos, float[]> racks = new HashMap<>();
+
+    /** A Spent Fuel Rack under water, drawn this frame: its rods glow by their decay heat. */
+    static void rack(BlockPos pos, float intensity, long gameTime) {
+        if (intensity < 0.01f) racks.remove(pos);
+        else racks.put(pos.immutable(), new float[]{intensity, gameTime});
+    }
+
     /** Called for every radiation particle the server tells the client about. */
     public static void onEmission(long sourcePos, long gameTime) {
         lastEmission.put(BlockPos.of(sourcePos), gameTime);
@@ -118,7 +127,7 @@ public class CherenkovGlowRenderer {
         // After particles: water is already drawn, and unlike the block-layer stages this one
         // is given the real camera transform
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
-        if (lastEmission.isEmpty()) return;
+        if (lastEmission.isEmpty() && racks.isEmpty()) return;
 
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -173,6 +182,37 @@ public class CherenkovGlowRenderer {
                 sprite(out, pose, at, facing, layer[0],
                         layer[1] * layer[4] * intensity, layer[2] * layer[4] * intensity, layer[3] * layer[4] * intensity);
             column(out, pose, at, camera, intensity);
+        }
+
+        // Pool racks: smaller and lower, as their rods are short and stand at the bottom
+        Iterator<Map.Entry<BlockPos, float[]>> rackIt = racks.entrySet().iterator();
+        while (rackIt.hasNext()) {
+            Map.Entry<BlockPos, float[]> entry = rackIt.next();
+            BlockPos pos = entry.getKey();
+            // Not drawn for a moment: out of sight or gone
+            if (now - (long) entry.getValue()[1] > 5) {
+                rackIt.remove();
+                visibility.remove(pos);
+                visibleTarget.remove(pos);
+                continue;
+            }
+            Vec3 center = Vec3.atCenterOf(pos).add(0, -0.1, 0);
+            if (center.distanceToSqr(cam) > MAX_DISTANCE * MAX_DISTANCE) continue;
+            Float target = visibleTarget.get(pos);
+            if (target == null || Math.floorMod(frame + pos.hashCode(), RAYCAST_EVERY_FRAMES) == 0) {
+                target = visibleFraction(level, camera, cam, pos, center);
+                visibleTarget.put(pos, target);
+            }
+            float seen = visibility.getOrDefault(pos, 0f);
+            seen += (target - seen) * 0.25f;
+            visibility.put(pos, seen);
+            float shimmer = 0.92f + 0.08f * (float) Math.sin(time * 0.15f + (pos.hashCode() & 255));
+            float intensity = entry.getValue()[0] * seen * shimmer;
+            if (intensity < 0.01f) continue;
+            Vector3f at = new Vector3f((float) (center.x - cam.x), (float) (center.y - cam.y), (float) (center.z - cam.z));
+            for (float[] layer : LAYERS)
+                sprite(out, pose, at, facing, layer[0] * 0.7f,
+                        layer[1] * layer[4] * intensity, layer[2] * layer[4] * intensity, layer[3] * layer[4] * intensity);
         }
 
         // NO_DEPTH_TEST only works if the depth test is already off; make sure it is

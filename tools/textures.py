@@ -604,6 +604,138 @@ def fuel_transfer(reactor):
     save(c.im, 'fuel_transfer_port_side')
 
 
+def pool_crane(reactor):
+    """The Spent Fuel Pool Crane's sides (casing, hazard band, a hook behind a window) and the Crane
+    Rail (a steel rail on a concrete-grey sleeper bed, running top to bottom of the texture)."""
+    r = lambda: Canvas(reactor)
+    c = r()
+    for x in range(1, 15):
+        for y in (12, 13):
+            c.set(x, y, HAZARD[((x + y) // 2) % 2])
+    c.rect(1, 11, 14, 11, STEEL[5]); c.rect(1, 14, 14, 14, STEEL[1])
+    c.bevel(3, 2, 12, 9, STEEL, inset=True)
+    c.rect(4, 3, 11, 8, '#1d2126')
+    # Hook on its cable
+    c.rect(7, 3, 8, 5, STEEL[4])
+    c.rect(6, 6, 9, 6, HAZARD[0]); c.rect(6, 7, 6, 8, HAZARD[0]); c.rect(9, 7, 9, 7, HAZARD[0])
+    save(c.im, 'pool_crane')
+
+    c = Canvas(blank())
+    c.rect(0, 0, 15, 15, GREY[2])
+    for y in range(1, 16, 4):
+        c.rect(0, y, 15, y + 1, GREY[1])
+    for x0 in (3, 11):
+        c.rect(x0, 0, x0 + 1, 15, STEEL[5])
+        c.rect(x0 + 1, 0, x0 + 1, 15, STEEL[3])
+    save(c.im, 'crane_rail_top')
+    c = Canvas(blank())
+    c.rect(0, 10, 15, 15, GREY[2])
+    c.rect(0, 10, 15, 10, GREY[4])
+    c.rect(0, 15, 15, 15, GREY[1])
+    save(c.im, 'crane_rail_side')
+
+
+YELLOW = ['#3a2c0c', '#6b5212', '#9c7a1c', '#c49a26', '#dcb236', '#eccb5a', '#f6e39a']
+
+
+def handling_parts():
+    """Moving parts drawn by the crane and the Fuel Handling Machine. Each face has its own texture
+    drawn at the face's real size from the top left corner, one pixel to a model pixel, so nothing
+    is squeezed: the girder (16x8 side, 16x10 walkway, 10x8 end), the end truck (16x6 side with
+    wheels, 10x16 top, 10x6 end), the trolley (10x6 and 12x6 sides, 10x12 deck), its cable drum
+    (10x5 side, 8x5 end, 8x10 top), and the grapple (one sheet: collar side 8x4 at 0,0, collar top
+    8x8 at 0,4, finger side 2x6 at 8,0, finger end 2x2 at 10,0)."""
+    def face(w, h, fill=YELLOW[3], edge=True):
+        c = Canvas(blank())
+        c.rect(0, 0, w - 1, h - 1, fill)
+        if edge:
+            c.rect(0, 0, w - 1, 0, YELLOW[5]); c.rect(0, 0, 0, h - 1, YELLOW[4])
+            c.rect(0, h - 1, w - 1, h - 1, YELLOW[1]); c.rect(w - 1, 0, w - 1, h - 1, YELLOW[2])
+        return c
+
+    # Girder side: flanges top and bottom, a Warren truss between, period 8
+    c = face(16, 8, YELLOW[1], edge=False)
+    c.rect(0, 0, 15, 1, YELLOW[3]); c.rect(0, 0, 15, 0, YELLOW[5])
+    c.rect(0, 6, 15, 7, YELLOW[3]); c.rect(0, 7, 15, 7, YELLOW[1])
+    for x in range(16):
+        k = x % 8
+        y = 2 + (k if k < 4 else 7 - k)     # 2..5 and back
+        c.set(x, y, YELLOW[4])
+        c.set(x, min(5, y + 1) if k < 4 else max(2, y - 1), YELLOW[2])
+    for x in (0, 8):
+        c.rect(x, 2, x, 5, YELLOW[3])
+    for x in (3, 11):
+        c.set(x, 0, YELLOW[6]); c.set(x, 7, YELLOW[6])
+    save(c.im, 'crane_girder_side')
+    # Walkway grating with yellow kerbs
+    c = face(16, 10, STEEL[2], edge=False)
+    for y in range(1, 9):
+        for x in range(16):
+            if x % 3 == 1 or y % 3 == 1: c.set(x, y, STEEL[4])
+    c.rect(0, 0, 15, 0, HAZARD[0]); c.rect(0, 9, 15, 9, HAZARD[0])
+    save(c.im, 'crane_girder_top')
+    # End: the hollow box section
+    c = face(10, 8)
+    c.rect(2, 2, 7, 5, YELLOW[0])
+    save(c.im, 'crane_girder_end')
+
+    # End truck side: a yellow frame over two wheels on the rail
+    c = face(16, 6)
+    c.rect(1, 1, 14, 1, HAZARD[1])
+    for cx in (3, 12):
+        c.rect(cx - 2, 2, cx + 1, 5, STEEL[2])
+        c.rect(cx - 1, 2, cx, 5, STEEL[4])
+        c.rect(cx - 1, 3, cx, 4, STEEL[1])
+    save(c.im, 'crane_truck_side')
+    c = face(10, 16)
+    c.rect(2, 2, 7, 13, YELLOW[2])
+    c.rivets(YELLOW, at=((2, 2), (6, 2), (2, 12), (6, 12)))
+    save(c.im, 'crane_truck_top')
+    c = face(10, 6)
+    c.rect(1, 1, 8, 1, HAZARD[1])
+    c.rect(3, 3, 6, 4, YELLOW[1])
+    save(c.im, 'crane_truck_end')
+
+    # Trolley deck and sides, a hazard band low on the sides
+    for name, w in (('crane_trolley_side', 10), ('crane_trolley_flank', 12)):
+        c = face(w, 6)
+        for x in range(1, w - 1):
+            c.set(x, 4, HAZARD[(x // 2) % 2])
+        c.rect(2, 1, w - 3, 2, YELLOW[2])
+        save(c.im, name)
+    c = face(10, 12)
+    c.rect(1, 1, 8, 10, YELLOW[2])
+    c.rect(4, 4, 5, 7, '#1d2126')              # where the chain goes down
+    save(c.im, 'crane_trolley_top')
+    # Cable drum: wound cable on the barrel, flanged ends
+    c = face(10, 5, '#7d776c', edge=False)
+    for x in range(10):
+        for y in range(5):
+            if (x + y) % 2: c.set(x, y, '#958f82')
+    c.rect(0, 0, 0, 4, STEEL[4]); c.rect(9, 0, 9, 4, STEEL[4])
+    c.rect(0, 4, 9, 4, '#5b564e')
+    save(c.im, 'crane_drum_side')
+    c = face(8, 5, STEEL[3], edge=False)
+    c.rect(0, 0, 7, 0, STEEL[5]); c.rect(0, 4, 7, 4, STEEL[1])
+    c.rect(3, 1, 4, 3, STEEL[1]); c.set(3, 1, STEEL[5])
+    save(c.im, 'crane_drum_end')
+    c = face(8, 10, '#7d776c', edge=False)
+    for y in range(10):
+        c.rect(1, y, 6, y, '#958f82' if y % 2 else '#6b665c')
+    c.rect(0, 0, 0, 9, STEEL[4]); c.rect(7, 0, 7, 9, STEEL[4])
+    save(c.im, 'crane_drum_top')
+
+    # Grapple sheet
+    c = Canvas(blank())
+    c.rect(0, 0, 7, 3, STEEL[3]); c.rect(0, 0, 7, 0, STEEL[5]); c.rect(0, 3, 7, 3, STEEL[1])
+    c.rect(0, 1, 7, 2, YELLOW[4]); c.rect(0, 2, 7, 2, YELLOW[2])
+    c.rect(0, 4, 7, 11, STEEL[3])
+    c.rect(0, 4, 7, 4, STEEL[5]); c.rect(0, 4, 0, 11, STEEL[5]); c.rect(0, 11, 7, 11, STEEL[1]); c.rect(7, 4, 7, 11, STEEL[1])
+    c.rect(2, 6, 5, 9, STEEL[2]); c.rect(3, 7, 4, 8, '#1d2126')
+    c.rect(8, 0, 9, 5, STEEL[4]); c.rect(9, 0, 9, 5, STEEL[2]); c.rect(8, 5, 9, 5, STEEL[1])
+    c.rect(10, 0, 11, 1, STEEL[3])
+    save(c.im, 'grapple')
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -617,6 +749,8 @@ def main():
     fuel_cycle()
     fuel_handling(reactor)
     fuel_transfer(reactor)
+    pool_crane(reactor)
+    handling_parts()
 
 
 if __name__ == '__main__':

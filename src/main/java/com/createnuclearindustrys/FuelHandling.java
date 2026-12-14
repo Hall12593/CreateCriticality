@@ -720,7 +720,8 @@ public final class FuelHandling {
     public static class ArmPoint extends com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType {
         @Override
         public boolean canCreatePoint(net.minecraft.world.level.Level level, BlockPos pos, BlockState state) {
-            return state.getBlock() instanceof MachineBlock || state.getBlock() instanceof FuelTransfer.PortBlock;
+            return state.getBlock() instanceof MachineBlock || state.getBlock() instanceof FuelTransfer.PortBlock
+                    || state.getBlock() instanceof PoolCrane.CraneBlock || state.getBlock() instanceof SpentFuelRack.RackBlock;
         }
 
         @Override

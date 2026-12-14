@@ -32,6 +32,8 @@ public class ClientModEvents {
             registerTooltip(CreateNuclearIndustrys.SPENT_FUEL_RACK_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.REFUELLING_HATCH_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.FUEL_HANDLING_MACHINE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.POOL_CRANE_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.CRANE_RAIL_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.FUEL_TRANSFER_TUBE_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.FUEL_TRANSFER_PORT_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.YELLOWCAKE.get());
@@ -138,6 +140,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.TURBINE_BEARING_BE.get(), TurbineRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.SPENT_FUEL_RACK_BE.get(), SpentFuelRackRenderer::new);
         event.registerBlockEntityRenderer(CreateNuclearIndustrys.FUEL_MACHINE_BE.get(), FuelMachineRenderer::new);
+        event.registerBlockEntityRenderer(CreateNuclearIndustrys.POOL_CRANE_BE.get(), PoolCraneRenderer::new);
     }
 
     /** Painted Industrial Pipes take their dye's colour over a bare grey coat (tint 0). */

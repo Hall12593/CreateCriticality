@@ -7,13 +7,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * The Fuel Handling Machine's shaft, and while it works the grapple inside the vessel: a trolley
- * running just under the lid, a chain mast hanging from it, the grapple head, and the rod it holds.
+ * running just under the lid, a chain hanging from it, the grapple, and the rod it holds.
  */
 public class FuelMachineRenderer extends ShaftRenderer<FuelHandling.MachineBlockEntity> {
 
@@ -34,35 +33,13 @@ public class FuelMachineRenderer extends ShaftRenderer<FuelHandling.MachineBlock
         float lidUnder = -1f;
         int lightAt = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(Vec3.atLowerCornerOf(origin).add(gx + 0.5, gy + 0.5, gz + 0.5)));
 
-        // Trolley
-        ms.pushPose();
-        ms.translate(gx + 0.15f, lidUnder - 0.25f, gz + 0.15f);
-        ms.scale(0.7f, 0.25f, 0.7f);
-        blocks.renderSingleBlock(CreateNuclearIndustrys.FUEL_HANDLING_MACHINE.get().defaultBlockState()
-                .setValue(com.simibubi.create.content.kinetics.base.DirectionalKineticBlock.FACING, net.minecraft.core.Direction.UP), ms, buffer, lightAt, overlay);
-        ms.popPose();
-
-        // Mast: chain from the trolley down to the grapple head, which grips the rod's top
+        // Hoist trolley running just under the lid, then the chain and the grapple gripping the rod's top
+        Vec3 corner = new Vec3(gx, 0, gz);
+        PoolCraneRenderer.part(ms, blocks, CreateNuclearIndustrys.CRANE_TROLLEY.get().defaultBlockState(), corner,
+                lidUnder - 7 / 16f, false, buffer, lightAt, overlay);
         float head = gy + 0.95f;
-        float top = lidUnder - 0.25f, bottom = head + 0.2f;
-        BlockState chain = Blocks.CHAIN.defaultBlockState();
-        for (float y = top; y > bottom; y -= 1f) {
-            float len = Math.min(1f, y - bottom);
-            ms.pushPose();
-            ms.translate(gx, y - len, gz);
-            ms.translate(0.5f, 0, 0.5f);
-            ms.scale(1.4f, len, 1.4f);
-            ms.translate(-0.5f, 0, -0.5f);
-            blocks.renderSingleBlock(chain, ms, buffer, lightAt, overlay);
-            ms.popPose();
-        }
-
-        // Grapple head
-        ms.pushPose();
-        ms.translate(gx + 0.3f, head, gz + 0.3f);
-        ms.scale(0.4f, 0.2f, 0.4f);
-        blocks.renderSingleBlock(Blocks.IRON_BLOCK.defaultBlockState(), ms, buffer, lightAt, overlay);
-        ms.popPose();
+        PoolCraneRenderer.drop(ms, blocks, corner, lidUnder - 7 / 16f, head, buffer, lightAt, overlay);
+        PoolCraneRenderer.grapple(ms, blocks, corner, head, buffer, lightAt, overlay);
 
         // The rod it holds, hanging under the head
         if (at[3] > 0 && !be.carried.isEmpty()) {

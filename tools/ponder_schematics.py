@@ -193,6 +193,27 @@ def transfer_tube():
     write('fuel/transfer_tube', b)
 
 
+def pool_crane():
+    """A spent fuel pool with a crane: walls x 1..8, z 1..5, water and three racks inside, glass in
+    the north wall (the side Ponder looks from), rails on the north and south walls, the crane at the west end of the north rail."""
+    b = {}
+    plate(b, 9, 7)
+    for x in range(1, 9):
+        for y in range(1, 4):
+            for z in range(1, 6):
+                if x in (1, 8) or z in (1, 5):
+                    b[(x, y, z)] = 'minecraft:glass' if z == 1 and 1 < x < 8 else 'minecraft:gray_concrete'
+                else:
+                    b[(x, y, z)] = 'minecraft:water[level=0]'
+    for x in (3, 5, 7):
+        b[(x, 1, 3)] = M + 'spent_fuel_rack[waterlogged=true]'
+    for x in range(2, 9):
+        b[(x, 4, 1)] = M + 'crane_rail[axis=x]'
+        b[(x, 4, 5)] = M + 'crane_rail[axis=x]'
+    b[(1, 4, 1)] = M + 'pool_crane[facing=up]'
+    write('fuel/pool_crane', b)
+
+
 # Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
 # Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
 EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
@@ -475,4 +496,4 @@ def painting():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane()
