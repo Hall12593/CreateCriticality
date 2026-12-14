@@ -1,9 +1,15 @@
 {
   "variants": {
-    "spent=false": {
+    "spent=false,mox=false": {
       "model": "createnuclearindustrys:block/uranium_fuel_rod"
     },
-    "spent=true": {
+    "spent=false,mox=true": {
+      "model": "createnuclearindustrys:block/mox_fuel_rod"
+    },
+    "spent=true,mox=false": {
+      "model": "createnuclearindustrys:block/spent_fuel_rod"
+    },
+    "spent=true,mox=true": {
       "model": "createnuclearindustrys:block/spent_fuel_rod"
     }
   }

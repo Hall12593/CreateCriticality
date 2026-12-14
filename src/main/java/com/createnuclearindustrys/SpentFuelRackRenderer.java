@@ -24,10 +24,9 @@ public class SpentFuelRackRenderer implements BlockEntityRenderer<SpentFuelRack.
         for (int i = 0; i < SpentFuelRack.SLOTS; i++) {
             ItemStack stack = be.inventory.getStackInSlot(i);
             if (stack.isEmpty()) continue;
-            boolean spent = !stack.is(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
+            BlockState rod = UraniumFuelRod.lookOf(stack);
             FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
-            if (fuel != null && fuel.burnup() < 1f) spent = false;
-            BlockState rod = fresh.setValue(UraniumFuelRod.SPENT, spent);
+            if (fuel != null && fuel.burnup() < 1f) rod = rod.setValue(UraniumFuelRod.SPENT, false);
             // Tube centres at 3, 8 and 13 pixels; the rod model is 8 pixels wide, drawn at half that
             float cx = (3 + 5 * (i % 3)) / 16f, cz = (3 + 5 * (i / 3)) / 16f;
             ms.pushPose();

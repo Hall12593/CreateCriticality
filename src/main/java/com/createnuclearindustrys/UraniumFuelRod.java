@@ -30,11 +30,13 @@ public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock, IBE
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     /** Past its rated life: the burnt-out look. The burnup itself is on the block entity. */
     public static final BooleanProperty SPENT = BooleanProperty.create("spent");
+    /** MOX fuel: the same rod with plutonium in its pellets. */
+    public static final BooleanProperty MOX = BooleanProperty.create("mox");
     private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 16, 12);
 
     public UraniumFuelRod(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(HEAT_LEVEL, 0).setValue(WATERLOGGED, false).setValue(SPENT, false));
+        registerDefaultState(stateDefinition.any().setValue(HEAT_LEVEL, 0).setValue(WATERLOGGED, false).setValue(SPENT, false).setValue(MOX, false));
     }
 
     /** Glows with heat; a submerged hot rod lights the pool more, backing up the Cherenkov glow. */
@@ -45,7 +47,7 @@ public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock, IBE
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(HEAT_LEVEL, WATERLOGGED, SPENT);
+        builder.add(HEAT_LEVEL, WATERLOGGED, SPENT, MOX);
     }
 
     /**
@@ -63,17 +65,28 @@ public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock, IBE
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        withBlockEntityDo(level, pos, be -> {
-            // A spent rod with no history (from the creative tab) counts as just spent
-            if (stack.is(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()) && be.burnup < 1f) be.burnup = 1f;
-            be.markSpent();
-        });
+        // A spent rod with no history (from the creative tab) counts as just spent
+        withBlockEntityDo(level, pos, be -> be.fromItem(stack));
+    }
+
+    /** The item a rod in this state comes out as. */
+    static ItemStack itemFor(BlockState state) {
+        return new ItemStack(state.getValue(SPENT) ? CreateNuclearIndustrys.SPENT_FUEL_ROD.get()
+                : state.getValue(MOX) ? CreateNuclearIndustrys.MOX_FUEL_ROD_ITEM.get() : CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
+    }
+
+    /** How a rod item looks drawn as a block: spent unless it is a fresh rod, MOX if it is MOX. */
+    static BlockState lookOf(ItemStack stack) {
+        boolean fresh = stack.is(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get()) || stack.is(CreateNuclearIndustrys.MOX_FUEL_ROD_ITEM.get());
+        FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
+        boolean mox = stack.is(CreateNuclearIndustrys.MOX_FUEL_ROD_ITEM.get()) || fuel != null && fuel.mox();
+        return CreateNuclearIndustrys.URANIUM_FUEL_ROD.get().defaultBlockState().setValue(SPENT, !fresh).setValue(MOX, mox);
     }
 
     /** Picking a rod keeps its history, so a spent one is not passed off as fresh. */
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
-        return new ItemStack(state.getValue(SPENT) ? CreateNuclearIndustrys.SPENT_FUEL_ROD.get() : asItem());
+        return itemFor(state);
     }
 
     @Override

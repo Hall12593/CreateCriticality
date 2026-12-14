@@ -14,42 +14,42 @@
   },
   "sequence": [
     {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_boron_control_rod"
+        },
+        {
+          "item": "createnuclearindustrys:boron_carbide"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_boron_control_rod"
+        },
+        {
+          "item": "createnuclearindustrys:boron_carbide"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_boron_control_rod"
+        }
+      ]
+    },
+    {
       "type": "create:pressing",
       "ingredients": [
         {
           "item": "createnuclearindustrys:incomplete_boron_control_rod"
-        }
-      ],
-      "results": [
-        {
-          "id": "createnuclearindustrys:incomplete_boron_control_rod"
-        }
-      ]
-    },
-    {
-      "type": "create:deploying",
-      "ingredients": [
-        {
-          "item": "createnuclearindustrys:incomplete_boron_control_rod"
-        },
-        {
-          "item": "createnuclearindustrys:boron_carbide"
-        }
-      ],
-      "results": [
-        {
-          "id": "createnuclearindustrys:incomplete_boron_control_rod"
-        }
-      ]
-    },
-    {
-      "type": "create:deploying",
-      "ingredients": [
-        {
-          "item": "createnuclearindustrys:incomplete_boron_control_rod"
-        },
-        {
-          "item": "createnuclearindustrys:boron_carbide"
         }
       ],
       "results": [

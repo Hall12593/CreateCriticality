@@ -544,8 +544,7 @@ public final class FuelHandling {
             if (!lift.isEmpty()) lift.remove(0);
             BlockState state = level.getBlockState(target);
             if (!(state.getBlock() instanceof UraniumFuelRod)) return;
-            ItemStack rod = new ItemStack(state.getValue(UraniumFuelRod.SPENT)
-                    ? CreateNuclearIndustrys.SPENT_FUEL_ROD.get() : CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
+            ItemStack rod = UraniumFuelRod.itemFor(state);
             if (level.getBlockEntity(target) instanceof FuelRodBlockEntity be) rod.applyComponents(be.collectComponents());
             level.setBlock(target, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             server.playSound(null, target, SoundEvents.CHAIN_BREAK, SoundSource.BLOCKS, 0.8f, 0.7f);
@@ -559,10 +558,7 @@ public final class FuelHandling {
                 return;
             }
             level.setBlock(target, CreateNuclearIndustrys.URANIUM_FUEL_ROD.get().defaultBlockState(), Block.UPDATE_ALL);
-            if (level.getBlockEntity(target) instanceof FuelRodBlockEntity be) {
-                be.applyComponentsFromItemStack(carried);
-                be.markSpent();
-            }
+            if (level.getBlockEntity(target) instanceof FuelRodBlockEntity be) be.fromItem(carried);
             server.playSound(null, target, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.8f, 0.7f);
             carried = ItemStack.EMPTY;
         }

@@ -43,8 +43,7 @@ public class FuelMachineRenderer extends ShaftRenderer<FuelHandling.MachineBlock
 
         // The rod it holds, hanging under the head
         if (at[3] > 0 && !be.carried.isEmpty()) {
-            boolean spent = be.carried.is(CreateNuclearIndustrys.SPENT_FUEL_ROD.get());
-            BlockState rod = CreateNuclearIndustrys.URANIUM_FUEL_ROD.get().defaultBlockState().setValue(UraniumFuelRod.SPENT, spent);
+            BlockState rod = UraniumFuelRod.lookOf(be.carried);
             ms.pushPose();
             ms.translate(gx, gy, gz);
             blocks.renderSingleBlock(rod, ms, buffer, lightAt, overlay);

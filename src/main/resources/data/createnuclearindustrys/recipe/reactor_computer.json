@@ -20,6 +20,22 @@
           "item": "createnuclearindustrys:incomplete_reactor_computer"
         },
         {
+          "item": "minecraft:comparator"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnuclearindustrys:incomplete_reactor_computer"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnuclearindustrys:incomplete_reactor_computer"
+        },
+        {
           "item": "create:precision_mechanism"
         }
       ],
@@ -37,22 +53,6 @@
         },
         {
           "item": "create:electron_tube"
-        }
-      ],
-      "results": [
-        {
-          "id": "createnuclearindustrys:incomplete_reactor_computer"
-        }
-      ]
-    },
-    {
-      "type": "create:deploying",
-      "ingredients": [
-        {
-          "item": "createnuclearindustrys:incomplete_reactor_computer"
-        },
-        {
-          "item": "minecraft:comparator"
         }
       ],
       "results": [

@@ -399,6 +399,14 @@ def blocks(reactor, turbine):
         c.rect(4, y, 11, y, '#c6ced2')
     c.rect(4, 0, 4, 15, '#c6ced2'); c.rect(11, 0, 11, 15, '#6c7478')
     save(c.im, 'uranium_fuel_rod')
+    # MOX: the same cladding, its pellets the orange brown of plutonium in uranium oxide
+    c = Canvas(blank())
+    c.rect(4, 0, 11, 15, '#9aa3a8')
+    for y in range(0, 16, 4):
+        c.rect(5, y + 1, 10, y + 2, AMBER[2]); c.rect(5, y + 1, 10, y + 1, AMBER[3])
+        c.rect(4, y, 11, y, '#c6ced2')
+    c.rect(4, 0, 4, 15, '#c6ced2'); c.rect(11, 0, 11, 15, '#6c7478')
+    save(c.im, 'mox_fuel_rod')
     c = Canvas(blank())
     c.rect(4, 0, 11, 15, LEAD[2])
     for y in range(0, 16, 4):
@@ -530,6 +538,7 @@ def fuel_cycle():
         return im
     diagonal('#5d6164', '#868b8f', '#3c3f42', '#3a3530').save(os.path.join(out_item, 'cooled_spent_fuel.png'))
     diagonal('#9aa3a8', '#c6ced2', '#6c7478', None, open_end=True).save(os.path.join(out_item, 'incomplete_uranium_fuel_rod.png'))
+    diagonal('#9aa3a8', '#c6ced2', '#6c7478', '#d08a20', open_end=True).save(os.path.join(out_item, 'incomplete_mox_fuel_rod.png'))
     # Boron: black ceramic powder, and the control rod's tube half packed with it
     CARBIDE = ['#0d0e10', '#16181b', '#202328', '#2b2f35', '#383d45', '#4a505a', '#626a76']
     recolour([item('powdered_obsidian')], CARBIDE, CARBIDE)[0].save(os.path.join(out_item, 'boron_carbide.png'))

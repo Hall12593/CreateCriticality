@@ -27,6 +27,7 @@ public class ClientModEvents {
                             / (float) GeigerCounterItem.NEEDLE_STEPS);
             registerTooltip(CreateNuclearIndustrys.BORON_CONTROL_ROD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
+            registerTooltip(CreateNuclearIndustrys.MOX_FUEL_ROD_ITEM.get());
             registerTooltip(CreateNuclearIndustrys.SPENT_FUEL_ROD.get());
             registerTooltip(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get());
             registerTooltip(CreateNuclearIndustrys.SPENT_FUEL_RACK_ITEM.get());

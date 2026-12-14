@@ -20,22 +20,37 @@ import java.util.Map;
 public class FuelRodItem extends BlockItem {
 
     /** The spent rod places the same block as the fresh one; only the fresh one names it. */
-    private final boolean spent;
+    private final boolean spent, mox;
 
     public FuelRodItem(Block block, Properties properties, boolean spent) {
+        this(block, properties, spent, false);
+    }
+
+    /** The MOX rod, like the spent one, places the uranium rod's block and names itself. */
+    public FuelRodItem(Block block, Properties properties, boolean spent, boolean mox) {
         super(block, properties);
         this.spent = spent;
+        this.mox = mox;
     }
 
     @Override
     public void registerBlocks(Map<Block, Item> map, Item item) {
-        if (!spent) super.registerBlocks(map, item);
+        if (!spent && !mox) super.registerBlocks(map, item);
     }
 
-    /** A BlockItem takes its block's name; the spent rod has its own. */
+    /** A BlockItem takes its block's name; the spent and MOX rods have their own. */
     @Override
     public String getDescriptionId() {
-        return spent ? "item." + CreateNuclearIndustrys.MODID + ".spent_fuel_rod" : super.getDescriptionId();
+        return spent ? "item." + CreateNuclearIndustrys.MODID + ".spent_fuel_rod"
+                : mox ? "item." + CreateNuclearIndustrys.MODID + ".mox_fuel_rod" : super.getDescriptionId();
+    }
+
+    /** A spent MOX rod says so. */
+    @Override
+    public Component getName(ItemStack stack) {
+        FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
+        if (spent && fuel != null && fuel.mox()) return Component.translatable("item." + CreateNuclearIndustrys.MODID + ".spent_mox_fuel_rod");
+        return super.getName(stack);
     }
 
     @Override
@@ -43,6 +58,7 @@ public class FuelRodItem extends BlockItem {
         super.appendHoverText(stack, context, lines, flag);
         FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
         if (fuel == null && spent) fuel = new FuelRodBlockEntity.Fuel(1f, 0f, 0L);
+        if (fuel == null && mox) lines.add(Component.translatable("createnuclearindustrys.fuel.mox").withStyle(net.minecraft.ChatFormatting.GOLD));
         if (fuel == null) {
             float days = Config.FUEL_LIFE_DAYS.get();
             lines.add(Component.translatable("createnuclearindustrys.fuel.fresh",
@@ -61,7 +77,7 @@ public class FuelRodItem extends BlockItem {
         if (fuel == null) return;
         // A fresh rod that only picked up a trace in an idle core (saved before such rods came out
         // plain) is a fresh rod again, so it stacks
-        if (this == CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get() && fuel.burnup() < 1e-5f
+        if (!spent && fuel.burnup() < 1e-5f
                 && fuel.decayAt(level.getGameTime()) < 1e-3f && fuel.xenon() < 0.01f && fuel.iodine() < 0.01f) {
             stack.remove(CreateNuclearIndustrys.FUEL.get());
             return;

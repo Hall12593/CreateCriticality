@@ -47,8 +47,10 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
   suit lined with lead; dry casks to store cooled fuel or vitrified waste out of the pool and carry it away.
 - **Reprocessing.** Saw cooled fuel into pellets, dissolve them in nitric acid over a heated
   burner, and let a mixer split the solution into reprocessed uranium, plutonium dioxide and
-  high-level waste. Plutonium carried in reprocessed or depleted uranium makes MOX Fuel for new
-  rods: a spent rod comes back as nearly a whole new one. The waste is melted into glass for a
+  high-level waste. Plutonium carried in reprocessed or depleted uranium makes MOX Fuel for MOX
+  Fuel Rods: a spent rod comes back as nearly a whole new one. MOX is not quite uranium: it
+  has fewer delayed neutrons, so the power answers faster and goes prompt critical sooner, its
+  control rods and xenon are worth less, and spent it is hotter and more radioactive. The waste is melted into glass for a
   dry cask. Dissolved fuel is as radioactive as the rods it came from.
 - **Spent fuel pool.** Racks under water glow blue while their rods are hot; a crane on rails
   over the pool puts spent rods away and brings cooled ones out. Each rod keeps its own xenon, so new fuel comes in

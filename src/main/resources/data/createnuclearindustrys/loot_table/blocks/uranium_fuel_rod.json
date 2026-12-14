@@ -37,6 +37,28 @@
             },
             {
               "type": "minecraft:item",
+              "name": "createnuclearindustrys:mox_fuel_rod",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity",
+                  "include": [
+                    "createnuclearindustrys:fuel"
+                  ]
+                }
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "createnuclearindustrys:uranium_fuel_rod",
+                  "properties": {
+                    "mox": "true"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
               "name": "createnuclearindustrys:uranium_fuel_rod",
               "functions": [
                 {

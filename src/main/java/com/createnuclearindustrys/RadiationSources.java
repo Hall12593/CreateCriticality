@@ -147,8 +147,8 @@ final class RadiationSources {
             CompoundTag tag = info.nbt();
             float burnup = tag == null ? 0f : tag.getFloat("Burnup");
             float decay = tag == null ? 0f : FuelRodBlockEntity.decayNow(tag.getFloat("Decay"), tag.getLong("DecayAt"),
-                    moving.level().getGameTime());
-            sink.add(moving.toGlobalVector(Vec3.atCenterOf(local), 1f), RadiationDose.fuelRate(burnup, decay));
+                    moving.level().getGameTime(), tag.getBoolean("Mox"));
+            sink.add(moving.toGlobalVector(Vec3.atCenterOf(local), 1f), RadiationDose.fuelRate(burnup, decay, tag != null && tag.getBoolean("Mox")));
         });
         // And whatever its chests and vaults hold
         try {

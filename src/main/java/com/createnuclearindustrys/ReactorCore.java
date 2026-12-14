@@ -13,6 +13,13 @@ final class ReactorCore {
     static final byte OUTSIDE = 4;
 
     private static final float NU_SIGMA_F = 2.2f;
+    /**
+     * MOX: plutonium takes up far more thermal neutrons than uranium and fissions more of them,
+     * so the neutrons are used up in the fuel before they reach the rods and the poison in the
+     * water: the control rods are worth less. The two together leave a fresh core's k about where
+     * uranium has it.
+     */
+    static final float MOX_FISSION = 1.43f, MOX_ABSORB = 2f;
     private static final float ABSORB_FUEL = 0.8f, ABSORB_BORON = 6f, ABSORB_WATER = 0.8f;
     /** Share of the flux reaching a wall that comes back. */
     private static final float ALBEDO = 0.5f;
@@ -28,8 +35,13 @@ final class ReactorCore {
      * {@code density} is the water's, 0 to 1: hot or boiling water moderates less. {@code boron}
      * is the share of each water cell taken by a rod part way in, 0 to 1. {@code strength} is how
      * strongly each fuel cell still fissions as it burns up, 1 when fresh; null for all fresh.
+     * {@code mox} marks MOX fuel cells; null for none.
      */
     static Solution solve(byte[] cells, float[] boron, float[] strength, int nx, int ny, int nz, float density) {
+        return solve(cells, boron, strength, null, nx, ny, nz, density);
+    }
+
+    static Solution solve(byte[] cells, float[] boron, float[] strength, boolean[] mox, int nx, int ny, int nz, float density) {
         int n = cells.length;
         float[] fission = new float[n], absorb = new float[n], flux = new float[n], source = new float[n];
         // Six neighbours per cell, flat, in the order +x -x +y -y +z -z; -1 for a wall
@@ -56,8 +68,10 @@ final class ReactorCore {
                         int j = near[i * 6 + d];
                         if (j >= 0 && cells[j] == WATER) moderation += density * (1f - boron[j]);
                     }
-                    fission[i] = NU_SIGMA_F * Math.min(1f, moderation / FULL_MODERATION) * (strength == null ? 1f : strength[i]);
-                    absorb[i] = ABSORB_FUEL;
+                    boolean isMox = mox != null && mox[i];
+                    fission[i] = NU_SIGMA_F * Math.min(1f, moderation / FULL_MODERATION) * (strength == null ? 1f : strength[i])
+                            * (isMox ? MOX_FISSION : 1f);
+                    absorb[i] = ABSORB_FUEL * (isMox ? MOX_ABSORB : 1f);
                 }
                 // A dry cell can still hold part of a rod
                 default -> absorb[i] = ABSORB_BORON * boron[i];

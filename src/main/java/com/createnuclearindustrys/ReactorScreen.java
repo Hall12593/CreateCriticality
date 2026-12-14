@@ -332,7 +332,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu> {
     private void drawSide(GuiGraphics graphics, ReactorControllerBlockEntity be) {
         int x = leftPos + PAD * 2 + MAP, y = topPos + PAD + 14;
         if (!be.formed()) return;
-        int kColor = be.k > 1.0065f ? 0xFFFF5555 : be.k >= 0.999f ? 0xFFFFAA00 : TEXT;
+        int kColor = be.k > 1f + be.promptCritical() ? 0xFFFF5555 : be.k >= 0.999f ? 0xFFFFAA00 : TEXT;
         fit(graphics, Component.translatable("createnuclearindustrys.reactor.k", String.format("%.4f", be.k)), x, y, kColor, false);
         fit(graphics, Component.translatable("createnuclearindustrys.reactor.power",
                 String.format("%.1f", be.power + be.decay)), x, y + 11, TEXT, false);

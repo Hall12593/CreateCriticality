@@ -176,7 +176,7 @@ public final class BlackBox {
             factors.add(factor("pumps", reactor.pumpsRunning, reactor.pumpCount));
         int rods = reactor.averageRod();
         if (rods < 30) factors.add(factor("rods", rods));
-        if (reactor.k > 1.0065f) factors.add(factor("prompt", String.format("%.4f", reactor.k)));
+        if (reactor.k > 1f + reactor.promptCritical()) factors.add(factor("prompt", String.format("%.4f", reactor.k)));
         if (!meltdown) factors.add(factor("steam"));
         if (meltdown && pressure > 0.5f) factors.add(factor("steam_explosion", Math.round(pressure * 100)));
         if (reactor.computers == 0) factors.add(factor("no_computer"));
@@ -402,7 +402,7 @@ public final class BlackBox {
             highPressure = edge(highPressure, reactor.pressure() >= 1f, reactor.pressure() < 0.9f, "pressure_high",
                     Math.round(reactor.pressure() * 100));
             hotFuel = edge(hotFuel, reactor.fuelTemp >= 1000f, reactor.fuelTemp < 900f, "fuel_hot", Math.round(reactor.fuelTemp));
-            prompt = edge(prompt, reactor.k > 1.0065f, reactor.k < 1.003f, "prompt", String.format("%.4f", reactor.k));
+            prompt = edge(prompt, reactor.k > 1f + reactor.promptCritical(), reactor.k < 1f + reactor.promptCritical() / 2f, "prompt", String.format("%.4f", reactor.k));
             writeRecord();
             setChanged();
         }

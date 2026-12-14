@@ -641,6 +641,9 @@ public class CreateNuclearIndustrys {
     /** The same block past its rated life: an item of its own, so recipes and racks can tell it apart. */
     public static final DeferredItem<FuelRodItem> SPENT_FUEL_ROD = ITEMS.register("spent_fuel_rod",
             () -> new FuelRodItem(URANIUM_FUEL_ROD.get(), new Item.Properties(), true));
+    public static final DeferredItem<FuelRodItem> MOX_FUEL_ROD_ITEM = ITEMS.register("mox_fuel_rod",
+            () -> new FuelRodItem(URANIUM_FUEL_ROD.get(), new Item.Properties(), false, true));
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_MOX_ROD = incomplete("incomplete_mox_fuel_rod");
     public static final DeferredItem<Item> COOLED_SPENT_FUEL = ITEMS.registerSimpleItem("cooled_spent_fuel", new Item.Properties());
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FuelRodBlockEntity>> FUEL_ROD_BE =
             BLOCK_ENTITY_TYPES.register("uranium_fuel_rod", () -> BlockEntityType.Builder.of(
@@ -996,6 +999,7 @@ public class CreateNuclearIndustrys {
                 output.accept(ENRICHED_URANIUM.get());
                 output.accept(DEPLETED_URANIUM.get());
                 output.accept(URANIUM_FUEL_ROD_ITEM.get());
+                output.accept(MOX_FUEL_ROD_ITEM.get());
                 output.accept(COOLED_SPENT_FUEL.get());
                 output.accept(SPENT_FUEL_PELLETS.get());
                 output.accept(NITRIC_ACID_BUCKET.get());

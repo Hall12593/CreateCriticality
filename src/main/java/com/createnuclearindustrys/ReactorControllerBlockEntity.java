@@ -54,6 +54,16 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private static final float BUBBLES = 15f;                // steam rate per wet fuel block giving half void
     private static final float DOPPLER = 0.00004f;           // k lost per °C of fuel
     private static final float DELAYED_GAIN = 0.15f, PROMPT_GAIN = 0.1f, PROMPT_CRITICAL = 0.0065f;
+    /**
+     * Delayed neutrons from plutonium: about a third of uranium's 0.0065. A core's share follows
+     * the power its MOX makes: the fewer there are, the faster the power answers k and the closer
+     * above 1 the prompt-critical jump.
+     */
+    static final float PROMPT_CRITICAL_MOX = 0.0042f;
+    /** MOX takes neutrons from xenon as it does from the rods: xenon is worth a third less in it. */
+    private static final float MOX_XENON = 0.3f;
+    /** Share of the core's power made in MOX fuel, 0 to 1 (synced). */
+    float moxShare;
     private static final float DECAY_SHARE = 0.06f, DECAY_TICKS = 1200f;
     private static final float STEAM_PER_CELL = 100f, RUPTURE = 1.25f;
     /*
@@ -185,6 +195,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** Average burnup past which the FUEL BURNUP window lights: time to plan a refuel. */
     static final float BURNUP_WARN = 0.9f;
     private float[] solvedStrength;
+    private boolean[] solvedMox;
     private float kDense, kLight;
     /** The last core solved, and its answers: reused while the core is unchanged. */
     private byte[] solvedCells;
@@ -552,7 +563,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** The reason to trip a SCRAM right now, or null. A reactor already shutting down trips on nothing. */
     private String tripReason() {
         if (mode == MODE_SHUTDOWN) return null;
-        if (tripPrompt && k > 1f + PROMPT_CRITICAL) return "prompt";
+        if (tripPrompt && k > 1f + promptCritical()) return "prompt";
         if (tripFuel && fuelTemp >= fuelLimit) return "fuel";
         if (tripWater && waterCapacity > 0 && water * 100f / waterCapacity <= waterLimit) return "water";
         if (tripPressure && pressure() * 100f >= pressureLimit) return "pressure";
@@ -818,11 +829,13 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         // Burnt fuel fissions less. Rounded, so the core is solved again only when a rod has
         // burnt enough to matter, not on every update
         float[] strength = new float[cells.length];
+        boolean[] mox = new boolean[cells.length];
         java.util.Arrays.fill(strength, 1f);
         float burnSum = 0f, burnMost = 0f;
         for (BlockPos pos : fuel) {
             if (!(level.getBlockEntity(pos) instanceof FuelRodBlockEntity rod)) continue;
-            strength[index(pos, ny, nz)] = Math.round(FuelRodBlockEntity.reactivity(rod.burnup) * 1000f) / 1000f;
+            strength[index(pos, ny, nz)] = Math.round(FuelRodBlockEntity.reactivity(rod.burnup, rod.mox) * 1000f) / 1000f;
+            mox[index(pos, ny, nz)] = rod.mox;
             burnSum += rod.burnup;
             burnMost = Math.max(burnMost, rod.burnup);
         }
@@ -891,16 +904,17 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         // only when the cells differ, with the dense and light water solves side by side
         ReactorCore.Solution dense;
         if (solvedCells != null && java.util.Arrays.equals(cells, solvedCells) && java.util.Arrays.equals(boron, solvedBoron)
-                && java.util.Arrays.equals(strength, solvedStrength)) {
+                && java.util.Arrays.equals(strength, solvedStrength) && java.util.Arrays.equals(mox, solvedMox)) {
             dense = solvedDense;
         } else {
             java.util.concurrent.CompletableFuture<Float> light = java.util.concurrent.CompletableFuture.supplyAsync(
-                    () -> ReactorCore.solve(cells, boron, strength, nx, ny, nz, 0.6f).k());
-            dense = ReactorCore.solve(cells, boron, strength, nx, ny, nz, 1f);
+                    () -> ReactorCore.solve(cells, boron, strength, mox, nx, ny, nz, 0.6f).k());
+            dense = ReactorCore.solve(cells, boron, strength, mox, nx, ny, nz, 1f);
             solvedKLight = light.join();
             solvedCells = cells;
             solvedBoron = boron;
             solvedStrength = strength;
+            solvedMox = mox;
             solvedDense = dense;
         }
         kDense = dense.k();
@@ -913,6 +927,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         float total = 0;
         for (int i = 0; i < fuel.size(); i++) total += share[i] = dense.flux()[index(fuel.get(i), ny, nz)];
         for (int i = 0; i < share.length; i++) share[i] = total > 0 ? share[i] * share.length / total : 0;
+        float moxPower = 0f;
+        for (int i = 0; i < share.length; i++) if (mox[index(fuel.get(i), ny, nz)]) moxPower += share[i];
+        moxShare = share.length > 0 ? moxPower / share.length : 0f;
 
         poison();
 
@@ -1051,7 +1068,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     /** k the xenon is taking away right now. */
     float xenonWorth() {
-        return XENON_WORTH * xenon;
+        return XENON_WORTH * xenon * (1f - MOX_XENON * moxShare);
+    }
+
+    /** How far above 1 k jumps on prompt neutrons alone: the core's delayed neutron share. */
+    float promptCritical() {
+        return PROMPT_CRITICAL + (PROMPT_CRITICAL_MOX - PROMPT_CRITICAL) * moxShare;
     }
 
     float pressure() {
@@ -1097,7 +1119,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                 * (1f - DOPPLER * (fuelTemp - AMBIENT)) - xenonWorth());
 
         float reactivity = k - 1f;
-        float gain = reactivity * DELAYED_GAIN + Math.max(0f, reactivity - PROMPT_CRITICAL) * PROMPT_GAIN;
+        // Fewer delayed neutrons: the power follows k faster, in proportion
+        float beta = promptCritical();
+        float gain = reactivity * DELAYED_GAIN * (PROMPT_CRITICAL / beta) + Math.max(0f, reactivity - beta) * PROMPT_GAIN;
         // Spontaneous fission keeps a trace of neutrons, so a core can always start up again
         power = Math.max(0f, power * (1f + Math.max(-0.5f, gain)) + 1e-6f * fuelCount);
         decay += (DECAY_SHARE * power - decay) / DECAY_TICKS;
@@ -1347,7 +1371,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (keptCount > 0) tooltip.add(line(keptCapped ? "kept_capped" : "kept", keptCapped ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY, keptCount));
         if (breachCount > 0)
             tooltip.add(line("leak", ChatFormatting.RED, Math.round(leakWater), Math.round(leakSteam)));
-        tooltip.add(line("k", k > 1.0065f ? ChatFormatting.RED : k >= 0.999f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
+        tooltip.add(line("k", k > 1f + promptCritical() ? ChatFormatting.RED : k >= 0.999f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
                 String.format("%.4f", k)));
         tooltip.add(line("power", ChatFormatting.GRAY, String.format("%.1f", power + decay)));
         tooltip.add(line("xenon", xenonWorth() >= 0.04f ? ChatFormatting.RED : xenonWorth() >= 0.02f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
@@ -1358,6 +1382,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             tooltip.add(line("burnup", c, String.format("%.2f", burnupAverage * 100f), String.format("%.2f", burnupMost * 100f)));
             tooltip.add(burnupAverage >= 1f ? line("burnup_spent", ChatFormatting.RED)
                     : line("burnup_left", c, Math.round(fuelDaysLeft()), String.format("%.1f", fuelDaysLeft() / 3f)));
+            if (moxShare > 0.005f)
+                tooltip.add(line("mox", ChatFormatting.GOLD, Math.round(moxShare * 100f), String.format("%.4f", 1f + promptCritical())));
         }
         tooltip.add(line("water", water <= 0 ? ChatFormatting.RED : ChatFormatting.AQUA,
                 String.format("%.1f", water / 1000f), waterCapacity / 1000, Math.round(waterTemp)));
@@ -1432,6 +1458,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (clientPacket) {
             tag.putFloat("BurnupAverage", burnupAverage);
             tag.putFloat("BurnupMost", burnupMost);
+            tag.putFloat("MoxShare", moxShare);
         }
         tag.putFloat("WaterTemp", waterTemp);
         tag.putFloat("WaterHeight", waterHeight);
@@ -1510,6 +1537,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             keptCount = tag.getInt("KeptCount");
             burnupAverage = tag.getFloat("BurnupAverage");
             burnupMost = tag.getFloat("BurnupMost");
+            moxShare = tag.getFloat("MoxShare");
             keptCapped = tag.getBoolean("KeptCapped");
         }
         if (!clientPacket) {

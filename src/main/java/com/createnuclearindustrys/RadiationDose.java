@@ -225,8 +225,9 @@ public final class RadiationDose {
         // Burnt fuel is full of fission products: far worse than fresh, and worst straight out of the core
         FuelRodBlockEntity.Fuel fuel = stack.get(CreateNuclearIndustrys.FUEL.get());
         if (fuel != null && stack.getItem() instanceof FuelRodItem)
-            return fuelRate(fuel.burnup(), fuel.decayAt(gameTime())) * stack.getCount();
+            return fuelRate(fuel.burnup(), fuel.decayAt(gameTime()), fuel.mox()) * stack.getCount();
         float each = stack.is(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get()) ? 20f
+                : stack.is(CreateNuclearIndustrys.MOX_FUEL_ROD_ITEM.get()) ? 20f * MOX_RADIATION
                 : stack.is(CreateNuclearIndustrys.COOLED_SPENT_FUEL.get()) ? 120f
                 : stack.is(CreateNuclearIndustrys.YELLOWCAKE.get()) ? 0.5f
                 : stack.is(CreateNuclearIndustrys.CRUSHED_URANIUM.get()) ? 1f
@@ -250,7 +251,14 @@ public final class RadiationDose {
 
     /** One fuel rod at a block's distance, in mSv/h, by burnup and decay heat. */
     static float fuelRate(float burnup, float decay) {
-        return 20f + 120f * Math.min(1.5f, burnup) + 400f * decay;
+        return fuelRate(burnup, decay, false);
+    }
+
+    /** Plutonium and the americium and curium MOX breeds make it more radioactive, fresh or spent. */
+    static final float MOX_RADIATION = 1.5f;
+
+    static float fuelRate(float burnup, float decay, boolean mox) {
+        return (20f + 120f * Math.min(1.5f, burnup) + 400f * decay) * (mox ? MOX_RADIATION : 1f);
     }
 
     private static final float CORIUM_BUCKET_RATE = 3000f;

@@ -140,7 +140,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().topOf(1, 1, 1)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(110)
-                .text("The panel shows k. Below 1 the reaction dies down, at 1 it holds, above 1 it grows. Past 1.0065 it grows within seconds, so raise rods slowly.")
+                .text("The panel shows k. Below 1 the reaction dies down, at 1 it holds, above 1 it grows. Past 1.0065 it grows within seconds (sooner with MOX fuel), so raise rods slowly.")
                 .pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(90)
@@ -640,7 +640,7 @@ public final class NuclearPonderScenes {
         scene.overlay().showControls(util.vector().topOf(mox), Pointing.DOWN, 60)
                 .withItem(new ItemStack(CreateNuclearIndustrys.MOX_FUEL.get()));
         scene.overlay().showText(110)
-                .text("Over a superheated burner, 3 Plutonium Dioxide carried in 6 Reprocessed or Depleted Uranium make MOX Fuel, which goes into fuel rods in place of enriched uranium.")
+                .text("Over a superheated burner, 3 Plutonium Dioxide carried in 6 Reprocessed or Depleted Uranium make MOX Fuel, for MOX Fuel Rods. MOX answers faster than uranium and makes rods worth less: mind k.")
                 .pointAt(util.vector().blockSurface(mox, Direction.WEST)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(90)

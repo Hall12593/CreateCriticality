@@ -120,7 +120,7 @@ public final class Annunciator {
                 case LEVEL_LOW -> r.waterCapacity() > 0
                         && r.water * 100f / r.waterCapacity() <= r.waterLimit + LEVEL_LOW_MARGIN;
                 case PUMP_TRIP -> r.pumpsRunning < r.pumpCount;
-                case PERIOD_SHORT -> r.k > 1.003f;
+                case PERIOD_SHORT -> r.k > 1f + r.promptCritical() * 0.46f;
                 case ROD_STUCK -> r.autoStuck;
                 case ROD_DROP -> r.rodsDropped > 0;
                 case TRIP_BREAKER -> r.getLevel() != null && r.breakers() == 2;

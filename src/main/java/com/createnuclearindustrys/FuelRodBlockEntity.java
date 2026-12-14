@@ -50,9 +50,9 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
      * A rod's history, as it rides on the item. Fresh rods carry none. Iodine and xenon are as
      * they stood at decayAt, and decay on from there.
      */
-    public record Fuel(float burnup, float decay, long decayAt, float iodine, float xenon) {
+    public record Fuel(float burnup, float decay, long decayAt, float iodine, float xenon, boolean mox) {
         public Fuel(float burnup, float decay, long decayAt) {
-            this(burnup, decay, decayAt, 0f, 0f);
+            this(burnup, decay, decayAt, 0f, 0f, false);
         }
 
         public static final Codec<Fuel> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -60,14 +60,15 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
                 Codec.FLOAT.fieldOf("decay").forGetter(Fuel::decay),
                 Codec.LONG.fieldOf("decay_at").forGetter(Fuel::decayAt),
                 Codec.FLOAT.optionalFieldOf("iodine", 0f).forGetter(Fuel::iodine),
-                Codec.FLOAT.optionalFieldOf("xenon", 0f).forGetter(Fuel::xenon)).apply(i, Fuel::new));
+                Codec.FLOAT.optionalFieldOf("xenon", 0f).forGetter(Fuel::xenon),
+                Codec.BOOL.optionalFieldOf("mox", false).forGetter(Fuel::mox)).apply(i, Fuel::new));
         public static final StreamCodec<ByteBuf, Fuel> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.FLOAT, Fuel::burnup, ByteBufCodecs.FLOAT, Fuel::decay, ByteBufCodecs.VAR_LONG, Fuel::decayAt,
-                ByteBufCodecs.FLOAT, Fuel::iodine, ByteBufCodecs.FLOAT, Fuel::xenon, Fuel::new);
+                ByteBufCodecs.FLOAT, Fuel::iodine, ByteBufCodecs.FLOAT, Fuel::xenon, ByteBufCodecs.BOOL, Fuel::mox, Fuel::new);
 
         /** Decay heat at game time now. */
         public float decayAt(long now) {
-            return decayNow(decay, decayAt, now);
+            return decayNow(decay, decayAt, now, mox);
         }
 
         static Fuel of(ItemStack stack) {
@@ -85,6 +86,12 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
      */
     float iodine, xenon;
     boolean poisonKnown = true;
+    /**
+     * MOX fuel: plutonium in uranium. It keeps its reactivity longer as it burns, but gives fewer
+     * delayed neutrons (the reactor answers faster, and goes prompt critical sooner), takes
+     * neutrons from the control rods and the xenon, and is hotter and more radioactive spent.
+     */
+    boolean mox;
     /** What the client was last sent, so a rod is synced only when the goggles would show a change. */
     private int sentBurnup = -1, sentDecay = -1;
 
@@ -92,13 +99,16 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         super(type, pos, state);
     }
 
-    static float decayNow(float decay, long at, long now) {
+    /** MOX's americium and curium keep it warm for longer: it stays half as long again in the pool. */
+    static final float MOX_DECAY_TAU = 1.5f * DECAY_TAU;
+
+    static float decayNow(float decay, long at, long now, boolean mox) {
         if (decay <= 0f) return 0f;
-        return decay * (float) Math.exp(-Math.max(0L, now - at) / DECAY_TAU);
+        return decay * (float) Math.exp(-Math.max(0L, now - at) / (mox ? MOX_DECAY_TAU : DECAY_TAU));
     }
 
     float decayNow() {
-        return level == null ? decay : decayNow(decay, decayAt, level.getGameTime());
+        return level == null ? decay : decayNow(decay, decayAt, level.getGameTime(), mox);
     }
 
     static long lifeTicks() {
@@ -113,8 +123,14 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
      * stopping.
      */
     static float reactivity(float burnup) {
-        if (burnup <= 1f) return 1f - 0.03f * burnup;
-        return Math.max(0.45f, 0.97f - 0.15f * (burnup - 1f));
+        return reactivity(burnup, false);
+    }
+
+    /** MOX loses less as it burns: the uranium in it breeds new plutonium as the old burns away. */
+    static float reactivity(float burnup, boolean mox) {
+        float slope = mox ? 0.02f : 0.03f;
+        if (burnup <= 1f) return 1f - slope * burnup;
+        return Math.max(0.45f, 1f - slope - 0.15f * (burnup - 1f));
     }
 
     /** The rod made this share of full power for the last {@code ticks} ticks, in a reactor. */
@@ -134,7 +150,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
                     - (ReactorControllerBlockEntity.XENON_DECAY + ReactorControllerBlockEntity.XENON_BURN * l) * x));
         }
         burnup += Math.max(0f, load) * ticks / lifeTicks();
-        float d = decayNow(decay, decayAt, now);
+        float d = decayNow(decay, decayAt, now, mox);
         if (load > d) d += (load - d) * Math.min(1f, ticks / DECAY_BUILD);
         decay = d;
         decayAt = now;
@@ -148,12 +164,22 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         }
     }
 
-    /** Shows the spent look once the rod is past its rated life. */
+    /** Shows the spent look once the rod is past its rated life, and the MOX look for MOX. */
     void markSpent() {
         if (level == null || level.isClientSide()) return;
         BlockState state = getBlockState();
-        if (state.hasProperty(UraniumFuelRod.SPENT) && state.getValue(UraniumFuelRod.SPENT) != burnup >= 1f)
-            level.setBlock(worldPosition, state.setValue(UraniumFuelRod.SPENT, burnup >= 1f), Block.UPDATE_CLIENTS);
+        if (!state.hasProperty(UraniumFuelRod.SPENT)) return;
+        BlockState look = state.setValue(UraniumFuelRod.SPENT, burnup >= 1f).setValue(UraniumFuelRod.MOX, mox);
+        if (look != state) level.setBlock(worldPosition, look, Block.UPDATE_CLIENTS);
+    }
+
+    /** Takes a rod item's history, and its kind, as it goes into the world. */
+    void fromItem(ItemStack stack) {
+        applyComponentsFromItemStack(stack);
+        if (stack.is(CreateNuclearIndustrys.MOX_FUEL_ROD_ITEM.get())) mox = true;
+        if (stack.is(CreateNuclearIndustrys.SPENT_FUEL_ROD.get()) && burnup < 1f) burnup = 1f;
+        setChanged();
+        markSpent();
     }
 
     /** Iodine decays into xenon and xenon decays away, over this many ticks with no neutrons. */
@@ -167,7 +193,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
     }
 
     Fuel fuel() {
-        return new Fuel(burnup, decay, decayAt, iodine, xenon);
+        return new Fuel(burnup, decay, decayAt, iodine, xenon, mox);
     }
 
     // ── Saving, syncing and the item ─────────────────────────────────────────
@@ -180,6 +206,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         tag.putLong("DecayAt", decayAt);
         tag.putFloat("Iodine", iodine);
         tag.putFloat("Xenon", xenon);
+        if (mox) tag.putBoolean("Mox", true);
     }
 
     @Override
@@ -191,6 +218,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         iodine = tag.getFloat("Iodine");
         xenon = tag.getFloat("Xenon");
         poisonKnown = tag.contains("Xenon");
+        mox = tag.getBoolean("Mox");
     }
 
     @Override
@@ -215,6 +243,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         decayAt = fuel.decayAt();
         iodine = fuel.iodine();
         xenon = fuel.xenon();
+        mox = fuel.mox();
         poisonKnown = true;
     }
 
@@ -240,6 +269,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         tag.remove("DecayAt");
         tag.remove("Iodine");
         tag.remove("Xenon");
+        tag.remove("Mox");
     }
 
     // ── Reading it ───────────────────────────────────────────────────────────
@@ -253,6 +283,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
 
     /** Burnup, what is left and decay heat, for the goggles and the item's tooltip. */
     static void describe(List<Component> lines, Fuel fuel, long now, String indent) {
+        if (fuel.mox()) lines.add(Component.literal(indent).append(Component.translatable("createnuclearindustrys.fuel.mox").withStyle(ChatFormatting.GOLD)));
         int percent = Math.round(fuel.burnup() * 100f);
         ChatFormatting colour = fuel.burnup() >= 1f ? ChatFormatting.RED : fuel.burnup() >= 0.85f ? ChatFormatting.GOLD : ChatFormatting.GREEN;
         lines.add(Component.literal(indent).append(Component.translatable("createnuclearindustrys.fuel.burnup", percent).withStyle(colour)));

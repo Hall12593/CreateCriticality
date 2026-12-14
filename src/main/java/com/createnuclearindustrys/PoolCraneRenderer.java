@@ -57,8 +57,7 @@ public class PoolCraneRenderer extends ShaftRenderer<PoolCrane.CraneBlockEntity>
 
         // The rod it holds, slimmed as in the racks
         if (g[3] > 0 && !be.carried.isEmpty()) {
-            boolean spent = !be.carried.is(CreateNuclearIndustrys.URANIUM_FUEL_ROD_ITEM.get());
-            BlockState rod = CreateNuclearIndustrys.URANIUM_FUEL_ROD.get().defaultBlockState().setValue(UraniumFuelRod.SPENT, spent);
+            BlockState rod = UraniumFuelRod.lookOf(be.carried);
             ms.pushPose();
             ms.translate(trolley.x + 0.25, head - 13 / 16f, trolley.z + 0.25);
             ms.scale(0.5f, 13 / 16f, 0.5f);
