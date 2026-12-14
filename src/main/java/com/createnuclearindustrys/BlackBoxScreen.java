@@ -119,7 +119,8 @@ public class BlackBoxScreen extends AbstractContainerScreen<BlackBox.Menu> {
             Graphs.draw(graphics, font, series, HIDDEN, legend, leftPos + PAD, topPos + y + 10, GRAPH_W, h);
             graphics.pose().popPose();
             int seconds = samples * BlackBox.EVERY / 20;
-            graphics.drawString(font, Component.translatable("createnuclearindustrys.black_box.span", seconds / 60, seconds % 60),
+            graphics.drawString(font, Component.translatable("createnuclearindustrys.black_box.span",
+                    String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)),
                     PAD, y, DIM, false);
         } else {
             legend.boxes.clear();

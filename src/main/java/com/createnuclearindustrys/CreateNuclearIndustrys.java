@@ -865,7 +865,10 @@ public class CreateNuclearIndustrys {
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener((net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent event) ->
-                event.register(PlantAnchor.TICKETS));
+        {
+            event.register(PlantAnchor.TICKETS);
+            event.register(PlantKeepAlive.TICKETS);
+        });
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);

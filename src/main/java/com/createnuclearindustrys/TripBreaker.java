@@ -102,7 +102,7 @@ public final class TripBreaker {
     public static class TripBreakerBlockEntity extends ControlRoom.LinkedBlockEntity {
         /** Ticks the spring has been winding, 0 when it isn't. */
         int charge;
-        private boolean redstone;
+        private boolean redstone, primed;
 
         public TripBreakerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -121,6 +121,12 @@ public final class TripBreaker {
                 return;
             }
             boolean signal = level.hasNeighborSignal(worldPosition);
+            // Just loaded, a signal already standing is not a new pulse: it would trip a SCRAM each
+            // time the player came back to the control room
+            if (!primed) {
+                primed = true;
+                redstone = signal;
+            }
             boolean pulse = signal && !redstone;
             redstone = signal;
             long now = level.getGameTime();
@@ -135,10 +141,7 @@ public final class TripBreaker {
                     level.setBlock(worldPosition, getBlockState().setValue(CLOSED, true), Block.UPDATE_ALL);
                     level.playSound(null, worldPosition, CreateNuclearIndustrys.TRIP_BREAKER_CLOSE_SOUND.get(), SoundSource.BLOCKS, 1f, 1f);
                     // Holding at once; another breaker still open says so again within a few ticks
-                    if (r != null) {
-                        r.breakerOpenAt = -1000;
-                        r.breakerClosedAt = now;
-                    }
+                    if (r != null) r.breakerReport(worldPosition, true);
                     changed();
                 }
                 return;
@@ -147,10 +150,7 @@ public final class TripBreaker {
             // Tells the reactor where it stands, often enough that it never lapses
             if (now % 4 == 0) {
                 if (r == null) r = ControlRoom.reactor(level, worldPosition);
-                if (r != null) {
-                    if (closed()) r.breakerClosedAt = now;
-                    else r.breakerOpenAt = now;
-                }
+                if (r != null) r.breakerReport(worldPosition, closed());
             }
         }
 
@@ -167,7 +167,7 @@ public final class TripBreaker {
             level.playSound(null, worldPosition, CreateNuclearIndustrys.TRIP_BREAKER_TRIP_SOUND.get(), SoundSource.BLOCKS, 1.2f, 1f);
             ReactorControllerBlockEntity r = ControlRoom.reactor(level, worldPosition);
             if (r != null) {
-                r.breakerOpenAt = level.getGameTime();
+                r.breakerReport(worldPosition, false);
                 if (scram) r.manualScram();
             }
             changed();

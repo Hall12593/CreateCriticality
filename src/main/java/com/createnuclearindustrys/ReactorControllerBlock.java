@@ -64,6 +64,8 @@ public class ReactorControllerBlock extends HorizontalDirectionalBlock implement
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ReactorControllerBlockEntity reactor)
+            reactor.releaseChunks();
         IBE.onRemove(state, level, pos, newState);
     }
 

@@ -58,6 +58,8 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
 - **Condensers** turn steam back into water. **Cooling towers** (Sprayer, Fill, Basin) cool
   the warm water for them.
 - **Plant Anchor.** Keeps a far part of the plant running with no player near.
+- **Running unattended.** Out of Shutdown, a reactor keeps its own chunks running, and (by config)
+  everything on its Signal Cable networks and along its Industrial Pipe lines.
 
 ## The control room
 

@@ -135,6 +135,13 @@ public final class SignalNetwork extends SavedData {
         return id == null ? List.of() : net.members.get(id);
     }
 
+    /** Every network, as the positions on it. */
+    static Collection<List<BlockPos>> groups(ServerLevel level) {
+        SignalNetwork net = of(level);
+        net.components();
+        return net.members.values();
+    }
+
     static boolean isDevice(BlockState state) {
         return state.is(DEVICES);
     }

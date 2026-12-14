@@ -54,6 +54,12 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     /** Until when a reactor's Trip Breakers have the say over the electromagnet, and what they say. */
     private long breakerUntil;
     private boolean breakerHold;
+    /**
+     * The reactor whose Trip Breakers last fed this drive. While it stands paused (some chunk round
+     * it not running, the player gone), it cannot keep saying so: the drive keeps their last word
+     * rather than taking the silence for the breakers gone.
+     */
+    private BlockPos breakerFrom;
     // A SCRAM is not taken back halfway: once one starts, the rods fall until they land, even if the
     // computer stops asking (it loses the reactor, say), for at most SCRAM_LATCH_TICKS
     private long scramLatchUntil;
@@ -87,9 +93,17 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
      * The reactor's Trip Breakers feed this electromagnet directly, whatever hold signal it also
      * gets: held only while every one of them is closed.
      */
-    void breaker(boolean hold, long until) {
+    void breaker(boolean hold, long until, BlockPos reactor) {
         breakerHold = hold;
         breakerUntil = until;
+        breakerFrom = reactor.immutable();
+    }
+
+    /** Whether the reactor that fed the breakers is only paused, not gone or unwired. */
+    private boolean breakerReactorPaused() {
+        if (breakerFrom == null) return false;
+        if (!level.isLoaded(breakerFrom) || !level.shouldTickBlocksAt(breakerFrom)) return true;
+        return level.getBlockEntity(breakerFrom) instanceof ReactorControllerBlockEntity r && r.formed() && !r.ready();
     }
 
     /** Lets the rods fall, as a reactor computer's SCRAM asks, for the next few ticks. */
@@ -131,7 +145,12 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                     hold = powered;
                 }
             }
-            boolean nowPowered = level.getGameTime() < breakerUntil ? breakerHold : hold;
+            boolean breakerFed = level.getGameTime() < breakerUntil;
+            if (!breakerFed && breakerFrom != null) {
+                if (breakerReactorPaused()) breakerFed = true;
+                else breakerFrom = null;
+            }
+            boolean nowPowered = breakerFed ? breakerHold : hold;
             long now = level.getGameTime();
             // The latch lets go once the rods are down: still, and with nowhere further to fall
             if (now >= scramUntil && now < scramLatchUntil && !running && now % RETRY_TICKS == 0 && !canMove(true))
@@ -387,7 +406,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     private String releaseReason() {
         long now = level.getGameTime();
         if (now < scramUntil || now < scramLatchUntil) return "latch";
-        if (now < breakerUntil) return "breaker";
+        if (now < breakerUntil || breakerFrom != null) return "breaker";
         if (!links.configured(RodLinks.HOLD) && !level.hasNeighborSignal(worldPosition)) return "unset";
         return "not_received";
     }
@@ -440,6 +459,10 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         tag.putBoolean("Carrying", carrying);
         if (!clientPacket && level != null && scramLatchUntil > level.getGameTime())
             tag.putLong("ScramLatch", scramLatchUntil - level.getGameTime());
+        if (!clientPacket && breakerFrom != null) {
+            tag.putLong("BreakerFrom", breakerFrom.asLong());
+            tag.putBoolean("BreakerHold", breakerHold);
+        }
         links.save(tag, registries);
         super.write(tag, registries, clientPacket);
     }
@@ -452,7 +475,11 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         // Saved before the flag existed: running rods were carried unless the drive was only lowering its gripper
         carrying = tag.contains("Carrying") ? tag.getBoolean("Carrying") : tag.getBoolean("Running");
         // Saved as ticks left, the game time being unknown while loading
-        if (!clientPacket) pendingLatch = tag.getLong("ScramLatch");
+        if (!clientPacket) {
+            pendingLatch = tag.getLong("ScramLatch");
+            breakerFrom = tag.contains("BreakerFrom") ? BlockPos.of(tag.getLong("BreakerFrom")) : null;
+            breakerHold = tag.getBoolean("BreakerHold");
+        }
         links.load(tag, registries);
         super.read(tag, registries, clientPacket);
     }

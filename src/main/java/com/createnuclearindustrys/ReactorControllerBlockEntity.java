@@ -99,16 +99,35 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     int rodsDropped;
     /** Ticks since the core passed the point of no return, or -1 while it can still be saved. */
     int doomed = -1;
-    /** When a Trip Breaker reaching this reactor last said it stood open, and closed. */
-    long breakerOpenAt = -1000, breakerClosedAt = -1000;
+    /**
+     * Each Trip Breaker reaching this reactor: whether it last said it stood closed, and when. A
+     * breaker in chunks that are not running (the player has walked away from the control room)
+     * keeps its last word, saved with the reactor, so the rods stay held as they were; one that is
+     * running and has gone quiet (broken, or its cable cut) no longer counts.
+     */
+    private final java.util.Map<BlockPos, long[]> breakerReports = new java.util.HashMap<>();
     /** How long a breaker's word counts: they report every few ticks. */
     static final int BREAKER_TICKS = 20;
 
+    void breakerReport(BlockPos pos, boolean closed) {
+        if (level != null) breakerReports.put(pos.immutable(), new long[]{closed ? 1 : 0, level.getGameTime()});
+    }
+
     /** 0 with no Trip Breaker on this reactor, 1 while they are all closed, 2 while any stands open. */
     int breakers() {
+        if (level == null) return 0;
         long now = level.getGameTime();
-        if (now - breakerOpenAt <= BREAKER_TICKS) return 2;
-        return now - breakerClosedAt <= BREAKER_TICKS ? 1 : 0;
+        boolean any = false, open = false;
+        for (var it = breakerReports.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (now - e.getValue()[1] > BREAKER_TICKS && level.shouldTickBlocksAt(e.getKey())) {
+                it.remove();
+                continue;
+            }
+            any = true;
+            if (e.getValue()[0] == 0) open = true;
+        }
+        return !any ? 0 : open ? 2 : 1;
     }
     boolean autoStuck;
     /** Whether the steam line stands open to the sky: through open valves to a Steam Vent with its damper open. */
@@ -613,7 +632,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             if (plan == null && !auto && !tripped && breakers == 0) continue;
             BlockPos pos = driveAt(column);
             if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive)) continue;
-            if (breakers != 0) drive.breaker(breakers == 1, now + 5);
+            if (breakers != 0) drive.breaker(breakers == 1, now + 5, worldPosition);
             if (tripped) drive.computerScram(now + 5);
             if (plan != null || auto) {
                 int command = plan != null && plan[1] > 0 ? plan[0] : 0;
@@ -627,12 +646,49 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return formed() && ports.contains(pos);
     }
 
+    List<BlockPos> portPositions() {
+        return ports;
+    }
+
+    // ── Keeping the plant running (see PlantKeepAlive) ───────────────────────
+
+    /** The chunks this reactor holds running; saved, so they are let go even after a restart. */
+    private java.util.Set<Long> keptChunks = new java.util.LinkedHashSet<>();
+    /** Whether it held as many as the config lets it, so likely not all it wanted (synced). */
+    private boolean keptCapped;
+    /** Client: how many chunks it holds, for the goggles. */
+    private int keptCount;
+
+    private void keepAlive() {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return;
+        long now = level.getGameTime();
+        // Soon after loading, then now and then
+        if (now % PlantKeepAlive.CHECK_TICKS != Math.floorMod(worldPosition.hashCode(), PlantKeepAlive.CHECK_TICKS)) return;
+        List<Long> want = PlantKeepAlive.wanted(server, this, min, max, REACH);
+        keptCapped = want.size() >= Config.REACTOR_KEEP_LOADED_MAX.get();
+        if (!want.equals(List.copyOf(keptChunks))) {
+            keptChunks = PlantKeepAlive.hold(server, worldPosition, keptChunks, want);
+            setChanged();
+        }
+    }
+
+    /** Lets every chunk go: the controller is broken. */
+    void releaseChunks() {
+        if (level instanceof net.minecraft.server.level.ServerLevel server && !keptChunks.isEmpty()) {
+            PlantKeepAlive.hold(server, worldPosition, keptChunks, List.of());
+            keptChunks.clear();
+        }
+    }
+
     // ── Simulation ───────────────────────────────────────────────────────────
 
     @Override
     public void tick() {
         super.tick();
-        if (level == null || level.isClientSide() || !formed() || !ready()) return;
+        if (level == null || level.isClientSide()) return;
+        // Before waiting on the chunks round it: holding them is what lets it go on
+        keepAlive();
+        if (!formed() || !ready()) return;
         if (level.getGameTime() % 10 == 0) update();
         step();
         if (level.getGameTime() % 10 == 0) planAuto();
@@ -1154,6 +1210,9 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.literal("    ").append(status()));
         if (!formed()) return true;
+        // Some chunk round it is not running: the whole reactor waits, rods and all, as it was
+        if (!ready()) tooltip.add(line("paused", ChatFormatting.GOLD));
+        if (keptCount > 0) tooltip.add(line(keptCapped ? "kept_capped" : "kept", keptCapped ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY, keptCount));
         if (breachCount > 0)
             tooltip.add(line("leak", ChatFormatting.RED, Math.round(leakWater), Math.round(leakSteam)));
         tooltip.add(line("k", k > 1.0065f ? ChatFormatting.RED : k >= 0.999f ? ChatFormatting.GOLD : ChatFormatting.GRAY,
@@ -1209,6 +1268,21 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putInt("PumpCount", pumpCount);
         tag.putInt("PumpsRunning", pumpsRunning);
         tag.putFloat("K", k);
+        if (!clientPacket) tag.putLongArray("KeptChunks", keptChunks.stream().mapToLong(Long::longValue).toArray());
+        else {
+            tag.putInt("KeptCount", keptChunks.size());
+            tag.putBoolean("KeptCapped", keptCapped);
+        }
+        if (!clientPacket && !breakerReports.isEmpty()) {
+            long[] at = new long[breakerReports.size() * 3];
+            int i = 0;
+            for (var e : breakerReports.entrySet()) {
+                at[i++] = e.getKey().asLong();
+                at[i++] = e.getValue()[0];
+                at[i++] = e.getValue()[1];
+            }
+            tag.putLongArray("Breakers", at);
+        }
         tag.putFloat("FuelTemp", fuelTemp);
         tag.putInt("Doomed", doomed);
         tag.putFloat("Iodine", iodine);
@@ -1278,6 +1352,18 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         pumpCount = tag.getInt("PumpCount");
         pumpsRunning = tag.getInt("PumpsRunning");
         k = tag.getFloat("K");
+        if (!clientPacket) {
+            keptChunks = new java.util.LinkedHashSet<>();
+            for (long c : tag.getLongArray("KeptChunks")) keptChunks.add(c);
+        } else {
+            keptCount = tag.getInt("KeptCount");
+            keptCapped = tag.getBoolean("KeptCapped");
+        }
+        if (!clientPacket) {
+            breakerReports.clear();
+            long[] at = tag.getLongArray("Breakers");
+            for (int i = 0; i + 2 < at.length; i += 3) breakerReports.put(BlockPos.of(at[i]), new long[]{at[i + 1], at[i + 2]});
+        }
         fuelTemp = tag.contains("FuelTemp") ? tag.getFloat("FuelTemp") : AMBIENT;
         doomed = tag.contains("Doomed") ? tag.getInt("Doomed") : -1;
         iodine = tag.getFloat("Iodine");

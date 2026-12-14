@@ -988,14 +988,14 @@ public final class NuclearPonderScenes {
         setDials(scene, rightPanel, dial(0, true, 0, "ROD C2", "0%", 0f, false, true, 0));
         scene.idle(15);
         scene.overlay().showText(90)
-                .text("Its red lamp lights when the rod is fully out, 5% or less...")
+                .text("Its red lamp lights when the rod is fully out, 5 percent or less...")
                 .colored(PonderPalette.RED).pointAt(rightFace).placeNearTarget().attachKeyFrame();
         scene.idle(60);
         setDials(scene, rightPanel, dial(0, true, 0, "ROD C2", "50%", 0.5f, false, false, 0));
         scene.idle(50);
         setDials(scene, rightPanel, dial(0, true, 0, "ROD C2", "100%", 1f, true, false, 0));
         scene.overlay().showText(80)
-                .text("...and its green lamp when it is fully in, 95% or more. In between, neither is lit.")
+                .text("...and its green lamp when it is fully in, 95 percent or more. In between, neither is lit.")
                 .colored(PonderPalette.GREEN).pointAt(rightFace).placeNearTarget();
         scene.idle(90);
 
@@ -1442,7 +1442,7 @@ public final class NuclearPonderScenes {
         scene.idle(120);
 
         scene.overlay().showText(120)
-                .text("Speed Lever: right-click up a notch, sneak down; 0 to 100%. Switch: on or off. Knob: a step up or down, springing back. Button: one pulse. A dye paints a plate, or a button's cap.")
+                .text("Speed Lever: right-click up a notch, sneak down; 0 to 100 percent. Switch: on or off. Knob: a step up or down, springing back. Button: one pulse. A dye paints a plate, or a button's cap.")
                 .pointAt(face).placeNearTarget().attachKeyFrame();
         scene.idle(130);
     }

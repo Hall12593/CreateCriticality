@@ -102,5 +102,17 @@ public class Config {
             .comment("Chunks a Plant Anchor keeps running around its own, each way: 1 is 3 x 3 chunks, 2 is 5 x 5")
             .defineInRange("plantAnchorRadius", 1, 0, 4);
 
+    public static final ModConfigSpec.EnumValue<PlantKeepAlive.Mode> REACTOR_KEEP_LOADED = BUILDER
+            .comment("What a reactor out of Shutdown keeps running with no player near:",
+                    "OFF: nothing (it pauses, rods held, when the player walks away; Plant Anchors still work)",
+                    "REACTOR: its own vessel and the few blocks round it",
+                    "NETWORK: that, and everything on the Signal Cable networks wired to it (control room, machines)",
+                    "NETWORK_AND_PIPES: that, and the Industrial Pipe lines from its ports, through pumps and valves")
+            .defineEnum("reactorKeepLoaded", PlantKeepAlive.Mode.NETWORK_AND_PIPES);
+
+    public static final ModConfigSpec.IntValue REACTOR_KEEP_LOADED_MAX = BUILDER
+            .comment("Most chunks one reactor keeps running that way; its own come first, then the nearest")
+            .defineInRange("reactorKeepLoadedMaxChunks", 64, 1, 1024);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }
