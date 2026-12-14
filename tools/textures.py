@@ -418,6 +418,49 @@ def blocks(reactor, turbine):
     save(c.im, 'rod_lever_handle')
 
 
+# A pale nickel alloy with a warm cast, for the precision blades and their sheet
+ALLOY = ['#3b3226', '#5c4e3a', '#7f6d52', '#a38f6d', '#c4b08a', '#ddcca6', '#f2e6c6']
+# Machined steel: brighter and colder than plain steel, ground smooth
+GROUND = ['#2c3138', '#434a53', '#5f6872', '#7f8994', '#a3adb8', '#c8d0d9', '#eef2f6']
+
+
+def tier_blades():
+    """The machined and precision rotor blades: the steel blade's lean, finer and polished, with a
+    bright ground edge on each blade (machined) or the alloy's warm sheen and a cooling slot
+    (precision). Then the items made on the way: alloy ingot and sheet, and the two half-made
+    blades, which show only part of their blades."""
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+    for name, pal in (('machined_turbine_rotor_blade', GROUND), ('precision_turbine_rotor_blade', ALLOY)):
+        c = Canvas(blank())
+        for y in range(16):
+            for x in range(16):
+                k = (x + y) % 5
+                if k in (0, 1, 2):
+                    c.set(x, y, pal[[6, 4, 3][k]])
+        if name.startswith('precision'):
+            for y in range(2, 14, 4):
+                for x in range(2, 14):
+                    if (x + y) % 5 == 1:
+                        c.set(x, y, pal[1])
+        c.rect(0, 0, 15, 0, pal[3]); c.rect(0, 15, 15, 15, pal[1])
+        c.rect(0, 0, 0, 15, pal[3]); c.rect(15, 0, 15, 15, pal[1])
+        save(c.im, name)
+        # Half made: the outline and some of the blades, the rest still to cut
+        half = c.im.copy()
+        px = half.load()
+        for y in range(1, 15):
+            for x in range(1, 15):
+                if x + (15 - y) > 16:
+                    px[x, y] = (0, 0, 0, 0)
+        half.save(os.path.join(out_item, 'incomplete_' + name + '.png'))
+
+    def item(n):
+        with jar.open(f'assets/create/textures/item/{n}.png') as f:
+            return Image.open(io.BytesIO(f.read())).convert('RGBA')
+    recolour([item('brass_ingot')], ALLOY, ALLOY)[0].save(os.path.join(out_item, 'turbine_alloy_ingot.png'))
+    recolour([item('iron_sheet')], ALLOY, ALLOY)[0].save(os.path.join(out_item, 'turbine_alloy_sheet.png'))
+
+
 def rotor_metal():
     """Brushed steel for the drawn turbine rotor: light grey, streaked along u (the blade's chord),
     with a darker edge at each end of v (root and tip). The renderer tints it for each part."""
@@ -444,6 +487,7 @@ def main():
     turbine = Image.open(os.path.join(OUT, 'turbine_casing.png')).convert('RGBA')
     blocks(reactor, turbine)
     rotor_metal()
+    tier_blades()
 
 
 if __name__ == '__main__':

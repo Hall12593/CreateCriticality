@@ -59,6 +59,8 @@
     "createnuclearindustrys:pump_motor_casing",
     "createnuclearindustrys:pump_motor_drive",
     "createnuclearindustrys:industrial_pipe_joiner",
-    "createnuclearindustrys:setpoint_keypad"
+    "createnuclearindustrys:setpoint_keypad",
+    "createnuclearindustrys:machined_turbine_rotor_blade",
+    "createnuclearindustrys:precision_turbine_rotor_blade"
   ]
 }

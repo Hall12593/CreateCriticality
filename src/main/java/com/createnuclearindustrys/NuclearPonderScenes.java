@@ -425,6 +425,19 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().topOf(exhaust)).placeNearTarget();
         scene.idle(110);
 
+        // Complete: it forms, and the blade blocks give way to the drawn rotor
+        scene.world().modifyBlocks(rotors.add(stators).add(shaft),
+                state -> state.hasProperty(TurbinePartBlock.HIDDEN) ? state.setValue(TurbinePartBlock.HIDDEN, true) : state, false);
+        scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, be -> {
+            be.check();
+            be.rpm = 0;
+        });
+        scene.idle(10);
+        scene.overlay().showText(120)
+                .text("Once it is formed, the blade blocks give way to the real rotor: each ring's blades as many and as long as its blocks make them. Reactor Glass in the casing lets you watch it turn.")
+                .pointAt(util.vector().blockSurface(util.grid().at(8, 4, 5), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
         Selection output = util.select().position(bearing).add(util.select().position(0, 4, 8));
         scene.world().showSection(util.select().position(0, 4, 8), Direction.EAST);
         scene.idle(10);
@@ -435,40 +448,17 @@ public final class NuclearPonderScenes {
         int[] speeds = {32, 96, 160, 256};
         for (int speed : speeds) {
             scene.world().setKineticSpeed(output, speed);
-            scene.world().rotateSection(rotor, turn(speed), 0, 0, 30);
+            scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, be -> be.rpm = speed);
             scene.idle(30);
         }
         scene.overlay().showText(100)
                 .text("It needs a quarter of its steam to reach full speed. Cut the steam and it keeps turning for about half a minute as it runs down.")
                 .pointAt(util.vector().blockSurface(bearing, Direction.WEST)).placeNearTarget();
-        for (int i = 0; i < 4; i++) {
-            scene.world().rotateSection(rotor, turn(256), 0, 0, 30);
-            scene.idle(30);
-        }
+        scene.idle(120);
         scene.overlay().showText(90)
                 .text("Engineer's Goggles on the bearing show its size, efficiency score, steam flow and rotor speed.")
                 .pointAt(util.vector().blockSurface(bearing, Direction.WEST)).placeNearTarget().attachKeyFrame();
-        for (int i = 0; i < 3; i++) {
-            scene.world().rotateSection(rotor, turn(256), 0, 0, 30);
-            scene.idle(30);
-        }
-
-        // Formed: the blocks give way to the drawn rotor. The roof and north wall are cut away to show it
-        scene.world().hideSection(util.select().fromTo(1, 7, 5, 16, 7, 11).add(util.select().fromTo(1, 1, 5, 16, 7, 5))
-                .substract(bottom), Direction.UP);
-        scene.idle(15);
-        scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, be -> {
-            be.check();
-            be.rpm = 0;
-        });
-        scene.world().hideIndependentSection(rotor, Direction.UP);
-        scene.world().hideSection(stators, Direction.UP);
-        scene.idle(10);
-        scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, be -> be.rpm = TurbineBearingBlockEntity.TOP_SPEED);
-        scene.overlay().showText(120)
-                .text("Once it is formed, the blade blocks give way to the real rotor, turning with the steam: each ring's blades as many and as long as its blocks make them. Reactor Glass in the casing lets you watch it.")
-                .pointAt(util.vector().topOf(8, 4, 8)).placeNearTarget().attachKeyFrame();
-        scene.idle(200);
+        scene.idle(100);
     }
 
     public static void turbineBlades(SceneBuilder builder, SceneBuildingUtil util) {
@@ -550,6 +540,32 @@ public final class NuclearPonderScenes {
         scene.overlay().showText(110)
                 .text("Engineer's Goggles on the bearing show the score. Sneak to see every stage: one short of 100 percent says how many blades it wants.")
                 .pointAt(util.vector().blockSurface(util.grid().at(1, 4, 8), Direction.WEST)).placeNearTarget();
+        scene.idle(120);
+
+        // Better blades
+        scene.overlay().showText(110)
+                .text("Better blades get more from the same steam. Machined Rotor Blades, made by sequenced assembly from steel ones, give four times as much...")
+                .pointAt(util.vector().topOf(5, 6, 8)).placeNearTarget().attachKeyFrame();
+        BlockState machined = CreateNuclearIndustrys.MACHINED_ROTOR_BLADE.get().defaultBlockState(),
+                precision = CreateNuclearIndustrys.PRECISION_ROTOR_BLADE.get().defaultBlockState();
+        for (int n = 0; n < EXPERT_RINGS.length; n++) {
+            scene.world().replaceBlocks(slice(util, 3 + 2 * n), machined, true);
+            scene.idle(6);
+        }
+        scene.idle(80);
+        scene.overlay().showText(110)
+                .text("...and Precision Rotor Blades, clad in Turbine Alloy and quenched, ten times: here 2500 SU per mB of steam each tick. The steam it takes does not change.")
+                .pointAt(util.vector().topOf(9, 6, 8)).placeNearTarget().attachKeyFrame();
+        for (int n = 0; n < EXPERT_RINGS.length; n++) {
+            scene.world().replaceBlocks(slice(util, 3 + 2 * n), precision, true);
+            scene.idle(6);
+        }
+        scene.idle(80);
+        scene.world().setBlock(util.grid().at(15, 4 + cells.get(0)[0], 8 + cells.get(0)[1]), rotorBlade, true);
+        scene.overlay().showOutline(PonderPalette.RED, "worst", util.select().position(15, 4 + cells.get(0)[0], 8 + cells.get(0)[1]), 100);
+        scene.overlay().showText(110)
+                .text("A ring counts as its worst blade: one steel blade here makes this whole stage steel.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(15, 4 + cells.get(0)[0], 8 + cells.get(0)[1])).placeNearTarget();
         scene.idle(120);
     }
 

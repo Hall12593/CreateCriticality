@@ -33,7 +33,10 @@ public final class TurbineStructure {
     static final float HUB = 0.42f;
 
     /** One rotor ring, from the inlet end on. */
-    record Stage(int blades, float stator, float expansion) {
+    /** How much more each blade tier gets from the same steam: steel, machined, precision. */
+    static final float[] TIER_POWER = {1f, 4f, 10f};
+
+    record Stage(int blades, float stator, float expansion, int tier) {
         float work() {
             return stator * expansion;
         }
@@ -44,12 +47,16 @@ public final class TurbineStructure {
      * rotor or stator, how many blade blocks it has, and the radius its blades reach in to and out
      * to, in blocks from the shaft's middle.
      */
-    record Ring(int at, boolean rotor, int blocks, float inner, float outer) {}
+    record Ring(int at, boolean rotor, int blocks, float inner, float outer, int tier) {}
 
+    /**
+     * {@code power} is the efficiency with each stage's work weighed by its blades' tier: what the
+     * turbine gets from its steam, from 0 up to 10 for perfect precision stages.
+     */
     record Result(String problem, BlockPos where, int width, int length, List<Stage> stages, float efficiency,
-                  int throughput, List<BlockPos> inlets, List<BlockPos> exhausts, List<Ring> rings) {
+                  float power, int throughput, List<BlockPos> inlets, List<BlockPos> exhausts, List<Ring> rings) {
         static Result fail(String problem, BlockPos where) {
-            return new Result(problem, where, 0, 0, List.of(), 0f, 0, List.of(), List.of(), List.of());
+            return new Result(problem, where, 0, 0, List.of(), 0f, 0f, 0, List.of(), List.of(), List.of());
         }
     }
 
@@ -99,9 +106,11 @@ public final class TurbineStructure {
         int side = 2 * radius + 1;
         // Per slice across the shaft: 0 empty, 1 rotor, 2 stator
         byte[][] grid = new byte[length][side * side];
+        // The worst rotor blade tier in each slice
+        int[] sliceTier = new int[length];
+        java.util.Arrays.fill(sliceTier, TurbinePartBlock.PRECISION);
         List<BlockPos> inlets = new ArrayList<>(), exhausts = new ArrayList<>();
         int inletSum = 0, exhaustSum = 0;
-        Block rotor = CreateNuclearIndustrys.TURBINE_ROTOR_BLADE.get(), stator = CreateNuclearIndustrys.TURBINE_STATOR_BLADE.get();
         for (int a = 0; a <= length + 1; a++)
             for (int i = -radius - 1; i <= radius + 1; i++)
                 for (int j = -radius - 1; j <= radius + 1; j++) {
@@ -122,9 +131,10 @@ public final class TurbineStructure {
                         }
                     } else if (i == 0 && j == 0) {
                         if (block != shaft) return Result.fail("foreign", pos);
-                    } else if (block == rotor) {
+                    } else if (block instanceof TurbinePartBlock part && part.rotor) {
                         grid[a - 1][(i + radius) * side + j + radius] = 1;
-                    } else if (block == stator) {
+                        sliceTier[a - 1] = Math.min(sliceTier[a - 1], part.tier);
+                    } else if (block instanceof TurbinePartBlock) {
                         grid[a - 1][(i + radius) * side + j + radius] = 2;
                     } else if (!level.getBlockState(pos).isAir()) {
                         return Result.fail("foreign", pos);
@@ -161,7 +171,8 @@ public final class TurbineStructure {
         int previousRotor = 0, before = 0, biggest = 0;
         byte previousKind = 0;
         for (int n = 0; n < length; n++) {
-            byte[] slice = grid[fromBearing ? n : length - 1 - n];
+            int a = fromBearing ? n : length - 1 - n;
+            byte[] slice = grid[a];
             int rotors = 0, stators = 0;
             for (byte cell : slice) {
                 if (cell == 1) rotors++;
@@ -171,7 +182,7 @@ public final class TurbineStructure {
                 float statorFactor = previousKind == 2 ? NO_STATOR + (1f - NO_STATOR) * Math.min(1f, 2f * before / rotors)
                         : NO_STATOR;
                 float expansion = previousRotor == 0 ? 1f : expansion((float) rotors / previousRotor);
-                stages.add(new Stage(rotors, statorFactor, expansion));
+                stages.add(new Stage(rotors, statorFactor, expansion, sliceTier[a]));
                 previousRotor = rotors;
                 biggest = Math.max(biggest, rotors);
                 previousKind = 1;
@@ -203,14 +214,19 @@ public final class TurbineStructure {
                 far = Math.max(far, d);
             }
             if (count == 0) continue;
-            if (kind == 1) rings.add(new Ring(a + 1, true, count, HUB, Math.min(wall - 0.06f, far + 0.5f)));
-            else rings.add(new Ring(a + 1, false, count, Math.max(HUB + 0.08f, Math.min(wall - 0.3f, near - 0.5f)), wall));
+            if (kind == 1) rings.add(new Ring(a + 1, true, count, HUB, Math.min(wall - 0.06f, far + 0.5f), sliceTier[a]));
+            else rings.add(new Ring(a + 1, false, count, Math.max(HUB + 0.08f, Math.min(wall - 0.3f, near - 0.5f)), wall, 0));
         }
-        float work = 0;
-        for (Stage stage : stages) work += stage.work();
+        float work = 0, weighed = 0;
+        for (Stage stage : stages) {
+            work += stage.work();
+            weighed += stage.work() * TIER_POWER[stage.tier()];
+        }
         float efficiency = Math.min(1f, work / IDEAL_STAGES);
-        return new Result("", bearing, side + 2, length + 2, stages, efficiency, biggest * STEAM_PER_BLADE, inlets, exhausts,
-                rings);
+        // Past seven stages the extra ones add nothing: scale the weighed work down alike
+        float power = work <= 0 ? 0f : efficiency * weighed / work;
+        return new Result("", bearing, side + 2, length + 2, stages, efficiency, power, biggest * STEAM_PER_BLADE, inlets,
+                exhausts, rings);
     }
 
     private static BlockPos cell(BlockPos centre, Direction u, Direction v, int index, int side, int radius) {

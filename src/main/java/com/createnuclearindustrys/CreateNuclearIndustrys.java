@@ -624,11 +624,29 @@ public class CreateNuclearIndustrys {
             TurbinePartBlock.Shaft::new, turbinePart().noOcclusion());
     public static final DeferredItem<BlockItem> TURBINE_SHAFT_ITEM = ITEMS.registerSimpleBlockItem("turbine_shaft", TURBINE_SHAFT);
     public static final DeferredBlock<TurbinePartBlock> TURBINE_ROTOR_BLADE = BLOCKS.registerBlock("turbine_rotor_blade",
-            TurbinePartBlock::new, turbinePart().noOcclusion());
+            p -> new TurbinePartBlock(p, true, TurbinePartBlock.STEEL), turbinePart().noOcclusion());
+    public static final DeferredBlock<TurbinePartBlock> MACHINED_ROTOR_BLADE = BLOCKS.registerBlock("machined_turbine_rotor_blade",
+            p -> new TurbinePartBlock(p, true, TurbinePartBlock.MACHINED), turbinePart().noOcclusion());
+    public static final DeferredItem<BlockItem> MACHINED_ROTOR_BLADE_ITEM =
+            ITEMS.registerSimpleBlockItem("machined_turbine_rotor_blade", MACHINED_ROTOR_BLADE);
+    public static final DeferredBlock<TurbinePartBlock> PRECISION_ROTOR_BLADE = BLOCKS.registerBlock("precision_turbine_rotor_blade",
+            p -> new TurbinePartBlock(p, true, TurbinePartBlock.PRECISION), turbinePart().noOcclusion());
+    public static final DeferredItem<BlockItem> PRECISION_ROTOR_BLADE_ITEM =
+            ITEMS.registerSimpleBlockItem("precision_turbine_rotor_blade", PRECISION_ROTOR_BLADE);
+    /** Half-made blades, between the steps of their sequenced assembly. */
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_MACHINED_BLADE =
+            ITEMS.register("incomplete_machined_turbine_rotor_blade",
+                    () -> new com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem(new Item.Properties()));
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_PRECISION_BLADE =
+            ITEMS.register("incomplete_precision_turbine_rotor_blade",
+                    () -> new com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem(new Item.Properties()));
+    /** A heat-resisting alloy for the precision blades, and the sheet pressed from it. */
+    public static final DeferredItem<Item> TURBINE_ALLOY_INGOT = ITEMS.registerSimpleItem("turbine_alloy_ingot", new Item.Properties());
+    public static final DeferredItem<Item> TURBINE_ALLOY_SHEET = ITEMS.registerSimpleItem("turbine_alloy_sheet", new Item.Properties());
     public static final DeferredItem<BlockItem> TURBINE_ROTOR_BLADE_ITEM =
             ITEMS.registerSimpleBlockItem("turbine_rotor_blade", TURBINE_ROTOR_BLADE);
     public static final DeferredBlock<TurbinePartBlock> TURBINE_STATOR_BLADE = BLOCKS.registerBlock("turbine_stator_blade",
-            TurbinePartBlock::new, turbinePart().noOcclusion());
+            p -> new TurbinePartBlock(p, false, TurbinePartBlock.STEEL), turbinePart().noOcclusion());
     public static final DeferredItem<BlockItem> TURBINE_STATOR_BLADE_ITEM =
             ITEMS.registerSimpleBlockItem("turbine_stator_blade", TURBINE_STATOR_BLADE);
     public static final DeferredBlock<TurbinePortBlock> TURBINE_STEAM_INLET = BLOCKS.registerBlock("turbine_steam_inlet",
@@ -828,6 +846,10 @@ public class CreateNuclearIndustrys {
                 output.accept(TURBINE_CASING_ITEM.get());
                 output.accept(TURBINE_SHAFT_ITEM.get());
                 output.accept(TURBINE_ROTOR_BLADE_ITEM.get());
+                output.accept(MACHINED_ROTOR_BLADE_ITEM.get());
+                output.accept(PRECISION_ROTOR_BLADE_ITEM.get());
+                output.accept(TURBINE_ALLOY_INGOT.get());
+                output.accept(TURBINE_ALLOY_SHEET.get());
                 output.accept(TURBINE_STATOR_BLADE_ITEM.get());
                 output.accept(TURBINE_STEAM_INLET_ITEM.get());
                 output.accept(TURBINE_EXHAUST_ITEM.get());

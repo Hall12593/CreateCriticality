@@ -30,7 +30,9 @@ public class TurbineRenderer extends ShaftRenderer<TurbineBearingBlockEntity> {
 
     static final ResourceLocation METAL = ResourceLocation.fromNamespaceAndPath(CreateNuclearIndustrys.MODID, "block/turbine_rotor_metal");
 
-    private static final int BLADE = 0xFFDCE1E6, VANE = 0xFF8D9DB3, HUB = 0xFFAEB5BD, SHAFT = 0xFF7D848C, BAND = 0xFF6F7C8E;
+    /** Rotor blades by tier: steel, machined bright, precision the warm tint of the alloy. */
+    private static final int[] BLADES = {0xFFC9CED4, 0xFFF0F4F8, 0xFFE8CF92};
+    private static final int VANE = 0xFF8D9DB3, HUB = 0xFFAEB5BD, SHAFT = 0xFF7D848C, BAND = 0xFF6F7C8E;
     private static final float SHAFT_RADIUS = 0.26f;
     /** Steps from root to tip of a blade, and round a cylinder. */
     private static final int STATIONS = 4, SIDES = 16;
@@ -67,7 +69,7 @@ public class TurbineRenderer extends ShaftRenderer<TurbineBearingBlockEntity> {
             annulus(rotor, vc, sprite, SHAFT_RADIUS, TurbineStructure.HUB, y - 0.36f, HUB, l, -1);
             annulus(rotor, vc, sprite, SHAFT_RADIUS, TurbineStructure.HUB, y + 0.36f, HUB, l, 1);
             int count = Mth.clamp(Math.round(8 + 2.2f * ring.blocks()), 10, 72);
-            blades(rotor, vc, sprite, count, ring.inner() - 0.02f, ring.outer(), y, 0.52f, 0.34f, 28f, 62f, BLADE, l);
+            blades(rotor, vc, sprite, count, ring.inner() - 0.02f, ring.outer(), y, 0.52f, 0.34f, 28f, 62f, BLADES[ring.tier()], l);
         }
         ms.popPose();
 

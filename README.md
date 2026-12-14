@@ -49,6 +49,8 @@ Hold **W** over any item in the mod for its Ponder scene, and **Shift** for its 
     Stator Blades. Its efficiency comes from how you lay out the blades. Up to 250 SU per mB/t.
     Once formed it draws the real rotor turning in place of the blade blocks, each stage's blades as
     many and as long as its ring, and it roars and whines with its steam and speed.
+    Rotor blades come in three tiers, for the same steam: Steel (250 SU per mB/t), Machined (x4,
+    sequenced assembly) and Precision (x10, clad in Turbine Alloy mixed over a superheated burner).
   - **Small Steam Turbine:** a single block, for small builds.
 - **Industrial Pipes** and the **Industrial Pump** for the big flows. Paint pipes with dyes (or a **Paint
   Roller** for a whole line) to mark what they carry: lines of different paint stay apart, and an

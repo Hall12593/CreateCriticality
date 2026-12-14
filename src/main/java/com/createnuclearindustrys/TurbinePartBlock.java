@@ -19,9 +19,18 @@ public class TurbinePartBlock extends Block {
 
     /** Set by the bearing of a formed turbine: the block is not drawn. */
     public static final BooleanProperty HIDDEN = BooleanProperty.create("hidden");
+    /** Blade tiers: steel, machined, precision. */
+    static final int STEEL = 0, MACHINED = 1, PRECISION = 2;
+    static final String[] TIER_NAMES = {"steel", "machined", "precision"};
 
-    public TurbinePartBlock(Properties properties) {
+    /** A rotor blade, which turns; else a stator blade, which stands still. */
+    final boolean rotor;
+    final int tier;
+
+    public TurbinePartBlock(Properties properties, boolean rotor, int tier) {
         super(properties);
+        this.rotor = rotor;
+        this.tier = tier;
         registerDefaultState(defaultBlockState().setValue(HIDDEN, false));
     }
 

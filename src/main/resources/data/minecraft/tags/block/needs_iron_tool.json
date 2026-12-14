@@ -20,6 +20,8 @@
     "createnuclearindustrys:turbine_steam_inlet",
     "createnuclearindustrys:turbine_exhaust",
     "createnuclearindustrys:turbine_bearing",
-    "createnuclearindustrys:high_flow_reactor_port"
+    "createnuclearindustrys:high_flow_reactor_port",
+    "createnuclearindustrys:machined_turbine_rotor_blade",
+    "createnuclearindustrys:precision_turbine_rotor_blade"
   ]
 }

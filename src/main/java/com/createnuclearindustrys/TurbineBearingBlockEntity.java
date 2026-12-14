@@ -48,6 +48,8 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     /** Client: the rotor's turn in degrees, and the speed it is drawn at, easing after the synced rpm. */
     float angle, lastAngle, drawnRpm;
     float efficiency;
+    /** The efficiency weighed by the blades' tiers: SU per mB/t is ENERGY_PER_STEAM times this. */
+    float power;
     int throughput;
 
     final FluidTank steamTank = new FluidTank(4000, stack -> stack.getFluid() == CreateNuclearIndustrys.STEAM_STILL.get()) {
@@ -106,6 +108,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         stages = result.stages();
         rings = result.rings();
         efficiency = result.efficiency();
+        power = result.power();
         throughput = result.throughput();
         List<BlockPos> all = new ArrayList<>(result.inlets());
         all.addAll(result.exhausts());
@@ -229,7 +232,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
 
     /** What the steam gives now. Create multiplies it by the speed: full power only at top speed. */
     private float capacityNow() {
-        return speed == 0 ? 0f : flow * ENERGY_PER_STEAM * efficiency / TOP_SPEED;
+        return speed == 0 ? 0f : flow * ENERGY_PER_STEAM * power / TOP_SPEED;
     }
 
     // ── Readings ─────────────────────────────────────────────────────────────
@@ -243,7 +246,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         return List.of(Metered.rate("turbine_steam", "STEAM", flow, most, Metered.Scale.LOAD),
                 Metered.rpm(rpm, TOP_SPEED),
                 new Meter("turbine_power", "POWER", Math.round(su) + " su",
-                        Math.min(1f, su / Math.max(1f, most * ENERGY_PER_STEAM * Math.max(0.01f, efficiency))), Metered.Scale.LOAD),
+                        Math.min(1f, su / Math.max(1f, most * ENERGY_PER_STEAM * Math.max(0.01f, power))), Metered.Scale.LOAD),
                 Metered.percent("turbine_efficiency", "EFF", efficiency * 100, Metered.Scale.PLAIN),
                 new Meter("turbine_exhaust", "EXHST", Math.round(exhaust * 100) + "%", exhaust, Metered.Scale.BUILDUP));
     }
@@ -286,7 +289,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         if (!formed()) return true;
         tooltip.add(line("efficiency", efficiency >= 0.85f ? ChatFormatting.GOLD : ChatFormatting.AQUA,
                 Math.round(efficiency * 100), Component.translatable("createnuclearindustrys.turbine.grade." + grade(efficiency)),
-                Math.round(ENERGY_PER_STEAM * efficiency)));
+                Math.round(ENERGY_PER_STEAM * power)));
         tooltip.add(line("steam", ChatFormatting.GRAY, Math.round(flow), throughput));
         float target = target();
         String state = rpm < 0.5f && target == 0 ? "stopped" : rpm < target - 1 ? "spinning_up"
@@ -300,6 +303,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
                 TurbineStructure.Stage stage = stages.get(i);
                 tooltip.add(line("stage", stage.work() >= 0.99f ? ChatFormatting.GREEN : stage.work() >= 0.6f
                                 ? ChatFormatting.YELLOW : ChatFormatting.RED, i + 1, stage.blades(),
+                        Component.translatable("createnuclearindustrys.turbine.tier." + TurbinePartBlock.TIER_NAMES[stage.tier()]),
                         Math.round(stage.stator() * 100), Math.round(stage.expansion() * 100)));
                 if (stage.expansion() < 0.99f && i > 0) tooltip.add(expansionHint(stages.get(i - 1).blades(), stage.blades()));
             }
@@ -319,25 +323,31 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         tag.putInt("Width", width);
         tag.putInt("Length", length);
         tag.putFloat("Efficiency", efficiency);
+        tag.putFloat("Power", power);
         tag.putInt("Throughput", throughput);
-        int[] blades = new int[stages.size()], stator = new int[stages.size()], expansion = new int[stages.size()];
+        int[] blades = new int[stages.size()], stator = new int[stages.size()], expansion = new int[stages.size()],
+                tier = new int[stages.size()];
         for (int i = 0; i < stages.size(); i++) {
             blades[i] = stages.get(i).blades();
+            tier[i] = stages.get(i).tier();
             stator[i] = Math.round(stages.get(i).stator() * 1000);
             expansion[i] = Math.round(stages.get(i).expansion() * 1000);
         }
         tag.putIntArray("StageBlades", blades);
         tag.putIntArray("StageStator", stator);
         tag.putIntArray("StageExpansion", expansion);
+        tag.putIntArray("StageTier", tier);
         int[] ringAt = new int[rings.size()], ringBlocks = new int[rings.size()], ringIn = new int[rings.size()],
-                ringOut = new int[rings.size()];
+                ringOut = new int[rings.size()], ringTier = new int[rings.size()];
         for (int i = 0; i < rings.size(); i++) {
             TurbineStructure.Ring ring = rings.get(i);
             ringAt[i] = ring.rotor() ? ring.at() : -ring.at();
             ringBlocks[i] = ring.blocks();
             ringIn[i] = Math.round(ring.inner() * 1000);
             ringOut[i] = Math.round(ring.outer() * 1000);
+            ringTier[i] = ring.tier();
         }
+        tag.putIntArray("RingTier", ringTier);
         tag.putIntArray("RingAt", ringAt);
         tag.putIntArray("RingBlocks", ringBlocks);
         tag.putIntArray("RingIn", ringIn);
@@ -362,19 +372,22 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         width = tag.getInt("Width");
         length = tag.getInt("Length");
         efficiency = tag.getFloat("Efficiency");
+        // Saved before blade tiers: all steel
+        power = tag.contains("Power") ? tag.getFloat("Power") : efficiency;
         throughput = tag.getInt("Throughput");
         int[] blades = tag.getIntArray("StageBlades"), stator = tag.getIntArray("StageStator"),
-                expansion = tag.getIntArray("StageExpansion");
+                expansion = tag.getIntArray("StageExpansion"), tier = tag.getIntArray("StageTier");
         List<TurbineStructure.Stage> loaded = new ArrayList<>();
         for (int i = 0; i < blades.length && i < stator.length && i < expansion.length; i++)
-            loaded.add(new TurbineStructure.Stage(blades[i], stator[i] / 1000f, expansion[i] / 1000f));
+            loaded.add(new TurbineStructure.Stage(blades[i], stator[i] / 1000f, expansion[i] / 1000f,
+                    i < tier.length ? Math.max(0, Math.min(2, tier[i])) : 0));
         stages = loaded;
         int[] ringAt = tag.getIntArray("RingAt"), ringBlocks = tag.getIntArray("RingBlocks"),
-                ringIn = tag.getIntArray("RingIn"), ringOut = tag.getIntArray("RingOut");
+                ringIn = tag.getIntArray("RingIn"), ringOut = tag.getIntArray("RingOut"), ringTier = tag.getIntArray("RingTier");
         List<TurbineStructure.Ring> drawn = new ArrayList<>();
         for (int i = 0; i < ringAt.length && i < ringBlocks.length && i < ringIn.length && i < ringOut.length; i++)
             drawn.add(new TurbineStructure.Ring(Math.abs(ringAt[i]), ringAt[i] > 0, ringBlocks[i], ringIn[i] / 1000f,
-                    ringOut[i] / 1000f));
+                    ringOut[i] / 1000f, i < ringTier.length ? Math.max(0, Math.min(2, ringTier[i])) : 0));
         rings = drawn;
         if (!clientPacket) {
             hiddenFrom = tag.contains("HiddenFrom") ? BlockPos.of(tag.getLong("HiddenFrom")) : null;

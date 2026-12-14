@@ -2,6 +2,11 @@ package com.createnuclearindustrys;
 
 import net.createmod.ponder.api.registration.PonderPlugin;
 import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
+import net.createmod.ponder.api.scene.PonderStoryBoard;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
@@ -15,66 +20,67 @@ public class NuclearPonderPlugin implements PonderPlugin {
         return MODID;
     }
 
+    /** One scene: its schematic, how it plays, and the items it is mainly about. */
+    private record Scene(String schematic, PonderStoryBoard board, DeferredHolder<?, ?>... items) {}
+
+    /**
+     * Scenes grouped by topic. An item opens on its own scenes, then goes on ("Up next") through the
+     * rest of each topic they belong to, so related scenes always lead to one another.
+     */
+    private static List<List<Scene>> topics() {
+        return List.of(
+                List.of(new Scene("reactor/vessel", NuclearPonderScenes::vessel, REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM, REACTOR_PORT_ITEM),
+                        new Scene("reactor/round", NuclearPonderScenes::round, REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM),
+                        new Scene("reactor/core", NuclearPonderScenes::core, URANIUM_FUEL_ROD_ITEM, BORON_CONTROL_ROD_ITEM, REACTOR_CONTROLLER_ITEM),
+                        new Scene("reactor/rods", NuclearPonderScenes::rods, CONTROL_ROD_DRIVE_ITEM, ROD_LEVER_ITEM, BORON_CONTROL_ROD_ITEM),
+                        new Scene("reactor/internal_pump", NuclearPonderScenes::internalPump, REACTOR_INTERNAL_PUMP_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM),
+                        new Scene("reactor/computer", NuclearPonderScenes::computer, REACTOR_COMPUTER_ITEM, REACTOR_CONTROLLER_ITEM)),
+                List.of(new Scene("turbine/big_turbine", NuclearPonderScenes::bigTurbine, TURBINE_BEARING_ITEM, TURBINE_CASING_ITEM, TURBINE_SHAFT_ITEM,
+                                TURBINE_STEAM_INLET_ITEM, TURBINE_EXHAUST_ITEM),
+                        new Scene("turbine/big_turbine", NuclearPonderScenes::turbineBlades, TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM,
+                                MACHINED_ROTOR_BLADE_ITEM, PRECISION_ROTOR_BLADE_ITEM),
+                        new Scene("reactor/steam", NuclearPonderScenes::steam, STEAM_TURBINE_ITEM, CONDENSER_ITEM, REACTOR_PORT_ITEM)),
+                List.of(new Scene("pumps/water_pump", NuclearPonderScenes::waterPump, PUMP_CASING_ITEM, PUMP_NOZZLE_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM),
+                        new Scene("pipes/industrial", NuclearPonderScenes::industrialPiping, HIGH_FLOW_REACTOR_PORT_ITEM, INDUSTRIAL_PIPE_ITEM, INDUSTRIAL_PUMP_ITEM),
+                        new Scene("pipes/painting", NuclearPonderScenes::painting, INDUSTRIAL_PIPE_ITEM, PIPE_JOINER_ITEM, PAINT_ROLLER),
+                        new Scene("signal_cable/network", NuclearPonderScenes::valveAndVent, INDUSTRIAL_VALVE_ITEM, STEAM_VENT_ITEM, INDUSTRIAL_PUMP_ITEM),
+                        new Scene("condenser/group", NuclearPonderScenes::condensers, CONDENSER_ITEM, CONDENSER_PORT_ITEM, WARM_WATER_BUCKET, CONTAMINATED_WATER_BUCKET),
+                        new Scene("cooling_tower/tower", NuclearPonderScenes::coolingTower, COOLING_TOWER_SPRAYER_ITEM, COOLING_TOWER_FILL_ITEM,
+                                COOLING_TOWER_BASIN_ITEM, WARM_WATER_BUCKET)),
+                List.of(new Scene("signal_cable/network", NuclearPonderScenes::signalNetwork, SIGNAL_CABLE, CABLE_HUB_ITEM),
+                        new Scene("control_room/controls", NuclearPonderScenes::controlRoom, SCRAM_BUTTON_ITEM, ANNUNCIATOR_PANEL_ITEM,
+                                ANNUNCIATOR_CONTROLS_ITEM, MODE_PANEL_ITEM, SWITCH_PANEL_ITEM, COMPUTER_TERMINAL_ITEM, PLOTTER_ITEM),
+                        new Scene("reactor/gauges", NuclearPonderScenes::gauges, REACTOR_GAUGE_ITEM, ROD_GAUGE_ITEM),
+                        new Scene("control_room/plant_gauges", NuclearPonderScenes::plantGauges, MACHINE_GAUGE_ITEM, SETPOINT_KEYPAD_ITEM),
+                        new Scene("signal_cable/network", NuclearPonderScenes::panelControls, SPEED_LEVER_ITEM, SWITCH_LEVER_ITEM, CONTROL_KNOB_ITEM,
+                                PUSH_BUTTON_ITEM, PANEL_RELAY_ITEM),
+                        new Scene("reactor/gauges", NuclearPonderScenes::tripBreaker, TRIP_BREAKER_ITEM),
+                        new Scene("reactor/gauges", NuclearPonderScenes::sourceRange, SOURCE_RANGE_ITEM),
+                        new Scene("reactor/gauges", NuclearPonderScenes::heatDisplay, HEAT_DISPLAY_ITEM),
+                        new Scene("reactor/gauges", NuclearPonderScenes::alarm, REACTOR_ALARM_ITEM),
+                        new Scene("reactor/gauges", NuclearPonderScenes::blackBox, BLACK_BOX_ITEM, BLACK_BOX_LOCATOR),
+                        new Scene("radio/mast", NuclearPonderScenes::radio, RADIO_BASE_ITEM, RADIO_MAST_ITEM, RADIO_ANTENNA_ITEM),
+                        new Scene("plant_anchor/anchor", NuclearPonderScenes::plantAnchor, PLANT_ANCHOR_ITEM)),
+                List.of(new Scene("radiation/basics", NuclearPonderScenes::radiation, GEIGER_COUNTER, DOSIMETER, HAZMAT_HELMET, HAZMAT_CHESTPLATE,
+                        HAZMAT_LEGGINGS, HAZMAT_BOOTS, URANIUM_ORE_BLOCK_ITEM, SOLID_CORIUM_ITEM, CORIUM_BUCKET)));
+    }
+
     @Override
     public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
         PonderSceneRegistrationHelper<DeferredHolder<?, ?>> h = helper.withKeyFunction(DeferredHolder::getId);
-        h.forComponents(REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM, REACTOR_PORT_ITEM)
-                .addStoryBoard("reactor/vessel", NuclearPonderScenes::vessel);
-        h.forComponents(REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM)
-                .addStoryBoard("reactor/round", NuclearPonderScenes::round);
-        h.forComponents(URANIUM_FUEL_ROD_ITEM, BORON_CONTROL_ROD_ITEM, REACTOR_CONTROLLER_ITEM)
-                .addStoryBoard("reactor/core", NuclearPonderScenes::core);
-        h.forComponents(CONTROL_ROD_DRIVE_ITEM, ROD_LEVER_ITEM, BORON_CONTROL_ROD_ITEM)
-                .addStoryBoard("reactor/rods", NuclearPonderScenes::rods);
-        h.forComponents(REACTOR_INTERNAL_PUMP_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM)
-                .addStoryBoard("reactor/internal_pump", NuclearPonderScenes::internalPump);
-        h.forComponents(PUMP_CASING_ITEM, PUMP_NOZZLE_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM)
-                .addStoryBoard("pumps/water_pump", NuclearPonderScenes::waterPump);
-        h.forComponents(STEAM_TURBINE_ITEM, CONDENSER_ITEM, REACTOR_PORT_ITEM)
-                .addStoryBoard("reactor/steam", NuclearPonderScenes::steam);
-        h.forComponents(TURBINE_BEARING_ITEM, TURBINE_CASING_ITEM, TURBINE_SHAFT_ITEM, TURBINE_STEAM_INLET_ITEM,
-                        TURBINE_EXHAUST_ITEM, TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM)
-                .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::bigTurbine);
-        h.forComponents(TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM, TURBINE_BEARING_ITEM)
-                .addStoryBoard("turbine/big_turbine", NuclearPonderScenes::turbineBlades);
-        h.forComponents(INDUSTRIAL_PIPE_ITEM, PIPE_JOINER_ITEM, PAINT_ROLLER)
-                .addStoryBoard("pipes/painting", NuclearPonderScenes::painting);
-        h.forComponents(HIGH_FLOW_REACTOR_PORT_ITEM, INDUSTRIAL_PIPE_ITEM, INDUSTRIAL_PUMP_ITEM)
-                .addStoryBoard("pipes/industrial", NuclearPonderScenes::industrialPiping);
-        h.forComponents(CONDENSER_ITEM, CONDENSER_PORT_ITEM, WARM_WATER_BUCKET, CONTAMINATED_WATER_BUCKET)
-                .addStoryBoard("condenser/group", NuclearPonderScenes::condensers);
-        h.forComponents(COOLING_TOWER_SPRAYER_ITEM, COOLING_TOWER_FILL_ITEM, COOLING_TOWER_BASIN_ITEM, WARM_WATER_BUCKET)
-                .addStoryBoard("cooling_tower/tower", NuclearPonderScenes::coolingTower);
-        h.forComponents(REACTOR_COMPUTER_ITEM, REACTOR_CONTROLLER_ITEM)
-                .addStoryBoard("reactor/computer", NuclearPonderScenes::computer);
-        h.forComponents(REACTOR_GAUGE_ITEM, ROD_GAUGE_ITEM)
-                .addStoryBoard("reactor/gauges", NuclearPonderScenes::gauges);
-        h.forComponents(MACHINE_GAUGE_ITEM, SETPOINT_KEYPAD_ITEM)
-                .addStoryBoard("control_room/plant_gauges", NuclearPonderScenes::plantGauges);
-        h.forComponents(SIGNAL_CABLE, CABLE_HUB_ITEM)
-                .addStoryBoard("signal_cable/network", NuclearPonderScenes::signalNetwork);
-        h.forComponents(SPEED_LEVER_ITEM, SWITCH_LEVER_ITEM, CONTROL_KNOB_ITEM, PUSH_BUTTON_ITEM, PANEL_RELAY_ITEM)
-                .addStoryBoard("signal_cable/network", NuclearPonderScenes::panelControls);
-        h.forComponents(INDUSTRIAL_VALVE_ITEM, STEAM_VENT_ITEM, INDUSTRIAL_PUMP_ITEM)
-                .addStoryBoard("signal_cable/network", NuclearPonderScenes::valveAndVent);
-        h.forComponents(SCRAM_BUTTON_ITEM, ANNUNCIATOR_PANEL_ITEM, ANNUNCIATOR_CONTROLS_ITEM, MODE_PANEL_ITEM, SWITCH_PANEL_ITEM, COMPUTER_TERMINAL_ITEM, PLOTTER_ITEM)
-                .addStoryBoard("control_room/controls", NuclearPonderScenes::controlRoom);
-        h.forComponents(TRIP_BREAKER_ITEM)
-                .addStoryBoard("reactor/gauges", NuclearPonderScenes::tripBreaker);
-        h.forComponents(SOURCE_RANGE_ITEM)
-                .addStoryBoard("reactor/gauges", NuclearPonderScenes::sourceRange);
-        h.forComponents(RADIO_BASE_ITEM, RADIO_MAST_ITEM, RADIO_ANTENNA_ITEM)
-                .addStoryBoard("radio/mast", NuclearPonderScenes::radio);
-        h.forComponents(PLANT_ANCHOR_ITEM)
-                .addStoryBoard("plant_anchor/anchor", NuclearPonderScenes::plantAnchor);
-        h.forComponents(HEAT_DISPLAY_ITEM)
-                .addStoryBoard("reactor/gauges", NuclearPonderScenes::heatDisplay);
-        h.forComponents(REACTOR_ALARM_ITEM)
-                .addStoryBoard("reactor/gauges", NuclearPonderScenes::alarm);
-        h.forComponents(BLACK_BOX_ITEM, BLACK_BOX_LOCATOR)
-                .addStoryBoard("reactor/gauges", NuclearPonderScenes::blackBox);
-        h.forComponents(GEIGER_COUNTER, DOSIMETER, HAZMAT_HELMET, HAZMAT_CHESTPLATE, HAZMAT_LEGGINGS, HAZMAT_BOOTS,
-                        URANIUM_ORE_BLOCK_ITEM, SOLID_CORIUM_ITEM, CORIUM_BUCKET)
-                .addStoryBoard("radiation/basics", NuclearPonderScenes::radiation);
+        List<List<Scene>> topics = topics();
+        // Every item, in the order first met
+        Map<DeferredHolder<?, ?>, List<Scene>> plan = new LinkedHashMap<>();
+        for (List<Scene> topic : topics)
+            for (Scene scene : topic)
+                for (DeferredHolder<?, ?> item : scene.items()) plan.computeIfAbsent(item, k -> new ArrayList<>()).add(scene);
+        for (Map.Entry<DeferredHolder<?, ?>, List<Scene>> entry : plan.entrySet()) {
+            List<Scene> own = entry.getValue(), order = new ArrayList<>(own);
+            for (List<Scene> topic : topics) {
+                if (topic.stream().noneMatch(own::contains)) continue;
+                for (Scene scene : topic) if (!order.contains(scene)) order.add(scene);
+            }
+            for (Scene scene : order) h.addStoryBoard(entry.getKey(), scene.schematic(), scene.board());
+        }
     }
 }
