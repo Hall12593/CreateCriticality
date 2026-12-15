@@ -132,6 +132,9 @@ Built on Create Nuclear Industry by true-king-al, whose first fuel rods, radiati
 meltdowns started it. This is a separate mod with its own ID, `criticality`: it does not replace
 or convert the original, and the two share no IDs.
 
+Both are under the MIT License; see `LICENSE`. `TEMPLATE_LICENSE.txt` covers the NeoForge MDK
+template files.
+
 ## Building
 
 ```
