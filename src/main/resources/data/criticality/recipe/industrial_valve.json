@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "SMS",
+    "PBP"
+  ],
+  "key": {
+    "W": {
+      "item": "create:hand_crank"
+    },
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "P": {
+      "item": "criticality:industrial_pipe"
+    },
+    "B": {
+      "item": "create:fluid_valve"
+    }
+  },
+  "result": {
+    "id": "criticality:industrial_valve",
+    "count": 1
+  }
+}

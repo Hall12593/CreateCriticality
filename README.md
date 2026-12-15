@@ -1,4 +1,4 @@
-# Create Nuclear Industrys
+# Create: Criticality
 
 A Minecraft mod for NeoForge 1.21.1 and Create 6 that adds boiling water reactors you design,
 build and run from a control room, with steam turbines, cooling, radiation and the accidents that
@@ -125,6 +125,12 @@ its **Reactor Data Port**. A **Radio Base** with masts carries the network over 
 - **Protection.** The Geiger Counter, the Dosimeter and the Hazmat suit.
 - **Radioactive items.** Uranium items and Corium are radioactive; spent fuel much more so, and
   hot spent fuel burns whoever carries it.
+
+## Credits
+
+Built on Create Nuclear Industry by true-king-al, whose first fuel rods, radiation particles and
+meltdowns started it. This is a separate mod with its own ID, `criticality`: it does not replace
+or convert the original, and the two share no IDs.
 
 ## Building
 

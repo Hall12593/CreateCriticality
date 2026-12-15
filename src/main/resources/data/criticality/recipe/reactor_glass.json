@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "NGN",
+    "GCG",
+    "NGN"
+  ],
+  "key": {
+    "N": {
+      "tag": "c:nuggets/lead"
+    },
+    "G": {
+      "tag": "c:glass_blocks/colorless"
+    },
+    "C": {
+      "item": "criticality:reactor_casing"
+    }
+  },
+  "result": {
+    "id": "criticality:reactor_glass",
+    "count": 4
+  }
+}

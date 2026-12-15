@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "criticality:block/cooling_tower_basin"
+    }
+  }
+}

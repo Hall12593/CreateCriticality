@@ -7,9 +7,9 @@ import json
 import re
 from collections import OrderedDict
 
-SCENES = 'src/main/java/com/createnuclearindustrys/NuclearPonderScenes.java'
-LANG = 'src/main/resources/assets/createnuclearindustrys/lang/en_us.json'
-PREFIX = 'createnuclearindustrys.ponder.'
+SCENES = 'src/main/java/com/criticality/NuclearPonderScenes.java'
+LANG = 'src/main/resources/assets/criticality/lang/en_us.json'
+PREFIX = 'criticality.ponder.'
 
 entries = OrderedDict()
 scene, count = None, 0

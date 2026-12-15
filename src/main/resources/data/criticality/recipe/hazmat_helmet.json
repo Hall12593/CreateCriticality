@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LYL",
+    "KGK",
+    " F "
+  ],
+  "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
+    "K": {
+      "item": "minecraft:dried_kelp"
+    },
+    "Y": {
+      "item": "minecraft:yellow_dye"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "F": {
+      "item": "criticality:dust_filter"
+    }
+  },
+  "result": {
+    "id": "criticality:hazmat_helmet",
+    "count": 1
+  }
+}

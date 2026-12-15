@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "criticality:block/fuel_transfer_tube"
+    },
+    "axis=x": {
+      "model": "criticality:block/fuel_transfer_tube",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "criticality:block/fuel_transfer_tube",
+      "x": 90
+    }
+  }
+}

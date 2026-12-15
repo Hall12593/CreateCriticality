@@ -1,0 +1,78 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "criticality:machined_turbine_rotor_blade"
+  },
+  "loops": 5,
+  "results": [
+    {
+      "id": "criticality:precision_turbine_rotor_blade"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_precision_turbine_rotor_blade"
+        },
+        {
+          "item": "criticality:turbine_alloy_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_precision_turbine_rotor_blade"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_precision_turbine_rotor_blade"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_precision_turbine_rotor_blade"
+        }
+      ]
+    },
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_precision_turbine_rotor_blade"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_precision_turbine_rotor_blade"
+        }
+      ],
+      "processing_time": 80
+    },
+    {
+      "type": "create:filling",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_precision_turbine_rotor_blade"
+        },
+        {
+          "type": "neoforge:single",
+          "amount": 250,
+          "fluid": "minecraft:water"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_precision_turbine_rotor_blade"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "criticality:incomplete_precision_turbine_rotor_blade"
+  }
+}

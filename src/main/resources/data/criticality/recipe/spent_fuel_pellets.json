@@ -1,0 +1,19 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    {
+      "item": "criticality:cooled_spent_fuel"
+    }
+  ],
+  "processing_time": 300,
+  "results": [
+    {
+      "id": "criticality:spent_fuel_pellets",
+      "count": 4
+    },
+    {
+      "id": "minecraft:iron_nugget",
+      "count": 2
+    }
+  ]
+}

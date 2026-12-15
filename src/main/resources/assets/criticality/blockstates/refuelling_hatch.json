@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "criticality:block/refuelling_hatch"
+    },
+    "open=true": {
+      "model": "criticality:block/refuelling_hatch_open"
+    }
+  }
+}

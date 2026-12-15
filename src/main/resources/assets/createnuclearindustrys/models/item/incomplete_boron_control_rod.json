@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "createnuclearindustrys:item/incomplete_boron_control_rod"
-  }
-}

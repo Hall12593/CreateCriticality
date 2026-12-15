@@ -1,0 +1,6 @@
+{
+  "parent": "criticality:item/geiger_counter",
+  "textures": {
+    "front": "criticality:item/geiger_front_11"
+  }
+}

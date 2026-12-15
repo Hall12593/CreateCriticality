@@ -12,7 +12,7 @@ from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
 RATE = 44100
-OUT = 'src/main/resources/assets/createnuclearindustrys/sounds/'
+OUT = 'src/main/resources/assets/criticality/sounds/'
 rng = np.random.default_rng(1986)
 
 

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "SBS",
+    " T "
+  ],
+  "key": {
+    "S": {
+      "item": "criticality:signal_cable"
+    },
+    "B": {
+      "item": "create:brass_casing"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    }
+  },
+  "result": {
+    "id": "criticality:cable_hub",
+    "count": 1
+  }
+}

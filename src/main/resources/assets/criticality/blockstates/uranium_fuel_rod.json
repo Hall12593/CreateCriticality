@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "spent=false,mox=false": {
+      "model": "criticality:block/uranium_fuel_rod"
+    },
+    "spent=false,mox=true": {
+      "model": "criticality:block/mox_fuel_rod"
+    },
+    "spent=true,mox=false": {
+      "model": "criticality:block/spent_fuel_rod"
+    },
+    "spent=true,mox=true": {
+      "model": "criticality:block/spent_fuel_rod"
+    }
+  }
+}

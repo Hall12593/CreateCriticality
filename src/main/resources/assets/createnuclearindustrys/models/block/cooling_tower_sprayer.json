@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "top": "createnuclearindustrys:block/cooling_tower_sprayer_top",
-    "bottom": "createnuclearindustrys:block/cooling_tower_sprayer_bottom",
-    "side": "createnuclearindustrys:block/cooling_tower_sprayer_side"
-  }
-}

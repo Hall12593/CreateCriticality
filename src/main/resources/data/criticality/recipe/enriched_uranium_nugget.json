@@ -1,0 +1,32 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    {
+      "item": "criticality:yellowcake"
+    },
+    {
+      "item": "criticality:yellowcake"
+    },
+    {
+      "item": "criticality:yellowcake"
+    },
+    {
+      "item": "criticality:yellowcake"
+    },
+    {
+      "item": "criticality:yellowcake"
+    },
+    {
+      "item": "criticality:yellowcake"
+    }
+  ],
+  "results": [
+    {
+      "id": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "id": "criticality:depleted_uranium"
+    }
+  ]
+}

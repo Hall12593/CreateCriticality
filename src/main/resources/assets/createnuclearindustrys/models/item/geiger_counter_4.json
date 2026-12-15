@@ -1,6 +1,0 @@
-{
-  "parent": "createnuclearindustrys:item/geiger_counter",
-  "textures": {
-    "front": "createnuclearindustrys:item/geiger_front_4"
-  }
-}

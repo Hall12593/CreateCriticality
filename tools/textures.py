@@ -19,7 +19,7 @@ import zipfile
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/block')
+OUT = os.path.join(ROOT, 'src/main/resources/assets/criticality/textures/block')
 
 # Palettes, dark to light
 STEEL = ['#23272d', '#363c44', '#4c535c', '#68707a', '#8a939d', '#b0b8c1', '#d3d9df']
@@ -437,7 +437,7 @@ def tier_blades():
     bright ground edge on each blade (machined) or the alloy's warm sheen and a cooling slot
     (precision). Then the items made on the way: alloy ingot and sheet, and the two half-made
     blades, which show only part of their blades."""
-    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/criticality/textures/item')
     for name, pal in (('machined_turbine_rotor_blade', GROUND), ('precision_turbine_rotor_blade', ALLOY)):
         c = Canvas(blank())
         for y in range(16):
@@ -490,7 +490,7 @@ def fuel_cycle():
     """The fuel cycle: the spent rod (pellets gone dark, cladding dulled), the Spent Fuel Rack's
     steel, and the items from ore to spent fuel. Crushed ore and yellowcake recolour Create's own
     crushed ore and flour; depleted uranium is our enriched uranium gone grey."""
-    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/criticality/textures/item')
     SPENT = ['#141618', '#22262a', '#3a3530', '#5a4a3a', '#6e5a44']
     c = Canvas(blank())
     c.rect(4, 0, 11, 15, '#7d8286')
@@ -757,7 +757,7 @@ def lead_and_cask():
     a dull blue grey, with galena's grey cubes in the ore. The dust filter (a round charcoal
     cartridge in a steel rim). The Dry Cask: a concrete overpack with steel bands, air vents at
     foot and head, and a bolted steel lid."""
-    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/criticality/textures/item')
 
     def item(n):
         with jar.open('assets/create/textures/item/' + n + '.png') as f:
@@ -831,7 +831,7 @@ def reprocessing():
     of reprocessed uranium, khaki plutonium dioxide, dark high-level waste, MOX fuel (an ingot of
     dark mixed oxide), vitrified waste in its steel canister, and buckets of nitric acid and of
     dissolved fuel."""
-    out_item = os.path.join(ROOT, 'src/main/resources/assets/createnuclearindustrys/textures/item')
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/criticality/textures/item')
 
     def item(n):
         with jar.open('assets/create/textures/item/' + n + '.png') as f:

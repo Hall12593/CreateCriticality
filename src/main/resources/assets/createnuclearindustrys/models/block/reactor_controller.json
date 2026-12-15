@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "createnuclearindustrys:block/reactor_controller_front",
-    "side": "createnuclearindustrys:block/reactor_casing",
-    "top": "createnuclearindustrys:block/reactor_casing"
-  }
-}

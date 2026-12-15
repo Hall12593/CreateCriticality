@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "createnuclearindustrys:block/pump_nozzle_suction",
-    "side": "createnuclearindustrys:block/pump_casing",
-    "top": "createnuclearindustrys:block/pump_casing"
-  }
-}

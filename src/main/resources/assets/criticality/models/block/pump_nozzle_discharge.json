@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "criticality:block/pump_nozzle_discharge",
+    "side": "criticality:block/pump_casing",
+    "top": "criticality:block/pump_casing"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "criticality:block/refuelling_hatch_top",
+    "bottom": "criticality:block/reactor_casing",
+    "side": "criticality:block/reactor_casing"
+  }
+}

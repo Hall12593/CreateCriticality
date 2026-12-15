@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "criticality:lead_block",
+    {
+      "id": "#c:storage_blocks/lead",
+      "required": false
+    }
+  ]
+}

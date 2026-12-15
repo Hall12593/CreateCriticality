@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "north": "criticality:block/fuel_transfer_port_front",
+    "south": "criticality:block/reactor_casing",
+    "east": "criticality:block/fuel_transfer_port_side",
+    "west": "criticality:block/fuel_transfer_port_side",
+    "up": "criticality:block/fuel_transfer_port_side",
+    "down": "criticality:block/fuel_transfer_port_side",
+    "particle": "criticality:block/fuel_transfer_port_side"
+  }
+}

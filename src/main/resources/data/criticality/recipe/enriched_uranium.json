@@ -1,0 +1,37 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    },
+    {
+      "item": "criticality:enriched_uranium_nugget"
+    }
+  ],
+  "results": [
+    {
+      "id": "criticality:enriched_uranium"
+    }
+  ]
+}

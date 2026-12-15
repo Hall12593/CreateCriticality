@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "criticality:block/boron_control_rod" }
+  }
+}

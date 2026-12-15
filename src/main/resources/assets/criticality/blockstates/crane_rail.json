@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "criticality:block/crane_rail"
+    },
+    "axis=x": {
+      "model": "criticality:block/crane_rail",
+      "y": 90
+    }
+  }
+}

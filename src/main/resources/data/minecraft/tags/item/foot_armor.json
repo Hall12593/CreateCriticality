@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "createnuclearindustrys:hazmat_boots"
+    "criticality:hazmat_boots"
   ]
 }

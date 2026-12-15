@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RYW",
+    "GEG",
+    "ISI"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:red_stained_glass_pane"
+    },
+    "Y": {
+      "item": "minecraft:orange_stained_glass_pane"
+    },
+    "W": {
+      "item": "minecraft:white_stained_glass_pane"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "S": {
+      "item": "criticality:signal_cable"
+    }
+  },
+  "result": {
+    "id": "criticality:annunciator_panel",
+    "count": 1
+  }
+}

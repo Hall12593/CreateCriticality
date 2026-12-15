@@ -1,0 +1,846 @@
+package dev.hall127.criticality;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The Annunciator Panel: seventeen backlit windows, each naming one thing wrong with the reactor its
+ * cables reach. A window that comes on flashes fast and sounds its own tone until acknowledged,
+ * then stays lit while the trouble lasts; once it clears it flashes slowly until reset.
+ * Right-clicking the panel acknowledges and resets at once; sneak-right-click tests every lamp.
+ * The Annunciator Controls do the same from a desk, button by button: acknowledge, master reset
+ * and silence, for every panel on the same reactor.
+ */
+public final class Annunciator {
+
+    private Annunciator() {}
+
+    /** Panels loaded on the server, for the controls to find. */
+    private static final Set<PanelBlockEntity> LOADED = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** Window states. */
+    static final byte OFF = 0, NEW = 1, LIT = 2, CLEARED = 3;
+
+    /** RX LEVEL LOW lights this many percent above the water trip limit (LO LO at ReactorAlarm.WATER_MARGIN). */
+    static final int LEVEL_LOW_MARGIN = 20;
+
+    static final int RED = 0xFFE8453A, AMBER = 0xFFF2A52C, WHITE = 0xFFEDEBDF;
+
+    /** The windows in reading order, four across and four down; earlier ones sound first. */
+    enum Window {
+        SCRAM("REACTOR", "SCRAM", RED, 0),
+        BREACH("VESSEL", "BREACH", RED, 1),
+        FUEL_HOT("FUEL", "TEMP HI", RED, 2),
+        PRESSURE_HIGH("PRESS", "HIGH", RED, 3),
+        WATER_LOW("RX LEVEL", "LO LO", AMBER, 4),
+        PUMP_TRIP("MCP", "TRIP", AMBER, 5),
+        PERIOD_SHORT("PERIOD", "SHORT", AMBER, 6),
+        RELIEF_OPEN("RELIEF VLV", "OPEN", AMBER, 6),
+        ROD_STUCK("ROD", "STUCK", AMBER, 6),
+        TRIP_BYPASS("TRIP", "BYPASSED", AMBER, 7),
+        XENON_HIGH("XENON", "HIGH", WHITE, 7),
+        AUTO_OFF("AUTO ROD", "OFF", WHITE, 7),
+        NO_COMPUTER("NO", "COMPUTER", WHITE, 7),
+        SIGNAL_LOST("SIGNAL", "LOST", WHITE, 7),
+        ROD_DROP("ROD", "DROP", AMBER, 5),
+        TRIP_BREAKER("TRIP BKR", "OPEN", AMBER, 5),
+        // Last, so panels saved before it keep their windows in place
+        LEVEL_LOW("RX LEVEL", "LOW", AMBER, 6),
+        // The fuel is near the end of its rated life: plan a refuel before it coasts down
+        FUEL_BURNUP("FUEL", "BURNUP HI", WHITE, 7);
+
+        final String top, bottom;
+        final int colour, sound;
+
+        Window(String top, String bottom, int colour, int sound) {
+            this.top = top;
+            this.bottom = bottom;
+            this.colour = colour;
+            this.sound = sound;
+        }
+
+        String key() {
+            return "criticality.annunciator." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        SoundEvent event() {
+            return Criticality.ANNUNCIATOR_SOUNDS.get(sound).get();
+        }
+
+        /** Whether the trouble holds; reactor is null when the panel reaches none. */
+        boolean on(ReactorControllerBlockEntity r) {
+            if (this == SIGNAL_LOST) return r == null;
+            if (r == null) return false;
+            return switch (this) {
+                case SCRAM -> !r.scram.isEmpty();
+                case BREACH -> r.breachCount > 0;
+                case FUEL_HOT -> r.fuelTemp >= r.fuelLimit * ReactorAlarm.WARN_FRACTION;
+                case PRESSURE_HIGH -> r.pressure() * 100f >= r.pressureLimit * ReactorAlarm.WARN_FRACTION;
+                case WATER_LOW -> r.waterCapacity() > 0
+                        && r.water * 100f / r.waterCapacity() <= r.waterLimit + ReactorAlarm.WATER_MARGIN;
+                // Below the normal band, well before the trip: time to add feedwater
+                case LEVEL_LOW -> r.waterCapacity() > 0
+                        && r.water * 100f / r.waterCapacity() <= r.waterLimit + LEVEL_LOW_MARGIN;
+                case PUMP_TRIP -> r.pumpsRunning < r.pumpCount;
+                case PERIOD_SHORT -> r.k > 1f + r.promptCritical() * 0.46f;
+                case ROD_STUCK -> r.autoStuck;
+                case ROD_DROP -> r.rodsDropped > 0;
+                case TRIP_BREAKER -> r.getLevel() != null && r.breakers() == 2;
+                case XENON_HIGH -> r.xenonWorth() > 0.02f;
+                case FUEL_BURNUP -> r.fuelBlocks > 0 && r.burnupAverage >= ReactorControllerBlockEntity.BURNUP_WARN;
+                case AUTO_OFF -> r.computers > 0 && !r.autoControl;
+                case RELIEF_OPEN -> r.reliefOpen;
+                case TRIP_BYPASS -> r.computers > 0 && (!r.autoScram || !r.tripPrompt || !r.tripFuel || !r.tripWater || !r.tripPressure);
+                case NO_COMPUTER -> r.computers == 0;
+                default -> false;
+            };
+        }
+
+        boolean spare() {
+            return top.isEmpty();
+        }
+    }
+
+    // ── Panels of several blocks ──────────────────────────────────────────────
+
+    /**
+     * How the windows are laid out on a panel of width by height blocks: the grid, among those
+     * holding all the named windows, whose windows come out nearest a little wider than tall. So a
+     * single block is four by five, and a long strip spreads them out in two rows. Coordinates are
+     * pixels of the whole panel from its top left.
+     */
+    record Layout(int cols, int rows, int width, int height) {
+        static final int[][] GRIDS = {{5, 4}, {4, 5}, {9, 2}, {6, 3}, {3, 6}, {17, 1}, {2, 9}, {1, 17}};
+        static final float ASPECT = 1.15f;
+
+        static Layout of(int width, int height) {
+            Layout best = null;
+            double bestScore = Double.MAX_VALUE;
+            for (int[] g : GRIDS) {
+                Layout l = new Layout(g[0], g[1], width, height);
+                double score = Math.abs(Math.log(l.cellWidth() / l.cellHeight() / ASPECT)) + 0.001 * g[0] * g[1];
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = l;
+                }
+            }
+            return best;
+        }
+
+        float cellWidth() {
+            return (width * 16f - 1f) / cols;
+        }
+
+        float cellHeight() {
+            return (height * 16f - 2.8f) / rows;
+        }
+
+        /** How much bigger than on a single block lettering can be. */
+        float scale() {
+            return Math.min(cellWidth() / 3.75f, cellHeight() / 3.3f);
+        }
+
+        /** The window in cell i, or null for a blank. */
+        Window window(int i) {
+            return i < Window.values().length ? Window.values()[i] : null;
+        }
+
+        float x(int i) {
+            return 0.5f + cellWidth() * (i % cols + 0.5f);
+        }
+
+        float y(int i) {
+            return 1.4f + cellHeight() * (i / cols + 0.5f);
+        }
+
+        /** The named window under panel pixel (x, y), or null. */
+        Window at(float x, float y) {
+            int c = (int) Math.floor((x - 0.5f) / cellWidth()), r = (int) Math.floor((y - 1.4f) / cellHeight());
+            if (c < 0 || r < 0 || c >= cols || r >= rows) return null;
+            Window w = window(r * cols + c);
+            return w == null || w.spare() ? null : w;
+        }
+    }
+
+    static HeatDisplay.Screen screen(Level level, BlockPos pos, BlockState state) {
+        return HeatDisplay.Screen.of(level, pos, state);
+    }
+
+    /** The panel block that keeps the state of the panel pos is part of. */
+    static PanelBlockEntity origin(Level level, BlockPos pos, BlockState state) {
+        HeatDisplay.Screen screen = screen(level, pos, state);
+        return level.getBlockEntity(screen.origin()) instanceof PanelBlockEntity be ? be : null;
+    }
+
+    /** The window under a hit on any block of a panel, or null. */
+    static Window windowAt(Level level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 hit) {
+        HeatDisplay.Screen screen = screen(level, pos, state);
+        int[] place = screen.place(state, pos);
+        if (place == null) return null;
+        float[] at = ControlRoom.local(state, pos, hit);
+        return Layout.of(screen.width(), screen.height()).at(place[0] * 16 + 8 + at[0], place[1] * 16 + 8 + at[1]);
+    }
+
+    /** The reactor a panel's blocks reach. */
+    static ReactorControllerBlockEntity reactor(Level level, List<BlockPos> blocks) {
+        if (SignalNetwork.required()) return SignalNetwork.onlyReactor(level, blocks);
+        return ReactorControllerBlockEntity.nearest(level, blocks.get(0), 128);
+    }
+
+    // ── The block ─────────────────────────────────────────────────────────────
+
+    public static class PanelBlock extends ControlRoom.LinkedBlock implements com.simibubi.create.content.equipment.wrench.IWrenchable {
+        public static final MapCodec<PanelBlock> CODEC = simpleCodec(PanelBlock::new);
+
+        public PanelBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
+            builder.add(FACE, FACING);
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return ControlRoom.faceBox(state, -8, -7.4f, 8, 7.4f, 2);
+        }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new PanelBlockEntity(Criticality.ANNUNCIATOR_BE.get(), pos, state);
+        }
+
+        /** Lets a wrench through to the wrench's own use, which calls onWrenched, instead of acknowledging. */
+        @Override
+        protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level,
+                BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+            return ControlRoom.isWrench(stack) ? net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION
+                    : net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+
+        /** A wrench on a window tests it: its lamp flashes and its tone sounds for five seconds. Again stops it. */
+        @Override
+        public InteractionResult onWrenched(BlockState state, net.minecraft.world.item.context.UseOnContext context) {
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            Window w = windowAt(level, pos, state, context.getClickLocation());
+            if (w == null) return InteractionResult.PASS;
+            if (!level.isClientSide() && origin(level, pos, state) instanceof PanelBlockEntity be) {
+                boolean stop = be.testWindow == w.ordinal() && level.getGameTime() < be.testWindowUntil;
+                be.testWindow = stop ? -1 : w.ordinal();
+                be.testWindowUntil = stop ? 0 : level.getGameTime() + 100;
+                be.changed();
+                if (context.getPlayer() != null) context.getPlayer().displayClientMessage(stop
+                        ? Component.translatable("criticality.alarm.test_stopped")
+                        : Component.translatable("criticality.annunciator.testing", Component.translatable(w.key())), true);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (origin(level, pos, state) instanceof PanelBlockEntity be) {
+                if (player.isShiftKeyDown()) {
+                    be.testUntil = level.getGameTime() + 60;
+                    level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5f, 1.2f);
+                } else {
+                    be.acknowledge();
+                    level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.6f, 1.5f);
+                }
+                be.changed();
+            }
+            return InteractionResult.CONSUME;
+        }
+    }
+
+    public static class PanelBlockEntity extends ControlRoom.LinkedBlockEntity {
+        final byte[] windows = new byte[Window.values().length];
+        long testUntil;
+        /** A window under test by wrench (-1 for none, synced) and until when. */
+        int testWindow = -1;
+        long testWindowUntil;
+        /** Silenced: no tone until another window comes on. */
+        boolean silenced;
+        /** Synced: whether the lamp test runs, and the tones sounding, a bit per tone (see Window.sound). */
+        boolean testing;
+        int horn;
+
+        public PanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+            super(type, pos, state);
+        }
+
+        @Override
+        void tick() {
+            if (level != null && level.isClientSide()) {
+                Sounds.update(this);
+                return;
+            }
+            super.tick();
+            if (level == null || level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
+            HeatDisplay.Screen screen = screen(level, worldPosition, getBlockState());
+            if (!screen.origin().equals(worldPosition)) {
+                // Part of a bigger panel: the top left block keeps it all
+                if (horn != 0 || testing || any(NEW) || any(LIT) || any(CLEARED)) {
+                    java.util.Arrays.fill(windows, OFF);
+                    horn = 0;
+                    testing = false;
+                    changed();
+                }
+                return;
+            }
+            ReactorControllerBlockEntity r = reactor(level, screen.blocks(getBlockState()));
+            boolean dirty = false;
+            for (Window w : Window.values()) {
+                // With the reactor gone from the network the panel cannot know: every other window
+                // keeps what it last showed, and its tone, rather than going quiet under SIGNAL LOST
+                if (r == null && w != Window.SIGNAL_LOST) continue;
+                byte s = windows[w.ordinal()], n = s;
+                boolean on = w.on(r);
+                if (on && (s == OFF || s == CLEARED)) {
+                    n = NEW;
+                    silenced = false;
+                }
+                else if (!on && (s == LIT || s == NEW)) n = CLEARED;
+                if (n != s) {
+                    windows[w.ordinal()] = n;
+                    dirty = true;
+                }
+            }
+            boolean nowTesting = level.getGameTime() < testUntil;
+            if (testWindow >= 0 && level.getGameTime() >= testWindowUntil) {
+                testWindow = -1;
+                dirty = true;
+            }
+            // Every unacknowledged window sounds its tone together, or only the most serious one
+            int nowHorn = testWindow >= 0 ? 1 << Window.values()[testWindow].sound : 0;
+            if (!silenced)
+                for (Window w : Window.values())
+                    if (windows[w.ordinal()] == NEW) {
+                        nowHorn |= 1 << w.sound;
+                        if (!Config.ANNUNCIATOR_LAYERED.get()) break;
+                    }
+            if (dirty || nowTesting != testing || nowHorn != horn) {
+                testing = nowTesting;
+                horn = nowHorn;
+                changed();
+            }
+        }
+
+        @Override
+        public void onLoad() {
+            super.onLoad();
+            if (level != null && !level.isClientSide()) LOADED.add(this);
+        }
+
+        @Override
+        public void setRemoved() {
+            LOADED.remove(this);
+            super.setRemoved();
+        }
+
+        /** Acknowledge and reset at once, as a click on the panel itself does. */
+        void acknowledge() {
+            act(Button.ACKNOWLEDGE);
+            act(Button.RESET);
+        }
+
+        void act(Button button) {
+            switch (button) {
+                case ACKNOWLEDGE -> {
+                    for (int i = 0; i < windows.length; i++) if (windows[i] == NEW) windows[i] = LIT;
+                    horn = 0;
+                }
+                case RESET -> {
+                    // With no reactor to read, acknowledged windows are only what it last showed: reset clears them too
+                    boolean lost = windows[Window.SIGNAL_LOST.ordinal()] != OFF;
+                    for (int i = 0; i < windows.length; i++)
+                        if (windows[i] == CLEARED || lost && windows[i] == LIT && i != Window.SIGNAL_LOST.ordinal()) windows[i] = OFF;
+                }
+                case SILENCE -> {
+                    silenced = true;
+                    horn = 0;
+                }
+            }
+        }
+
+        boolean any(byte state) {
+            for (byte w : windows) if (w == state) return true;
+            return false;
+        }
+
+        @Override
+        protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
+            tag.putByteArray("Windows", windows);
+            tag.putBoolean("Silenced", silenced);
+        }
+
+        @Override
+        protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
+            silenced = tag.getBoolean("Silenced");
+            byte[] saved = tag.getByteArray("Windows");
+            System.arraycopy(saved, 0, windows, 0, Math.min(saved.length, windows.length));
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            CompoundTag tag = super.getUpdateTag(registries);
+            tag.putByteArray("Windows", windows);
+            tag.putBoolean("Testing", testing);
+            tag.putInt("Horn", horn);
+            tag.putBoolean("Silenced", silenced);
+            tag.putInt("TestWindow", testWindow);
+            return tag;
+        }
+
+        @Override
+        public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+            super.handleUpdateTag(tag, registries);
+            byte[] saved = tag.getByteArray("Windows");
+            System.arraycopy(saved, 0, windows, 0, Math.min(saved.length, windows.length));
+            testing = tag.getBoolean("Testing");
+            horn = tag.getInt("Horn");
+            silenced = tag.getBoolean("Silenced");
+            testWindow = tag.contains("TestWindow") ? tag.getInt("TestWindow") : -1;
+        }
+
+        /** Whether window i shows lit now, flashing as its state says. */
+        boolean shows(int i) {
+            if (testing) return true;
+            long ms = System.currentTimeMillis();
+            if (i == testWindow) return (ms / 200) % 2 == 0;
+            return switch (windows[i]) {
+                case NEW -> (ms / 200) % 2 == 0;
+                case LIT -> true;
+                case CLEARED -> (ms / 700) % 2 == 0;
+                default -> false;
+            };
+        }
+    }
+
+    // ── The controls ──────────────────────────────────────────────────────────
+
+    /** The buttons of the Annunciator Controls, left to right. */
+    enum Button {
+        ACKNOWLEDGE("ACK"), RESET("RESET"), SILENCE("SILENCE");
+
+        final String text;
+
+        Button(String text) {
+            this.text = text;
+        }
+
+        String key() {
+            return "criticality.annunciator.button." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        static Button at(float x, float y) {
+            if (Math.abs(x) > 8f || Math.abs(y) > 4.5f) return null;
+            float cell = 16f / 3f;
+            return values()[x < -cell / 2 ? 0 : x < cell / 2 ? 1 : 2];
+        }
+
+        float x() {
+            return (ordinal() - 1) * 16f / 3f;
+        }
+
+        /** Whether its lamp is lit: something new to acknowledge, cleared to reset, or a tone silenced. */
+        boolean lamp(ControlsBlockEntity be) {
+            return switch (this) {
+                case ACKNOWLEDGE -> be.anyNew && (System.currentTimeMillis() / 200) % 2 == 0;
+                case RESET -> be.anyCleared && (System.currentTimeMillis() / 700) % 2 == 0;
+                case SILENCE -> be.silenced;
+            };
+        }
+
+        int lampColour() {
+            return switch (this) {
+                case ACKNOWLEDGE -> 0xFFFF7A50;
+                case RESET -> 0xFFF2A52C;
+                case SILENCE -> 0xFFEDEBDF;
+            };
+        }
+    }
+
+    /** The panels a control at pos works: every loaded one on the same reactor, or on its network without one. */
+    static List<PanelBlockEntity> panels(Level level, BlockPos pos) {
+        ReactorControllerBlockEntity reactor = ControlRoom.reactor(level, pos);
+        List<BlockPos> network = level instanceof net.minecraft.server.level.ServerLevel server && SignalNetwork.required()
+                ? SignalNetwork.network(server, pos) : List.of();
+        List<PanelBlockEntity> found = new ArrayList<>();
+        for (PanelBlockEntity panel : List.copyOf(LOADED)) {
+            if (panel.isRemoved() || panel.getLevel() != level) continue;
+            HeatDisplay.Screen screen = screen(level, panel.getBlockPos(), panel.getBlockState());
+            if (!screen.origin().equals(panel.getBlockPos())) continue;
+            List<BlockPos> blocks = screen.blocks(panel.getBlockState());
+            boolean same = reactor != null ? reactor(level, blocks) == reactor
+                    : blocks.stream().anyMatch(network::contains) || (!SignalNetwork.required() && panel.getBlockPos().closerThan(pos, 32));
+            if (same) found.add(panel);
+        }
+        return found;
+    }
+
+    /** Three push buttons, acknowledge, master reset and silence, each with its lamp, for panels out of reach. */
+    public static class ControlsBlock extends ControlRoom.LinkedBlock {
+        public static final MapCodec<ControlsBlock> CODEC = simpleCodec(ControlsBlock::new);
+
+        public ControlsBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
+            builder.add(FACE, FACING);
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return ControlRoom.faceBox(state, -8, -4.5f, 8, 4.5f, 4);
+        }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new ControlsBlockEntity(Criticality.ANNUNCIATOR_CONTROLS_BE.get(), pos, state);
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            float[] at = ControlRoom.local(state, pos, hit.getLocation());
+            Button button = Button.at(at[0], at[1]);
+            if (button == null) return InteractionResult.PASS;
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.6f);
+            List<PanelBlockEntity> panels = panels(level, pos);
+            for (PanelBlockEntity panel : panels) {
+                panel.act(button);
+                panel.changed();
+            }
+            if (level.getBlockEntity(pos) instanceof ControlsBlockEntity be) {
+                be.pressed = button.ordinal();
+                be.pressedUntil = level.getGameTime() + 6;
+                be.refresh();
+            }
+            player.displayClientMessage(panels.isEmpty()
+                    ? Component.translatable("criticality.annunciator.no_panels").withStyle(ChatFormatting.RED)
+                    : Component.translatable(button.key() + ".done", panels.size()), true);
+            return InteractionResult.CONSUME;
+        }
+    }
+
+    public static class ControlsBlockEntity extends ControlRoom.LinkedBlockEntity {
+        /** Synced: what the lamps show, and the button held in (-1 for none). */
+        boolean anyNew, anyCleared, silenced;
+        int pressed = -1;
+        long pressedUntil;
+
+        public ControlsBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+            super(type, pos, state);
+        }
+
+        @Override
+        void tick() {
+            super.tick();
+            if (level == null || level.isClientSide()) return;
+            if (pressed >= 0 && level.getGameTime() >= pressedUntil) {
+                pressed = -1;
+                changed();
+            }
+            if (level.getGameTime() % 10 == Math.floorMod(worldPosition.hashCode(), 10)) refresh();
+        }
+
+        void refresh() {
+            boolean n = false, c = false, s = false;
+            for (PanelBlockEntity panel : panels(level, worldPosition)) {
+                n |= panel.any(NEW);
+                c |= panel.any(CLEARED);
+                s |= panel.silenced && panel.any(NEW);
+            }
+            if (n != anyNew || c != anyCleared || s != silenced || pressed >= 0) {
+                anyNew = n;
+                anyCleared = c;
+                silenced = s;
+                changed();
+            }
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            CompoundTag tag = super.getUpdateTag(registries);
+            tag.putBoolean("New", anyNew);
+            tag.putBoolean("Cleared", anyCleared);
+            tag.putBoolean("Silenced", silenced);
+            tag.putInt("Pressed", pressed);
+            return tag;
+        }
+
+        @Override
+        public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+            super.handleUpdateTag(tag, registries);
+            anyNew = tag.getBoolean("New");
+            anyCleared = tag.getBoolean("Cleared");
+            silenced = tag.getBoolean("Silenced");
+            pressed = tag.getInt("Pressed");
+        }
+    }
+
+    static List<Component> label(ControlsBlockEntity be, BlockState state, BlockHitResult hit) {
+        float[] at = ControlRoom.local(state, hit.getBlockPos(), hit.getLocation());
+        Button b = Button.at(at[0], at[1]);
+        if (b == null) return null;
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(b.key()));
+        lines.add(Component.translatable(b.key() + ".what").withStyle(ChatFormatting.GRAY));
+        return lines;
+    }
+
+    /** Draws the controls: a grey plate, guard rails, a lamp over each button, the pressed one sunk in. */
+    public static class ControlsRenderer implements BlockEntityRenderer<ControlsBlockEntity> {
+        private final net.minecraft.client.gui.Font font;
+
+        public ControlsRenderer(BlockEntityRendererProvider.Context context) {
+            font = context.getFont();
+        }
+
+        @Override
+        public void render(ControlsBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            ReactorGauge.Frame frame = ReactorGauge.Frame.of(be.getBlockState());
+            pose.pushPose();
+            pose.translate(0.5f, 0.5f, 0.5f);
+            pose.translate(frame.normal().x * -0.5f, frame.normal().y * -0.5f, frame.normal().z * -0.5f);
+            pose.last().pose().mul(new Matrix4f(
+                    frame.right().x, frame.right().y, frame.right().z, 0,
+                    frame.down().x, frame.down().y, frame.down().z, 0,
+                    frame.normal().x, frame.normal().y, frame.normal().z, 0,
+                    0, 0, 0, 1));
+            pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+            Matrix4f m = pose.last().pose();
+            ControlRoomRenderer.box(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF3A3D40, light);
+            for (int i = 0; i <= 3; i++) {
+                float x = Math.max(-7.7f, Math.min(7.7f, -8f + i * 16f / 3f));
+                ControlRoomRenderer.box(m, vc, x - 0.3f, -4.2f, x + 0.3f, 4.2f, 0.8f, 3.2f, 0xFFC4C8CC, light);
+            }
+            for (Button b : Button.values()) {
+                float x = b.x();
+                boolean lit = b.lamp(be);
+                int off = 0xFF000000 | ((b.lampColour() >> 2) & 0x3F3F3F);
+                ControlRoomRenderer.box(m, vc, x - 0.9f, -3.6f, x + 0.9f, -1.8f, 0.8f, 1.2f, 0xFF2A2A2A, light);
+                ControlRoomRenderer.box(m, vc, x - 0.7f, -3.4f, x + 0.7f, -2.0f, 1.2f, 1.7f, lit ? b.lampColour() : off,
+                        lit ? LightTexture.FULL_BRIGHT : light);
+                float top = be.pressed == b.ordinal() ? 1.5f : 2.4f;
+                int cap = b == Button.ACKNOWLEDGE ? 0xFFB8BCB2 : b == Button.RESET ? 0xFF2F6FB0 : 0xFF2A2A2A;
+                ControlRoomRenderer.box(m, vc, x - 1.9f, -0.8f, x + 1.9f, 3.6f, 0.8f, top, cap, light);
+                int ink = b == Button.ACKNOWLEDGE ? 0xFF202020 : 0xFFE8E8E8;
+                float scale = 0.075f, w = font.width(b.text) * scale;
+                if (w > 3.4f) scale *= 3.4f / w;
+                pose.pushPose();
+                pose.translate(x, 1.0f, top + 0.05f);
+                pose.scale(scale, scale, scale);
+                font.drawInBatch(b.text, -font.width(b.text) / 2f, 0, ink, false, pose.last().pose(), buffers,
+                        net.minecraft.client.gui.Font.DisplayMode.POLYGON_OFFSET, 0, light);
+                pose.popPose();
+            }
+            pose.popPose();
+        }
+    }
+
+    /** What the crosshair label says of the window looked at. */
+    static List<Component> label(PanelBlockEntity looked, BlockState state, BlockHitResult hit) {
+        PanelBlockEntity be = origin(looked.getLevel(), hit.getBlockPos(), state);
+        if (be == null) return null;
+        Window w = windowAt(looked.getLevel(), hit.getBlockPos(), state, hit.getLocation());
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("block.criticality.annunciator_panel").withStyle(ChatFormatting.GOLD));
+        if (w != null) {
+            byte s = be.windows[w.ordinal()];
+            lines.add(Component.translatable(w.key()));
+            lines.add(Component.translatable("criticality.annunciator.state." + s)
+                    .withStyle(s == NEW ? ChatFormatting.RED : s == LIT ? ChatFormatting.GOLD : s == CLEARED ? ChatFormatting.YELLOW : ChatFormatting.GRAY));
+        }
+        if (be.horn != 0) lines.add(Component.translatable("criticality.annunciator.acknowledge").withStyle(ChatFormatting.GRAY));
+        else if (be.silenced && be.any(NEW)) lines.add(Component.translatable("criticality.annunciator.silenced").withStyle(ChatFormatting.GRAY));
+        return lines;
+    }
+
+    // ── Drawing ───────────────────────────────────────────────────────────────
+
+    public static class Renderer implements BlockEntityRenderer<PanelBlockEntity> {
+        private final net.minecraft.client.gui.Font font;
+
+        public Renderer(BlockEntityRendererProvider.Context context) {
+            font = context.getFont();
+        }
+
+        @Override
+        public void render(PanelBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            HeatDisplay.Screen screen = screen(be.getLevel(), be.getBlockPos(), be.getBlockState());
+            // The top left block draws the whole panel
+            if (!screen.origin().equals(be.getBlockPos())) return;
+            Layout layout = Layout.of(screen.width(), screen.height());
+            ReactorGauge.Frame frame = ReactorGauge.Frame.of(be.getBlockState());
+            pose.pushPose();
+            pose.translate(0.5f, 0.5f, 0.5f);
+            pose.translate(frame.normal().x * -0.5f, frame.normal().y * -0.5f, frame.normal().z * -0.5f);
+            pose.last().pose().mul(new Matrix4f(
+                    frame.right().x, frame.right().y, frame.right().z, 0,
+                    frame.down().x, frame.down().y, frame.down().z, 0,
+                    frame.normal().x, frame.normal().y, frame.normal().z, 0,
+                    0, 0, 0, 1));
+            pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+            // Panel pixels from its top left
+            pose.translate(-8f, -8f, 0f);
+            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+            Matrix4f m = pose.last().pose();
+            float w = screen.width() * 16f, h = screen.height() * 16f;
+            ControlRoomRenderer.box(m, vc, 0f, 0.6f, w, h - 0.6f, 0f, 1.2f, 0xFF3A3D40, light);
+            ControlRoomRenderer.box(m, vc, 0.4f, 1.1f, w - 0.4f, h - 1.1f, 1.2f, 1.4f, 0xFF16181A, light);
+            float k = layout.scale();
+            float hw = layout.cellWidth() / 2 - 0.225f * k, hh = layout.cellHeight() / 2 - 0.2f * k;
+            for (int i = 0; i < layout.cols() * layout.rows(); i++) {
+                Window win = layout.window(i);
+                boolean lit = win != null && be.shows(win.ordinal());
+                int base = win == null ? WHITE : win.colour;
+                float x = layout.x(i), y = layout.y(i);
+                ControlRoomRenderer.box(m, vc, x - hw, y - hh, x + hw, y + hh, 1.4f, 1.9f, lit ? base : dim(base),
+                        lit ? LightTexture.FULL_BRIGHT : light);
+                if (win == null || win.spare()) continue;
+                // Engraved black lettering, readable lit or dark
+                int ink = 0xFF101010, l = lit ? LightTexture.FULL_BRIGHT : light;
+                text(pose, buffers, win.top, x, y - 1.0f * k, 3.0f * k, 0.08f * k, 1.95f, ink, l);
+                text(pose, buffers, win.bottom, x, y + 0.1f * k, 3.0f * k, 0.08f * k, 1.95f, ink, l);
+            }
+            pose.popPose();
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(PanelBlockEntity be) {
+            HeatDisplay.Screen screen = screen(be.getLevel(), be.getBlockPos(), be.getBlockState());
+            net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(be.getBlockPos());
+            for (BlockPos p : screen.blocks(be.getBlockState())) box = box.minmax(new net.minecraft.world.phys.AABB(p));
+            return box;
+        }
+
+        private static int dim(int colour) {
+            int r = (colour >> 16) & 0xFF, g = (colour >> 8) & 0xFF, b = colour & 0xFF;
+            return 0xFF000000 | (r * 45 / 100) << 16 | (g * 45 / 100) << 8 | (b * 45 / 100);
+        }
+
+        private void text(PoseStack pose, MultiBufferSource buffers, String s, float cx, float y, float width, float scale, float z,
+                          int colour, int light) {
+            float w = font.width(s) * scale;
+            if (w > width) scale *= width / w;
+            pose.pushPose();
+            pose.translate(cx, y, z);
+            pose.scale(scale, scale, scale);
+            font.drawInBatch(s, -font.width(s) / 2f, 0, colour, false, pose.last().pose(), buffers,
+                    net.minecraft.client.gui.Font.DisplayMode.POLYGON_OFFSET, 0, light);
+            pose.popPose();
+        }
+    }
+
+    // ── The horn ──────────────────────────────────────────────────────────────
+
+    /** Client side: one looping tone per panel, that of its first unacknowledged window. */
+    static final class Sounds {
+        /** Per panel, the loop of each tone sounding. */
+        private static final Map<BlockPos, Map<Integer, Loop>> PLAYING = new HashMap<>();
+
+        private Sounds() {}
+
+        static void update(PanelBlockEntity panel) {
+            BlockPos pos = panel.getBlockPos();
+            Map<Integer, Loop> loops = PLAYING.computeIfAbsent(pos, p -> new HashMap<>());
+            var sounds = Minecraft.getInstance().getSoundManager();
+            loops.entrySet().removeIf(e -> {
+                boolean keep = (panel.horn & (1 << e.getKey())) != 0 && sounds.isActive(e.getValue());
+                if (!keep) e.getValue().end();
+                return !keep;
+            });
+            for (int tone = 0; tone < 8; tone++)
+                if ((panel.horn & (1 << tone)) != 0 && !loops.containsKey(tone)) {
+                    Loop loop = new Loop(panel, tone);
+                    loops.put(tone, loop);
+                    sounds.play(loop);
+                }
+            if (loops.isEmpty()) PLAYING.remove(pos);
+        }
+
+        private static final class Loop extends AbstractTickableSoundInstance {
+            final PanelBlockEntity panel;
+            final int tone;
+
+            Loop(PanelBlockEntity panel, int tone) {
+                super(Criticality.ANNUNCIATOR_SOUNDS.get(tone).get(), SoundSource.BLOCKS, RandomSource.create());
+                this.panel = panel;
+                this.tone = tone;
+                looping = true;
+                delay = 0;
+                volume = 1.2f;
+                attenuation = SoundInstance.Attenuation.LINEAR;
+                x = panel.getBlockPos().getX() + 0.5;
+                y = panel.getBlockPos().getY() + 0.5;
+                z = panel.getBlockPos().getZ() + 0.5;
+            }
+
+            @Override
+            public void tick() {
+                if (panel.isRemoved() || (panel.horn & (1 << tone)) == 0) stop();
+            }
+
+            void end() {
+                stop();
+            }
+        }
+    }
+}

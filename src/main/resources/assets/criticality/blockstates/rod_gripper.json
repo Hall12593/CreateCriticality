@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "waterlogged=false": {
+      "model": "criticality:block/rod_gripper"
+    },
+    "waterlogged=true": {
+      "model": "criticality:block/rod_gripper"
+    }
+  }
+}

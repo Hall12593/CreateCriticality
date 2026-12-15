@@ -4,8 +4,8 @@ turns inside the block instead of ending flush with a flat face and flickering a
 Run from the repository root: python3 tools/shaft_ports.py"""
 import json
 
-OUT = 'src/main/resources/assets/createnuclearindustrys/models/block/'
-M = 'createnuclearindustrys:block/'
+OUT = 'src/main/resources/assets/criticality/models/block/'
+M = 'criticality:block/'
 LO, HI, DEPTH = 5, 11, 3
 INNER = '#port_inner'
 

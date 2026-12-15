@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "criticality:block/pump_motor_casing"
+    },
+    "axis=z": {
+      "model": "criticality:block/pump_motor_casing_horizontal",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "criticality:block/pump_motor_casing_horizontal",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

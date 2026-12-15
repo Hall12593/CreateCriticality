@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=down": { "model": "criticality:block/radio_base_down" },
+    "facing=up": { "model": "criticality:block/radio_base_down" },
+    "facing=north": { "model": "criticality:block/radio_base" },
+    "facing=south": { "model": "criticality:block/radio_base", "y": 180 },
+    "facing=east": { "model": "criticality:block/radio_base", "y": 90 },
+    "facing=west": { "model": "criticality:block/radio_base", "y": 270 }
+  }
+}

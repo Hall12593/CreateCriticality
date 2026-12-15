@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "criticality:block/annunciator_controls"
+    }
+  }
+}

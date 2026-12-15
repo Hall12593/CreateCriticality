@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "RXR",
+    "PMP",
+    "RXR"
+  ],
+  "key": {
+    "R": {
+      "item": "criticality:reactor_casing"
+    },
+    "X": {
+      "item": "create:precision_mechanism"
+    },
+    "P": {
+      "item": "create:propeller"
+    },
+    "M": {
+      "item": "create:mechanical_pump"
+    }
+  },
+  "result": {
+    "id": "criticality:reactor_internal_pump",
+    "count": 1
+  }
+}

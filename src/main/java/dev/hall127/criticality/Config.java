@@ -1,0 +1,126 @@
+package dev.hall127.criticality;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/** Gameplay and performance settings. */
+public class Config {
+    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+
+    public static final ModConfigSpec.IntValue MAX_PARTICLES = BUILDER
+            .comment("Most radiation particles alive at once in one dimension. Lower values lag less,",
+                    "but very large reactors then heat more slowly.")
+            .defineInRange("maxParticles", 4000, 0, 100000);
+
+    public static final ModConfigSpec.IntValue PARTICLE_SYNC_RADIUS = BUILDER
+            .comment("Players only receive particles emitted within this many blocks")
+            .defineInRange("particleSyncRadius", 64, 16, 256);
+
+    public static final ModConfigSpec.IntValue RADIATION_DOSE_PERCENT = BUILDER
+            .comment("How much dose radiation gives players. 0 disables sickness.")
+            .defineInRange("radiationDosePercent", 100, 0, 1000);
+
+    public static final ModConfigSpec.BooleanValue REALISTIC_BLOOD = BUILDER
+            .comment("Severe radiation sickness sprays red instead of coloured specks")
+            .define("realisticBlood", false);
+
+    public static final ModConfigSpec.BooleanValue MELTDOWN_EXPLOSIONS = BUILDER
+            .comment("Whether a reactor that melts down or bursts blows a crater. The fuel turns into corium either way.")
+            .define("meltdownExplosions", true);
+
+    public static final ModConfigSpec.IntValue MELTDOWN_MAX_POWER = BUILDER
+            .comment("Largest explosion power of a corium steam explosion (TNT is 4)")
+            .defineInRange("meltdownMaxExplosionPower", 20, 1, 20);
+
+    public static final ModConfigSpec.IntValue MELTDOWN_MAX_RADIUS = BUILDER
+            .comment("Largest crater radius, in blocks, of a reactor explosion. It grows with the reactor's fuel, size and pressure up to this.")
+            .defineInRange("meltdownMaxRadius", 32, 4, 64);
+
+    public static final ModConfigSpec.IntValue MELTDOWN_STRENGTH = BUILDER
+            .comment("Scales every reactor explosion: its crater, the hole up through the roof and how far the pressure wave breaks walls. 100 is normal, 200 twice as big (still capped by meltdownMaxRadius).")
+            .defineInRange("meltdownStrengthPercent", 100, 25, 400);
+
+    public static final ModConfigSpec.IntValue MELTDOWN_HEARING_RANGE = BUILDER
+            .comment("Farthest, in blocks, a reactor explosion is heard and felt. A blast reaches about 32 times its crater radius, up to this.")
+            .defineInRange("meltdownHearingRange", 1024, 64, 4096);
+    public static final ModConfigSpec.BooleanValue MELTDOWN_SCREEN_SHAKE = BUILDER
+            .comment("Whether a reactor explosion shakes the camera of players who feel it")
+            .define("meltdownScreenShake", true);
+
+    public static final ModConfigSpec.BooleanValue MELTDOWN_FLING_BLOCKS = BUILDER
+            .comment("Whether a reactor explosion throws its lid, blocks and pieces of the core")
+            .define("meltdownFlingsBlocks", true);
+
+    public static final ModConfigSpec.IntValue TURBINE_MAX_SU = BUILDER
+            .comment("Stress capacity of a Steam Turbine at full steam flow")
+            .defineInRange("turbineMaxStressUnits", 10000, 0, 1000000);
+
+    public static final ModConfigSpec.IntValue HAZMAT_PROTECTION = BUILDER
+            .comment("Percent of radiation stopped by a full, undamaged hazmat suit")
+            .defineInRange("hazmatProtectionPercent", 98, 0, 100);
+
+    public static final ModConfigSpec.BooleanValue SIGNAL_CABLES_REQUIRED = BUILDER
+            .comment("Whether Rod Levers reach their drives, and gauges, Core Heat Displays, alarms and Black Boxes away from",
+                    "the reactor read it, only through Signal Cables and Cable Hubs. Off, they all work over the air as before.",
+                    "Drives still answer Create's own Redstone Links either way.")
+            .define("signalCablesRequired", true);
+
+    public static final ModConfigSpec.BooleanValue ANNUNCIATOR_LAYERED = BUILDER
+            .comment("Annunciator Panels sound the tones of every unacknowledged window at once; off, only the most serious one")
+            .define("annunciatorLayeredTones", true);
+
+    public static final ModConfigSpec.IntValue RADIO_BASE_RANGE = BUILDER
+            .comment("Range, in blocks, of a Radio Base with just its Antenna on top")
+            .defineInRange("radioBaseRange", 16, 4, 4096);
+
+    public static final ModConfigSpec.IntValue RADIO_MIN_SPEED = BUILDER
+            .comment("RPM a Radio Base needs to send at all, with just its Antenna")
+            .defineInRange("radioMinSpeed", 16, 1, 256);
+
+    public static final ModConfigSpec.IntValue RADIO_SPEED_PER_SECTION = BUILDER
+            .comment("RPM each Radio Mast section adds to what the base needs to drive the whole mast;",
+                    "turning slower, it only drives as many sections as its speed allows")
+            .defineInRange("radioSpeedPerSection", 6, 0, 64);
+
+    public static final ModConfigSpec.IntValue RADIO_RANGE_PER_SECTION = BUILDER
+            .comment("Range, in blocks, each Radio Mast section under the Antenna adds (up to 40 sections)")
+            .defineInRange("radioRangePerSection", 24, 0, 1024);
+
+    public static final ModConfigSpec.IntValue SIGNAL_CABLE_SPAN = BUILDER
+            .comment("Longest span, in blocks, of one Signal Cable between two ends")
+            .defineInRange("signalCableSpan", 24, 4, 64);
+
+    public static final ModConfigSpec.IntValue ROD_LINK_RANGE = BUILDER
+            .comment("With signalCablesRequired off: how far, in blocks, Rod Levers reach drives on their frequencies.",
+                    "0 is the whole dimension. Both ends must still be in loaded, ticking chunks.")
+            .defineInRange("rodLinkRange", 1024, 0, 100000);
+
+    public static final ModConfigSpec.BooleanValue PLANT_ANCHOR_ENABLED = BUILDER
+            .comment("Whether a turning Plant Anchor keeps the chunks around it running with no player near")
+            .define("plantAnchorEnabled", true);
+
+    public static final ModConfigSpec.IntValue PLANT_ANCHOR_RADIUS = BUILDER
+            .comment("Chunks a Plant Anchor keeps running around its own, each way: 1 is 3 x 3 chunks, 2 is 5 x 5")
+            .defineInRange("plantAnchorRadius", 1, 0, 4);
+
+    public static final ModConfigSpec.EnumValue<PlantKeepAlive.Mode> REACTOR_KEEP_LOADED = BUILDER
+            .comment("What a reactor out of Shutdown keeps running with no player near:",
+                    "OFF: nothing (it pauses, rods held, when the player walks away; Plant Anchors still work)",
+                    "REACTOR: its own vessel and the few blocks round it",
+                    "NETWORK: that, and everything on the Signal Cable networks wired to it (control room, machines)",
+                    "NETWORK_AND_PIPES: that, and the Industrial Pipe lines from its ports, through pumps and valves")
+            .defineEnum("reactorKeepLoaded", PlantKeepAlive.Mode.NETWORK_AND_PIPES);
+
+    public static final ModConfigSpec.IntValue REACTOR_KEEP_LOADED_MAX = BUILDER
+            .comment("Most chunks one reactor keeps running that way; its own come first, then the nearest")
+            .defineInRange("reactorKeepLoadedMaxChunks", 64, 1, 1024);
+
+    public static final ModConfigSpec.IntValue FUEL_LIFE_DAYS = BUILDER
+            .comment("Rated life of a fuel rod, in Minecraft days at full power (a day is 20 minutes).",
+                    "Burnup counts the energy made: nothing burns while a reactor is shut down or its world is off,",
+                    "and at half power a rod lasts twice as long. Past its rated life a rod's reactor coasts down",
+                    "rather than stopping. 365 is one Minecraft year, about 122 hours of play at full power;",
+                    "1095 (three years) is closer to a real reactor's cycle and leaves a plant alone for longer.")
+            .defineInRange("fuelLifeDays", 365, 1, 100000);
+
+    static final ModConfigSpec SPEC = BUILDER.build();
+}

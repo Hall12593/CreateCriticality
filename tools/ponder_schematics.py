@@ -2,14 +2,14 @@
 
 Run from the repository root: python3 tools/ponder_schematics.py
 Each scene is a dict of (x, y, z) -> block state string, e.g. "minecraft:water" or
-"createnuclearindustrys:reactor_pump[facing=east]". Layer y = 0 is the base plate.
+"criticality:reactor_pump[facing=east]". Layer y = 0 is the base plate.
 """
 import gzip
 import os
 import struct
 
-M = "createnuclearindustrys:"
-OUT = "src/main/resources/assets/createnuclearindustrys/ponder"
+M = "criticality:"
+OUT = "src/main/resources/assets/criticality/ponder"
 
 
 def _s(x):

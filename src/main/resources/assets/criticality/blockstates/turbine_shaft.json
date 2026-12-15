@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "criticality:block/turbine_shaft"
+    },
+    "axis=z": {
+      "model": "criticality:block/turbine_shaft",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "criticality:block/turbine_shaft",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

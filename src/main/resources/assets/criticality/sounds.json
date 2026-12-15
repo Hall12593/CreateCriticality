@@ -1,0 +1,331 @@
+{
+  "geiger_0": {
+    "sounds": [
+      "criticality:geiger_0"
+    ]
+  },
+  "geiger_1": {
+    "sounds": [
+      "criticality:geiger_1"
+    ]
+  },
+  "geiger_2": {
+    "sounds": [
+      "criticality:geiger_2"
+    ]
+  },
+  "geiger_3": {
+    "sounds": [
+      "criticality:geiger_3"
+    ]
+  },
+  "geiger_click": {
+    "sounds": [
+      "criticality:geiger_click"
+    ]
+  },
+  "reactor_explosion": {
+    "subtitle": "criticality.subtitle.reactor_explosion",
+    "sounds": [
+      {
+        "name": "criticality:reactor_explosion",
+        "attenuation_distance": 256,
+        "stream": true
+      }
+    ]
+  },
+  "reactor_rupture": {
+    "subtitle": "criticality.subtitle.reactor_rupture",
+    "sounds": [
+      {
+        "name": "criticality:reactor_rupture",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "alarm_klaxon": {
+    "subtitle": "criticality.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "criticality:alarm_klaxon",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_siren": {
+    "subtitle": "criticality.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "criticality:alarm_siren",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_buzzer": {
+    "subtitle": "criticality.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "criticality:alarm_buzzer",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_bell": {
+    "subtitle": "criticality.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "criticality:alarm_bell",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "alarm_whoop": {
+    "subtitle": "criticality.subtitle.alarm",
+    "sounds": [
+      {
+        "name": "criticality:alarm_whoop",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "locator_beep": {
+    "subtitle": "criticality.subtitle.locator_beep",
+    "sounds": [
+      "criticality:locator_beep"
+    ]
+  },
+  "annunciator_scram": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_scram"
+    ]
+  },
+  "annunciator_breach": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_breach"
+    ]
+  },
+  "annunciator_heat": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_heat"
+    ]
+  },
+  "annunciator_pressure": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_pressure"
+    ]
+  },
+  "annunciator_water": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_water"
+    ]
+  },
+  "annunciator_pump": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_pump"
+    ]
+  },
+  "annunciator_surge": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_surge"
+    ]
+  },
+  "annunciator_chime": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_chime"
+    ]
+  },
+  "reactor_explosion_far": {
+    "subtitle": "criticality.subtitle.reactor_explosion_far",
+    "sounds": [
+      {
+        "name": "criticality:reactor_explosion_far",
+        "stream": true
+      }
+    ]
+  },
+  "reactor_prelude": {
+    "subtitle": "criticality.subtitle.reactor_prelude",
+    "sounds": [
+      "criticality:reactor_prelude"
+    ]
+  },
+  "reactor_steam_burst": {
+    "subtitle": "criticality.subtitle.reactor_steam_burst",
+    "sounds": [
+      "criticality:reactor_steam_burst"
+    ]
+  },
+  "reactor_explosion_small": {
+    "subtitle": "criticality.subtitle.reactor_explosion",
+    "sounds": [
+      {
+        "name": "criticality:reactor_explosion_small",
+        "stream": true
+      }
+    ]
+  },
+  "reactor_explosion_large": {
+    "subtitle": "criticality.subtitle.reactor_explosion",
+    "sounds": [
+      {
+        "name": "criticality:reactor_explosion_large",
+        "stream": true
+      }
+    ]
+  },
+  "reactor_steam_burst_small": {
+    "subtitle": "criticality.subtitle.reactor_steam_burst",
+    "sounds": [
+      {
+        "name": "criticality:reactor_steam_burst_small"
+      }
+    ]
+  },
+  "reactor_steam_burst_large": {
+    "subtitle": "criticality.subtitle.reactor_steam_burst",
+    "sounds": [
+      {
+        "name": "criticality:reactor_steam_burst_large"
+      }
+    ]
+  },
+  "reactor_rupture_small": {
+    "subtitle": "criticality.subtitle.reactor_rupture",
+    "sounds": [
+      {
+        "name": "criticality:reactor_rupture_small"
+      }
+    ]
+  },
+  "reactor_rupture_large": {
+    "subtitle": "criticality.subtitle.reactor_rupture",
+    "sounds": [
+      {
+        "name": "criticality:reactor_rupture_large"
+      }
+    ]
+  },
+  "trip_breaker_trip": {
+    "subtitle": "criticality.subtitle.trip_breaker_trip",
+    "sounds": [
+      "criticality:trip_breaker_trip"
+    ]
+  },
+  "trip_breaker_charge": {
+    "subtitle": "criticality.subtitle.trip_breaker_charge",
+    "sounds": [
+      "criticality:trip_breaker_charge"
+    ]
+  },
+  "trip_breaker_close": {
+    "subtitle": "criticality.subtitle.trip_breaker_close",
+    "sounds": [
+      "criticality:trip_breaker_close"
+    ]
+  },
+  "control_lever": {
+    "subtitle": "criticality.subtitle.control_lever",
+    "sounds": [
+      "criticality:control_lever_1",
+      "criticality:control_lever_2",
+      "criticality:control_lever_3"
+    ]
+  },
+  "control_switch": {
+    "subtitle": "criticality.subtitle.control_switch",
+    "sounds": [
+      "criticality:control_switch_1",
+      "criticality:control_switch_2",
+      "criticality:control_switch_3"
+    ]
+  },
+  "control_knob": {
+    "subtitle": "criticality.subtitle.control_knob",
+    "sounds": [
+      "criticality:control_knob_1",
+      "criticality:control_knob_2",
+      "criticality:control_knob_3"
+    ]
+  },
+  "control_button": {
+    "subtitle": "criticality.subtitle.control_button",
+    "sounds": [
+      "criticality:control_button_1",
+      "criticality:control_button_2",
+      "criticality:control_button_3"
+    ]
+  },
+  "valve_handwheel": {
+    "subtitle": "criticality.subtitle.valve_handwheel",
+    "sounds": [
+      "criticality:valve_handwheel_1",
+      "criticality:valve_handwheel_2",
+      "criticality:valve_handwheel_3"
+    ]
+  },
+  "valve_motor": {
+    "subtitle": "criticality.subtitle.valve_motor",
+    "sounds": [
+      "criticality:valve_motor"
+    ]
+  },
+  "steam_vent": {
+    "subtitle": "criticality.subtitle.steam_vent",
+    "sounds": [
+      {
+        "name": "criticality:steam_vent",
+        "stream": false
+      }
+    ]
+  },
+  "source_range_click": {
+    "subtitle": "criticality.subtitle.source_range_click",
+    "sounds": [
+      "criticality:source_range_click"
+    ]
+  },
+  "pump_motor": {
+    "subtitle": "criticality.subtitle.pump_motor",
+    "sounds": [
+      {
+        "name": "criticality:pump_motor",
+        "stream": false
+      }
+    ]
+  },
+  "turbine_roar": {
+    "subtitle": "criticality.subtitle.turbine_roar",
+    "sounds": [
+      {
+        "name": "criticality:turbine_roar",
+        "stream": false
+      }
+    ]
+  },
+  "turbine_whine": {
+    "subtitle": "criticality.subtitle.turbine_whine",
+    "sounds": [
+      {
+        "name": "criticality:turbine_whine",
+        "stream": false
+      }
+    ]
+  },
+  "turbine_knock": {
+    "subtitle": "criticality.subtitle.turbine_knock",
+    "sounds": [
+      {
+        "name": "criticality:turbine_knock",
+        "stream": false
+      }
+    ]
+  }
+}

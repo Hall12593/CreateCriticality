@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "criticality:block/fuel_transfer_port"
+    },
+    "facing=south": {
+      "model": "criticality:block/fuel_transfer_port",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "criticality:block/fuel_transfer_port",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "criticality:block/fuel_transfer_port",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "criticality:block/fuel_transfer_port",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "criticality:block/fuel_transfer_port",
+      "x": 90
+    }
+  }
+}

@@ -3,7 +3,7 @@ dosimeter item textures. Run from the repository root: python3 tools/instruments
 import math
 from PIL import Image
 
-OUT = 'src/main/resources/assets/createnuclearindustrys/textures/item/'
+OUT = 'src/main/resources/assets/criticality/textures/item/'
 # Create's brass and andesite-steel ramps, light to dark
 BRASS = ['#fff1a8', '#f6d57a', '#e0b050', '#b98235', '#7d5222', '#4a2f14']
 STEEL = ['#d9dcd6', '#aeb2ad', '#83877f', '#5c5f5a', '#3a3c39', '#222321']
@@ -267,7 +267,7 @@ def keypad_item():
     return im
 
 
-BLOCK_OUT = 'src/main/resources/assets/createnuclearindustrys/textures/block/'
+BLOCK_OUT = 'src/main/resources/assets/criticality/textures/block/'
 
 
 def alarm_textures():

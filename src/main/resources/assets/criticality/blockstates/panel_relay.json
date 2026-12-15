@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "criticality:block/panel_relay"
+    },
+    "powered=true": {
+      "model": "criticality:block/panel_relay_on"
+    }
+  }
+}

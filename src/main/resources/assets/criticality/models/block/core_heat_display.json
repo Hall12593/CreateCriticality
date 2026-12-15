@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "criticality:block/core_heat_display",
+    "side": "criticality:block/core_heat_display_side",
+    "top": "criticality:block/core_heat_display_side"
+  }
+}

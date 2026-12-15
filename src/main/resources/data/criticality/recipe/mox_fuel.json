@@ -1,0 +1,38 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    {
+      "item": "criticality:plutonium_dioxide"
+    },
+    {
+      "item": "criticality:plutonium_dioxide"
+    },
+    {
+      "item": "criticality:plutonium_dioxide"
+    },
+    {
+      "tag": "criticality:mox_carrier"
+    },
+    {
+      "tag": "criticality:mox_carrier"
+    },
+    {
+      "tag": "criticality:mox_carrier"
+    },
+    {
+      "tag": "criticality:mox_carrier"
+    },
+    {
+      "tag": "criticality:mox_carrier"
+    },
+    {
+      "tag": "criticality:mox_carrier"
+    }
+  ],
+  "results": [
+    {
+      "id": "criticality:mox_fuel"
+    }
+  ]
+}

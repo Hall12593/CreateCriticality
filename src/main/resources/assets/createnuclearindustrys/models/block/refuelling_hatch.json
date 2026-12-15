@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "top": "createnuclearindustrys:block/refuelling_hatch_top",
-    "bottom": "createnuclearindustrys:block/reactor_casing",
-    "side": "createnuclearindustrys:block/reactor_casing"
-  }
-}

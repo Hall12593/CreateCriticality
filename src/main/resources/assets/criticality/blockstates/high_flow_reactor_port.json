@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "criticality:block/high_flow_reactor_port"
+    }
+  }
+}

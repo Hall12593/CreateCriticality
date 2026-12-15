@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ICI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "C": {
+      "item": "criticality:turbine_casing"
+    }
+  },
+  "result": {
+    "id": "criticality:turbine_stator_blade",
+    "count": 4
+  }
+}

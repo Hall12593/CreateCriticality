@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "createnuclearindustrys:block/high_flow_reactor_port"
-  }
-}

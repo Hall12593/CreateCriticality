@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "SPS",
+    " C "
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "P": {
+      "item": "criticality:industrial_pipe"
+    },
+    "C": {
+      "item": "criticality:pump_casing"
+    }
+  },
+  "result": {
+    "id": "criticality:pump_nozzle",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "criticality:block/plotter"
+    },
+    "facing=west": {
+      "model": "criticality:block/plotter",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "criticality:block/plotter",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "criticality:block/plotter",
+      "y": 270
+    }
+  }
+}

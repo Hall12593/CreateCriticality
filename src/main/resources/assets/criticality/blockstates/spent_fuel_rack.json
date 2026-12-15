@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "criticality:block/spent_fuel_rack"
+    }
+  }
+}

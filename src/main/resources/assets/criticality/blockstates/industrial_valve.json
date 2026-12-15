@@ -1,0 +1,16 @@
+{
+  "multipart": [
+    { "when": { "axis": "x", "open": "true" }, "apply": { "model": "criticality:block/industrial_valve", "y": 90 } },
+    { "when": { "axis": "x", "open": "false" }, "apply": { "model": "criticality:block/industrial_valve_closed", "y": 90 } },
+    { "when": { "axis": "z", "open": "true" }, "apply": { "model": "criticality:block/industrial_valve" } },
+    { "when": { "axis": "z", "open": "false" }, "apply": { "model": "criticality:block/industrial_valve_closed" } },
+    { "when": { "axis": "y", "open": "true", "wheel": "north" }, "apply": { "model": "criticality:block/industrial_valve", "x": 90 } },
+    { "when": { "axis": "y", "open": "false", "wheel": "north" }, "apply": { "model": "criticality:block/industrial_valve_closed", "x": 90 } },
+    { "when": { "axis": "y", "open": "true", "wheel": "east" }, "apply": { "model": "criticality:block/industrial_valve", "x": 90, "y": 90 } },
+    { "when": { "axis": "y", "open": "false", "wheel": "east" }, "apply": { "model": "criticality:block/industrial_valve_closed", "x": 90, "y": 90 } },
+    { "when": { "axis": "y", "open": "true", "wheel": "south" }, "apply": { "model": "criticality:block/industrial_valve", "x": 90, "y": 180 } },
+    { "when": { "axis": "y", "open": "false", "wheel": "south" }, "apply": { "model": "criticality:block/industrial_valve_closed", "x": 90, "y": 180 } },
+    { "when": { "axis": "y", "open": "true", "wheel": "west" }, "apply": { "model": "criticality:block/industrial_valve", "x": 90, "y": 270 } },
+    { "when": { "axis": "y", "open": "false", "wheel": "west" }, "apply": { "model": "criticality:block/industrial_valve_closed", "x": 90, "y": 270 } }
+  ]
+}

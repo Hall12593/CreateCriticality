@@ -1,0 +1,38 @@
+{
+  "values": [
+    "criticality:cable_hub",
+    "criticality:rod_lever",
+    "criticality:control_rod_drive",
+    "criticality:reactor_computer",
+    "criticality:gauge_panel",
+    "criticality:core_heat_display",
+    "criticality:black_box",
+    "criticality:reactor_alarm",
+    "criticality:reactor_data_port",
+    "criticality:scram_button",
+    "criticality:trip_breaker",
+    "criticality:source_range_monitor",
+    "criticality:control_panel",
+    "criticality:panel_relay",
+    "criticality:industrial_valve",
+    "criticality:steam_vent",
+    "criticality:industrial_pump",
+    "criticality:switch_panel",
+    "criticality:computer_terminal",
+    "criticality:plotter",
+    "criticality:mode_panel",
+    "criticality:radio_base",
+    "criticality:annunciator_panel",
+    "criticality:annunciator_controls",
+    "criticality:pump_motor_drive",
+    "criticality:setpoint_keypad",
+    "criticality:condenser",
+    "criticality:turbine_bearing",
+    "criticality:cooling_tower_sprayer",
+    "criticality:cooling_tower_basin",
+    {
+      "id": "create:redstone_link",
+      "required": false
+    }
+  ]
+}

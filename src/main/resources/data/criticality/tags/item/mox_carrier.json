@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "criticality:depleted_uranium",
+    "criticality:reprocessed_uranium"
+  ]
+}

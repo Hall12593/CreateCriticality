@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "criticality:block/reactor_controller"
+    },
+    "facing=east": {
+      "model": "criticality:block/reactor_controller",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "criticality:block/reactor_controller",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "criticality:block/reactor_controller",
+      "y": 270
+    }
+  }
+}

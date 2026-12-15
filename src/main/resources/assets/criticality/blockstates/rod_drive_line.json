@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "waterlogged=false": {
+      "model": "criticality:block/rod_drive_line"
+    },
+    "waterlogged=true": {
+      "model": "criticality:block/rod_drive_line"
+    }
+  }
+}

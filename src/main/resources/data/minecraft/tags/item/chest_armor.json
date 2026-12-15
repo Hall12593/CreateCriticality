@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "createnuclearindustrys:hazmat_chestplate"
+    "criticality:hazmat_chestplate"
   ]
 }

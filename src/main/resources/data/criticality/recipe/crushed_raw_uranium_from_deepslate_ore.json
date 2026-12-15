@@ -1,0 +1,26 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    {
+      "item": "criticality:deepslate_uranium_ore"
+    }
+  ],
+  "processing_time": 350,
+  "results": [
+    {
+      "id": "criticality:crushed_raw_uranium"
+    },
+    {
+      "id": "criticality:crushed_raw_uranium",
+      "chance": 0.75
+    },
+    {
+      "id": "create:experience_nugget",
+      "chance": 0.75
+    },
+    {
+      "id": "minecraft:cobbled_deepslate",
+      "chance": 0.12
+    }
+  ]
+}

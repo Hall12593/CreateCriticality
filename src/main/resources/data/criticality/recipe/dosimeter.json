@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "N ",
+    "QE",
+    "S "
+  ],
+  "key": {
+    "N": {
+      "item": "create:brass_nugget"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "S": {
+      "item": "create:iron_sheet"
+    }
+  },
+  "result": {
+    "id": "criticality:dosimeter",
+    "count": 1
+  }
+}

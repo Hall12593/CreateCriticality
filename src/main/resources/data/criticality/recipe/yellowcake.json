@@ -1,0 +1,17 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    {
+      "item": "criticality:crushed_raw_uranium"
+    }
+  ],
+  "results": [
+    {
+      "id": "criticality:yellowcake"
+    },
+    {
+      "id": "criticality:yellowcake",
+      "chance": 0.25
+    }
+  ]
+}

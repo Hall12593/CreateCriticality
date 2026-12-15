@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "criticality:block/pump_motor_drive"
+    },
+    "facing=south": {
+      "model": "criticality:block/pump_motor_drive",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "criticality:block/pump_motor_drive",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "criticality:block/pump_motor_drive",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "criticality:block/pump_motor_drive",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "criticality:block/pump_motor_drive",
+      "x": 90
+    }
+  }
+}

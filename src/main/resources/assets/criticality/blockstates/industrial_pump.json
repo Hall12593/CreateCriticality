@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "axis_along_first=true,facing=north": {
+      "model": "criticality:block/industrial_pump"
+    },
+    "axis_along_first=false,facing=north": {
+      "model": "criticality:block/industrial_pump"
+    },
+    "axis_along_first=true,facing=east": {
+      "model": "criticality:block/industrial_pump",
+      "y": 90
+    },
+    "axis_along_first=false,facing=east": {
+      "model": "criticality:block/industrial_pump",
+      "y": 90
+    },
+    "axis_along_first=true,facing=south": {
+      "model": "criticality:block/industrial_pump",
+      "y": 180
+    },
+    "axis_along_first=false,facing=south": {
+      "model": "criticality:block/industrial_pump",
+      "y": 180
+    },
+    "axis_along_first=true,facing=west": {
+      "model": "criticality:block/industrial_pump",
+      "y": 270
+    },
+    "axis_along_first=false,facing=west": {
+      "model": "criticality:block/industrial_pump",
+      "y": 270
+    },
+    "axis_along_first=true,facing=up": {
+      "model": "criticality:block/industrial_pump",
+      "x": 270
+    },
+    "axis_along_first=false,facing=up": {
+      "model": "criticality:block/industrial_pump",
+      "x": 270
+    },
+    "axis_along_first=true,facing=down": {
+      "model": "criticality:block/industrial_pump",
+      "x": 90
+    },
+    "axis_along_first=false,facing=down": {
+      "model": "criticality:block/industrial_pump",
+      "x": 90
+    }
+  }
+}
