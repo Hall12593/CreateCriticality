@@ -46,6 +46,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 import java.util.Collections;
@@ -118,7 +119,9 @@ public final class BlackBox {
             BlockPos pos = box.getBlockPos();
             level.removeBlockEntity(pos);
             level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            PENDING.add(new Pending(server, stack, Vec3.atCenterOf(pos), centre, min, max, level.getGameTime() + LAUNCH_TIMEOUT));
+            Torn torn = Torn.of(server);
+            torn.boxes.add(new Pending(stack, Vec3.atCenterOf(pos), min, max, level.getGameTime() + LAUNCH_TIMEOUT));
+            torn.setDirty();
         }
     }
 
@@ -126,26 +129,66 @@ public final class BlackBox {
      * Boxes torn off a reactor, waiting for the blast to open the roof: they come out of the
      * chimney it leaves. If no explosion runs (explosions off in the config) they go anyway.
      */
-    private record Pending(ServerLevel level, ItemStack stack, Vec3 from, Vec3 centre, BlockPos min, BlockPos max, long due) {}
-    private static final List<Pending> PENDING = new java.util.ArrayList<>();
+    private record Pending(ItemStack stack, Vec3 from, BlockPos min, BlockPos max, long due) {}
+
+    /** Those boxes in a level, kept with the world so quitting or crashing mid-blast doesn't lose them. */
+    private static final class Torn extends SavedData {
+        private final List<Pending> boxes = new java.util.ArrayList<>();
+
+        static Torn of(ServerLevel level) {
+            return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Torn::new, Torn::load, null),
+                    Criticality.MODID + "_torn_black_boxes");
+        }
+
+        private static Torn load(CompoundTag tag, HolderLookup.Provider registries) {
+            Torn torn = new Torn();
+            for (Tag t : tag.getList("Boxes", Tag.TAG_COMPOUND)) {
+                CompoundTag box = (CompoundTag) t;
+                ItemStack.parse(registries, box.getCompound("Item")).ifPresent(stack -> torn.boxes.add(new Pending(stack,
+                        new Vec3(box.getDouble("X"), box.getDouble("Y"), box.getDouble("Z")),
+                        BlockPos.of(box.getLong("Min")), BlockPos.of(box.getLong("Max")), box.getLong("Due"))));
+            }
+            return torn;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            ListTag list = new ListTag();
+            for (Pending p : boxes) {
+                CompoundTag box = new CompoundTag();
+                box.put("Item", p.stack().save(registries));
+                box.putDouble("X", p.from().x);
+                box.putDouble("Y", p.from().y);
+                box.putDouble("Z", p.from().z);
+                box.putLong("Min", p.min().asLong());
+                box.putLong("Max", p.max().asLong());
+                box.putLong("Due", p.due());
+                list.add(box);
+            }
+            tag.put("Boxes", list);
+            return tag;
+        }
+    }
+
     private static final int LAUNCH_TIMEOUT = 200;
 
     /** The blast of the reactor between min and max has opened the roof: out they go. */
     static void launch(ServerLevel level, BlockPos min, BlockPos max) {
-        PENDING.removeIf(p -> {
-            if (p.level() != level || !p.min().equals(min) || !p.max().equals(max)) return false;
-            fling(p);
+        Torn torn = Torn.of(level);
+        if (torn.boxes.removeIf(p -> {
+            if (!p.min().equals(min) || !p.max().equals(max)) return false;
+            fling(level, p);
             return true;
-        });
+        })) torn.setDirty();
     }
 
     /**
      * Out of the top of the wreck, away from the wall it was on and steeply up: on level
      * ground it comes down about 80 to 120 blocks off.
      */
-    private static void fling(Pending p) {
-        ServerLevel level = p.level();
-        Vec3 centre = p.centre(), at = p.from();
+    private static void fling(ServerLevel level, Pending p) {
+        Vec3 at = p.from();
+        Vec3 centre = Vec3.atLowerCornerOf(p.min()).add(Vec3.atLowerCornerOf(p.max())).add(1, 1, 1).scale(0.5);
         var random = level.getRandom();
         int ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
                 (int) Math.floor(centre.x), (int) Math.floor(centre.z));
@@ -209,19 +252,14 @@ public final class BlackBox {
     static final class Events {
         @SubscribeEvent
         static void onLevelTick(net.neoforged.neoforge.event.tick.LevelTickEvent.Post event) {
-            if (PENDING.isEmpty() || !(event.getLevel() instanceof ServerLevel level)) return;
-            PENDING.removeIf(p -> {
-                if (p.level() != level || level.getGameTime() < p.due()) return false;
-                fling(p);
+            if (!(event.getLevel() instanceof ServerLevel level)) return;
+            Torn torn = Torn.of(level);
+            if (torn.boxes.isEmpty()) return;
+            if (torn.boxes.removeIf(p -> {
+                if (level.getGameTime() < p.due() || ReactorExplosion.pending(level, p.min(), p.max())) return false;
+                fling(level, p);
                 return true;
-            });
-        }
-
-        @SubscribeEvent
-        static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
-            // Not lost on a quit mid-blast: dropped where they would have come out
-            for (Pending p : List.copyOf(PENDING)) fling(p);
-            PENDING.clear();
+            })) torn.setDirty();
         }
 
         @SubscribeEvent

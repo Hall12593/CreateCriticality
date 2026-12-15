@@ -2,10 +2,15 @@ package dev.hall127.criticality;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -13,17 +18,18 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import java.util.ArrayList;
@@ -45,11 +51,13 @@ import java.util.List;
  *
  * <p>Its size comes from the reactor: more fuel and a bigger, more pressurised vessel give a
  * bigger crater, up to the configured radius.
+ *
+ * <p>It is saved with the world (Saved), so closing the game halfway, or a crash, only pauses it:
+ * it goes on from where it was once a player is back.
  */
 @EventBusSubscriber(modid = Criticality.MODID)
 public final class ReactorExplosion {
 
-    private static final List<ReactorExplosion> ACTIVE = new ArrayList<>();
     /** Cells of the crater's bounding cube looked at per tick. */
     private static final int CELLS_PER_TICK = 8000;
     /** Ticks of glare and trembling before the vessel goes, for a meltdown and a rupture. */
@@ -96,9 +104,18 @@ public final class ReactorExplosion {
     private final float waveReach;
     private int rays;
     private boolean waved;
+    /** Keeps the crater's chunks loaded until the blast is done with them; runs out by itself. */
+    private static final TicketType<ChunkPos> TICKET = TicketType.create(Criticality.MODID + "_explosion",
+            java.util.Comparator.comparingLong(ChunkPos::toLong), 100);
+    /** Ticks a blast waits for those chunks at most, and after a player is back before it goes on. */
+    private static final int LOAD_TIMEOUT = 600, RESUME_DELAY = 60;
+    private int waited, ticket;
+    /** Read back from a save: how long until it goes on, 0 when it is running. */
+    private int resuming;
+    private boolean resumed, warned = true;
 
     private ReactorExplosion(ServerLevel level, BlockPos min, BlockPos max, List<BlockPos> fuel, float radius,
-                             float strength, boolean meltdown) {
+                             float strength, boolean meltdown, long seed) {
         this.level = level;
         this.min = min;
         this.max = max;
@@ -111,7 +128,7 @@ public final class ReactorExplosion {
         this.lidMax = new BlockPos(max.getX() + 1, max.getY() + 1, max.getZ() + 1);
         this.fuel = new ArrayList<>(fuel);
         this.random = level.random.fork();
-        this.seed = random.nextLong();
+        this.seed = seed;
         this.reach = Mth.ceil(radius * 1.2f);
         this.debrisCap = Config.MELTDOWN_FLING_BLOCKS.get() ? Math.min(80, 12 + (int) (radius * 2)) : 0;
         int halfWidth = Math.max(max.getX() - min.getX(), max.getZ() - min.getZ()) / 2 + 2;
@@ -127,7 +144,7 @@ public final class ReactorExplosion {
     /** Tells everyone who will see or hear it about one step of the explosion. */
     private void tell(byte stage) {
         new BlastPacket(centre.x, centre.y, centre.z, lidMax.getY() + 1, radius, BlastPacket.hearing(radius, meltdown), stage,
-                (short) (meltdown ? WARN_MELTDOWN : WARN_RUPTURE), meltdown).send(level);
+                (short) Math.max(0, -age), meltdown).send(level);
     }
 
     // ── Starting one ──────────────────────────────────────────────────────────
@@ -142,7 +159,7 @@ public final class ReactorExplosion {
         radius = Mth.clamp(radius * strength(), 6f * Math.min(1f, strength()), Config.MELTDOWN_MAX_RADIUS.get());
         for (BlockPos pos : fuel)
             if (loaded(level, pos)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        start(new ReactorExplosion(level, min, max, fuel, radius, 60f, true));
+        start(new ReactorExplosion(level, min, max, fuel, radius, 60f, true, level.random.nextLong()));
     }
 
     /** Steam with nowhere to go bursts the vessel: a smaller blast, and the fuel stays where it was. */
@@ -150,7 +167,7 @@ public final class ReactorExplosion {
         float volume = (max.getX() - min.getX() + 3) * (max.getY() - min.getY() + 3) * (max.getZ() - min.getZ() + 3);
         float radius = 3f + 0.45f * (float) Math.cbrt(volume) * Math.min(2f, pressure) + 0.15f * Mth.sqrt(fuelCount);
         radius = Mth.clamp(radius * strength(), 4f * Math.min(1f, strength()), Math.min(14f * Math.max(1f, strength()), Config.MELTDOWN_MAX_RADIUS.get()));
-        start(new ReactorExplosion(level, min, max, List.of(), radius, 30f, false));
+        start(new ReactorExplosion(level, min, max, List.of(), radius, 30f, false, level.random.nextLong()));
     }
 
     /** The configured strength, 1 for normal. */
@@ -168,24 +185,134 @@ public final class ReactorExplosion {
         }
         // A few seconds of warning first: the glare over the vessel and the ground trembling
         explosion.tell(BlastPacket.WARN);
-        ACTIVE.add(explosion);
+        Saved saved = Saved.of(explosion.level);
+        saved.running.add(explosion);
+        saved.setDirty();
     }
 
     // ── Running ───────────────────────────────────────────────────────────────
 
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || ACTIVE.isEmpty()) return;
-        ACTIVE.removeIf(explosion -> explosion.level == level && !explosion.tick());
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        Saved saved = Saved.of(level);
+        if (saved.running.isEmpty()) return;
+        for (ReactorExplosion explosion : List.copyOf(saved.running))
+            if (!explosion.tick()) saved.running.remove(explosion);
+        saved.setDirty();
     }
 
-    @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
-        ACTIVE.clear();
+    /** Whether the blast of the reactor between min and max has yet to open the roof. */
+    static boolean pending(ServerLevel level, BlockPos min, BlockPos max) {
+        for (ReactorExplosion e : Saved.of(level).running)
+            if (!e.waved && e.min.equals(min) && e.max.equals(max)) return true;
+        return false;
+    }
+
+    // ── Saving ────────────────────────────────────────────────────────────────
+
+    /** The explosions under way in a level, kept with the world. */
+    private static final class Saved extends SavedData {
+        private final List<ReactorExplosion> running = new ArrayList<>();
+
+        static Saved of(ServerLevel level) {
+            return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Saved::new,
+                    (tag, registries) -> load(level, tag), null), Criticality.MODID + "_explosions");
+        }
+
+        private static Saved load(ServerLevel level, CompoundTag tag) {
+            Saved saved = new Saved();
+            for (Tag t : tag.getList("Running", Tag.TAG_COMPOUND)) saved.running.add(read(level, (CompoundTag) t));
+            return saved;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            ListTag list = new ListTag();
+            for (ReactorExplosion explosion : running) list.add(explosion.write());
+            tag.put("Running", list);
+            return tag;
+        }
+    }
+
+    private CompoundTag write() {
+        CompoundTag tag = new CompoundTag();
+        tag.putLong("Min", min.asLong());
+        tag.putLong("Max", max.asLong());
+        tag.putFloat("Radius", radius);
+        tag.putFloat("Strength", strength);
+        tag.putBoolean("Meltdown", meltdown);
+        tag.putLong("Seed", seed);
+        tag.putLongArray("Fuel", fuel.stream().mapToLong(BlockPos::asLong).toArray());
+        tag.putInt("Age", age);
+        tag.putInt("Debris", debris);
+        tag.putInt("Next", next);
+        tag.putBoolean("Carved", carved);
+        tag.putIntArray("Roof", new int[]{ux, uy, uz});
+        tag.putBoolean("Opened", opened);
+        tag.putInt("Rays", rays);
+        tag.putBoolean("Waved", waved);
+        tag.putLongArray("Fires", fires.stream().mapToLong(BlockPos::asLong).toArray());
+        return tag;
+    }
+
+    private static ReactorExplosion read(ServerLevel level, CompoundTag tag) {
+        List<BlockPos> fuel = new ArrayList<>();
+        for (long pos : tag.getLongArray("Fuel")) fuel.add(BlockPos.of(pos));
+        ReactorExplosion e = new ReactorExplosion(level, BlockPos.of(tag.getLong("Min")), BlockPos.of(tag.getLong("Max")),
+                fuel, tag.getFloat("Radius"), tag.getFloat("Strength"), tag.getBoolean("Meltdown"), tag.getLong("Seed"));
+        e.age = tag.getInt("Age");
+        e.debris = tag.getInt("Debris");
+        e.next = tag.getInt("Next");
+        e.carved = tag.getBoolean("Carved");
+        int[] roof = tag.getIntArray("Roof");
+        if (roof.length == 3) {
+            e.ux = roof[0];
+            e.uy = roof[1];
+            e.uz = roof[2];
+        }
+        e.opened = tag.getBoolean("Opened");
+        e.rays = tag.getInt("Rays");
+        e.waved = tag.getBoolean("Waved");
+        for (long pos : tag.getLongArray("Fires")) e.fires.add(BlockPos.of(pos));
+        e.resuming = RESUME_DELAY;
+        e.resumed = true;
+        e.warned = false;
+        return e;
+    }
+
+    /**
+     * Whether it can go on this tick. One read back from a save waits for a player to be there to
+     * see it, and any waits for the chunks it is about to break, which it keeps loaded: a chunk
+     * missed would be left standing in the middle of the crater.
+     */
+    private boolean ready() {
+        if (resuming > 0) {
+            if (level.players().isEmpty()) return false;
+            resuming--;
+        }
+        if (!waved) {
+            int chunks = (Mth.ceil(resumed ? Math.max(reach, waveReach) : reach) >> 4) + 1;
+            ChunkPos at = new ChunkPos(origin);
+            if (ticket-- <= 0) {
+                ticket = 20;
+                level.getChunkSource().addRegionTicket(TICKET, at, chunks, at);
+            }
+            boolean missing = false;
+            for (int x = -chunks; x <= chunks && !missing; x++)
+                for (int z = -chunks; z <= chunks && !missing; z++)
+                    missing = level.getChunkSource().getChunkNow(at.x + x, at.z + z) == null;
+            if (missing && waited++ < LOAD_TIMEOUT) return false;
+        }
+        return resuming == 0;
     }
 
     /** One tick of it; false once it is over. */
     private boolean tick() {
+        if (!ready()) return true;
+        // Back in the middle of the warning: the players here now have not been told of it
+        if (!warned && age < 0) tell(BlastPacket.WARN);
+        warned = true;
         age++;
         if (age < 0) {
             // The vessel straining: steam forced out all round the lid, harder every moment
@@ -285,7 +412,6 @@ public final class ReactorExplosion {
     /** The main blast: everything near is hurt and thrown, and the crater starts. */
     private void blast() {
         if (meltdown) tell(BlastPacket.BLAST);
-        order = craterOrder(reach);
         for (int i = 0; i < 4 + radius / 4; i++)
             particles(ParticleTypes.EXPLOSION_EMITTER, centre.x + (random.nextDouble() - 0.5) * radius,
                     centre.y + random.nextDouble() * radius * 0.5, centre.z + (random.nextDouble() - 0.5) * radius,
@@ -357,9 +483,11 @@ public final class ReactorExplosion {
     private void carve() {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
+        if (order == null) order = craterOrder(reach);
         int end = Math.min(order.length, next + CELLS_PER_TICK);
-        for (; next < end; next++) {
-            int cell = order[next];
+        while (next < end) {
+            // Counted before it is broken: should a block crash the game, it is not tried again on every load
+            int cell = order[next++];
             int dx = (cell >> 20) - 512, dy = (cell >> 10 & 1023) - 512, dz = (cell & 1023) - 512;
             float down = dy < 0 ? dy / DOWNWARD : dy;
             float distance = Mth.sqrt(dx * dx + down * down + dz * dz);
@@ -406,6 +534,15 @@ public final class ReactorExplosion {
         BlockState air = Blocks.AIR.defaultBlockState();
         int budget = CELLS_PER_TICK;
         while (budget-- > 0) {
+            // Layer by layer from the lid up, so the hole is torn upward. Moved on before breaking, as in carve
+            int ux = this.ux, uy = this.uy, uz = this.uz;
+            if (++this.uz > chimneyRadius) {
+                this.uz = -chimneyRadius;
+                if (++this.ux > chimneyRadius) {
+                    this.ux = -chimneyRadius;
+                    if (++this.uy > chimneyHeight) opened = true;
+                }
+            }
             float across = Mth.sqrt(ux * ux + uz * uz);
             if (across <= chimneyRadius * 1.25f && chimneyHeight > 0) {
                 pos.set(origin.getX() + ux, lidMax.getY() + uy, origin.getZ() + uz);
@@ -427,17 +564,7 @@ public final class ReactorExplosion {
                     }
                 }
             }
-            // Layer by layer from the lid up, so the hole is torn upward
-            if (++uz > chimneyRadius) {
-                uz = -chimneyRadius;
-                if (++ux > chimneyRadius) {
-                    ux = -chimneyRadius;
-                    if (++uy > chimneyHeight) {
-                        opened = true;
-                        return;
-                    }
-                }
-            }
+            if (opened) return;
         }
     }
 
@@ -449,7 +576,8 @@ public final class ReactorExplosion {
      */
     private void pressureWave() {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int n = 0; n < RAYS_PER_TICK && rays < WAVE_RAYS; n++, rays++) {
+        for (int n = 0; n < RAYS_PER_TICK && this.rays < WAVE_RAYS; n++) {
+            int rays = this.rays++;
             // Evenly spread over the sphere (golden spiral), squeezed upward
             float t = (rays + 0.5f) / WAVE_RAYS;
             float y = 1f - 1.6f * t;
@@ -530,7 +658,7 @@ public final class ReactorExplosion {
      * doesn't keep it all on top.
      */
     private void spreadFire(float left, float reach, boolean catching) {
-        fires.removeIf(pos -> !(level.getBlockState(pos).getBlock() instanceof BaseFireBlock));
+        fires.removeIf(pos -> loaded(pos) && !(level.getBlockState(pos).getBlock() instanceof BaseFireBlock));
         // Catching: a ring of new fires moving out; after: fires lit again as they go out, so the wreck
         // keeps burning, fewer as the time runs out
         int target = (int) ((40 + radius * 6f) * Mth.sqrt(left));
