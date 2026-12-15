@@ -369,9 +369,22 @@ public final class LargePump {
             return true;
         }
 
+        /** Whether every nozzle found by the last look at the build is still there. */
+        private boolean nozzlesStand() {
+            for (BlockPos n : suction) if (!(level.getBlockState(n).getBlock() instanceof NozzleBlock)) return false;
+            for (BlockPos n : discharge) if (!(level.getBlockState(n).getBlock() instanceof NozzleBlock)) return false;
+            return true;
+        }
+
         /** Draws from what the suction nozzles' pipes reach and pushes into what the discharge nozzles' reach. */
         private int pump(int budget) {
             if (budget <= 0) return 0;
+            // A nozzle broken or blown up since the last look at the build: look again now, not up to
+            // CHECK_TICKS later
+            if (!nozzlesStand()) {
+                check();
+                if (kind != Kind.WATER) return 0;
+            }
             Set<IndustrialPipes.Outlet> out = new LinkedHashSet<>();
             for (BlockPos n : discharge) out.addAll(IndustrialPipes.outlets(level, n, level.getBlockState(n).getValue(NozzleBlock.FACING)));
             if (out.isEmpty()) return 0;
