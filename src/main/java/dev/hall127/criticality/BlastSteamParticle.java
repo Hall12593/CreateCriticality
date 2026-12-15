@@ -12,15 +12,20 @@ import net.minecraft.core.particles.SimpleParticleType;
  * Steam forced out of a reactor vessel, moving at the speed it was given and slowing in the air,
  * then drifting up as it cools.
  *
- * <p>Three kinds: a jet, a short hissing spurt from the seams of a vessel under too much pressure;
+ * <p>Its kinds: a jet, a short hissing spurt from the seams of a vessel under too much pressure;
  * a burst, the cloud thrown out when the vessel goes, big, thick and slow to clear, so a hall
  * fills with it; and the plume, steam and smoke going straight up from the open core for minutes
- * afterwards, lit pale blue by the glowing air over it.
+ * afterwards, lit pale blue by the glowing air over it. And the dark smoke of a burning wreck: few
+ * and big, and passing through blocks, where the vanilla campfire smoke, thousands of small puffs
+ * each feeling for blocks every tick, took most of a frame.
  */
 public class BlastSteamParticle extends TextureSheetParticle {
 
     private final SpriteSet sprites;
-    static final int BURST = 0, JET = 1, PLUME = 2, TOWER = 3;
+    static final int BURST = 0, JET = 1, PLUME = 2, TOWER = 3, SMOKE = 4;
+    /** Ticks between looks at the light round a particle. */
+    private static final int LIGHT_TICKS = 10;
+    private int light, lightAge = -LIGHT_TICKS;
     private final int kind;
     private final boolean burst;
     private final float startSize, endSize, maxAlpha;
@@ -56,6 +61,20 @@ public class BlastSteamParticle extends TextureSheetParticle {
             this.xd = (random.nextDouble() - 0.5) * 0.04;
             this.zd = (random.nextDouble() - 0.5) * 0.04;
             this.yd = 0.3 + random.nextDouble() * 0.15;
+        } else if (kind == SMOKE) {
+            float dark = 0.08f + random.nextFloat() * 0.14f;
+            rCol = gCol = bCol = dark;
+            // The spawn's x speed carries its size: 1 from a fire, more from the core
+            float size = vx > 0 ? (float) vx : 1f;
+            startSize = (0.7f + random.nextFloat() * 0.6f) * size;
+            endSize = startSize * (4f + random.nextFloat() * 3f);
+            lifetime = 250 + random.nextInt(200);
+            growTicks = lifetime;
+            maxAlpha = 0.45f + random.nextFloat() * 0.25f;
+            hasPhysics = false;
+            this.xd = (random.nextDouble() - 0.5) * 0.03;
+            this.zd = (random.nextDouble() - 0.5) * 0.03;
+            this.yd = 0.14 + random.nextDouble() * 0.14;
         } else if (kind == PLUME) {
             rCol = 0.72f + random.nextFloat() * 0.1f;
             gCol = rCol + 0.07f;
@@ -86,9 +105,10 @@ public class BlastSteamParticle extends TextureSheetParticle {
         }
         this.quadSize = startSize;
         this.alpha = 0f;
-        this.friction = kind == PLUME ? 1f : burst ? 0.86f : 0.88f;
+        this.friction = kind == PLUME || kind == SMOKE ? 1f : burst ? 0.86f : 0.88f;
         this.gravity = 0f;
-        setSpriteFromAge(sprites);
+        if (kind == SMOKE) pickSprite(sprites);
+        else setSpriteFromAge(sprites);
     }
 
     @Override
@@ -100,7 +120,7 @@ public class BlastSteamParticle extends TextureSheetParticle {
             remove();
             return;
         }
-        setSpriteFromAge(sprites);
+        if (kind != SMOKE) setSpriteFromAge(sprites);
         if (kind == TOWER) {
             // Buoyant: leaves the throat fast, slows as it mixes with the air, and the higher it
             // gets the more the wind carries it, all the plumes of one world leaning the same way
@@ -115,7 +135,7 @@ public class BlastSteamParticle extends TextureSheetParticle {
             alpha = age < 15 ? maxAlpha * age / 15f : maxAlpha * Math.min(1f, (lifetime - age) / Math.min(250f, lifetime / 2f));
             return;
         }
-        if (kind == PLUME) {
+        if (kind == PLUME || kind == SMOKE) {
             // Straight up, slowly spreading as it climbs and the wind takes the top
             move(xd, yd, zd);
             xd += (random.nextDouble() - 0.5) * 0.004;
@@ -141,7 +161,12 @@ public class BlastSteamParticle extends TextureSheetParticle {
     /** The plume glows in the dark, lit by the air over the core. */
     @Override
     protected int getLightColor(float partialTick) {
-        return kind == PLUME ? 0xF000F0 : super.getLightColor(partialTick);
+        if (kind == PLUME) return 0xF000F0;
+        if (age - lightAge >= LIGHT_TICKS) {
+            lightAge = age;
+            light = super.getLightColor(partialTick);
+        }
+        return light;
     }
 
     @Override
@@ -188,6 +213,20 @@ public class BlastSteamParticle extends TextureSheetParticle {
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
                                        double vx, double vy, double vz) {
             return new BlastSteamParticle(level, x, y, z, vx, vy, vz, sprites, PLUME);
+        }
+    }
+
+    public static class SmokeProvider implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet sprites;
+
+        public SmokeProvider(SpriteSet sprites) {
+            this.sprites = sprites;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                                       double vx, double vy, double vz) {
+            return plumesShown() ? new BlastSteamParticle(level, x, y, z, vx, vy, vz, sprites, SMOKE) : null;
         }
     }
 

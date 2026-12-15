@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -339,7 +340,15 @@ public final class ReactorExplosion {
             else if (meltdown && burning >= CATCH_TICKS && age % 3 == 0) spreadFire(left, 1f, false);
             if (age % 4 == 0) smoke(1f - burning / (float) BURN_TICKS);
         }
-        return !waved || burning < BURN_TICKS;
+        if (!waved || burning < BURN_TICKS) return true;
+        // Over: what still burns goes out by itself from here on, once its chunk is loaded to be told
+        fires.removeIf(pos -> {
+            if (!loaded(pos)) return false;
+            BlockState state = level.getBlockState(pos);
+            if (state.getBlock() instanceof BaseFireBlock) level.scheduleTick(pos, state.getBlock(), 20 + random.nextInt(600));
+            return true;
+        });
+        return !fires.isEmpty();
     }
 
     /** Steam spurting from round the lid, more and faster with strength (1 or more). */
@@ -659,10 +668,19 @@ public final class ReactorExplosion {
      */
     private void spreadFire(float left, float reach, boolean catching) {
         fires.removeIf(pos -> loaded(pos) && !(level.getBlockState(pos).getBlock() instanceof BaseFireBlock));
-        // Catching: a ring of new fires moving out; after: fires lit again as they go out, so the wreck
-        // keeps burning, fewer as the time runs out
+        // Catching: a ring of new fires moving out; after: the wreck keeps burning, fewer as the time runs
+        // out. They are put out a few together every five seconds, not one by one all the time: each is a
+        // change of light, and mods that draw the far terrain rebuild it after every one
         int target = (int) ((40 + radius * 6f) * Mth.sqrt(left));
-        int tries = catching ? (int) (15 + radius * 1.5f) : Mth.clamp(target - fires.size(), 1, 40);
+        if (!catching && age % 100 < 3 && fires.size() > target) {
+            Collections.shuffle(fires, new java.util.Random(random.nextLong()));
+            for (int n = Math.max(fires.size() - target, 0) / 4 + 1; n > 0 && !fires.isEmpty(); n--) {
+                BlockPos out = fires.removeLast();
+                if (loaded(out)) level.removeBlock(out, false);
+                else fires.addFirst(out);
+            }
+        }
+        int tries = catching ? (int) (15 + radius * 1.5f) : age % 100 < 3 ? Mth.clamp(target - fires.size(), 0, 40) : 0;
         for (int i = 0; i < tries; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
             // Spread over the wreck and the roofs round the hole, thickest near the core
@@ -680,20 +698,31 @@ public final class ReactorExplosion {
             if (pos.getY() <= bottom || !level.getBlockState(pos).isAir()) continue;
             if (!BaseFireBlock.canBePlacedAt(level, pos, Direction.UP)) continue;
             level.setBlock(pos, BaseFireBlock.getState(level, pos), Block.UPDATE_ALL);
+            // On wood it burns and spreads as any fire. On concrete it would go out in seconds and be lit
+            // again all the time; there it has its tick taken away, and burns until it is put out above
+            if (!feeds(pos)) level.getBlockTicks().clearArea(new BoundingBox(pos));
             fires.add(pos.immutable());
         }
-        // Each fire sends up flames and its own smoke, some of it a tall dark column
+        // The fires send up flames, and the ones under open sky a column of dark smoke
+        float flames = Math.min(0.33f, 60f / Math.max(1, fires.size()));
         for (BlockPos fire : fires) {
-            if (random.nextInt(3) == 0)
-                particles(ParticleTypes.FLAME, fire.getX() + 0.5, fire.getY() + 0.4, fire.getZ() + 0.5, 3, 0.3f, 0.3f, 0.3f, 0.02f);
-            int roll = random.nextInt(8);
-            if (roll == 0)
-                particles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, fire.getX() + 0.5, fire.getY() + 0.6, fire.getZ() + 0.5, 1, 0.2f, 0.1f, 0.2f, 0.01f);
-            else if (roll < 3)
-                particles(ParticleTypes.CAMPFIRE_COSY_SMOKE, fire.getX() + 0.5, fire.getY() + 0.6, fire.getZ() + 0.5, 1, 0.2f, 0.1f, 0.2f, 0.01f);
-            else if (roll == 3)
+            if (random.nextFloat() < flames)
+                particles(ParticleTypes.FLAME, fire.getX() + 0.5, fire.getY() + 0.4, fire.getZ() + 0.5, 1, 0.3f, 0.3f, 0.3f, 0.02f);
+            int roll = random.nextInt(24);
+            if (roll == 0 && loaded(fire) && level.getHeight(Heightmap.Types.MOTION_BLOCKING, fire.getX(), fire.getZ()) <= fire.getY() + 1)
+                smokeAt(fire.getX() + random.nextDouble(), fire.getY() + 0.8, fire.getZ() + random.nextDouble(), 1f);
+            else if (roll == 1)
                 particles(ParticleTypes.LAVA, fire.getX() + 0.5, fire.getY() + 0.3, fire.getZ() + 0.5, 1, 0.2f, 0.1f, 0.2f, 0f);
         }
+    }
+
+    /** Whether a fire here has something to burn. */
+    private boolean feeds(BlockPos pos) {
+        for (Direction d : Direction.values()) {
+            BlockPos side = pos.relative(d);
+            if (loaded(side) && level.getBlockState(side).isFlammable(level, side, d.getOpposite())) return true;
+        }
+        return false;
     }
 
     /** The column of smoke over the wreck, thinning out as it goes. */
@@ -701,13 +730,19 @@ public final class ReactorExplosion {
         // Thick at first, then a steady plume that thins out
         // The fire's smoke going straight up into the sky: thick for the first minutes, then thinning
         int count = age < blastDelay + 2400 ? (int) (6 + radius / 2) : Math.max(2, (int) (left * (4 + radius / 4)));
-        particles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, centre.x, centre.y + 1, centre.z, count, chimneyRadius / 3f, 0.5f, chimneyRadius / 3f, 0.02f);
+        for (int i = 0; i < Math.max(1, count / 5); i++)
+            smokeAt(centre.x + random.nextGaussian() * chimneyRadius / 3, centre.y + 1 + random.nextDouble(),
+                    centre.z + random.nextGaussian() * chimneyRadius / 3, 1.5f + radius / 40f);
         // Steam boiling off the wreck, white over the dark smoke, for the first half minute
         if (age < blastDelay + 600)
             particles(ParticleTypes.CLOUD, centre.x, lidMax.getY() + 1, centre.z, (int) ((2 + radius / 4) * (1 - (age - blastDelay) / 700f)),
                     chimneyRadius / 3f, 1f, chimneyRadius / 3f, 0.12f);
         if (age < blastDelay + 60)
             particles(ParticleTypes.LARGE_SMOKE, centre.x, centre.y + radius / 2f, centre.z, count * 3, radius / 2f, radius / 3f, radius / 2f, 0.05f);
+    }
+
+    private void smokeAt(double x, double y, double z, float size) {
+        particles(Criticality.WRECK_SMOKE_PARTICLE.get(), x, y, z, 0, size, 0, 0, 1f);
     }
 
     /** Sent to everyone near enough to see it, past the usual particle range. */

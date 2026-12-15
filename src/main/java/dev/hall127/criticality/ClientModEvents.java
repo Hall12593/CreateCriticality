@@ -124,6 +124,7 @@ public class ClientModEvents {
         event.registerSpriteSet(Criticality.BLAST_STEAM_PARTICLE.get(), BlastSteamParticle.BurstProvider::new);
         event.registerSpriteSet(Criticality.STEAM_JET_PARTICLE.get(), BlastSteamParticle.JetProvider::new);
         event.registerSpriteSet(Criticality.STEAM_PLUME_PARTICLE.get(), BlastSteamParticle.PlumeProvider::new);
+        event.registerSpriteSet(Criticality.WRECK_SMOKE_PARTICLE.get(), BlastSteamParticle.SmokeProvider::new);
         event.registerSpriteSet(Criticality.TOWER_PLUME_PARTICLE.get(), BlastSteamParticle.TowerProvider::new);
     }
 

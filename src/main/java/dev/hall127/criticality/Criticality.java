@@ -625,6 +625,8 @@ public class Criticality {
             PARTICLE_TYPES.register("steam_jet", () -> new SimpleParticleType(true));
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> STEAM_PLUME_PARTICLE =
             PARTICLE_TYPES.register("steam_plume", () -> new SimpleParticleType(true));
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> WRECK_SMOKE_PARTICLE =
+            PARTICLE_TYPES.register("wreck_smoke", () -> new SimpleParticleType(true));
     /** The vapour plume over a working cooling tower, seen from far off. */
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> TOWER_PLUME_PARTICLE =
             PARTICLE_TYPES.register("tower_plume", () -> new SimpleParticleType(true));

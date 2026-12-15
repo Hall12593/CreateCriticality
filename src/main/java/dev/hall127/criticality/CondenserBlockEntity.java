@@ -64,8 +64,23 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     private final FluidTank warmTank = new FluidTank(COOLANT_CAPACITY,
             stack -> stack.getFluid() == Criticality.WARM_WATER_STILL.get());
 
-    private List<BlockPos> cluster = List.of();
-    private int cachedVersion = -1;
+    /**
+     * A group of joined condensers, shared by its blocks. The blocks are looked up once a tick: every
+     * pump pushing into the group asks for them, many times a tick, and so does each block itself.
+     */
+    private static final class Group {
+        final int version;
+        final List<BlockPos> at;
+        long tick = Long.MIN_VALUE;
+        List<CondenserBlockEntity> blocks = List.of();
+
+        Group(int version, List<BlockPos> at) {
+            this.version = version;
+            this.at = at;
+        }
+    }
+    private Group group;
+    private long changedAt = Long.MIN_VALUE;
 
     /** This block's share of the group's fans. */
     private float fanCooling, carry;
@@ -115,20 +130,23 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         }
 
         @Override public int fill(FluidStack resource, FluidAction action) {
-            Function<CondenserBlockEntity, FluidTank> which = isSteam(resource.getFluid()) ? be -> be.steamTank
+            boolean steam = isSteam(resource.getFluid());
+            Function<CondenserBlockEntity, FluidTank> which = steam ? be -> be.steamTank
                     : resource.getFluid() == Fluids.WATER ? be -> be.coolantTank : null;
             if (which == null || resource.isEmpty()) return 0;
             // Spread evenly, so every block gets its share to work on
             List<CondenserBlockEntity> all = members();
             int left = resource.getAmount();
+            FluidStack part = resource.copy();
             for (int round = 0; round < 2 && left > 0; round++) {
                 for (int i = 0; i < all.size() && left > 0; i++) {
                     int share = Math.max(1, Math.ceilDiv(left, all.size() - i));
                     CondenserBlockEntity be = all.get(i);
-                    int filled = which.apply(be).fill(resource.copyWithAmount(Math.min(share, left)), action);
+                    part.setAmount(Math.min(share, left));
+                    int filled = which.apply(be).fill(part, action);
                     if (filled > 0 && action.execute()) {
-                        be.setChanged();
-                        if (isSteam(resource.getFluid())) be.receivedThisSecond += filled;
+                        be.changed();
+                        if (steam) be.receivedThisSecond += filled;
                     }
                     left -= filled;
                 }
@@ -148,7 +166,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             for (CondenserBlockEntity be : all) {
                 if (got >= resource.getAmount()) break;
                 FluidStack drained = which.apply(be).drain(resource.copyWithAmount(resource.getAmount() - got), action);
-                if (!drained.isEmpty() && action.execute()) be.setChanged();
+                if (!drained.isEmpty() && action.execute()) be.changed();
                 got += drained.getAmount();
             }
             return got == 0 ? FluidStack.EMPTY : resource.copyWithAmount(got);
@@ -193,14 +211,28 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     /** Every condenser joined to this one, this one included, lowest first. */
     private List<CondenserBlockEntity> members() {
         if (level == null) return List.of(this);
-        if (cachedVersion != clusterVersion) {
-            cachedVersion = clusterVersion;
-            cluster = search();
+        if (group == null || group.version != clusterVersion) group = new Group(clusterVersion, search());
+        Group g = group;
+        if (g.tick != level.getGameTime()) {
+            g.tick = level.getGameTime();
+            // At the size limit the blocks don't all see the same group, so each keeps its own
+            boolean shared = g.at.size() < MAX_CLUSTER;
+            List<CondenserBlockEntity> out = new ArrayList<>(g.at.size());
+            for (BlockPos pos : g.at)
+                if (level.getBlockEntity(pos) instanceof CondenserBlockEntity be) {
+                    out.add(be);
+                    if (shared) be.group = g;
+                }
+            g.blocks = out.isEmpty() ? List.of(this) : out;
         }
-        List<CondenserBlockEntity> out = new ArrayList<>(cluster.size());
-        for (BlockPos pos : cluster)
-            if (level.getBlockEntity(pos) instanceof CondenserBlockEntity be) out.add(be);
-        return out.isEmpty() ? List.of(this) : out;
+        return g.blocks;
+    }
+
+    /** setChanged, but once a tick at most: it looks at every neighbour each time. */
+    private void changed() {
+        if (level == null || changedAt == level.getGameTime()) return;
+        changedAt = level.getGameTime();
+        setChanged();
     }
 
     private List<BlockPos> search() {
@@ -252,7 +284,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             if (used > 0)
                 warmTank.fill(new FluidStack(Criticality.WARM_WATER_STILL.get(), used), IFluidHandler.FluidAction.EXECUTE);
             condensedThisSecond += steam;
-            setChanged();
+            changed();
         }
 
         if (level.getGameTime() % REPORT_TICKS == 0) {
