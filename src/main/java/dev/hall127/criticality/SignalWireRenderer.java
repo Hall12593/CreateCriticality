@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -83,9 +84,10 @@ public final class SignalWireRenderer {
         origin = cam;
         Matrix4f m = ms.last().pose();
         for (BlockPos[] w : wires) {
+            // Cables too far off or out of view cost nothing more; one hangs at most 1.5 blocks under its ends
+            AABB box = new AABB(w[0]).minmax(new AABB(w[1]));
+            if (box.getCenter().distanceToSqr(cam) > MAX_DISTANCE * MAX_DISTANCE || !event.getFrustum().isVisible(box.expandTowards(0, -1.5, 0))) continue;
             Vec3 a = end(level, w[0], w[1]), b = end(level, w[1], w[0]);
-            Vec3 mid = a.add(b).scale(0.5);
-            if (mid.distanceToSqr(cam) > MAX_DISTANCE * MAX_DISTANCE) continue;
             double length = a.distanceTo(b);
             double sag = Math.min(1.5, 0.04 * length);
             Vec3 prev = a;

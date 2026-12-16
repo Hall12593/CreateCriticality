@@ -30,6 +30,7 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
             RESET_BUTTON = 0xFFC8261C, RESET_RING = 0xFF5A1410, AMBER = 0xFFFFB020, GREEN = 0xFF5CFF4A, GREY = 0xFF8A8A8A;
 
     private final Font font;
+    private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
     public SetpointKeypadRenderer(BlockEntityRendererProvider.Context context) {
         font = context.getFont();
@@ -38,6 +39,10 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
     @Override
     public void render(SetpointKeypad.KeypadBlockEntity keypad, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
+        meshes.drawMoving(pose, buffers, (p, b) -> lay(keypad, p, b, light));
+    }
+
+    private void lay(SetpointKeypad.KeypadBlockEntity keypad, PoseStack pose, MultiBufferSource buffers, int light) {
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(keypad.getBlockState());
         pose.pushPose();
         pose.translate(0.5f, 0.5f, 0.5f);
@@ -50,15 +55,15 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         // From the top left corner, as the layout is given
         pose.translate(-8f, -8f, 0f);
-        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
         Matrix4f m = pose.last().pose();
         float z = DEPTH;
 
         // The plate, with its edges for some body
         quad(m, vc, 0, 0, 16, 16, z, PLATE, light);
         side(m, vc, 0, 0, 16, 0, light);
-        side(m, vc, 0, 16, 16, 16, light);
-        side(m, vc, 0, 0, 0, 16, light);
+        side(m, vc, 16, 16, 0, 16, light);
+        side(m, vc, 0, 16, 0, 0, light);
         side(m, vc, 16, 0, 16, 16, light);
 
         boolean ok = keypad.state == ReactorGauge.OK;
@@ -177,10 +182,6 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
         vertex(m, vc, x0, y0, DEPTH, PLATE_EDGE, light);
         vertex(m, vc, x1, y1, DEPTH, PLATE_EDGE, light);
         vertex(m, vc, x1, y1, 0, PLATE_EDGE, light);
-        vertex(m, vc, x1, y1, 0, PLATE_EDGE, light);
-        vertex(m, vc, x1, y1, DEPTH, PLATE_EDGE, light);
-        vertex(m, vc, x0, y0, DEPTH, PLATE_EDGE, light);
-        vertex(m, vc, x0, y0, 0, PLATE_EDGE, light);
     }
 
     private static int mix(int a, int b, float t) {

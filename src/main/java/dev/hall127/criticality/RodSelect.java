@@ -523,9 +523,9 @@ public final class RodSelect {
         if (!sloped(state)) return;
         float deep = blocksHigh * 16f, front = rowsInFront * STEP, back = front + blocksHigh * STEP;
         Matrix4f m = pose.last().pose();
-        ControlRoomRenderer.quad(m, vc, 0, deep, 0, w, deep, 0, w, deep, front, 0, deep, front, BODY, light);
+        ControlRoomRenderer.quad(m, vc, 0, deep, front, w, deep, front, w, deep, 0, 0, deep, 0, BODY, light);
         ControlRoomRenderer.quad(m, vc, 0, 0, 0, w, 0, 0, w, 0, back, 0, 0, back, BODY, light);
-        ControlRoomRenderer.quad(m, vc, 0, 0, 0, 0, deep, 0, 0, deep, front, 0, 0, back, BODY_SIDE, light);
+        ControlRoomRenderer.quad(m, vc, 0, 0, back, 0, deep, front, 0, deep, 0, 0, 0, 0, BODY_SIDE, light);
         ControlRoomRenderer.quad(m, vc, w, 0, 0, w, deep, 0, w, deep, front, w, 0, back, BODY_SIDE, light);
         pose.translate(0, deep, front);
         pose.mulPose(Axis.XP.rotationDegrees(-TILT));
@@ -553,6 +553,7 @@ public final class RodSelect {
         /** Beyond this many blocks per pixel of key the names cannot be read, and are left out. */
         private static final float NAMES_WITHIN = 5f;
         private final Font font;
+        private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
         public PanelRenderer(BlockEntityRendererProvider.Context context) {
             font = context.getFont();
@@ -564,19 +565,30 @@ public final class RodSelect {
             // The top left block draws the whole panel
             if (!screen.origin().equals(be.getBlockPos())) return;
             Layout layout = Layout.of(be.getBlockState(), be.columns, be.depth, screen.width(), screen.height());
+            double near = layout.cell() * NAMES_WITHIN;
+            boolean names = be.getLevel() == null || !(be.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
+                    || Vec3.atCenterOf(be.getBlockPos()).distanceTo(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera()
+                    .getPosition()) < near + Math.max(screen.width(), screen.height());
+            boolean blink = System.currentTimeMillis() / 250 % 2 == 0, moving = false;
+            for (byte f : be.flags) moving |= (f & MOVING) != 0;
+            long key = PanelMesh.mix(light, (long) java.util.Arrays.hashCode(be.columns) << 32 | be.depth);
+            key = PanelMesh.mix(key, (long) java.util.Arrays.hashCode(be.inserted) << 32 | java.util.Arrays.hashCode(be.flags) & 0xFFFFFFFFL);
+            key = PanelMesh.mix(key, (long) screen.width() << 32 | screen.height() << 16 | (names ? 1 : 0) | (moving && blink ? 2 : 0)
+                    | (be.reached ? 4 : 0) | (be.computer ? 8 : 0));
+            meshes.draw(be, key, pose, buffers, (p, b) -> lay(be, screen, layout, names, blink, p, b, light));
+        }
+
+        private void lay(PanelBlockEntity be, HeatDisplay.Screen screen, Layout layout, boolean names, boolean blinkOn, PoseStack pose,
+                         MultiBufferSource buffers, int light) {
             float w = layout.width(), h = layout.height(), cell = layout.cell();
             pose.pushPose();
-            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             toSurface(pose, vc, be.getBlockState(), w, screen.height(), 0, light);
             Matrix4f m = pose.last().pose();
             deskTop(m, vc, w, h, light);
             float readout = Layout.readout(screen.width(), screen.height());
             box(m, vc, 1f, h - readout - 0.7f, w - 1f, h - 0.9f, 1.95f, 2.0f, WELL, light);
 
-            double near = cell * NAMES_WITHIN;
-            boolean names = be.getLevel() == null || !(be.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
-                    || Vec3.atCenterOf(be.getBlockPos()).distanceTo(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera()
-                    .getPosition()) < near + Math.max(screen.width(), screen.height());
             float gap = cell * 0.07f, half = cell / 2 - gap;
             StringBuilder chosen = new StringBuilder();
             for (int i = 0; i < be.columns.length; i++) {
@@ -592,7 +604,7 @@ public final class RodSelect {
                 box(m, vc, x - half + inset, y - half + inset, x + half - inset, y + half - inset, top - 0.25f, top, cap, shine);
                 // Its lamp, set in the far edge: green with the rod all the way in, red all the way out, a bar in between
                 float left = x - half + inset * 2, wide = (half - inset * 2) * 2, back = y - half + inset * 2, front = back + half * 0.42f;
-                boolean blink = (f & MOVING) != 0 && System.currentTimeMillis() / 250 % 2 == 0;
+                boolean blink = blinkOn && (f & MOVING) != 0;
                 int lamp = blink ? 0xFF4AE0E8 : in >= 95 ? LAMP_IN : in <= 5 ? LAMP_OUT : LAMP_PART;
                 box(m, vc, left, back, left + wide, front, top, top + 0.06f, LAMP_OFF, light);
                 box(m, vc, left, back, left + wide * (in <= 5 ? 1f : in / 100f), front, top + 0.06f, top + 0.16f, lamp, LightTexture.FULL_BRIGHT);
@@ -617,6 +629,7 @@ public final class RodSelect {
 
     public static class MotionRenderer implements BlockEntityRenderer<MotionBlockEntity> {
         private final Font font;
+        private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
         public MotionRenderer(BlockEntityRendererProvider.Context context) {
             font = context.getFont();
@@ -624,10 +637,15 @@ public final class RodSelect {
 
         @Override
         public void render(MotionBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            int rows = rowsInFront(be.getLevel(), be.getBlockPos(), be.getBlockState());
+            meshes.draw(be, PanelMesh.mix(light, (long) rows << 32 | be.pressed & 0xFFFFFFFFL), pose, buffers, (p, b) -> lay(be, rows, p, b, light));
+        }
+
+        private void lay(MotionBlockEntity be, int rows, PoseStack pose, MultiBufferSource buffers, int light) {
             pose.pushPose();
-            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             BlockState state = be.getBlockState();
-            toSurface(pose, vc, state, 16, 1, rowsInFront(be.getLevel(), be.getBlockPos(), state), light);
+            toSurface(pose, vc, state, 16, 1, rows, light);
             Matrix4f m = pose.last().pose();
             deskTop(m, vc, 16, surface(state, 16), light);
             knob(pose, vc, buffers, Control.RAISE, 4.4f, be, light);

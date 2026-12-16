@@ -29,6 +29,7 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
             MOVING_DIM = 0xFF1C5A60;
 
     private final Font font;
+    private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
     public ReactorGaugeRenderer(BlockEntityRendererProvider.Context context) {
         font = context.getFont();
@@ -37,6 +38,29 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
     @Override
     public void render(ReactorGauge.PanelBlockEntity panel, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
+        long key = light;
+        for (ReactorGauge.Slot slot : panel.slots) {
+            key = PanelMesh.mix(key, slot == null ? 0 : 1);
+            if (slot == null) continue;
+            // Eases the needle toward the reading instead of jumping, and lets it rest once it is there
+            float target = Mth.clamp(slot.fraction, 0f, 1f), off = target - slot.shown;
+            slot.shown = slot.shown < 0f || Math.abs(off) < 0.001f ? target : slot.shown + off * 0.12f;
+            key = PanelMesh.mix(key, Float.floatToIntBits(slot.shown));
+            key = PanelMesh.mix(key, (slot.rod ? 1 : 0) | (slot.machine ? 2 : 0) | (slot.green ? 4 : 0) | (slot.red ? 8 : 0)
+                    | (slot.auto ? 16 : 0) | (slot.moving ? blink() ? 32 : 64 : 0) | (slot.fraction >= 0f ? 128 : 0) | slot.state << 8 | slot.scale << 16);
+            key = PanelMesh.mix(key, (long) slot.paint << 32 | slot.face & 0xFFFFFFFFL);
+            key = PanelMesh.mix(key, (long) slot.title.hashCode() << 32 | slot.value.hashCode() & 0xFFFFFFFFL);
+            key = PanelMesh.mix(key, slot.reading.ordinal());
+        }
+        meshes.draw(panel, key, pose, buffers, (p, b) -> lay(panel, p, b, light));
+    }
+
+    /** The blinking lamp of a moving rod. */
+    private static boolean blink() {
+        return (System.currentTimeMillis() / 300) % 2 == 0;
+    }
+
+    private void lay(ReactorGauge.PanelBlockEntity panel, PoseStack pose, MultiBufferSource buffers, int light) {
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(panel.getBlockState());
         pose.pushPose();
         pose.translate(0.5f, 0.5f, 0.5f);
@@ -47,14 +71,11 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
                 frame.normal().x, frame.normal().y, frame.normal().z, 0,
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
         for (int i = 0; i < 4; i++) {
             ReactorGauge.Slot slot = panel.slots[i];
             if (slot == null) continue;
             float cx = (i & 1) == 0 ? -4f : 4f, cy = (i & 2) == 0 ? -4f : 4f;
-            // Eases the needle toward the reading instead of jumping
-            float target = Mth.clamp(slot.fraction, 0f, 1f);
-            slot.shown = slot.shown < 0f ? target : slot.shown + (target - slot.shown) * 0.12f;
             plate(pose, vc, cx, cy, slot.paint, light);
             if (slot.rod) drawRod(pose, buffers, vc, slot, cx, cy, light);
             else drawReading(pose, buffers, vc, slot, cx, cy, light);
@@ -71,8 +92,8 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
         quad(m, vc, cx - h, cy - h, cx + h, cy + h, DEPTH, face, light);
         // The edges, so the plate has some body from the side
         side(m, vc, cx - h, cy - h, cx + h, cy - h, edge, light);
-        side(m, vc, cx - h, cy + h, cx + h, cy + h, edge, light);
-        side(m, vc, cx - h, cy - h, cx - h, cy + h, edge, light);
+        side(m, vc, cx + h, cy + h, cx - h, cy + h, edge, light);
+        side(m, vc, cx - h, cy + h, cx - h, cy - h, edge, light);
         side(m, vc, cx + h, cy - h, cx + h, cy + h, edge, light);
     }
 
@@ -135,7 +156,7 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
             if (slot.auto) disc(m, vc, cx + 3.1f, cy - 3.1f, 0.4f, z + 0.02f, AUTO, LightTexture.FULL_BRIGHT);
             // Blinks while the rod moves, so you can see which ones are
             if (slot.moving) {
-                boolean on = (System.currentTimeMillis() / 300) % 2 == 0;
+                boolean on = blink();
                 disc(m, vc, cx - 3.1f, cy - 3.1f, 0.4f, z + 0.02f, on ? MOVING : MOVING_DIM, on ? LightTexture.FULL_BRIGHT : light);
             }
         } else {
@@ -181,20 +202,34 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
         pose.popPose();
     }
 
-    /** A filled circle, as a fan of thin quads. */
+    private static final int SIDES = 24;
+    private static final float[] COS = new float[SIDES], SIN = new float[SIDES];
+    static {
+        for (int i = 0; i < SIDES; i++) {
+            COS[i] = (float) Math.cos(Math.PI * 2 * i / SIDES);
+            SIN[i] = (float) Math.sin(Math.PI * 2 * i / SIDES);
+        }
+    }
+
+    /** A filled circle: a fan of quads, each two of its sides wide, with half the sides for a small one. */
     static void disc(Matrix4f m, VertexConsumer vc, float cx, float cy, float r, float z, int colour, int light) {
-        arc(m, vc, cx, cy, 0f, r, 0f, 360f, z, colour, light);
+        int step = r < 1f ? 2 : 1;
+        for (int i = 0; i < SIDES; i += 2 * step) {
+            int mid = i + step, end = (i + 2 * step) % SIDES;
+            face(m, vc, cx, cy, cx + COS[end] * r, cy + SIN[end] * r, cx + COS[mid] * r, cy + SIN[mid] * r,
+                    cx + COS[i] * r, cy + SIN[i] * r, z, colour, light);
+        }
     }
 
     /** A ring segment between two radii and two angles (degrees, clockwise from the right). */
     static void arc(Matrix4f m, VertexConsumer vc, float cx, float cy, float r0, float r1, float a0, float a1,
                             float z, int colour, int light) {
-        int steps = Math.max(2, (int) Math.ceil((a1 - a0) / 15f));
+        int steps = Math.max(1, (int) Math.ceil((a1 - a0) / 15f));
         for (int s = 0; s < steps; s++) {
             double b0 = Math.toRadians(a0 + (a1 - a0) * s / steps), b1 = Math.toRadians(a0 + (a1 - a0) * (s + 1) / steps);
             float c0 = (float) Math.cos(b0), s0 = (float) Math.sin(b0), c1 = (float) Math.cos(b1), s1 = (float) Math.sin(b1);
-            both(m, vc, cx + c0 * r0, cy + s0 * r0, cx + c0 * r1, cy + s0 * r1, cx + c1 * r1, cy + s1 * r1,
-                    cx + c1 * r0, cy + s1 * r0, z, colour, light);
+            face(m, vc, cx + c0 * r0, cy + s0 * r0, cx + c1 * r0, cy + s1 * r0, cx + c1 * r1, cy + s1 * r1,
+                    cx + c0 * r1, cy + s0 * r1, z, colour, light);
         }
     }
 
@@ -203,38 +238,30 @@ public class ReactorGaugeRenderer implements BlockEntityRenderer<ReactorGauge.Pa
         double a = Math.toRadians(degrees);
         float dx = (float) Math.cos(a), dy = (float) Math.sin(a), w = 0.16f;
         float tx = cx + dx * length, ty = cy + dy * length, bx = cx - dx * 0.5f, by = cy - dy * 0.5f;
-        both(m, vc, bx - dy * w, by + dx * w, tx - dy * w * 0.3f, ty + dx * w * 0.3f, tx + dy * w * 0.3f,
+        face(m, vc, bx - dy * w, by + dx * w, tx - dy * w * 0.3f, ty + dx * w * 0.3f, tx + dy * w * 0.3f,
                 ty - dx * w * 0.3f, bx + dy * w, by - dx * w, z, colour, light);
     }
 
     static void quad(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int colour,
                              int light) {
-        both(m, vc, x0, y0, x0, y1, x1, y1, x1, y0, z, colour, light);
+        face(m, vc, x0, y0, x0, y1, x1, y1, x1, y0, z, colour, light);
     }
 
-    /** A wall of the plate from the mounting surface out to its front, between two points. */
+    /** A wall of the plate from the mounting surface out to its front, between two points clockwise round the plate. */
     private static void side(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, int colour, int light) {
         vertex(m, vc, x0, y0, 0, colour, light);
         vertex(m, vc, x0, y0, DEPTH, colour, light);
         vertex(m, vc, x1, y1, DEPTH, colour, light);
         vertex(m, vc, x1, y1, 0, colour, light);
-        vertex(m, vc, x1, y1, 0, colour, light);
-        vertex(m, vc, x1, y1, DEPTH, colour, light);
-        vertex(m, vc, x0, y0, DEPTH, colour, light);
-        vertex(m, vc, x0, y0, 0, colour, light);
     }
 
-    /** One flat quad, sent in both windings so it shows whichever way the mount turned it. */
-    static void both(Matrix4f m, VertexConsumer vc, float ax, float ay, float bx, float by, float cx, float cy,
+    /** One flat quad facing out of the wall, its corners counterclockwise as the reader sees them. */
+    static void face(Matrix4f m, VertexConsumer vc, float ax, float ay, float bx, float by, float cx, float cy,
                              float dx, float dy, float z, int colour, int light) {
         vertex(m, vc, ax, ay, z, colour, light);
         vertex(m, vc, bx, by, z, colour, light);
         vertex(m, vc, cx, cy, z, colour, light);
         vertex(m, vc, dx, dy, z, colour, light);
-        vertex(m, vc, dx, dy, z, colour, light);
-        vertex(m, vc, cx, cy, z, colour, light);
-        vertex(m, vc, bx, by, z, colour, light);
-        vertex(m, vc, ax, ay, z, colour, light);
     }
 
     static void vertex(Matrix4f m, VertexConsumer vc, float x, float y, float z, int colour, int light) {

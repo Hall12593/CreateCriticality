@@ -647,6 +647,7 @@ public final class Annunciator {
     /** Draws the controls: a grey plate, guard rails, a lamp over each button, the pressed one sunk in. */
     public static class ControlsRenderer implements BlockEntityRenderer<ControlsBlockEntity> {
         private final net.minecraft.client.gui.Font font;
+        private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
         public ControlsRenderer(BlockEntityRendererProvider.Context context) {
             font = context.getFont();
@@ -654,6 +655,10 @@ public final class Annunciator {
 
         @Override
         public void render(ControlsBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            meshes.drawMoving(pose, buffers, (p, b) -> lay(be, p, b, light));
+        }
+
+        private void lay(ControlsBlockEntity be, PoseStack pose, MultiBufferSource buffers, int light) {
             ReactorGauge.Frame frame = ReactorGauge.Frame.of(be.getBlockState());
             pose.pushPose();
             pose.translate(0.5f, 0.5f, 0.5f);
@@ -664,7 +669,7 @@ public final class Annunciator {
                     frame.normal().x, frame.normal().y, frame.normal().z, 0,
                     0, 0, 0, 1));
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             Matrix4f m = pose.last().pose();
             ControlRoomRenderer.box(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF3A3D40, light);
             for (int i = 0; i <= 3; i++) {
@@ -717,6 +722,7 @@ public final class Annunciator {
 
     public static class Renderer implements BlockEntityRenderer<PanelBlockEntity> {
         private final net.minecraft.client.gui.Font font;
+        private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
         public Renderer(BlockEntityRendererProvider.Context context) {
             font = context.getFont();
@@ -727,6 +733,12 @@ public final class Annunciator {
             HeatDisplay.Screen screen = screen(be.getLevel(), be.getBlockPos(), be.getBlockState());
             // The top left block draws the whole panel
             if (!screen.origin().equals(be.getBlockPos())) return;
+            long key = PanelMesh.mix(light, (long) screen.width() << 32 | screen.height());
+            for (int i = 0; i < be.windows.length; i++) key = PanelMesh.mix(key, be.shows(i) ? 1 : 0);
+            meshes.draw(be, key, pose, buffers, (p, b) -> lay(be, screen, p, b, light));
+        }
+
+        private void lay(PanelBlockEntity be, HeatDisplay.Screen screen, PoseStack pose, MultiBufferSource buffers, int light) {
             Layout layout = Layout.of(screen.width(), screen.height());
             ReactorGauge.Frame frame = ReactorGauge.Frame.of(be.getBlockState());
             pose.pushPose();
@@ -740,7 +752,7 @@ public final class Annunciator {
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
             // Panel pixels from its top left
             pose.translate(-8f, -8f, 0f);
-            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             Matrix4f m = pose.last().pose();
             float w = screen.width() * 16f, h = screen.height() * 16f;
             ControlRoomRenderer.box(m, vc, 0f, 0.6f, w, h - 0.6f, 0f, 1.2f, 0xFF3A3D40, light);

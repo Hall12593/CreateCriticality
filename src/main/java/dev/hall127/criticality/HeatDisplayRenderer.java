@@ -22,6 +22,7 @@ public class HeatDisplayRenderer implements BlockEntityRenderer<HeatDisplay.Disp
     private static final float MARGIN = 1.25f, GAP = 0.35f;
 
     private final Font font;
+    private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
     public HeatDisplayRenderer(BlockEntityRendererProvider.Context context) {
         font = context.getFont();
@@ -35,7 +36,14 @@ public class HeatDisplayRenderer implements BlockEntityRenderer<HeatDisplay.Disp
         int[] place = screen.place(display.getBlockState(), display.getBlockPos());
         if (place == null) return;
         HeatDisplay.DisplayBlockEntity data = display.getLevel().getBlockEntity(screen.origin()) instanceof HeatDisplay.DisplayBlockEntity o ? o : display;
+        long key = PanelMesh.mix(light, (long) data.columns << 32 | data.rows);
+        key = PanelMesh.mix(key, (long) java.util.Arrays.hashCode(data.temps) << 32 | data.state);
+        key = PanelMesh.mix(key, (long) place[0] << 48 | (long) place[1] << 32 | screen.width() << 16 | screen.height());
+        meshes.draw(display, key, pose, buffers, (p, b) -> lay(display, data, screen, place, p, b, light));
+    }
 
+    private void lay(HeatDisplay.DisplayBlockEntity display, HeatDisplay.DisplayBlockEntity data, HeatDisplay.Screen screen, int[] place,
+                     PoseStack pose, MultiBufferSource buffers, int light) {
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(display.getBlockState());
         pose.pushPose();
         pose.translate(0.5f, 0.5f, 0.5f);
@@ -49,7 +57,7 @@ public class HeatDisplayRenderer implements BlockEntityRenderer<HeatDisplay.Disp
         // From here on, screen pixels: this block covers x0..x0+16, y0..y0+16
         float x0 = place[0] * 16f, y0 = place[1] * 16f;
         pose.translate(-8f - x0, -8f - y0, 0f);
-        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
         Matrix4f m = pose.last().pose();
         int glow = LightTexture.FULL_BRIGHT;
         float w = screen.width() * 16f, h = screen.height() * 16f;
@@ -110,10 +118,6 @@ public class HeatDisplayRenderer implements BlockEntityRenderer<HeatDisplay.Disp
             vertex(m, vc, ax, by, z, colour, light);
             vertex(m, vc, bx, by, z, colour, light);
             vertex(m, vc, bx, ay, z, colour, light);
-            vertex(m, vc, bx, ay, z, colour, light);
-            vertex(m, vc, bx, by, z, colour, light);
-            vertex(m, vc, ax, by, z, colour, light);
-            vertex(m, vc, ax, ay, z, colour, light);
         }
     }
 

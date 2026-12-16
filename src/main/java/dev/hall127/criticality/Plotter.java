@@ -229,10 +229,18 @@ public final class Plotter {
      * scale); along it time, the newest at the pens at the back, older lines creeping forward.
      */
     public static class Renderer implements BlockEntityRenderer<PlotterBlockEntity> {
+        private final PanelMesh.Cache meshes = new PanelMesh.Cache();
+
         public Renderer(BlockEntityRendererProvider.Context context) {}
 
         @Override
         public void render(PlotterBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            long key = light;
+            for (short[] t : be.trace) key = PanelMesh.mix(key, java.util.Arrays.hashCode(t));
+            meshes.draw(be, key, pose, buffers, (p, b) -> lay(be, p, b, light));
+        }
+
+        private void lay(PlotterBlockEntity be, PoseStack pose, MultiBufferSource buffers, int light) {
             Direction facing = be.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
             pose.pushPose();
             pose.translate(0.5f, 12.02f / 16f, 0.5f);
@@ -241,7 +249,7 @@ public final class Plotter {
             pose.scale(-1 / 16f, 1 / 16f, 1 / 16f);
             // Now x across (right as seen from the front), z towards the reader at the front, y up
             Matrix4f m = pose.last().pose();
-            VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             flat(m, vc, -6f, -6f, 6f, 6f, 0f, 0xFFF2ECDC, light);
             for (int i = 1; i < 6; i++) {
                 float x = -6f + i * 2f;

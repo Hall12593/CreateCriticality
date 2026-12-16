@@ -28,6 +28,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
     private static final int FULL = LightTexture.FULL_BRIGHT;
 
     private final net.minecraft.client.gui.Font font;
+    private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
     public ControlRoomRenderer(BlockEntityRendererProvider.Context context) {
         font = context.getFont();
@@ -36,6 +37,10 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
     @Override
     public void render(ControlRoom.LinkedBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
+        meshes.drawMoving(pose, buffers, (p, b) -> lay(be, partialTick, p, b, light));
+    }
+
+    private void lay(ControlRoom.LinkedBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         BlockState state = be.getBlockState();
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(state);
         pose.pushPose();
@@ -47,7 +52,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
                 frame.normal().x, frame.normal().y, frame.normal().z, 0,
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
+        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
         if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) breaker(pose, buffers, vc, breaker, partialTick, light);
         else if (be instanceof SourceRange.MonitorBlockEntity monitor) sourceRange(pose, buffers, vc, monitor, light);
         else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) button(pose, buffers, vc, be, state, light);
@@ -259,13 +264,9 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         return (c & 0xFF000000) | ((int) ((c >> 16 & 0xFF) * f) << 16) | ((int) ((c >> 8 & 0xFF) * f) << 8) | (int) ((c & 0xFF) * f);
     }
 
+    /** One quad, its corners clockwise as seen from the side it shows on; the other side is not drawn. */
     static void quad(Matrix4f m, VertexConsumer vc, float ax, float ay, float az, float bx, float by, float bz,
                              float cx, float cy, float cz, float dx, float dy, float dz, int c, int light) {
-        // Both windings, whichever way the mount turned the frame
-        vc.addVertex(m, ax, ay, az).setColor(c).setLight(light);
-        vc.addVertex(m, bx, by, bz).setColor(c).setLight(light);
-        vc.addVertex(m, cx, cy, cz).setColor(c).setLight(light);
-        vc.addVertex(m, dx, dy, dz).setColor(c).setLight(light);
         vc.addVertex(m, dx, dy, dz).setColor(c).setLight(light);
         vc.addVertex(m, cx, cy, cz).setColor(c).setLight(light);
         vc.addVertex(m, bx, by, bz).setColor(c).setLight(light);

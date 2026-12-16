@@ -28,6 +28,7 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
             RED = 0xFFFF3A2A, RED_OFF = 0xFF441A16, CAP = 0xFF9EA39A, GUARD = 0xFF1C1C1C;
 
     private final Font font;
+    private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
     public PanelControlsRenderer(BlockEntityRendererProvider.Context context) {
         font = context.getFont();
@@ -36,6 +37,21 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
     @Override
     public void render(PanelControls.PanelBlockEntity panel, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
+        float time = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime() + partialTick;
+        long key = light;
+        for (PanelControls.Slot slot : panel.slots) {
+            key = PanelMesh.mix(key, slot == null ? 0 : 1);
+            if (slot == null) continue;
+            key = PanelMesh.mix(key, (long) slot.kind.ordinal() << 32 | slot.state);
+            key = PanelMesh.mix(key, (long) slot.paint << 32 | slot.position & 0xFFFFFFFFL);
+            // A knob or button springs back for half a second after it was used
+            float since = time - slot.movedAt;
+            if (since >= 0 && since < 10) key = PanelMesh.mix(key, Float.floatToIntBits(time));
+        }
+        meshes.draw(panel, key, pose, buffers, (p, b) -> lay(panel, time, p, b, light));
+    }
+
+    private void lay(PanelControls.PanelBlockEntity panel, float time, PoseStack pose, MultiBufferSource buffers, int light) {
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(panel.getBlockState());
         pose.pushPose();
         pose.translate(0.5f, 0.5f, 0.5f);
@@ -46,8 +62,7 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
                 frame.normal().x, frame.normal().y, frame.normal().z, 0,
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        VertexConsumer vc = RefetchingConsumer.of(buffers, RenderType.textBackground());
-        float time = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime() + partialTick;
+        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
         for (int i = 0; i < 4; i++) {
             PanelControls.Slot slot = panel.slots[i];
             if (slot == null) continue;
