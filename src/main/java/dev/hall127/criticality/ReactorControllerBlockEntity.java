@@ -114,6 +114,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     static final int FUEL_HEIGHT_ACTION = 20000;
     /** Map columns (x * depth + z) whose drives the computer moves to hold k at 1. */
     final Set<Integer> autoRods = new LinkedHashSet<>();
+    /** Rod columns chosen on a Rod Select Panel, and the way its knobs are moving them until when. Not saved. */
+    final Set<Integer> selectedRods = new LinkedHashSet<>();
+    private int manualCommand;
+    private long manualUntil;
     int computers, autoCommand;
     /** Drives whose rods dropped with no SCRAM standing: their hold signal lost. */
     int rodsDropped;
@@ -369,6 +373,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             if (!result.min().equals(min) || !result.max().equals(max) || !java.util.Arrays.equals(result.footprint(), footprint)) {
                 waterHeight = 0;
                 autoRods.clear();
+                selectedRods.clear();
                 fuelPlan.clear();
                 fuelHeight.clear();
             }
@@ -593,6 +598,55 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         sendData();
     }
 
+    // ── Rods moved by hand (see RodSelect) ───────────────────────────────────
+
+    /** Whether the computer is driving this rod by itself. */
+    private boolean autoDriven(int column) {
+        return autoRods.contains(column) && autoControl && computers > 0;
+    }
+
+    /** The columns with a control rod, in order. */
+    int[] rodColumns() {
+        if (!formed()) return new int[0];
+        return java.util.stream.IntStream.range(0, Math.min(mapKind.length, mapRod.length)).filter(c -> mapKind[c] == MAP_ROD).toArray();
+    }
+
+    byte rodFlags(int column) {
+        byte flags = 0;
+        if (autoDriven(column)) flags |= RodSelect.AUTO;
+        else if (selectedRods.contains(column)) flags |= RodSelect.SELECTED;
+        BlockPos pos = driveAt(column);
+        if (!level.isLoaded(pos)) return flags;
+        if (!(level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive)) flags |= RodSelect.NO_DRIVE;
+        else if (drive.moving()) flags |= RodSelect.MOVING;
+        return flags;
+    }
+
+    /** Selects a rod, or lets it go again. Returns why not, or null. */
+    String selectRod(int column) {
+        if (selectedRods.remove(column)) return null;
+        if (column < 0 || column >= mapKind.length || mapKind[column] != MAP_ROD) return "gone";
+        if (autoDriven(column)) return "auto";
+        if (!(level.getBlockState(driveAt(column)).getBlock() instanceof ControlRodDriveBlock)) return "no_drive";
+        if (selectedRods.size() >= RodSelect.MAX_SELECTED) return "full";
+        selectedRods.add(column);
+        return null;
+    }
+
+    /**
+     * Moves the selected rods up (-1) or down (1). A tap moves them for two ticks; a knob held on, which
+     * asks again every four, keeps them moving. Returns why not, or null.
+     */
+    String moveSelected(int direction, boolean tap) {
+        if (computers == 0) return "no_computer";
+        if (!scram.isEmpty()) return "scram";
+        if (mode == MODE_SHUTDOWN) return "shutdown";
+        if (selectedRods.isEmpty()) return "none";
+        manualCommand = direction;
+        manualUntil = level.getGameTime() + (tap ? 2 : 7);
+        return null;
+    }
+
     /**
      * Every k update: lower the rods while k is above 1, raise them while it is below, for a
      * moment as long as k is far off. k answers only at the next update, so the rods move in
@@ -687,13 +741,15 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private void driveAuto() {
         long now = level.getGameTime();
         boolean tripped = !scram.isEmpty();
+        selectedRods.removeIf(column -> column >= mapKind.length || mapKind[column] != MAP_ROD || autoDriven(column));
+        boolean manual = now < manualUntil && !tripped && computers > 0 && mode != MODE_SHUTDOWN;
         // Trip Breakers feed every drive's electromagnet directly, wired in series: all closed holds
         int breakers = breakers();
         for (int column = 0; column < mapKind.length; column++) {
             if (mapKind[column] != MAP_ROD) continue;
             int[] plan = rodPlan.get(column);
-            boolean auto = autoRods.contains(column) && autoControl && computers > 0;
-            if (plan == null && !auto && !tripped && breakers == 0) continue;
+            boolean auto = autoDriven(column), byHand = manual && selectedRods.contains(column);
+            if (plan == null && !auto && !byHand && !tripped && breakers == 0) continue;
             BlockPos pos = driveAt(column);
             if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive)) continue;
             if (breakers != 0) drive.breaker(breakers == 1, now + 5, worldPosition);
@@ -702,7 +758,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                 int command = plan != null && plan[1] > 0 ? plan[0] : 0;
                 if (plan != null && plan[1] > 0) plan[1]--;
                 drive.autoCommand(command, now + 5);
-            }
+            } else if (byHand) drive.autoCommand(manualCommand, now + 2);
         }
     }
 

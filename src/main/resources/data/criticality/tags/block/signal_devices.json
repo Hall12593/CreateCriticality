@@ -24,6 +24,8 @@
     "criticality:radio_base",
     "criticality:annunciator_panel",
     "criticality:annunciator_controls",
+    "criticality:rod_select_panel",
+    "criticality:rod_motion_controls",
     "criticality:pump_motor_drive",
     "criticality:setpoint_keypad",
     "criticality:condenser",

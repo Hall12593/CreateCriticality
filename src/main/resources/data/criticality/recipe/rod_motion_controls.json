@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "KPK",
+    "SBS",
+    " C "
+  ],
+  "key": {
+    "K": {
+      "item": "criticality:control_knob"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    },
+    "S": {
+      "item": "create:brass_sheet"
+    },
+    "B": {
+      "item": "minecraft:stone_button"
+    },
+    "C": {
+      "item": "criticality:signal_cable"
+    }
+  },
+  "result": {
+    "id": "criticality:rod_motion_controls",
+    "count": 1
+  }
+}

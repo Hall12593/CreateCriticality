@@ -1,0 +1,113 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "create:brass_sheet"
+  },
+  "loops": 1,
+  "results": [
+    {
+      "id": "criticality:rod_select_panel"
+    }
+  ],
+  "transitional_item": {
+    "id": "criticality:incomplete_rod_select_panel"
+  },
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_rod_select_panel"
+        },
+        {
+          "item": "create:iron_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_rod_select_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_rod_select_panel"
+        },
+        {
+          "item": "criticality:signal_cable"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_rod_select_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_rod_select_panel"
+        },
+        {
+          "item": "create:precision_mechanism"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_rod_select_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_rod_select_panel"
+        },
+        {
+          "item": "create:electron_tube"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_rod_select_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_rod_select_panel"
+        },
+        {
+          "item": "minecraft:redstone_lamp"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_rod_select_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_rod_select_panel"
+        },
+        {
+          "item": "minecraft:stone_button"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_rod_select_panel"
+        }
+      ]
+    }
+  ]
+}

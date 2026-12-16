@@ -259,7 +259,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         return (c & 0xFF000000) | ((int) ((c >> 16 & 0xFF) * f) << 16) | ((int) ((c >> 8 & 0xFF) * f) << 8) | (int) ((c & 0xFF) * f);
     }
 
-    private static void quad(Matrix4f m, VertexConsumer vc, float ax, float ay, float az, float bx, float by, float bz,
+    static void quad(Matrix4f m, VertexConsumer vc, float ax, float ay, float az, float bx, float by, float bz,
                              float cx, float cy, float cz, float dx, float dy, float dz, int c, int light) {
         // Both windings, whichever way the mount turned the frame
         vc.addVertex(m, ax, ay, az).setColor(c).setLight(light);
@@ -282,6 +282,8 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Plotter.PlotterBlockEntity plotter) return Plotter.label(plotter);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.PanelBlockEntity panel) return Annunciator.label(panel, state, hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.ControlsBlockEntity controls) return Annunciator.label(controls, state, hit);
+        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.PanelBlockEntity panel) return RodSelect.label(panel, state, mc.player.getEyePosition(), hit);
+        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.MotionBlockEntity controls) return RodSelect.label(controls, state, mc.player.getEyePosition(), hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof PanelControls.PanelBlockEntity panel) return PanelControls.label(panel, state, hit);
         if (!(mc.level.getBlockEntity(hit.getBlockPos()) instanceof ControlRoom.LinkedBlockEntity be)) {
             if (state.getBlock() instanceof ControlRoom.TerminalBlock) return List.of(Component.translatable(

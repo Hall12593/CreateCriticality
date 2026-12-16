@@ -7,7 +7,7 @@ import json
 import re
 from collections import OrderedDict
 
-SCENES = 'src/main/java/com/criticality/NuclearPonderScenes.java'
+SCENES = 'src/main/java/dev/hall127/criticality/NuclearPonderScenes.java'
 LANG = 'src/main/resources/assets/criticality/lang/en_us.json'
 PREFIX = 'criticality.ponder.'
 

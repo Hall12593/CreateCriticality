@@ -523,7 +523,22 @@ def painting():
     write('pipes/painting', b)
 
 
+def rod_select():
+    """A control room desk: a 3 by 2 Rod Select Panel with its Rod Motion Controls, and a cable hub behind."""
+    b = {}
+    plate(b, 7, 7)
+    for x in range(1, 6):
+        for z in range(3, 5):
+            b[(x, 1, z)] = 'create:andesite_casing'
+    for x in range(1, 4):
+        for z in range(3, 5):
+            b[(x, 2, z)] = M + 'rod_select_panel[face=floor,facing=south]'
+    b[(4, 2, 3)] = M + 'rod_motion_controls[face=floor,facing=south]'
+    b[(2, 1, 5)] = M + 'cable_hub'
+    write('control_room/rod_select', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select()

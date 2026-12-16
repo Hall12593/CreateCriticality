@@ -618,6 +618,34 @@ def annunciator_controls_texture():
     return img
 
 
+def rod_select_textures():
+    """Item icons of the Rod Select Panel (grey keys, one red and one lit, under their lamps, in a brass
+    edge), the same before its keys are in, and the Rod Motion Controls (two knobs and a button)."""
+    out = {}
+    for name, keyed in (('rod_select_panel', True), ('incomplete_rod_select_panel', False)):
+        img = Image.new('RGBA', (16, 16)); px = img.load()
+        bevel(px, 1, 1, 15, 15, '#f6d57a', '#50565a', '#b98235', '#4a2f14')
+        for r in range(3):
+            for c in range(3):
+                x, y = 2 + c * 4, 2 + r * 4
+                if not keyed:
+                    rect(px, x, y, x + 3, y + 3, '#1d2023')
+                    continue
+                lamp, cap, low = {(1, 1): ('#f2a52c', '#ffc647', '#c8902c'), (0, 2): ('#ff3a2a', '#c8402f', '#8e2a1f')}.get(
+                    (r, c), ('#5cff4a', '#d0d1c6', '#9a9b91'))
+                rect(px, x, y, x + 3, y + 1, lamp); rect(px, x, y + 1, x + 3, y + 2, cap); rect(px, x, y + 2, x + 3, y + 3, low)
+        out[name] = img
+    img = Image.new('RGBA', (16, 16)); px = img.load()
+    bevel(px, 1, 1, 15, 15, '#f6d57a', '#50565a', '#b98235', '#4a2f14')
+    for y in (2, 9):
+        rect(px, 3, y, 6, y + 5, '#c8a040'); rect(px, 2, y + 1, 7, y + 4, '#c8a040')
+        rect(px, 3, y + 1, 6, y + 4, '#151515'); px[4, y + 1] = rgba('#e8e4d6')
+        rect(px, 9, y + 1, 14, y + 2, '#151515'); px[13, y + 1] = rgba('#4ae0e8' if y == 2 else '#1c3638')
+    rect(px, 8, 6, 14, 10, '#151515'); rect(px, 9, 7, 13, 8, '#d0d1c6'); rect(px, 9, 8, 13, 9, '#9a9b91')
+    out['rod_motion_controls'] = img
+    return out
+
+
 def trip_breaker_texture():
     """The trip breaker's item icon: a grey-green steel cabinet, its name plate, a green and a red
     lamp, and the black handle with its red grip, thrown up."""
@@ -963,6 +991,9 @@ if __name__ == '__main__':
     annunciator_texture().save(OUT + 'annunciator_panel.png')
 
     annunciator_controls_texture().save(OUT + 'annunciator_controls.png')
+
+    for name, img in rod_select_textures().items():
+        img.save(OUT + name + '.png')
 
     trip_breaker_texture().save(OUT + 'trip_breaker.png')
 

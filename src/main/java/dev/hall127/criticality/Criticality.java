@@ -518,6 +518,22 @@ public class Criticality {
             BLOCK_ENTITY_TYPES.register("annunciator_controls", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new Annunciator.ControlsBlockEntity(Criticality.ANNUNCIATOR_CONTROLS_BE.get(), pos, state),
                     ANNUNCIATOR_CONTROLS.get()).build(null));
+    public static final DeferredBlock<RodSelect.PanelBlock> ROD_SELECT_PANEL = BLOCKS.registerBlock("rod_select_panel",
+            RodSelect.PanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().dynamicShape().lightLevel(s -> 3).sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> ROD_SELECT_PANEL_ITEM = ITEMS.registerSimpleBlockItem("rod_select_panel", ROD_SELECT_PANEL);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RodSelect.PanelBlockEntity>> ROD_SELECT_PANEL_BE =
+            BLOCK_ENTITY_TYPES.register("rod_select_panel", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new RodSelect.PanelBlockEntity(Criticality.ROD_SELECT_PANEL_BE.get(), pos, state),
+                    ROD_SELECT_PANEL.get()).build(null));
+    public static final DeferredBlock<RodSelect.MotionBlock> ROD_MOTION_CONTROLS = BLOCKS.registerBlock("rod_motion_controls",
+            RodSelect.MotionBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().dynamicShape().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> ROD_MOTION_CONTROLS_ITEM = ITEMS.registerSimpleBlockItem("rod_motion_controls", ROD_MOTION_CONTROLS);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RodSelect.MotionBlockEntity>> ROD_MOTION_CONTROLS_BE =
+            BLOCK_ENTITY_TYPES.register("rod_motion_controls", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new RodSelect.MotionBlockEntity(Criticality.ROD_MOTION_CONTROLS_BE.get(), pos, state),
+                    ROD_MOTION_CONTROLS.get()).build(null));
     public static final DeferredBlock<ControlRoom.ModePanelBlock> MODE_PANEL = BLOCKS.registerBlock("mode_panel",
             ControlRoom.ModePanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -656,6 +672,7 @@ public class Criticality {
     public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_BORON_ROD = incomplete("incomplete_boron_control_rod");
     public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_CONTROLLER = incomplete("incomplete_reactor_controller");
     public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_COMPUTER = incomplete("incomplete_reactor_computer");
+    public static final DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> INCOMPLETE_ROD_SELECT = incomplete("incomplete_rod_select_panel");
 
     private static DeferredItem<com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem> incomplete(String name) {
         return ITEMS.register(name, () -> new com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem(new Item.Properties()));
@@ -1050,6 +1067,8 @@ public class Criticality {
                 output.accept(SOURCE_RANGE_ITEM.get());
                 output.accept(ANNUNCIATOR_PANEL_ITEM.get());
                 output.accept(ANNUNCIATOR_CONTROLS_ITEM.get());
+                output.accept(ROD_SELECT_PANEL_ITEM.get());
+                output.accept(ROD_MOTION_CONTROLS_ITEM.get());
                 output.accept(MODE_PANEL_ITEM.get());
                 output.accept(SWITCH_PANEL_ITEM.get());
                 output.accept(COMPUTER_TERMINAL_ITEM.get());

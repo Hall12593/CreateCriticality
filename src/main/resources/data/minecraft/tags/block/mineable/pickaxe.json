@@ -53,6 +53,8 @@
     "criticality:radio_antenna",
     "criticality:annunciator_panel",
     "criticality:annunciator_controls",
+    "criticality:rod_select_panel",
+    "criticality:rod_motion_controls",
     "criticality:pump_casing",
     "criticality:reactor_internal_pump",
     "criticality:pump_nozzle",

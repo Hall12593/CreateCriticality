@@ -1694,6 +1694,77 @@ public final class NuclearPonderScenes {
         scene.idle(110);
     }
 
+    /** A made-up core for the panel in the scene: 21 rods, one on automatic, with some selected. */
+    private static void rodKeys(CreateSceneBuilder scene, BlockPos panel, int in, int... selected) {
+        java.util.List<Integer> columns = new java.util.ArrayList<>();
+        for (int x = 0; x < 5; x++)
+            for (int z = 0; z < 5; z++) if (x % 4 != 0 || z % 4 != 0) columns.add((x * 2 + 1) * 11 + z * 2 + 1);
+        int n = columns.size();
+        byte[] inserted = new byte[n], flags = new byte[n];
+        for (int i = 0; i < n; i++) inserted[i] = (byte) (i % 5 == 2 ? 0 : 100);
+        flags[10] = RodSelect.AUTO;
+        inserted[10] = 45;
+        for (int i : selected) {
+            flags[i] = RodSelect.SELECTED;
+            inserted[i] = (byte) in;
+        }
+        scene.world().modifyBlockEntity(panel, RodSelect.PanelBlockEntity.class, be -> {
+            be.reached = be.computer = true;
+            be.show(11, columns.stream().mapToInt(i -> i).toArray(), inserted, flags);
+        });
+    }
+
+    public static void rodSelect(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("rod_select", "Selecting and Moving Single Rods");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.world().showSection(util.select().fromTo(1, 1, 3, 5, 1, 5), Direction.DOWN);
+        scene.idle(10);
+        // The top left block of the panel, as seen by someone at the desk
+        BlockPos first = util.grid().at(3, 2, 4), controls = util.grid().at(4, 2, 3);
+        net.minecraft.world.phys.Vec3 middle = util.vector().of(2.5, 2.25, 4);
+        rodKeys(scene, first, 100);
+        scene.world().showSection(util.select().fromTo(1, 2, 3, 3, 2, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("A Rod Select Panel has a key for every control rod of the reactor its Signal Cables reach, laid out like the core. The reactor needs a Reactor Computer.")
+                .pointAt(middle).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(90)
+                .text("Panels placed side by side in a rectangle join into one, with bigger keys. Use more of them for a bigger core.")
+                .pointAt(middle).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(110)
+                .text("The lamp over a key is green with the rod all the way in, red all the way out, and amber in between. Rods the computer drives have a red key and cannot be selected.")
+                .pointAt(middle).placeNearTarget();
+        scene.idle(120);
+        rodKeys(scene, first, 100, 5);
+        scene.idle(10);
+        rodKeys(scene, first, 100, 5, 15);
+        scene.overlay().showText(90)
+                .text("Right-click a key to select its rod, and again to let it go. Up to four can be selected at once.")
+                .colored(PonderPalette.GREEN).pointAt(middle).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().position(controls), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("Rod Motion Controls move the selected rods. Hold right-click on Raise or Lower to keep them moving, or tap to nudge them.")
+                .pointAt(util.vector().topOf(controls)).placeNearTarget().attachKeyFrame();
+        scene.idle(30);
+        scene.world().modifyBlockEntity(controls, RodSelect.MotionBlockEntity.class, be -> be.pressed = 0);
+        for (int in = 95; in >= 40; in -= 5) {
+            rodKeys(scene, first, in, 5, 15);
+            scene.idle(5);
+        }
+        scene.world().modifyBlockEntity(controls, RodSelect.MotionBlockEntity.class, be -> be.pressed = -1);
+        scene.idle(20);
+        scene.overlay().showText(110)
+                .text("The drives still need their Hold signal, and a SCRAM drops every rod as usual. Keep Control Rod Levers for moving many rods together.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(controls)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     public static void tripBreaker(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("trip_breaker", "The Reactor Trip Breaker");

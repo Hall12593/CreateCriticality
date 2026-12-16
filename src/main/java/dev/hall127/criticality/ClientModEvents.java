@@ -79,6 +79,8 @@ public class ClientModEvents {
             registerTooltip(Criticality.TRIP_BREAKER_ITEM.get());
             registerTooltip(Criticality.SOURCE_RANGE_ITEM.get());
             registerTooltip(Criticality.SWITCH_PANEL_ITEM.get());
+            registerTooltip(Criticality.ROD_SELECT_PANEL_ITEM.get());
+            registerTooltip(Criticality.ROD_MOTION_CONTROLS_ITEM.get());
             registerTooltip(Criticality.MODE_PANEL_ITEM.get());
             registerTooltip(Criticality.ANNUNCIATOR_PANEL_ITEM.get());
             registerTooltip(Criticality.ANNUNCIATOR_CONTROLS_ITEM.get());
@@ -141,6 +143,8 @@ public class ClientModEvents {
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.RADIO_BASE_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(Criticality.ROD_SELECT_PANEL_BE.get(), RodSelect.PanelRenderer::new);
+        event.registerBlockEntityRenderer(Criticality.ROD_MOTION_CONTROLS_BE.get(), RodSelect.MotionRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ANNUNCIATOR_BE.get(), Annunciator.Renderer::new);
         event.registerBlockEntityRenderer(Criticality.ANNUNCIATOR_CONTROLS_BE.get(), Annunciator.ControlsRenderer::new);
         event.registerBlockEntityRenderer(Criticality.SCRAM_BUTTON_BE.get(), ControlRoomRenderer::new);
