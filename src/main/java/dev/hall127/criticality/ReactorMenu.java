@@ -92,13 +92,13 @@ public class ReactorMenu extends AbstractContainerMenu {
     public boolean clickMenuButton(Player player, int id) {
         if (highlight == PICK) {
             // A rod picked for the gauge that opened this
-            if (id < ACTIONS && pickPanel != null && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be
+            if (id < ACTIONS && pickPanel != null && player.level().isLoaded(pos) && player.level().isLoaded(pickPanel) && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be
                     && player.level().getBlockEntity(pickPanel) instanceof ReactorGauge.PanelBlockEntity panel
                     && panel.pickRod(pickSlot, be, id, player)) player.closeContainer();
             return true;
         }
         // The map a Rod Gauge opens is only for looking
-        if (highlight < 0 && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be) {
+        if (highlight < 0 && player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be) {
             if (id >= ReactorControllerBlockEntity.FUEL_HEIGHT_ACTION) {
                 int code = id - ReactorControllerBlockEntity.FUEL_HEIGHT_ACTION;
                 be.setFuelHeight(code / 32, code % 32);
@@ -115,7 +115,7 @@ public class ReactorMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity
+        return player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity
                 && player.distanceToSqr((near != null ? near : pos).getCenter()) < 64 * 64;
     }
 }

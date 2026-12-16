@@ -18,7 +18,7 @@ public class TurbinePortBlockEntity extends BlockEntity {
     }
 
     private TurbineBearingBlockEntity turbine() {
-        if (bearing == null || level == null) return null;
+        if (bearing == null || level == null || !level.isLoaded(bearing)) return null;
         return level.getBlockEntity(bearing) instanceof TurbineBearingBlockEntity be && be.hasPort(worldPosition) ? be : null;
     }
 

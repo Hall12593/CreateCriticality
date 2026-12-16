@@ -393,6 +393,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             waterTemp = AMBIENT;
             waterHeight = 0;
         }
+        if (was != formed()) setChanged();
         sendData();
     }
 
@@ -445,7 +446,6 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return formed() && computerBlocks.contains(pos);
     }
 
-    /** A button on the panel or the computer: modes 0 to 2, the settings from 10, reset at 30. */
     /**
      * Whether there is a block of water over the top of the fuel (or the vessel is full), to shield
      * fuel handling. Lifting rods out leaves room the water has to fill, so this is a height, not a share.
@@ -464,6 +464,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         int ny = max.getY() - min.getY() + 1;
         if (height <= 0) fuelHeight.remove(column);
         else fuelHeight.put(column, Math.min(height, ny));
+        setChanged();
         sendData();
     }
 
@@ -576,16 +577,19 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (mapKind[column] == MAP_WATER || mapKind[column] == MAP_FUEL || fuelPlan.contains(column)) {
             if (!fuelPlan.remove(column)) fuelPlan.add(column);
             else fuelHeight.remove(column);
+            setChanged();
             sendData();
             return;
         }
         if (autoRods.remove(column)) {
+            setChanged();
             sendData();
             return;
         }
         if (autoRods.size() >= maxAutoRods()) return;
         if (!(level.getBlockState(driveAt(column)).getBlock() instanceof ControlRodDriveBlock)) return;
         autoRods.add(column);
+        setChanged();
         sendData();
     }
 
@@ -763,7 +767,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             lastSignal = signal;
             level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
         }
-        if (level.getGameTime() % 10 == 0) sendData();
+        if (level.getGameTime() % 10 == 0) {
+            // sendData only tells the clients. The temperatures, water and poison change every tick, so the
+            // chunk has to be marked as well, or a save can keep the reactor as it was hours ago
+            level.blockEntityChanged(worldPosition);
+            sendData();
+        }
     }
 
     /**

@@ -135,14 +135,14 @@ public final class IndustrialValve {
         @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from, boolean moving) {
             super.neighborChanged(state, level, pos, block, from, moving);
-            if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> be.redstone = level.getBestNeighborSignal(pos));
+            if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> be.redstone(level.getBestNeighborSignal(pos)));
         }
 
         @Override
         protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
             super.onPlace(state, level, pos, old, moving);
             if (!old.is(this)) IndustrialPipes.changed();
-            if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> be.redstone = level.getBestNeighborSignal(pos));
+            if (!level.isClientSide()) withBlockEntityDo(level, pos, be -> be.redstone(level.getBestNeighborSignal(pos)));
         }
 
         @Override
@@ -170,6 +170,12 @@ public final class IndustrialValve {
         private long tick = -1;
         private int passed, movedThisSecond, flow;
         private boolean forwarding;
+
+        private void redstone(int signal) {
+            if (signal == redstone) return;
+            redstone = signal;
+            setChanged();
+        }
         /** The level when the motor last sounded, so it whirrs on while it runs. */
         private long motorAt = -100;
 
@@ -277,6 +283,7 @@ public final class IndustrialValve {
                     int took = 0;
                     for (IndustrialPipes.Outlet o : out) {
                         if (took >= amount) break;
+                        if (!level.isLoaded(o.pos())) continue;
                         IFluidHandler h = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, o.pos(), o.side());
                         if (h != null) took += h.fill(resource.copyWithAmount(amount - took), IFluidHandler.FluidAction.SIMULATE);
                     }

@@ -24,6 +24,10 @@ final class TurbineSounds {
 
     private static final Map<BlockPos, Loop[]> PLAYING = new HashMap<>();
     private static final Map<BlockPos, Long> LAST_KNOCK = new HashMap<>();
+    static void forget() {
+        LAST_KNOCK.clear();
+    }
+
     /** Below this the rotor knocks once a turn. */
     private static final float KNOCK_RPM = 20f;
 

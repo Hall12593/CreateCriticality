@@ -84,6 +84,14 @@ public final class CoolingTower {
         }
     }
 
+    /**
+     * Marks a tower block to be saved. Its water changes every tick, and setChanged would have every
+     * block round it look for a comparator each time, which none of these feed.
+     */
+    private static void touched(BlockEntity be) {
+        if (be.getLevel() != null) be.getLevel().blockEntityChanged(be.getBlockPos());
+    }
+
     /** What a sprayer found below it. */
     record Column(String problem, int fills, int gap, int height, BlockPos basin) {
         int rate() {
@@ -124,7 +132,7 @@ public final class CoolingTower {
             @Override public boolean isFluidValid(int t, FluidStack stack) { return tank.isFluidValid(stack); }
             @Override public int fill(FluidStack resource, FluidAction action) {
                 int filled = tank.fill(resource, action);
-                if (filled > 0 && action.execute()) setChanged();
+                if (filled > 0 && action.execute()) touched(SprayerBlockEntity.this);
                 return filled;
             }
             // Sprayed water only falls; nothing is drawn back out of the top
@@ -170,7 +178,9 @@ public final class CoolingTower {
         }
 
         void tick() {
-            if (column == null || level.getGameTime() % CHECK_TICKS == 0) column = scan(level, worldPosition);
+            // Each at its own moment, or every sprayer of a tower looks down its column in the same tick
+            long now = level.getGameTime() + Math.floorMod(worldPosition.hashCode(), CHECK_TICKS * REPORT_TICKS);
+            if (column == null || now % CHECK_TICKS == 0) column = scan(level, worldPosition);
             int cooled = 0;
             if (column.problem().isEmpty() && level.getBlockEntity(column.basin()) instanceof BasinBlockEntity basin) {
                 cooled = Math.min(column.rate(), tank.getFluidAmount());
@@ -182,11 +192,11 @@ public final class CoolingTower {
                 spilledThisSecond += (int) arriving - basin.accept((int) arriving);
                 if (cooled > 0) {
                     tank.drain(cooled, IFluidHandler.FluidAction.EXECUTE);
-                    setChanged();
+                    touched(this);
                 }
             }
             cooledThisSecond += cooled;
-            if (level.getGameTime() % REPORT_TICKS == 0) {
+            if (now % REPORT_TICKS == 0) {
                 int nowFlow = Math.round(cooledThisSecond / (float) REPORT_TICKS);
                 int nowOverflow = Math.round(spilledThisSecond / (float) REPORT_TICKS);
                 cooledThisSecond = 0;
@@ -206,8 +216,8 @@ public final class CoolingTower {
         }
 
         /**
-         * Rain falling out of the fill through the air gap while it works, and the
-         * of the vapour plume for the water that evaporates, rising out of the tower and high into the sky.
+         * Rain falling out of the fill through the air gap while it works, and the plume of the water
+         * that evaporates, rising out of the tower and high into the sky.
          */
         void clientTick() {
             if (flow <= 0) return;
@@ -354,12 +364,12 @@ public final class CoolingTower {
             @Override public int fill(FluidStack resource, FluidAction action) { return 0; }
             @Override public FluidStack drain(FluidStack resource, FluidAction action) {
                 FluidStack drained = tank.drain(resource, action);
-                if (!drained.isEmpty() && action.execute()) setChanged();
+                if (!drained.isEmpty() && action.execute()) touched(BasinBlockEntity.this);
                 return drained;
             }
             @Override public FluidStack drain(int maxDrain, FluidAction action) {
                 FluidStack drained = tank.drain(maxDrain, action);
-                if (!drained.isEmpty() && action.execute()) setChanged();
+                if (!drained.isEmpty() && action.execute()) touched(BasinBlockEntity.this);
                 return drained;
             }
         };
@@ -372,7 +382,10 @@ public final class CoolingTower {
             return handler;
         }
 
-        /** Takes what fits of {@code amount} cold water, and says how much. */
+        boolean isEmpty() {
+            return tank.isEmpty();
+        }
+
         @Override
         public List<Meter> meters() {
             return List.of(Metered.tank("tower_basin", "BASIN", handler, 0, Metered.Scale.SUPPLY));
@@ -383,9 +396,10 @@ public final class CoolingTower {
             return Component.translatable("block.criticality.cooling_tower_basin");
         }
 
+        /** Takes what fits of {@code amount} cold water, and says how much. */
         int accept(int amount) {
             int filled = tank.fill(new FluidStack(Fluids.WATER, amount), IFluidHandler.FluidAction.EXECUTE);
-            if (filled > 0) setChanged();
+            if (filled > 0) touched(this);
             return filled;
         }
 

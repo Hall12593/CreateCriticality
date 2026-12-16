@@ -10,8 +10,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import java.util.List;
 
@@ -98,15 +96,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
         if (budget <= 0) return 0;
         Direction out = getBlockState().getValue(DirectionalKineticBlock.FACING);
         List<IndustrialPipes.Outlet> front = IndustrialPipes.outlets(level, worldPosition, out);
-        if (front.isEmpty()) return 0;
-        int moved = 0;
-        for (IndustrialPipes.Outlet in : IndustrialPipes.outlets(level, worldPosition, out.getOpposite())) {
-            IFluidHandler from = level.getCapability(Capabilities.FluidHandler.BLOCK, in.pos(), in.side());
-            if (from == null) continue;
-            moved += IndustrialPipes.push(level, front, from, budget - moved);
-            if (moved >= budget) break;
-        }
-        return moved;
+        return IndustrialPipes.pump(level, IndustrialPipes.outlets(level, worldPosition, out.getOpposite()), front, budget);
     }
 
     @Override

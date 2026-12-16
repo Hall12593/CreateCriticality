@@ -22,6 +22,11 @@ import java.util.function.IntSupplier;
  */
 final class RodLinks {
 
+    /** A closed world's channels hold on to its blocks, and those to the whole world: let them go. */
+    static void forget(Level level) {
+        OWN.remove(level);
+    }
+
     /**
      * The rod channels also form a network of their own: through Signal Cables, or with those not
      * required, over the air within rodLinkRange. Drives also listen on Create's redstone link

@@ -239,6 +239,8 @@ public final class FuelTransfer {
         final List<Carriage> carriages = new ArrayList<>();
         /** Blocks to the other port, or 0 with no tube and port at the other end. */
         int length;
+        /** The tube runs on into a chunk that is not loaded, so what is at its end is not known. */
+        private boolean away;
 
         public PortBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -254,12 +256,16 @@ public final class FuelTransfer {
 
         /** The port at the far end of a straight tube, and how far it is; null when there is none. */
         PortBlockEntity partner() {
+            away = false;
             if (level == null) return null;
             Direction dir = facing();
             BlockPos at = worldPosition;
             for (int i = 1; i <= MAX_LENGTH + 1; i++) {
                 at = at.relative(dir);
-                if (!level.isLoaded(at)) return null;
+                if (!level.isLoaded(at)) {
+                    away = true;
+                    return null;
+                }
                 BlockState state = level.getBlockState(at);
                 if (state.getBlock() instanceof PortBlock) {
                     length = i;
@@ -275,7 +281,8 @@ public final class FuelTransfer {
         void serverTick() {
             PortBlockEntity other = partner();
             if (other == null) {
-                if (!carriages.isEmpty()) spill();
+                // Only a tube seen to be broken spills. One that runs on out of the loaded chunks waits
+                if (!away && !carriages.isEmpty()) spill();
                 return;
             }
             // Move each carriage on, never into the one ahead; the first one in waits at the far
@@ -342,7 +349,7 @@ public final class FuelTransfer {
             tooltip.add(Component.literal("    ").append(Component.translatable("block.criticality.fuel_transfer_port")));
             PortBlockEntity other = partner();
             tooltip.add(Component.literal("    ").append(other == null
-                    ? Component.translatable(p + "unconnected").withStyle(ChatFormatting.GOLD)
+                    ? Component.translatable(p + (away ? "away" : "unconnected")).withStyle(ChatFormatting.GOLD)
                     : Component.translatable(p + "connected", length).withStyle(ChatFormatting.GREEN)));
             int send = 0, received = 0;
             for (int i = 0; i < SEND; i++) send += inventory.getStackInSlot(i).getCount();

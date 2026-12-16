@@ -26,8 +26,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -388,17 +386,9 @@ public final class LargePump {
             Set<IndustrialPipes.Outlet> out = new LinkedHashSet<>();
             for (BlockPos n : discharge) out.addAll(IndustrialPipes.outlets(level, n, level.getBlockState(n).getValue(NozzleBlock.FACING)));
             if (out.isEmpty()) return 0;
-            List<IndustrialPipes.Outlet> front = List.copyOf(out);
-            int moved = 0;
-            for (BlockPos n : suction) {
-                for (IndustrialPipes.Outlet src : IndustrialPipes.outlets(level, n, level.getBlockState(n).getValue(NozzleBlock.FACING))) {
-                    IFluidHandler from = level.getCapability(Capabilities.FluidHandler.BLOCK, src.pos(), src.side());
-                    if (from == null) continue;
-                    moved += IndustrialPipes.push(level, front, from, budget - moved);
-                    if (moved >= budget) return moved;
-                }
-            }
-            return moved;
+            List<IndustrialPipes.Outlet> in = new java.util.ArrayList<>();
+            for (BlockPos n : suction) in.addAll(IndustrialPipes.outlets(level, n, level.getBlockState(n).getValue(NozzleBlock.FACING)));
+            return IndustrialPipes.pump(level, in, List.copyOf(out), budget);
         }
 
         // ── Panel target ──

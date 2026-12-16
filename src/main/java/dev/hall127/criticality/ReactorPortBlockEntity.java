@@ -43,7 +43,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
     }
 
     private ReactorControllerBlockEntity reactor() {
-        if (controller == null || level == null) return null;
+        if (controller == null || level == null || !level.isLoaded(controller)) return null;
         return level.getBlockEntity(controller) instanceof ReactorControllerBlockEntity be && be.hasPort(worldPosition)
                 ? be : null;
     }

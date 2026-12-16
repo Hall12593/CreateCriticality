@@ -39,7 +39,7 @@ import java.util.UUID;
 public final class RadiationDose {
 
     private static final int INTERVAL = 5;
-    private static final double RANGE = 4.0;
+    static final double RANGE = 4.0;
     private static final float MSV_PER_HOUR_PER_PARTICLE = 100f;
     private static final float GAME_SECONDS_PER_SECOND = 60f;
 
@@ -226,6 +226,8 @@ public final class RadiationDose {
         FuelRodBlockEntity.Fuel fuel = stack.get(Criticality.FUEL.get());
         if (fuel != null && stack.getItem() instanceof FuelRodItem)
             return fuelRate(fuel.burnup(), fuel.decayAt(gameTime()), fuel.mox()) * stack.getCount();
+        // Spent fuel with no history, as /give hands it out: at its rated life, as its tooltip says
+        if (stack.is(Criticality.SPENT_FUEL_ROD.get())) return fuelRate(1f, 0f) * stack.getCount();
         float each = stack.is(Criticality.URANIUM_FUEL_ROD_ITEM.get()) ? 20f
                 : stack.is(Criticality.MOX_FUEL_ROD_ITEM.get()) ? 20f * MOX_RADIATION
                 : stack.is(Criticality.COOLED_SPENT_FUEL.get()) ? 120f

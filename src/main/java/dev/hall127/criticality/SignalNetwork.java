@@ -164,15 +164,37 @@ public final class SignalNetwork extends SavedData {
     static List<ReactorControllerBlockEntity> reactors(Level level, Collection<BlockPos> from) {
         List<ReactorControllerBlockEntity> found = new ArrayList<>();
         if (!(level instanceof ServerLevel server)) return found;
-        Set<BlockPos> seen = new HashSet<>();
-        for (BlockPos a : from)
-            for (BlockPos p : network(server, a)) {
-                if (!seen.add(p) || !level.isLoaded(p)) continue;
-                BlockState state = level.getBlockState(p);
-                if (!(state.getBlock() instanceof DataPortBlock) && !(state.getBlock() instanceof ReactorComputerBlock)) continue;
-                ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, p);
-                if (reactor != null && !found.contains(reactor) && dataPoint(level, reactor, p)) found.add(reactor);
-            }
+        SignalNetwork net = of(server);
+        Map<BlockPos, Integer> ids = net.components();
+        for (BlockPos a : from) {
+            Integer id = ids.get(a);
+            if (id == null) continue;
+            for (ReactorControllerBlockEntity r : net.reactorsOn(id))
+                if (!r.isRemoved() && r.formed() && !found.contains(r)) found.add(r);
+        }
+        return found;
+    }
+
+    /** The reactors on each network, looked up once a tick: every gauge and drive of a plant asks for them. */
+    private final Map<Integer, List<ReactorControllerBlockEntity>> reactorsOn = new HashMap<>();
+    private long reactorsAt = Long.MIN_VALUE;
+
+    private List<ReactorControllerBlockEntity> reactorsOn(int id) {
+        if (reactorsAt != level.getGameTime()) {
+            reactorsAt = level.getGameTime();
+            reactorsOn.clear();
+        }
+        List<ReactorControllerBlockEntity> known = reactorsOn.get(id);
+        if (known != null) return known;
+        List<ReactorControllerBlockEntity> found = new ArrayList<>();
+        for (BlockPos p : members.get(id)) {
+            if (!level.isLoaded(p)) continue;
+            BlockState state = level.getBlockState(p);
+            if (!(state.getBlock() instanceof DataPortBlock) && !(state.getBlock() instanceof ReactorComputerBlock)) continue;
+            ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, p);
+            if (reactor != null && !found.contains(reactor) && dataPoint(level, reactor, p)) found.add(reactor);
+        }
+        reactorsOn.put(id, found);
         return found;
     }
 
@@ -314,6 +336,7 @@ public final class SignalNetwork extends SavedData {
     private void changed() {
         component = null;
         members = null;
+        reactorsOn.clear();
         setDirty();
         if (level != null) {
             sync(level);
@@ -472,6 +495,11 @@ public final class SignalNetwork extends SavedData {
     @EventBusSubscriber(modid = Criticality.MODID)
     public static final class Events {
         private Events() {}
+
+        @SubscribeEvent
+        public static void onLevelUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+            if (event.getLevel() instanceof ServerLevel level) RodLinks.forget(level);
+        }
 
         @SubscribeEvent
         public static void onLevelTick(LevelTickEvent.Post event) {

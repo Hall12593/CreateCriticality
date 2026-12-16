@@ -93,6 +93,10 @@ public final class ReactorExplosion {
     private int age;
     /** The crater's cells, packed, nearest the core first, so it grows outward like the blast; and how far through them it is. */
     private int[] order;
+    /** The same being worked out on another thread while the vessel strains: a million cells hold up a tick. */
+    private java.util.concurrent.CompletableFuture<int[]> ordering;
+    /** The most time one tick spends breaking blocks, in ns; machines full of parts take far longer than stone. */
+    private static final long TICK_BUDGET = 20_000_000L;
     private int next;
     private boolean carved;
     /** The column up through the roof: its radius and height, and where carving it has got to. */
@@ -314,6 +318,8 @@ public final class ReactorExplosion {
         // Back in the middle of the warning: the players here now have not been told of it
         if (!warned && age < 0) tell(BlastPacket.WARN);
         warned = true;
+        if (!carved && order == null && ordering == null)
+            ordering = java.util.concurrent.CompletableFuture.supplyAsync(() -> craterOrder(reach));
         age++;
         if (age < 0) {
             // The vessel straining: steam forced out all round the lid, harder every moment
@@ -492,9 +498,13 @@ public final class ReactorExplosion {
     private void carve() {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
-        if (order == null) order = craterOrder(reach);
+        if (order == null) {
+            order = ordering == null ? craterOrder(reach) : ordering.join();
+            ordering = null;
+        }
+        long started = System.nanoTime();
         int end = Math.min(order.length, next + CELLS_PER_TICK);
-        while (next < end) {
+        while (next < end && (next % 16 != 0 || System.nanoTime() - started < TICK_BUDGET)) {
             // Counted before it is broken: should a block crash the game, it is not tried again on every load
             int cell = order[next++];
             int dx = (cell >> 20) - 512, dy = (cell >> 10 & 1023) - 512, dz = (cell & 1023) - 512;
@@ -542,7 +552,8 @@ public final class ReactorExplosion {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
         int budget = CELLS_PER_TICK;
-        while (budget-- > 0) {
+        long started = System.nanoTime();
+        while (budget-- > 0 && (budget % 16 != 0 || System.nanoTime() - started < TICK_BUDGET)) {
             // Layer by layer from the lid up, so the hole is torn upward. Moved on before breaking, as in carve
             int ux = this.ux, uy = this.uy, uz = this.uz;
             if (++this.uz > chimneyRadius) {

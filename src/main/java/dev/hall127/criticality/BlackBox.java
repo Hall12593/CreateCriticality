@@ -401,6 +401,7 @@ public final class BlackBox {
             }
             if (!linked) {
                 log("found");
+                for (String key : CAUSE) record.remove(key);
                 linked = true;
                 sendData();
             }
@@ -462,8 +463,13 @@ public final class BlackBox {
             while (events.size() > EVENTS) events.remove(0);
         }
 
+        private static final String[] CAUSE = {"Cause", "CauseValue", "Factors"};
+
         private void writeRecord() {
+            CompoundTag old = record;
             record = new CompoundTag();
+            // Why a reactor it watched was lost stays in it until it finds one again
+            for (String key : CAUSE) if (old.contains(key)) record.put(key, old.get(key).copy());
             for (int c = 0; c < CHANNELS.length; c++) {
                 int[] bits = new int[count];
                 for (int i = 0; i < count; i++) bits[i] = Float.floatToIntBits(samples[c][SAMPLES - count + i]);

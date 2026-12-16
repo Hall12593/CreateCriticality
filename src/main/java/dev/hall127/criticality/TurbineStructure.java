@@ -32,10 +32,10 @@ public final class TurbineStructure {
     /** Radius of the rotor's hub discs, which the rotor blades stand on. */
     static final float HUB = 0.42f;
 
-    /** One rotor ring, from the inlet end on. */
     /** How much more each blade tier gets from the same steam: steel, machined, precision. */
     static final float[] TIER_POWER = {1f, 4f, 10f};
 
+    /** One rotor ring, from the inlet end on. */
     record Stage(int blades, float stator, float expansion, int tier) {
         float work() {
             return stator * expansion;
@@ -51,12 +51,13 @@ public final class TurbineStructure {
 
     /**
      * {@code power} is the efficiency with each stage's work weighed by its blades' tier: what the
-     * turbine gets from its steam, from 0 up to 10 for perfect precision stages.
+     * turbine gets from its steam, from 0 up to 10 for perfect precision stages. {@code windows} is whether
+     * any of the casing is glass, so that the rotor can be seen at all.
      */
     record Result(String problem, BlockPos where, int width, int length, List<Stage> stages, float efficiency,
-                  float power, int throughput, List<BlockPos> inlets, List<BlockPos> exhausts, List<Ring> rings) {
+                  float power, int throughput, List<BlockPos> inlets, List<BlockPos> exhausts, List<Ring> rings, boolean windows) {
         static Result fail(String problem, BlockPos where) {
-            return new Result(problem, where, 0, 0, List.of(), 0f, 0f, 0, List.of(), List.of(), List.of());
+            return new Result(problem, where, 0, 0, List.of(), 0f, 0f, 0, List.of(), List.of(), List.of(), false);
         }
     }
 
@@ -67,10 +68,10 @@ public final class TurbineStructure {
                 || block == Criticality.REACTOR_GLASS.get();
     }
 
-    /** How well a rotor ring of {@code ratio} times the blades of the one before it suits the swelling steam. */
     /** The range of blade growth from one rotor ring to the next that gives full expansion. */
     static final float MIN_GROWTH = 1.2f, MAX_GROWTH = 1.8f;
 
+    /** How well a rotor ring of {@code ratio} times the blades of the one before it suits the swelling steam. */
     static float expansion(float ratio) {
         if (ratio <= 0.8f) return 0.4f;
         if (ratio < 1f) return 0.4f + (ratio - 0.8f) / 0.2f * 0.3f;
@@ -111,6 +112,7 @@ public final class TurbineStructure {
         java.util.Arrays.fill(sliceTier, TurbinePartBlock.PRECISION);
         List<BlockPos> inlets = new ArrayList<>(), exhausts = new ArrayList<>();
         int inletSum = 0, exhaustSum = 0;
+        boolean windows = false;
         for (int a = 0; a <= length + 1; a++)
             for (int i = -radius - 1; i <= radius + 1; i++)
                 for (int j = -radius - 1; j <= radius + 1; j++) {
@@ -120,6 +122,7 @@ public final class TurbineStructure {
                     if (boundary) {
                         if (pos.equals(bearing)) continue;
                         if (!isWall(block)) return Result.fail("wall", pos);
+                        if (block == Criticality.REACTOR_GLASS.get()) windows = true;
                         if (block instanceof TurbinePortBlock port) {
                             if (port.exhaust) {
                                 exhausts.add(pos.immutable());
@@ -226,7 +229,7 @@ public final class TurbineStructure {
         // Past seven stages the extra ones add nothing: scale the weighed work down alike
         float power = work <= 0 ? 0f : efficiency * weighed / work;
         return new Result("", bearing, side + 2, length + 2, stages, efficiency, power, biggest * STEAM_PER_BLADE, inlets,
-                exhausts, rings);
+                exhausts, rings, windows);
     }
 
     private static BlockPos cell(BlockPos centre, Direction u, Direction v, int index, int side, int radius) {

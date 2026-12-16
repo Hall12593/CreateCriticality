@@ -141,11 +141,22 @@ public final class PanelControls {
 
     // ── One control ───────────────────────────────────────────────────────────
 
+    /** Looks (two a second) without a signal before a lever counts its target as cut off. */
+    private static final int CUT_OFF_LOOKS = 10;
+
     static class Slot {
         Kind kind = Kind.BUTTON;
         BlockPos link;
         /** Lever notch (0 to 4), or switch 0 off / 1 on. */
         int position;
+        /**
+         * Its target has not heard where it stands: newly placed, moved while cut off, or out of signal a
+         * while. Once the target answers it is set to match. Not so after merely loading the world, when
+         * something else may have set the target since.
+         */
+        boolean behind = true;
+        /** Looks in a row with no signal. */
+        private int cutOff;
         int paint = -1;
         /** What a player named it with a wrench; empty for none. */
         String name = "";
@@ -170,6 +181,7 @@ public final class PanelControls {
             tag.putInt("Position", position);
             tag.putInt("Paint", paint);
             if (!name.isEmpty()) tag.putString("Name", name);
+            tag.putBoolean("Behind", behind);
             if (client) {
                 tag.putInt("State", state);
                 tag.putLong("MovedAt", movedAt);
@@ -183,6 +195,7 @@ public final class PanelControls {
             slot.kind = Kind.of(tag.getInt("Kind"));
             slot.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             slot.position = tag.getInt("Position");
+            slot.behind = tag.getBoolean("Behind");
             slot.paint = tag.contains("Paint") ? tag.getInt("Paint") : -1;
             slot.name = tag.getString("Name");
             slot.state = tag.contains("State") ? tag.getInt("State") : UNLINKED;
@@ -379,6 +392,7 @@ public final class PanelControls {
                     if (target != null) target.press();
                 }
             }
+            slot.behind = target == null;
             if (target == null && player != null)
                 player.displayClientMessage(Component.translatable(slot.link == null ? "criticality.control.unlinked"
                         : "criticality.control.cut_off").withStyle(ChatFormatting.RED), true);
@@ -409,10 +423,21 @@ public final class PanelControls {
             for (Slot slot : slots) {
                 if (slot == null) continue;
                 int state = slot.check(level, worldPosition);
+                if (state == OK) {
+                    slot.cutOff = 0;
+                    if (slot.behind) {
+                        // Back in reach: a lever sets its target to where it stands
+                        if (slot.kind == Kind.SPEED_LEVER || slot.kind == Kind.SWITCH)
+                            target(level, slot.link).set(percent(slot.kind, slot.position));
+                        slot.behind = false;
+                        setChanged();
+                    }
+                } else if (!slot.behind && slot.link != null && level.isLoaded(slot.link) && ++slot.cutOff >= CUT_OFF_LOOKS) {
+                    // Radio masts and reactors take a few seconds to come up after loading, hence the wait
+                    slot.behind = true;
+                    setChanged();
+                }
                 if (state != slot.state) {
-                    // Back in reach: a lever sets its target to where it stands
-                    if (state == OK && (slot.kind == Kind.SPEED_LEVER || slot.kind == Kind.SWITCH))
-                        target(level, slot.link).set(percent(slot.kind, slot.position));
                     slot.state = state;
                     changed = true;
                 }

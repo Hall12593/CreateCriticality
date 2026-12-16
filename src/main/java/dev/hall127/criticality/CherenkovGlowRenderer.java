@@ -111,6 +111,14 @@ public class CherenkovGlowRenderer {
     /** Racks in a pool, by how bright their rods glow, and when they were last drawn. */
     private static final Map<BlockPos, float[]> racks = new HashMap<>();
 
+    /** Leaving a world: its rods must not glow in the next one. */
+    static void forget() {
+        lastEmission.clear();
+        visibility.clear();
+        visibleTarget.clear();
+        racks.clear();
+    }
+
     /** A Spent Fuel Rack under water, drawn this frame: its rods glow by their decay heat. */
     static void rack(BlockPos pos, float intensity, long gameTime) {
         if (intensity < 0.01f) racks.remove(pos);

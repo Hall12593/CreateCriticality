@@ -43,6 +43,10 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     private List<BlockPos> ports = List.of();
     /** The rings as drawn (synced). */
     List<TurbineStructure.Ring> rings = List.of();
+    /** Whether the casing has glass to see them through (synced). */
+    boolean windows = true;
+    /** Client: their shapes worked out for drawing, as TurbineRenderer keeps them. */
+    Object drawing;
     /** The inside of the turbine whose blade blocks are hidden, corner to corner, or null. */
     private BlockPos hiddenFrom, hiddenTo;
     /** Client: the rotor's turn in degrees, and the speed it is drawn at, easing after the synced rpm. */
@@ -95,7 +99,17 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     @Override
     public void lazyTick() {
         super.lazyTick();
-        if (level != null && !level.isClientSide()) check();
+        if (level != null && !level.isClientSide() && chunksLoaded()) check();
+    }
+
+    /** Whether the whole turbine is in loaded chunks. Half of one would read as broken, and stop it. */
+    private boolean chunksLoaded() {
+        Direction in = getBlockState().getValue(BlockStateProperties.FACING).getOpposite();
+        int along = formed() ? length : TurbineStructure.MAX_LENGTH + 2;
+        int across = formed() ? (width + 1) / 2 : TurbineStructure.MAX_RADIUS + 2;
+        BlockPos far = worldPosition.relative(in, along);
+        return level.hasChunksAt(Math.min(worldPosition.getX(), far.getX()) - across, Math.min(worldPosition.getZ(), far.getZ()) - across,
+                Math.max(worldPosition.getX(), far.getX()) + across, Math.max(worldPosition.getZ(), far.getZ()) + across);
     }
 
     void check() {
@@ -107,6 +121,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         length = result.length();
         stages = result.stages();
         rings = result.rings();
+        windows = result.windows();
         efficiency = result.efficiency();
         power = result.power();
         throughput = result.throughput();
@@ -347,6 +362,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
             ringOut[i] = Math.round(ring.outer() * 1000);
             ringTier[i] = ring.tier();
         }
+        tag.putBoolean("Windows", windows);
         tag.putIntArray("RingTier", ringTier);
         tag.putIntArray("RingAt", ringAt);
         tag.putIntArray("RingBlocks", ringBlocks);
@@ -388,7 +404,9 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         for (int i = 0; i < ringAt.length && i < ringBlocks.length && i < ringIn.length && i < ringOut.length; i++)
             drawn.add(new TurbineStructure.Ring(Math.abs(ringAt[i]), ringAt[i] > 0, ringBlocks[i], ringIn[i] / 1000f,
                     ringOut[i] / 1000f, i < ringTier.length ? Math.max(0, Math.min(2, ringTier[i])) : 0));
-        rings = drawn;
+        // The same list kept while nothing changed, so the shapes drawn from it are too
+        if (!drawn.equals(rings)) rings = drawn;
+        windows = !tag.contains("Windows") || tag.getBoolean("Windows");
         if (!clientPacket) {
             hiddenFrom = tag.contains("HiddenFrom") ? BlockPos.of(tag.getLong("HiddenFrom")) : null;
             hiddenTo = tag.contains("HiddenTo") ? BlockPos.of(tag.getLong("HiddenTo")) : null;

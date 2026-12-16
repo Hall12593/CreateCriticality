@@ -84,6 +84,8 @@ public final class PlantAnchor {
         /** The radius the chunks are held at, or -1 while none are. */
         private int held = -1;
         private int still;
+        /** Whether the chunks are known to be held from here: not yet after loading, or after being moved. */
+        private boolean claimed;
 
         public AnchorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -100,6 +102,12 @@ public final class PlantAnchor {
             boolean on = Config.PLANT_ANCHOR_ENABLED.get() && turning();
             still = on ? 0 : still + 20;
             int radius = Config.PLANT_ANCHOR_RADIUS.get();
+            if (!claimed) {
+                claimed = true;
+                // A contraption carries the saved radius along but not the chunks, which were let go
+                // when the anchor was picked up. Holding one twice does nothing
+                if (held >= 0) force(server, held, true);
+            }
             if (on && held != radius) {
                 release();
                 force(server, radius, true);

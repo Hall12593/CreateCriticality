@@ -584,7 +584,7 @@ public final class FuelHandling {
                 for (int i = from; i < INPUT + OUTPUT && !left.isEmpty(); i++) left = inventory.insertItem(i, left, false);
                 if (!left.isEmpty()) Block.popResource(level, worldPosition.above(), left);
                 // A rod on its way in, not yet placed, is still to be placed
-                if (inserting && !acted && target != null) fill.add(0, target.getY());
+                if (inserting && !acted && target != null && !fill.contains(target.getY())) fill.add(0, target.getY());
                 // A rod gripped on its way out is out; one not yet gripped stays to be lifted
                 if (!inserting && !acted && target != null && !lift.contains(target.getY())) lift.add(0, target.getY());
             }

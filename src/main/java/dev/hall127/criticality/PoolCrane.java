@@ -328,12 +328,13 @@ public final class PoolCrane {
                 return;
             }
             // Put away first: hot rods should not wait in the open
+            boolean full = false;
             for (int i = 0; i < INPUT; i++) {
                 ItemStack stack = inventory.getStackInSlot(i);
                 if (stack.isEmpty()) continue;
                 BlockPos rack = coolestRackWithRoom();
                 if (rack == null) {
-                    status = "racks_full";
+                    full = true;
                     break;
                 }
                 SpentFuelRack.RackBlockEntity be = (SpentFuelRack.RackBlockEntity) level.getBlockEntity(rack);
@@ -350,11 +351,11 @@ public final class PoolCrane {
                             return;
                         }
                 }
-            else if (!status.equals("racks_full")) {
+            else if (!full) {
                 status = "output_full";
                 return;
             }
-            if (!status.equals("racks_full")) status = "idle";
+            status = full ? "racks_full" : "idle";
         }
 
         /** The rack under water with room whose rods give the least heat, so hot rods spread out. */

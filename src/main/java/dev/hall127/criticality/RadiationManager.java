@@ -172,10 +172,11 @@ public class RadiationManager extends SavedData {
         // Auto-discover heat nodes adjacent to the known network that weren't registered
         // (catches blocks placed by /fill, commands, pistons, or FallingBlockEntity landing)
         List<BlockPos> toRegister = new ArrayList<>();
-        for (BlockPos pos : new ArrayList<>(rods)) {
+        // Twice a second, and not in the tick the reactors work out their cores
+        if (now % 10 == 5) for (BlockPos pos : rods) {
             for (Direction dir : Direction.values()) {
                 BlockPos neighbor = pos.relative(dir);
-                if (rods.contains(neighbor.immutable())) continue;
+                if (rods.contains(neighbor)) continue;
                 if (!level.isLoaded(neighbor)) continue;
                 if (isHeatNode(level.getBlockState(neighbor).getBlock()))
                     toRegister.add(neighbor.immutable());
@@ -243,7 +244,7 @@ public class RadiationManager extends SavedData {
                 heatFrac = Math.max(heatFrac, Math.min(0.9f, 0.3f * Math.min(1f, fuel.burnup) + 0.6f * fuel.decayNow()));
             // interval shrinks from 10 (cold) down to 1 (at meltdown temp) — 10× more particles
             int interval = Math.max(1, (int)(EMIT_INTERVAL * (1f - heatFrac * 0.9f)));
-            if (rng.nextInt(interval) != 0) continue;
+            if (rng.nextInt(interval) != 0 || !anyoneNear(level, rod)) continue;
             emitFromRod(rod);
             // Near criticality: burst a second particle
             if (heatFrac > 0.8f && rng.nextFloat() < (heatFrac - 0.8f) * 5f)
@@ -266,6 +267,19 @@ public class RadiationManager extends SavedData {
 
         // Heat changes every tick; without this it would not be written on the next save
         if (!rods.isEmpty()) setDirty();
+    }
+
+    /** How far a particle can get from its rod in its whole life, at most. */
+    private static final double TRAVEL = 80;
+
+    /**
+     * Whether a particle from here could matter to anybody: be seen, or reach them. A plant kept running
+     * with no one at it need not work any out.
+     */
+    private static boolean anyoneNear(ServerLevel level, BlockPos rod) {
+        double reach = Math.max(Config.PARTICLE_SYNC_RADIUS.get(), RadiationDose.RANGE + TRAVEL);
+        for (ServerPlayer player : level.players()) if (rod.distToCenterSqr(player.position()) < reach * reach) return true;
+        return false;
     }
 
     private void findMovingBoron(ServerLevel level) {
@@ -331,7 +345,8 @@ public class RadiationManager extends SavedData {
 
     private void step(RadiationParticle p, ServerLevel level, List<ServerPlayer> targets) {
         Vec3 next = p.pos.add(p.vel);
-        if (!level.isLoaded(BlockPos.containing(next))) return;
+        BlockPos at = BlockPos.containing(next);
+        if (!level.isLoaded(at)) return;
 
         if (BlockPos.containing(p.pos).equals(p.source)) { p.pos = next; return; }
 
@@ -347,15 +362,13 @@ public class RadiationManager extends SavedData {
         }
 
         // Water slows the particle down (moderation), making the next rod it hits absorb it properly
-        if (!p.moderated && level.getFluidState(BlockPos.containing(next)).getType() == Fluids.WATER)
+        BlockState state = level.getBlockState(at);
+        if (!p.moderated && state.getFluidState().getType() == Fluids.WATER)
             p.moderated = true;
 
-        if (!isPointInSolid(level, next)) { p.pos = next; return; }
+        if (!isPointInSolid(level, at, state, next)) { p.pos = next; return; }
 
-        BlockPos hitBlock = BlockPos.containing(next);
-
-        BlockState hitState = movingBoron.contains(hitBlock)
-                ? Criticality.BORON_CONTROL_ROD.get().defaultBlockState() : level.getBlockState(hitBlock);
+        BlockState hitState = movingBoron.contains(at) ? Criticality.BORON_CONTROL_ROD.get().defaultBlockState() : state;
         if (rng.nextFloat() < getAbsorption(hitState)) {
             p.ticksLeft = 0;
             return;
@@ -386,8 +399,14 @@ public class RadiationManager extends SavedData {
 
     private static boolean isPointInSolid(ServerLevel level, Vec3 point) {
         BlockPos pos = BlockPos.containing(point);
-        if (!level.isLoaded(pos)) return true;
-        VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+        return !level.isLoaded(pos) || isPointInSolid(level, pos, level.getBlockState(pos), point);
+    }
+
+    private static boolean isPointInSolid(ServerLevel level, BlockPos pos, BlockState state, Vec3 point) {
+        if (state.isAir()) return false;
+        // Most of what a particle meets fills its whole block
+        if (state.isCollisionShapeFullBlock(level, pos)) return true;
+        VoxelShape shape = state.getCollisionShape(level, pos);
         if (shape.isEmpty()) return false;
         double lx = point.x - pos.getX();
         double ly = point.y - pos.getY();

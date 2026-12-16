@@ -73,7 +73,7 @@ public class CondenserPortBlock extends Block implements IWrenchable {
     /** The group this port sits against, seen through its mode; null with no condenser beside it. */
     static IFluidHandler handler(Level level, BlockPos pos, BlockState state) {
         for (Direction d : Direction.values()) {
-            if (level.getBlockEntity(pos.relative(d)) instanceof CondenserBlockEntity condenser)
+            if (level.isLoaded(pos.relative(d)) && level.getBlockEntity(pos.relative(d)) instanceof CondenserBlockEntity condenser)
                 return new Filtered(condenser.getFluidHandler(), state.getValue(MODE));
         }
         return null;

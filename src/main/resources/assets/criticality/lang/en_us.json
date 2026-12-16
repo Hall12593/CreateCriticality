@@ -1103,6 +1103,7 @@
   "block.criticality.fuel_transfer_port.tooltip.behaviour1": "Use _funnels_, _Mechanical Arms_ or your hand. A _Fuel Handling Machine_ beside it puts what it lifts out straight in. It is shielded: a _tenth_ of what it holds gets out.",
   "criticality.transfer_port.connected": "Connected: %s blocks to the other port",
   "criticality.transfer_port.unconnected": "Not connected: needs a straight tube from its mouth to another port's mouth",
+  "criticality.transfer_port.away": "Waiting: the tube runs on into chunks that are not loaded",
   "criticality.transfer_port.contents": "%s to send, %s in the tube, %s arrived",
   "block.criticality.pool_crane": "Spent Fuel Pool Crane",
   "block.criticality.crane_rail": "Crane Rail",

@@ -154,7 +154,8 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         if (load > d) d += (load - d) * Math.min(1f, ticks / DECAY_BUILD);
         decay = d;
         decayAt = now;
-        setChanged();
+        // Not setChanged: a whole core does this at once, and no comparator reads a rod
+        level.blockEntityChanged(worldPosition);
         if (wasSpent != burnup >= 1f) markSpent();
         int b = Math.round(burnup * 100f), h = Math.round(d * 20f);
         if (b != sentBurnup || h != sentDecay) {

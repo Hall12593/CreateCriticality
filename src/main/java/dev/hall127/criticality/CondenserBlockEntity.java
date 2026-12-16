@@ -186,6 +186,15 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         super(Criticality.CONDENSER_BLOCK_ENTITY.get(), pos, state);
     }
 
+    /** Some group was searched only up to an unloaded chunk: searched again when chunks load. */
+    private static volatile boolean cutShort;
+
+    static void chunkLoaded() {
+        if (!cutShort) return;
+        cutShort = false;
+        clusterChanged();
+    }
+
     static void clusterChanged() {
         clusterVersion++;
     }
@@ -219,7 +228,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             boolean shared = g.at.size() < MAX_CLUSTER;
             List<CondenserBlockEntity> out = new ArrayList<>(g.at.size());
             for (BlockPos pos : g.at)
-                if (level.getBlockEntity(pos) instanceof CondenserBlockEntity be) {
+                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof CondenserBlockEntity be) {
                     out.add(be);
                     if (shared) be.group = g;
                 }
@@ -228,11 +237,11 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         return g.blocks;
     }
 
-    /** setChanged, but once a tick at most: it looks at every neighbour each time. */
+    /** Marks it to be saved, once a tick at most. Not setChanged, which looks at every neighbour for a comparator. */
     private void changed() {
         if (level == null || changedAt == level.getGameTime()) return;
         changedAt = level.getGameTime();
-        setChanged();
+        level.blockEntityChanged(worldPosition);
     }
 
     private List<BlockPos> search() {
@@ -244,6 +253,11 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             BlockPos at = queue.poll();
             for (Direction d : Direction.values()) {
                 BlockPos next = at.relative(d);
+                // Never into an unloaded chunk: the group ends there until it loads
+                if (!level.isLoaded(next)) {
+                    cutShort = true;
+                    continue;
+                }
                 if (seen.size() < MAX_CLUSTER && !seen.contains(next)
                         && level.getBlockState(next).getBlock() instanceof CondenserBlock) {
                     seen.add(next);
@@ -316,7 +330,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             }
         for (BlockPos port : ports)
             for (IndustrialPipes.Outlet o : IndustrialPipes.outlets(level, port))
-                if (level.getBlockState(o.pos()).getBlock() instanceof IndustrialPumpBlock && !level.shouldTickBlocksAt(o.pos()))
+                if (level.isLoaded(o.pos()) && level.getBlockState(o.pos()).getBlock() instanceof IndustrialPumpBlock && !level.shouldTickBlocksAt(o.pos()))
                     return true;
         return false;
     }

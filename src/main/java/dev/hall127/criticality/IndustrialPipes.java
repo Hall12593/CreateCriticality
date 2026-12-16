@@ -50,7 +50,9 @@ public final class IndustrialPipes {
 
     @net.neoforged.bus.api.SubscribeEvent
     static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
-        if (!event.getLevel().isClientSide()) chunkLoaded();
+        if (event.getLevel().isClientSide()) return;
+        chunkLoaded();
+        CondenserBlockEntity.chunkLoaded();
     }
 
     /** A chunk loaded: a network that ended at the edge of the loaded world may go on further now. */
@@ -166,10 +168,69 @@ public final class IndustrialPipes {
         return moved;
     }
 
+    /**
+     * What a pump does each tick: draws from every source and pushes into the outlets, up to
+     * {@code max}. A tower's basins are drained as one tank, since sharing each one's few mB out over a
+     * whole plant on its own made the work the number of basins times the number of outlets.
+     */
+    static int pump(Level level, java.util.Collection<Outlet> sources, List<Outlet> outlets, int max) {
+        if (max <= 0 || outlets.isEmpty()) return 0;
+        Set<IFluidHandler> basins = new LinkedHashSet<>();
+        List<IFluidHandler> order = new ArrayList<>();
+        IFluidHandler together = null;
+        for (Outlet src : sources) {
+            if (!level.isLoaded(src.pos())) continue;
+            if (level.getBlockEntity(src.pos()) instanceof CoolingTower.BasinBlockEntity basin) {
+                if (basin.isEmpty()) continue;
+                basins.add(basin.getFluidHandler());
+                if (together == null) order.add(together = new Basins(basins));
+                continue;
+            }
+            IFluidHandler from = level.getCapability(Capabilities.FluidHandler.BLOCK, src.pos(), src.side());
+            if (from != null) order.add(from);
+        }
+        int moved = 0;
+        for (IFluidHandler from : order) {
+            moved += push(level, outlets, from, max - moved);
+            if (moved >= max) break;
+        }
+        return moved;
+    }
+
+    /** Several cooling tower basins drained as one, the first in line first. Each is a tank of its own, of plain water. */
+    private record Basins(java.util.Collection<IFluidHandler> all) implements IFluidHandler {
+        @Override public int getTanks() { return 1; }
+        @Override public int getTankCapacity(int tank) { return Integer.MAX_VALUE; }
+        @Override public boolean isFluidValid(int tank, FluidStack stack) { return false; }
+        @Override public int fill(FluidStack resource, FluidAction action) { return 0; }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            return drain(Integer.MAX_VALUE, FluidAction.SIMULATE);
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            return resource.is(net.minecraft.world.level.material.Fluids.WATER) ? drain(resource.getAmount(), action) : FluidStack.EMPTY;
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            int got = 0;
+            for (IFluidHandler basin : all) {
+                if (got >= maxDrain) break;
+                got += basin.drain(maxDrain - got, action).getAmount();
+            }
+            return got == 0 ? FluidStack.EMPTY : new FluidStack(net.minecraft.world.level.material.Fluids.WATER, got);
+        }
+    }
+
     private static int pushOne(Level level, List<Outlet> outlets, IFluidHandler from, FluidStack offer) {
         if (offer.isEmpty()) return 0;
         List<IFluidHandler> targets = new ArrayList<>();
         for (Outlet o : outlets) {
+            // Looking into an unloaded chunk would load it, every tick
+            if (!level.isLoaded(o.pos())) continue;
             IFluidHandler h = level.getCapability(Capabilities.FluidHandler.BLOCK, o.pos(), o.side());
             if (h != null && h != from && h.fill(offer.copyWithAmount(1), IFluidHandler.FluidAction.SIMULATE) > 0)
                 targets.add(h);

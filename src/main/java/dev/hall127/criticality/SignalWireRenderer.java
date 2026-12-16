@@ -56,6 +56,8 @@ public final class SignalWireRenderer {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         wires = List.of();
+        CherenkovGlowRenderer.forget();
+        TurbineSounds.forget();
     }
 
     /** Where a cable leaves a block: the point on its surface (or a hub's box) facing the other end. */

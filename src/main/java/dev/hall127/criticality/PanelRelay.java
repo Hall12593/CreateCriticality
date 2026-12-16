@@ -40,6 +40,13 @@ public final class PanelRelay {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     private static final int PULSE_TICKS = 10;
 
+    /** Tells the blocks round a relay, and those round them, that its signal changed. */
+    private static void around(Level level, BlockPos pos, Block relay) {
+        level.updateNeighborsAt(pos, relay);
+        for (Direction d : Direction.values())
+            level.updateNeighborsAtExceptFromFacing(pos.relative(d), relay, d.getOpposite());
+    }
+
     public static class RelayBlock extends Block implements IBE<RelayBlockEntity> {
         public RelayBlock(Properties properties) {
             super(properties);
@@ -82,6 +89,8 @@ public final class PanelRelay {
         @Override
         protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
             IBE.onRemove(state, level, pos, newState);
+            // It powers the blocks it touches strongly, so what is behind them has to hear of it too
+            if (!state.is(newState.getBlock()) && state.getValue(POWERED)) around(level, pos, this);
         }
 
         @Override
@@ -115,6 +124,11 @@ public final class PanelRelay {
         public void initialize() {
             super.initialize();
             links.join();
+            if (getLevel() == null || getLevel().isClientSide()) return;
+            // The tick that ends a pulse does not come along when the relay is moved
+            if (pulse && !getLevel().getBlockTicks().hasScheduledTick(worldPosition, getBlockState().getBlock()))
+                getLevel().scheduleTick(worldPosition, getBlockState().getBlock(), PULSE_TICKS);
+            if (getBlockState().getValue(POWERED) != output() > 0) changed();
         }
 
         @Override
@@ -161,9 +175,7 @@ public final class PanelRelay {
             if (world == null || world.isClientSide()) return;
             boolean on = output() > 0;
             if (getBlockState().getValue(POWERED) != on) world.setBlock(worldPosition, getBlockState().setValue(POWERED, on), Block.UPDATE_ALL);
-            world.updateNeighborsAt(worldPosition, getBlockState().getBlock());
-            for (Direction d : Direction.values())
-                world.updateNeighborsAtExceptFromFacing(worldPosition.relative(d), getBlockState().getBlock(), d.getOpposite());
+            around(world, worldPosition, getBlockState().getBlock());
             links.transmit();
             setChanged();
         }
@@ -172,6 +184,7 @@ public final class PanelRelay {
         protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.write(tag, registries, clientPacket);
             tag.putInt("Level", level);
+            tag.putBoolean("Pulse", pulse);
             links.save(tag, registries);
         }
 
@@ -179,6 +192,7 @@ public final class PanelRelay {
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
             level = tag.getInt("Level");
+            pulse = tag.getBoolean("Pulse");
             links.load(tag, registries);
         }
     }
