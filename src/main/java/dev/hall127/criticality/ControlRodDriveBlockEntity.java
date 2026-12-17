@@ -64,7 +64,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     // computer stops asking (it loses the reactor, say), for at most SCRAM_LATCH_TICKS
     private long scramLatchUntil;
     private long pendingLatch;
-    private float drive;
+    private float drive, lastDrive;
     private boolean driving;
     private int lastExtension = -1;
     // When the rods last moved, for the Rod Gauge's movement lamp
@@ -215,9 +215,13 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
 
         // Start moving. Told to stop, the rods stay where they are, between blocks if need be;
         // they only become blocks again at the end of their travel. A load that cannot move is
-        // left alone, or it would be picked up and set down again for ever.
+        // left alone, or it would be picked up and set down again for ever. Tried at once when a
+        // move is asked for: a computer's nudge can be over before the next retry, and rods that
+        // had landed would never be picked up again.
+        boolean asked = drive != lastDrive;
+        lastDrive = drive;
         if (!level.isClientSide() && !running && drive != 0f
-                && level.getGameTime() % RETRY_TICKS == 0
+                && (asked || level.getGameTime() % RETRY_TICKS == 0)
                 && !(level.getGameTime() < retryAfter && Math.signum(drive) == retryDirection) && canMove(drive > 0f))
             assembleNextTick = true;
 
