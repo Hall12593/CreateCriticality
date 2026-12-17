@@ -20,8 +20,12 @@ final class SteamVentSounds {
     static void update(SteamVent.VentBlockEntity vent) {
         Loop loop = PLAYING.get(vent.getBlockPos());
         var sounds = Minecraft.getInstance().getSoundManager();
-        if (loop != null && !sounds.isActive(loop)) loop = null;
-        if (loop == null) {
+        if (loop != null && !sounds.isActive(loop)) {
+            LoopRetry.dropped(vent.getBlockPos());
+            loop.finish();
+            loop = null;
+        }
+        if (loop == null && LoopRetry.mayStart(vent.getBlockPos())) {
             loop = new Loop(vent);
             PLAYING.put(vent.getBlockPos().immutable(), loop);
             sounds.play(loop);

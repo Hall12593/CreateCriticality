@@ -199,7 +199,7 @@ public final class ReactorExplosion {
 
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        if (!(event.getLevel() instanceof ServerLevel level) || !level.tickRateManager().runsNormally()) return;
         Saved saved = Saved.of(level);
         if (saved.running.isEmpty()) return;
         for (ReactorExplosion explosion : List.copyOf(saved.running))

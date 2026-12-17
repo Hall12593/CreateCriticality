@@ -26,10 +26,12 @@ final class AlarmSounds {
             return;
         }
         if (loop != null && (loop.tone != alarm.tone || !sounds.isActive(loop))) {
+            if (loop.tone == alarm.tone) LoopRetry.dropped(pos);
             loop.finish();
+            PLAYING.remove(pos);
             loop = null;
         }
-        if (loop == null) {
+        if (loop == null && LoopRetry.mayStart(pos)) {
             loop = new Loop(alarm);
             PLAYING.put(pos, loop);
             sounds.play(loop);

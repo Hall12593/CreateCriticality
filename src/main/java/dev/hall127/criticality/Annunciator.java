@@ -808,6 +808,8 @@ public final class Annunciator {
         /** Per panel, the loop of each tone sounding. */
         private static final Map<BlockPos, Map<Integer, Loop>> PLAYING = new HashMap<>();
 
+        private record Tone(BlockPos panel, int tone) {}
+
         private Sounds() {}
 
         static void update(PanelBlockEntity panel) {
@@ -815,12 +817,14 @@ public final class Annunciator {
             Map<Integer, Loop> loops = PLAYING.computeIfAbsent(pos, p -> new HashMap<>());
             var sounds = Minecraft.getInstance().getSoundManager();
             loops.entrySet().removeIf(e -> {
-                boolean keep = (panel.horn & (1 << e.getKey())) != 0 && sounds.isActive(e.getValue());
-                if (!keep) e.getValue().end();
-                return !keep;
+                boolean wanted = (panel.horn & (1 << e.getKey())) != 0;
+                if (wanted && sounds.isActive(e.getValue())) return false;
+                if (wanted) LoopRetry.dropped(new Tone(pos, e.getKey()));
+                e.getValue().end();
+                return true;
             });
             for (int tone = 0; tone < 8; tone++)
-                if ((panel.horn & (1 << tone)) != 0 && !loops.containsKey(tone)) {
+                if ((panel.horn & (1 << tone)) != 0 && !loops.containsKey(tone) && LoopRetry.mayStart(new Tone(pos, tone))) {
                     Loop loop = new Loop(panel, tone);
                     loops.put(tone, loop);
                     sounds.play(loop);

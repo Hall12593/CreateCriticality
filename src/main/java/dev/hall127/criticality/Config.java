@@ -107,11 +107,12 @@ public class Config {
                     "OFF: nothing (it pauses, rods held, when the player walks away; Plant Anchors still work)",
                     "REACTOR: its own vessel and the few blocks round it",
                     "NETWORK: that, and everything on the Signal Cable networks wired to it (control room, machines)",
-                    "NETWORK_AND_PIPES: that, and the Industrial Pipe lines from its ports, through pumps and valves")
+                    "NETWORK_AND_PIPES: that, and the whole steam and cooling circuit on its ports: pipes, pumps, turbines,",
+                    "condensers and cooling towers, also in Shutdown while pumps still move something round it")
             .defineEnum("reactorKeepLoaded", PlantKeepAlive.Mode.NETWORK_AND_PIPES);
 
     public static final ModConfigSpec.IntValue REACTOR_KEEP_LOADED_MAX = BUILDER
-            .comment("Most chunks one reactor keeps running that way; its own come first, then the nearest")
+            .comment("Most chunks one reactor keeps running that way; its own come first, then its steam and cooling circuit, then the rest")
             .defineInRange("reactorKeepLoadedMaxChunks", 64, 1, 1024);
 
     public static final ModConfigSpec.IntValue FUEL_LIFE_DAYS = BUILDER

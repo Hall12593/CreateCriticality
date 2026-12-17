@@ -252,7 +252,7 @@ public final class BlackBox {
     static final class Events {
         @SubscribeEvent
         static void onLevelTick(net.neoforged.neoforge.event.tick.LevelTickEvent.Post event) {
-            if (!(event.getLevel() instanceof ServerLevel level)) return;
+            if (!(event.getLevel() instanceof ServerLevel level) || !level.tickRateManager().runsNormally()) return;
             Torn torn = Torn.of(level);
             if (torn.boxes.isEmpty()) return;
             if (torn.boxes.removeIf(p -> {

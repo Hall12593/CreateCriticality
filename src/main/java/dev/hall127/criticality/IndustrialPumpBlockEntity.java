@@ -25,7 +25,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     int throttle = 100;
     private int movedThisSecond;
     /** Moved per tick over the last second, as the goggles show it. */
-    private int flow;
+    int flow;
     // Outlets at either end outside the simulation distance, of all it reaches, for the goggles
     private int asleep, reached;
 

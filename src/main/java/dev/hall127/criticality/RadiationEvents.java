@@ -19,6 +19,8 @@ public class RadiationEvents {
     @SubscribeEvent
     public static void onLevelTickPost(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
+        // Nothing runs during /tick freeze
+        if (!serverLevel.tickRateManager().runsNormally()) return;
         RadiationManager manager = RadiationManager.get(serverLevel);
         manager.tick(serverLevel);
 

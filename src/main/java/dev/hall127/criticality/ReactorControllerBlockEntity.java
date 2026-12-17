@@ -259,19 +259,58 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** Blocks around the vessel that count as part of it: pump motors, rod drive shafts, the lid's drives. */
     private static final int REACH = 3;
 
+    /** The last tick it found itself ready to run, and the tick it began to wait for its plant; -1 for neither. */
+    private long readyAt = -1, waitingSince = -1;
+    /** Ticks a reactor about to run on waits at most for its rods to come back and its plant to run as well. */
+    private static final int PLANT_WAIT = 200;
+    /** Ticks they have all been there, and how many it takes: the turbines and pumps look at their builds first. */
+    private int settled;
+    private static final int SETTLE_TICKS = 5;
+
+    /** Whether it is running, rather than waiting for the chunks round it, as it was saved. */
+    boolean ready() {
+        return level == null || level.isClientSide() || readyAt >= 0 && level.getGameTime() - readyAt <= 1;
+    }
+
     /**
      * Whether the whole vessel and what is bolted to it is loaded and ticking. While a world or
      * the chunks around a reactor are still loading, part of it is missing: checked then, the
      * fuel, pumps and drives in the unloaded part would count as gone and the physics would run
-     * wild for a moment. Until it is all there the reactor waits, as it was saved.
+     * wild for a moment. Rods hanging from a drive are entities, which come back some ticks after
+     * the blocks. Once the vessel is there, a reactor that was waiting also waits a while for
+     * those rods, and for the plant it holds, so that its pumps and turbines start again along
+     * with it.
      */
-    boolean ready() {
-        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return true;
+    private boolean awake() {
+        if (!(level instanceof ServerLevel server)) return true;
         BlockPos lo = formed() ? min.offset(-REACH, -REACH, -REACH) : worldPosition.offset(-16, 0, -16);
         BlockPos hi = formed() ? max.offset(REACH, REACH, REACH) : worldPosition.offset(16, 0, 16);
         for (int cx = lo.getX() >> 4; cx <= hi.getX() >> 4; cx++)
-            for (int cz = lo.getZ() >> 4; cz <= hi.getZ() >> 4; cz++)
-                if (!server.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) return false;
+            for (int cz = lo.getZ() >> 4; cz <= hi.getZ() >> 4; cz++) {
+                long chunk = net.minecraft.world.level.ChunkPos.asLong(cx, cz);
+                if (!server.shouldTickBlocksAt(chunk) || !server.areEntitiesLoaded(chunk)) {
+                    waitingSince = -1;
+                    settled = 0;
+                    return false;
+                }
+            }
+        if (ready()) return true;
+        if (waitingSince < 0) waitingSince = level.getGameTime();
+        if (level.getGameTime() - waitingSince >= PLANT_WAIT) return true;
+        settled = rodsBack() && plantAwake(server) ? settled + 1 : 0;
+        return settled > SETTLE_TICKS;
+    }
+
+    /** Whether no drive on the lid is still waiting for its rods to load: they would count as pulled right out. */
+    private boolean rodsBack() {
+        if (!formed()) return true;
+        for (BlockPos pos : BlockPos.betweenClosed(min.getX(), max.getY() + 1, min.getZ(), max.getX(), max.getY() + 1, max.getZ()))
+            if (level.getBlockEntity(pos) instanceof ControlRodDriveBlockEntity drive && drive.awaitingRods()) return false;
+        return true;
+    }
+
+    private boolean plantAwake(ServerLevel server) {
+        for (long chunk : keptChunks) if (!server.shouldTickBlocksAt(chunk)) return false;
         return true;
     }
 
@@ -396,6 +435,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             // The vessel is breached: the water is lost and the fuel is left to itself
             water = steam = power = decay = steamRate = 0;
             waterTemp = AMBIENT;
+            chill = 0f;
             waterHeight = 0;
         }
         if (was != formed()) setChanged();
@@ -779,12 +819,31 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** Client: how many chunks it holds, for the goggles. */
     private int keptCount;
 
+    /** The steam and cooling circuit on its ports, as last walked. */
+    private PlantKeepAlive.Circuit circuit;
+    /** When a pump on the circuit was last seen moving something; -1 before the first look. */
+    private long movedAt = -1;
+
     private void keepAlive() {
         if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return;
         long now = level.getGameTime();
-        // Soon after loading, then now and then
+        // Not yet looked at its build since loading: it does not know its ports, and goes on holding what it held
+        if (readyAt < 0) return;
         if (now % PlantKeepAlive.CHECK_TICKS != Math.floorMod(worldPosition.hashCode(), PlantKeepAlive.CHECK_TICKS)) return;
-        List<Long> want = PlantKeepAlive.wanted(server, this, min, max, REACH);
+        boolean inUse = mode != MODE_SHUTDOWN;
+        if (formed() && PlantKeepAlive.mode() == PlantKeepAlive.Mode.NETWORK_AND_PIPES) {
+            if (circuit == null || circuit.stale(now)) circuit = PlantKeepAlive.circuit(server, ports);
+            // Just loaded and still holding its plant: give the pumps time to show they are moving
+            if (circuit.moving(server) || movedAt < 0 && !keptChunks.isEmpty()) movedAt = now;
+            inUse |= movedAt >= 0 && now - movedAt < PlantKeepAlive.IDLE_TICKS;
+        } else circuit = null;
+        List<Long> want = PlantKeepAlive.wanted(server, this, min, max, REACH, circuit, inUse);
+        // With part of what it holds not loaded yet, the walk stopped short there: let nothing go for that
+        if (!want.isEmpty() && !plantAwake(server)) {
+            java.util.Set<Long> both = new java.util.LinkedHashSet<>(keptChunks);
+            both.addAll(want);
+            want = both.stream().limit(Config.REACTOR_KEEP_LOADED_MAX.get()).toList();
+        }
         keptCapped = want.size() >= Config.REACTOR_KEEP_LOADED_MAX.get();
         if (!want.equals(List.copyOf(keptChunks))) {
             keptChunks = PlantKeepAlive.hold(server, worldPosition, keptChunks, want);
@@ -804,15 +863,21 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     @Override
     public void tick() {
+        if (level != null && !level.isClientSide() && awake()) {
+            boolean resumed = !ready();
+            readyAt = level.getGameTime();
+            waitingSince = -1;
+            settled = 0;
+            // Its ports and pumps are not saved: until it has looked, no steam would leave and no pump would count
+            if (resumed) check();
+        }
         super.tick();
         if (level == null || level.isClientSide()) return;
         // Before waiting on the chunks round it: holding them is what lets it go on
         keepAlive();
         if (!formed() || !ready()) return;
-        if (level.getGameTime() % 10 == 0) {
-            update();
-            burnFuel(10);
-        }
+        if (level.getGameTime() % 10 == 0) update();
+        if (level.getGameTime() % 10 == 0) burnFuel(10);
         step();
         if (level.getGameTime() % 10 == 0) planAuto();
         driveAuto();
@@ -1201,7 +1266,12 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         water += wallCondensed / SteamFluid.STEAM_PER_WATER;
         if (water <= 0f) {
             waterTemp = AMBIENT;
+            chill = 0f;
         } else {
+            // The feed water's cold spreads through the vessel over a second or two
+            float mixed = Math.min(chill * FEED_MIXING, (waterTemp - AMBIENT) * water);
+            waterTemp -= mixed / water;
+            chill -= mixed;
             int nx = max.getX() - min.getX() + 1, ny = max.getY() - min.getY() + 1, nz = max.getZ() - min.getZ() + 1;
             float walls = footprint != null ? footprintEdges * ny + 2f * footprintArea : 2f * (nx * ny + ny * nz + nx * nz);
             float heatCapacity = Math.max(1f, water * WATER_HEAT_CAPACITY);
@@ -1373,6 +1443,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private void resetAfterAccident() {
         water = steam = power = decay = steamRate = 0;
         fuelTemp = waterTemp = AMBIENT;
+        chill = 0f;
         waterHeight = 0;
         doomed = -1;
     }
@@ -1383,17 +1454,35 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return waterCapacity;
     }
 
-    /** Cold water mixes in at the ambient temperature. */
+    /** Heat the water taken in has yet to soak up, in mB times degrees. */
+    private float chill;
+    /** Share of it soaked up each tick. */
+    private static final float FEED_MIXING = 0.05f;
+    /** The most water that can be waiting to mix, as a share of what the vessel holds. */
+    private static final float FEED_UNMIXED = 0.1f;
+
+    /**
+     * Cold water comes in at the ambient temperature and mixes in little by little. All at once, a
+     * pump catching up after a stop would collapse the steam bubbles in one tick, and k would jump
+     * faster than any computer can trip. A waiting reactor takes none: it would all count as one tick's.
+     */
     int fillWater(int amount, boolean simulate) {
+        if (!ready()) return 0;
         int added = Math.max(0, Math.min(amount, waterCapacity - (int) Math.ceil(water)));
         if (!simulate && added > 0) {
-            waterTemp = (waterTemp * water + AMBIENT * added) / (water + added);
             water += added;
+            chill += (waterTemp - AMBIENT) * added;
+            float most = Math.max(0f, (waterTemp - AMBIENT) * water * FEED_UNMIXED);
+            if (chill > most) {
+                waterTemp -= (chill - most) / water;
+                chill = most;
+            }
         }
         return added;
     }
 
     int drainSteam(int amount, boolean simulate) {
+        if (!ready()) return 0;
         int taken = Math.max(0, Math.min(amount, (int) steam));
         if (!simulate) steam -= taken;
         return taken;
@@ -1500,6 +1589,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putInt("PumpCount", pumpCount);
         tag.putInt("PumpsRunning", pumpsRunning);
         tag.putFloat("K", k);
+        if (!clientPacket) tag.putFloat("Chill", chill);
         if (!clientPacket) tag.putLongArray("KeptChunks", keptChunks.stream().mapToLong(Long::longValue).toArray());
         else {
             tag.putInt("KeptCount", keptChunks.size());
@@ -1615,6 +1705,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         iodine = tag.getFloat("Iodine");
         xenon = tag.getFloat("Xenon");
         xenonTrend = tag.getInt("XenonTrend");
+        if (!clientPacket) chill = tag.getFloat("Chill");
         waterTemp = tag.contains("WaterTemp") ? tag.getFloat("WaterTemp") : AMBIENT;
         waterHeight = tag.getFloat("WaterHeight");
         if (clientPacket) {

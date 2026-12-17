@@ -59,6 +59,8 @@ public final class LargePump {
     /** What one Reactor Internal Pump drives at full speed, in units of 256 fuel blocks served. */
     static final float INTERNAL_PUMP_SHARE = 2f;
     private static final int CHECK_TICKS = 40, REPORT_TICKS = 20;
+    /** How far from its drive a motor and what it drives can reach. */
+    static final int REACH = 6;
 
     // ── Plain parts ───────────────────────────────────────────────────────────
 
@@ -361,8 +363,8 @@ public final class LargePump {
         private boolean ready() {
             if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return true;
             BlockPos p = getBlockPos();
-            for (int cx = (p.getX() - 6) >> 4; cx <= (p.getX() + 6) >> 4; cx++)
-                for (int cz = (p.getZ() - 6) >> 4; cz <= (p.getZ() + 6) >> 4; cz++)
+            for (int cx = (p.getX() - REACH) >> 4; cx <= (p.getX() + REACH) >> 4; cx++)
+                for (int cz = (p.getZ() - REACH) >> 4; cz <= (p.getZ() + REACH) >> 4; cz++)
                     if (!server.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) return false;
             return true;
         }

@@ -44,8 +44,12 @@ final class TurbineSounds {
             if (loops != null) stop(be);
             return;
         }
-        if (loops == null || !sounds.isActive(loops[0]) || !sounds.isActive(loops[1])) {
-            if (loops != null) for (Loop loop : loops) loop.end();
+        if (loops != null && (!sounds.isActive(loops[0]) || !sounds.isActive(loops[1]))) {
+            LoopRetry.dropped(pos);
+            stop(be);
+            loops = null;
+        }
+        if (loops == null && LoopRetry.mayStart(pos)) {
             loops = new Loop[]{new Loop(be, Criticality.TURBINE_ROAR_SOUND.get(), true),
                     new Loop(be, Criticality.TURBINE_WHINE_SOUND.get(), false)};
             PLAYING.put(pos.immutable(), loops);

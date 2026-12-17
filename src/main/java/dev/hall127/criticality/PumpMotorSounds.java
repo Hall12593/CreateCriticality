@@ -23,8 +23,12 @@ final class PumpMotorSounds {
     static void update(LargePump.DriveBlockEntity drive) {
         Loop loop = PLAYING.get(drive.getBlockPos());
         var sounds = Minecraft.getInstance().getSoundManager();
-        if (loop != null && !sounds.isActive(loop)) loop = null;
-        if (loop == null) {
+        if (loop != null && !sounds.isActive(loop)) {
+            LoopRetry.dropped(drive.getBlockPos());
+            loop.finish();
+            loop = null;
+        }
+        if (loop == null && LoopRetry.mayStart(drive.getBlockPos())) {
             loop = new Loop(drive);
             PLAYING.put(drive.getBlockPos().immutable(), loop);
             sounds.play(loop);

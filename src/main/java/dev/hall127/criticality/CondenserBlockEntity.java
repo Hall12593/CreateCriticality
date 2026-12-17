@@ -46,7 +46,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     /** Steam per tick each fan at full speed adds. */
     private static final int PER_FAN = 100;
     /** Fans count from up to this many blocks away, with nothing but air between. */
-    private static final int FAN_REACH = 4;
+    static final int FAN_REACH = 4;
     private static final float FAN_FULL_SPEED = 256f;
     /** Steam per tick the cooling water can take at most, per block, and the cooling water each mB of steam warms. */
     private static final int COOLANT_MAX = 200, COOLANT_PER_STEAM = 2;

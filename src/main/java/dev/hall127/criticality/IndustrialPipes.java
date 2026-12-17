@@ -48,6 +48,11 @@ public final class IndustrialPipes {
         VERSION.incrementAndGet();
     }
 
+    /** Goes up with every change to any pipe. */
+    static int version() {
+        return VERSION.get();
+    }
+
     @net.neoforged.bus.api.SubscribeEvent
     static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
         if (event.getLevel().isClientSide()) return;

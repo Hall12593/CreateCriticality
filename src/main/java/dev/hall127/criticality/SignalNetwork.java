@@ -503,7 +503,7 @@ public final class SignalNetwork extends SavedData {
 
         @SubscribeEvent
         public static void onLevelTick(LevelTickEvent.Post event) {
-            if (event.getLevel() instanceof ServerLevel level && level.getGameTime() % 40 == 0) {
+            if (event.getLevel() instanceof ServerLevel level && level.tickRateManager().runsNormally() && level.getGameTime() % 40 == 0) {
                 SignalNetwork net = of(level);
                 if (!net.wires.isEmpty() || !net.hubs.isEmpty() || !net.stations.isEmpty()) {
                     net.validate();

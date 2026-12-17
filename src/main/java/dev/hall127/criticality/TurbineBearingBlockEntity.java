@@ -96,6 +96,19 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         return formed() && ports.contains(pos);
     }
 
+    List<BlockPos> portPositions() {
+        return ports;
+    }
+
+    /** Adds the chunks the turbine stands in. */
+    void addChunks(java.util.Set<Long> chunks) {
+        BlockPos far = worldPosition.relative(getBlockState().getValue(BlockStateProperties.FACING).getOpposite(), length);
+        int across = (width + 1) / 2;
+        for (int cx = (Math.min(worldPosition.getX(), far.getX()) - across) >> 4; cx <= (Math.max(worldPosition.getX(), far.getX()) + across) >> 4; cx++)
+            for (int cz = (Math.min(worldPosition.getZ(), far.getZ()) - across) >> 4; cz <= (Math.max(worldPosition.getZ(), far.getZ()) + across) >> 4; cz++)
+                chunks.add(net.minecraft.world.level.ChunkPos.asLong(cx, cz));
+    }
+
     @Override
     public void lazyTick() {
         super.lazyTick();
@@ -112,7 +125,11 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
                 Math.max(worldPosition.getX(), far.getX()) + across, Math.max(worldPosition.getZ(), far.getZ()) + across);
     }
 
+    /** Whether it has looked at its build since it was loaded. */
+    private boolean checked;
+
     void check() {
+        checked = true;
         Direction facing = getBlockState().getValue(BlockStateProperties.FACING);
         TurbineStructure.Result result = TurbineStructure.check(level, worldPosition, facing);
         problem = result.problem();
@@ -189,6 +206,9 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
             TurbineSounds.update(this);
             return;
         }
+
+        // At once after loading: until it has looked, its ports do not know it and take no steam
+        if (!checked && chunksLoaded()) check();
 
         int used = 0;
         if (formed()) {

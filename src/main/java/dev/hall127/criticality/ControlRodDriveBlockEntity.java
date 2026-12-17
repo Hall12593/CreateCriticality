@@ -106,6 +106,11 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         return level.getBlockEntity(breakerFrom) instanceof ReactorControllerBlockEntity r && r.formed() && !r.ready();
     }
 
+    /** Whether the rods it was carrying have yet to load: it is not known then how far in they are. */
+    boolean awaitingRods() {
+        return running && carrying && movedContraption == null;
+    }
+
     /** Lets the rods fall, as a reactor computer's SCRAM asks, for the next few ticks. */
     void computerScram(long until) {
         scramUntil = until;
@@ -190,7 +195,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
             // collide with: a SCRAM then sent them into the floor when they turned up. So the drive
             // waits for them while they may still come back. Lost for good (gone while unloaded,
             // say), it gives up on them so it can pick up rods again.
-            if (running && carrying && movedContraption == null) {
+            if (awaitingRods()) {
                 needsContraption = true;
                 orphaned = rodsMayComeBack() ? 0 : orphaned + 1;
             } else orphaned = 0;
