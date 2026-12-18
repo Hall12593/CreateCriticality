@@ -6,6 +6,7 @@
     "criticality:reactor_computer",
     "criticality:gauge_panel",
     "criticality:core_heat_display",
+    "criticality:mimic_board",
     "criticality:black_box",
     "criticality:reactor_alarm",
     "criticality:reactor_data_port",

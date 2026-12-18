@@ -205,7 +205,7 @@ public final class PanelControls {
         }
 
         /** Whether its target is there and its cables reach it. */
-        int check(Level level, BlockPos at) {
+        int check(Level level, List<BlockPos> at) {
             if (link == null) return UNLINKED;
             return target(level, link) != null && SignalNetwork.reaches(level, at, link) ? OK : NO_SIGNAL;
         }
@@ -237,7 +237,7 @@ public final class PanelControls {
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            boolean[] used = level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.used() : new boolean[]{true, true, true, true};
+            boolean[] used = panel(level, pos) instanceof PanelBlockEntity panel ? panel.used() : new boolean[]{true, true, true, true};
             VoxelShape shape = Shapes.empty();
             for (int slot = 0; slot < 4; slot++)
                 if (used[slot]) shape = Shapes.or(shape, slotShape(state, slot));
@@ -259,14 +259,14 @@ public final class PanelControls {
         @Override
         protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                   InteractionHand hand, BlockHitResult hit) {
-            if (ControlRoom.isWrench(stack) && !player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof PanelBlockEntity named) {
+            if (ControlRoom.isWrench(stack) && !player.isShiftKeyDown() && panel(level, pos) instanceof PanelBlockEntity named) {
                 int index = aimed(state, pos, hit);
                 if (named.slots[index] == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
                 if (level.isClientSide()) ControlNameScreen.open(pos, index, named.slots[index].name);
                 return ItemInteractionResult.sidedSuccess(level.isClientSide());
             }
             boolean dye = stack.getItem() instanceof DyeItem, sponge = stack.is(Items.SPONGE);
-            if (!(dye || sponge) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            if (!(dye || sponge) || !(panel(level, pos) instanceof PanelBlockEntity panel))
                 return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             Slot slot = panel.slots[aimed(state, pos, hit)];
             if (slot == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
@@ -282,7 +282,7 @@ public final class PanelControls {
 
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-            if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
+            if (!(panel(level, pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
             int index = aimed(state, pos, hit);
             if (panel.slots[index] == null) return InteractionResult.PASS;
             if (!level.isClientSide()) panel.use(index, player.isShiftKeyDown(), player);
@@ -293,7 +293,7 @@ public final class PanelControls {
         @Override
         public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest,
                                            FluidState fluid) {
-            if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
+            if (panel(level, pos) instanceof PanelBlockEntity panel) {
                 HitResult hit = player.pick(player.blockInteractionRange(), 1f, false);
                 int index = aimed(state, pos, hit);
                 if (panel.slots[index] == null) for (int i = 0; i < 4; i++) if (panel.slots[i] != null) index = i;
@@ -313,14 +313,14 @@ public final class PanelControls {
 
         @Override
         protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-            if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PanelBlockEntity panel)
+            if (!state.is(newState.getBlock()) && panel(level, pos) instanceof PanelBlockEntity panel)
                 for (Slot slot : panel.slots) if (slot != null) Block.popResource(level, pos, slot.toStack());
             super.onRemove(state, level, pos, newState, moving);
         }
 
         @Override
         public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-            if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
+            if (panel(level, pos) instanceof PanelBlockEntity panel) {
                 Slot slot = panel.slots[aimed(state, pos, target)];
                 if (slot != null) return slot.toStack();
             }
@@ -342,11 +342,24 @@ public final class PanelControls {
 
     // ── The block entity ──────────────────────────────────────────────────────
 
+    /** The controls at pos: a panel's, or those set into a Mimic Board. Null for neither. */
+    static PanelBlockEntity panel(BlockGetter level, BlockPos pos) {
+        BlockEntity be = level.getBlockEntity(pos);
+        return be instanceof PanelBlockEntity panel ? panel : be instanceof MimicBoard.BoardBlockEntity board ? board.controls : null;
+    }
+
     public static class PanelBlockEntity extends BlockEntity {
         final Slot[] slots = new Slot[4];
+        /** The Mimic Board this is a part of, or null for a panel of its own. */
+        MimicBoard.BoardBlockEntity board;
 
         public PanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
+        }
+
+        /** The blocks a cable may come to for these: any block of the board they are set into. */
+        List<BlockPos> points() {
+            return board == null ? List.of(worldPosition) : board.points();
         }
 
         boolean[] used() {
@@ -366,7 +379,7 @@ public final class PanelControls {
             Slot slot = slots[index];
             if (slot == null || level == null) return;
             long now = level.getGameTime();
-            Target target = slot.check(level, worldPosition) == OK ? target(level, slot.link) : null;
+            Target target = slot.check(level, points()) == OK ? target(level, slot.link) : null;
             switch (slot.kind) {
                 case SPEED_LEVER -> {
                     int next = Math.max(0, Math.min(NOTCHES, slot.position + (down ? -1 : 1)));
@@ -420,9 +433,10 @@ public final class PanelControls {
         void tick() {
             if (level == null || level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
             boolean changed = false;
+            List<BlockPos> from = count() == 0 ? List.of() : points();
             for (Slot slot : slots) {
                 if (slot == null) continue;
-                int state = slot.check(level, worldPosition);
+                int state = slot.check(level, from);
                 if (state == OK) {
                     slot.cutOff = 0;
                     if (slot.behind) {
@@ -447,7 +461,7 @@ public final class PanelControls {
 
         void sync() {
             if (level == null || level.isClientSide()) return;
-            for (Slot slot : slots) if (slot != null) slot.state = slot.check(level, worldPosition);
+            for (Slot slot : slots) if (slot != null) slot.state = slot.check(level, points());
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }
@@ -458,7 +472,7 @@ public final class PanelControls {
             save(tag, false);
         }
 
-        private void save(CompoundTag tag, boolean client) {
+        void save(CompoundTag tag, boolean client) {
             ListTag list = new ListTag();
             for (int i = 0; i < 4; i++) {
                 if (slots[i] == null) continue;
@@ -542,6 +556,15 @@ public final class PanelControls {
                             .withStyle(ChatFormatting.GREEN), true);
                     level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, 1.6f);
                 }
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
+
+            // Into a free quarter of a Mimic Board
+            if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board
+                    && context.getClickedFace() == MimicBoard.front(level.getBlockState(pos))) {
+                int index = ReactorGauge.Frame.of(level.getBlockState(pos)).slotAt(pos, context.getClickLocation());
+                if (board.taken(index)) return InteractionResult.FAIL;
+                if (!level.isClientSide()) insert(board.controls, index, context.getItemInHand(), player);
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
 

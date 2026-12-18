@@ -120,7 +120,7 @@ public final class ReactorGauge {
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            boolean[] used = level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.used() : new boolean[]{true, true, true, true};
+            boolean[] used = panel(level, pos) instanceof PanelBlockEntity panel ? panel.used() : new boolean[]{true, true, true, true};
             VoxelShape shape = Shapes.empty();
             for (int slot = 0; slot < 4; slot++)
                 if (used[slot]) shape = Shapes.or(shape, slotShape(state, slot));
@@ -143,7 +143,7 @@ public final class ReactorGauge {
         protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                   InteractionHand hand, BlockHitResult hit) {
             boolean dye = stack.getItem() instanceof DyeItem, sponge = stack.is(Items.SPONGE);
-            if (!(dye || sponge) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            if (!(dye || sponge) || !(panel(level, pos) instanceof PanelBlockEntity panel))
                 return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             Slot slot = panel.slots[Frame.of(state).slotAt(pos, hit.getLocation())];
             if (slot == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
@@ -159,7 +159,7 @@ public final class ReactorGauge {
 
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-            if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
+            if (!(panel(level, pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
             Slot slot = panel.slots[Frame.of(state).slotAt(pos, hit.getLocation())];
             if (slot == null) return InteractionResult.PASS;
             if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -167,9 +167,9 @@ public final class ReactorGauge {
                 int index = Frame.of(state).slotAt(pos, hit.getLocation());
                 // Unlinked, or sneaking: choose its rod on the map of the reactor its cables reach
                 if ((slot.link == null || player.isShiftKeyDown()) && SignalNetwork.required()) {
-                    ReactorControllerBlockEntity reached = SignalNetwork.onlyReactor(level, List.of(pos));
+                    ReactorControllerBlockEntity reached = SignalNetwork.onlyReactor(level, panel.points());
                     if (reached == null) {
-                        player.displayClientMessage(Component.translatable(SignalNetwork.reactors(level, List.of(pos)).isEmpty()
+                        player.displayClientMessage(Component.translatable(SignalNetwork.reactors(level, panel.points()).isEmpty()
                                 ? "criticality.gauge.no_network" : "criticality.gauge.many_reactors")
                                 .withStyle(ChatFormatting.RED), true);
                         return InteractionResult.SUCCESS;
@@ -180,7 +180,7 @@ public final class ReactorGauge {
                 // Opens the reactor's own panel with this rod picked out on the map
                 ReactorControllerBlockEntity reactor = slot.link == null ? null : ReactorControllerBlockEntity.around(level, slot.link);
                 int column = reactor == null ? -1 : reactor.columnOfDrive(slot.link);
-                if (column < 0 || !SignalNetwork.reaches(level, pos, slot.link) || (reactor.computers == 0 && !SignalNetwork.required())) {
+                if (column < 0 || !SignalNetwork.reaches(level, panel.points(), slot.link) || (reactor.computers == 0 && !SignalNetwork.required())) {
                     player.displayClientMessage(Component.translatable("criticality.gauge.no_signal_chat")
                             .withStyle(ChatFormatting.RED), true);
                     return InteractionResult.SUCCESS;
@@ -209,7 +209,7 @@ public final class ReactorGauge {
         @Override
         public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest,
                                            FluidState fluid) {
-            if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
+            if (panel(level, pos) instanceof PanelBlockEntity panel) {
                 HitResult hit = player.pick(player.blockInteractionRange(), 1f, false);
                 int index = Frame.of(state).slotAt(pos, hit.getLocation());
                 if (panel.slots[index] == null) for (int i = 0; i < 4; i++) if (panel.slots[i] != null) index = i;
@@ -229,14 +229,14 @@ public final class ReactorGauge {
 
         @Override
         protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-            if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PanelBlockEntity panel)
+            if (!state.is(newState.getBlock()) && panel(level, pos) instanceof PanelBlockEntity panel)
                 for (Slot slot : panel.slots) if (slot != null) Block.popResource(level, pos, slot.toStack());
             super.onRemove(state, level, pos, newState, moving);
         }
 
         @Override
         public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-            if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
+            if (panel(level, pos) instanceof PanelBlockEntity panel) {
                 Slot slot = panel.slots[Frame.of(state).slotAt(pos, target.getLocation())];
                 if (slot != null) return slot.toStack();
             }
@@ -292,7 +292,7 @@ public final class ReactorGauge {
         }
 
         /** Reads the reactor again; true if anything the client shows changed. */
-        boolean read(Level level, BlockPos at) {
+        boolean read(Level level, List<BlockPos> at) {
             if (machine) return readMachine(level, at);
             int newState;
             String newTitle = "", newValue = "";
@@ -304,9 +304,9 @@ public final class ReactorGauge {
             // Not linked, a dial reads the one reactor its cables reach (named apart from the auto-rod
             // mark below: the same name here hid that field, and the mark never changed after loading)
             boolean cabled = link == null && !rod && SignalNetwork.required();
-            if (cabled) reactor = SignalNetwork.onlyReactor(level, List.of(at));
+            if (cabled) reactor = SignalNetwork.onlyReactor(level, at);
             if (link == null && !cabled) newState = UNLINKED;
-            else if (cabled && reactor == null) newState = SignalNetwork.reactors(level, List.of(at)).isEmpty() ? NO_SIGNAL : UNLINKED;
+            else if (cabled && reactor == null) newState = SignalNetwork.reactors(level, at).isEmpty() ? NO_SIGNAL : UNLINKED;
             else if (reactor == null || (!cabled && !SignalNetwork.reaches(level, at, link))) newState = NO_SIGNAL;
             else if (rod ? reactor.computers == 0 && !SignalNetwork.required() : !cabled && !reactor.hasComputer(link)) newState = NO_COMPUTER;
             else if (rod) {
@@ -353,14 +353,14 @@ public final class ReactorGauge {
         }
 
         /** A Machine Gauge reads its machine, over the cables; true if anything the client shows changed. */
-        private boolean readMachine(Level level, BlockPos at) {
+        private boolean readMachine(Level level, List<BlockPos> at) {
             int newState, newScale = 0;
             String newTitle = "", newValue = "", newKey = "";
             float newFraction = -1f;
             Metered target = machine(level);
             List<Metered.Meter> meters = target == null ? List.of() : target.meters();
             if (link == null) newState = UNLINKED;
-            else if (meters.isEmpty() || !SignalNetwork.reachesAny(level, at, target.signalPoints())) newState = NO_SIGNAL;
+            else if (meters.isEmpty() || at.stream().noneMatch(p -> SignalNetwork.reachesAny(level, p, target.signalPoints()))) newState = NO_SIGNAL;
             else {
                 newState = OK;
                 meter = Math.floorMod(meter, meters.size());
@@ -435,8 +435,16 @@ public final class ReactorGauge {
 
     // ── The block entity ──────────────────────────────────────────────────────
 
+    /** The gauges at pos: a panel's, or those set into a Mimic Board. Null for neither. */
+    static PanelBlockEntity panel(BlockGetter level, BlockPos pos) {
+        BlockEntity be = level.getBlockEntity(pos);
+        return be instanceof PanelBlockEntity panel ? panel : be instanceof MimicBoard.BoardBlockEntity board ? board.gauges : null;
+    }
+
     public static class PanelBlockEntity extends BlockEntity implements IHaveGoggleInformation {
         final Slot[] slots = new Slot[4];
+        /** The Mimic Board this is a part of, or null for a panel of its own. */
+        MimicBoard.BoardBlockEntity board;
 
         public PanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
             super(type, pos, blockState);
@@ -458,6 +466,11 @@ public final class ReactorGauge {
             return true;
         }
 
+        /** The blocks a cable may come to for these: any block of the board they are set into. */
+        List<BlockPos> points() {
+            return board == null ? List.of(worldPosition) : board.points();
+        }
+
         boolean[] used() {
             boolean[] used = new boolean[4];
             for (int i = 0; i < 4; i++) used[i] = slots[i] != null;
@@ -477,8 +490,10 @@ public final class ReactorGauge {
         /** Reads every gauge again; sends them to the clients if anything shows differently, or if told to. */
         void refresh(boolean force) {
             if (level == null || level.isClientSide()) return;
+            if (count() == 0 && !force) return;
             boolean changed = force;
-            for (Slot slot : slots) if (slot != null && slot.read(level, worldPosition)) changed = true;
+            List<BlockPos> from = points();
+            for (Slot slot : slots) if (slot != null && slot.read(level, from)) changed = true;
             if (!changed) return;
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
@@ -518,7 +533,7 @@ public final class ReactorGauge {
             save(tag, false);
         }
 
-        private void save(CompoundTag tag, boolean client) {
+        void save(CompoundTag tag, boolean client) {
             ListTag list = new ListTag();
             for (int i = 0; i < 4; i++) {
                 if (slots[i] == null) continue;
@@ -609,6 +624,15 @@ public final class ReactorGauge {
             boolean target = machine ? level.getBlockEntity(pos) instanceof Metered
                     : rod ? clicked instanceof ControlRodDriveBlock : clicked instanceof ReactorComputerBlock;
             if (target && player != null && player.isShiftKeyDown()) return link(context);
+
+            // Into a free quarter of a Mimic Board
+            if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board
+                    && context.getClickedFace() == MimicBoard.front(level.getBlockState(pos))) {
+                int index = Frame.of(level.getBlockState(pos)).slotAt(pos, context.getClickLocation());
+                if (board.taken(index)) return InteractionResult.FAIL;
+                if (!level.isClientSide()) insert(board.gauges, index, context.getItemInHand(), player);
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
 
             // Into a free quarter of a panel that faces the way we clicked: the panel itself, or the
             // one already on the face of the block we clicked

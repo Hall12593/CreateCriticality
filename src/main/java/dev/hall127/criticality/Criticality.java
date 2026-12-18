@@ -242,9 +242,10 @@ public class Criticality {
     // ── Mimic Board ───────────────────────────────────────────────────────────
 
     public static final DeferredBlock<MimicBoard.BoardBlock> MIMIC_BOARD = BLOCKS.registerBlock("mimic_board",
-            MimicBoard.BoardBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2f, 6f)
+            MimicBoard.BoardBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2f, 6f).noOcclusion()
                     .requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
-    public static final DeferredItem<BlockItem> MIMIC_BOARD_ITEM = ITEMS.registerSimpleBlockItem("mimic_board", MIMIC_BOARD);
+    public static final DeferredItem<MimicBoard.BoardItem> MIMIC_BOARD_ITEM = ITEMS.register("mimic_board",
+            () -> new MimicBoard.BoardItem(MIMIC_BOARD.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MimicBoard.BoardBlockEntity>> MIMIC_BOARD_BE =
             BLOCK_ENTITY_TYPES.register("mimic_board", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new MimicBoard.BoardBlockEntity(Criticality.MIMIC_BOARD_BE.get(), pos, state),

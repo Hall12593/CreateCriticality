@@ -142,6 +142,11 @@ public final class SignalNetwork extends SavedData {
         return net.members.values();
     }
 
+    /** Whether a cable comes to this block, or a hub touches it. */
+    static boolean cabled(Level level, BlockPos pos) {
+        return level instanceof ServerLevel server && of(server).components().containsKey(pos);
+    }
+
     static boolean isDevice(BlockState state) {
         return state.is(DEVICES);
     }

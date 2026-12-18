@@ -93,7 +93,7 @@ public class ReactorMenu extends AbstractContainerMenu {
         if (highlight == PICK) {
             // A rod picked for the gauge that opened this
             if (id < ACTIONS && pickPanel != null && player.level().isLoaded(pos) && player.level().isLoaded(pickPanel) && player.level().getBlockEntity(pos) instanceof ReactorControllerBlockEntity be
-                    && player.level().getBlockEntity(pickPanel) instanceof ReactorGauge.PanelBlockEntity panel
+                    && ReactorGauge.panel(player.level(), pickPanel) instanceof ReactorGauge.PanelBlockEntity panel
                     && panel.pickRod(pickSlot, be, id, player)) player.closeContainer();
             return true;
         }

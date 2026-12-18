@@ -1,6 +1,7 @@
 package dev.hall127.criticality;
 
 import com.mojang.serialization.MapCodec;
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,6 +27,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -34,11 +37,17 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
@@ -56,7 +65,9 @@ import java.util.Set;
  *
  * <p>Each block is a grid of {@link #N} by {@link #N} points, two pixels apart. A block keeps the
  * stretch of trace from each of its points to the next one right and the next one down, so every
- * stretch belongs to one block only. It is a full block: gauges, switches and lamps hang on it.
+ * stretch belongs to one block only. Gauges and panel controls are set into it, one to a quarter
+ * of a block, over the traces: a switch or a dial in the middle of a line. They are the same
+ * ones that make panels of their own ({@link ReactorGauge}, {@link PanelControls}).
  */
 public final class MimicBoard {
 
@@ -69,6 +80,10 @@ public final class MimicBoard {
     /** Stretches one sneak-click may rub out. */
     private static final int MOST_ERASED = 4096;
     static final int MAX_TEXT = 24;
+    /** How thick a board is: as a gauge. */
+    static final float THICKNESS = ReactorGauge.THICKNESS;
+    /** Blocks of one board searched for a cable. */
+    private static final int MOST_BLOCKS = 512;
 
     /** What can stand on a board. {@code half} is how far it reaches from its point, in pixels. */
     enum Symbol {
@@ -145,7 +160,7 @@ public final class MimicBoard {
         /** Where it is in the world, just clear of the board's face. */
         Vec3 at(BlockState state) {
             ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
-            Vector3f v = new Vector3f(f.normal()).mul(0.51f).add(new Vector3f(f.right()).mul((2 * x + 1) / 16f - 0.5f))
+            Vector3f v = new Vector3f(f.normal()).mul(-0.5f + THICKNESS + 0.01f).add(new Vector3f(f.right()).mul((2 * x + 1) / 16f - 0.5f))
                     .add(new Vector3f(f.down()).mul((2 * y + 1) / 16f - 0.5f));
             return pos.getCenter().add(v.x, v.y, v.z);
         }
@@ -253,7 +268,7 @@ public final class MimicBoard {
             builder.add(FACE, FACING);
         }
 
-        /** A full block: it stands on its own. */
+        /** It needs nothing behind it. */
         @Override
         protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
             return true;
@@ -264,10 +279,100 @@ public final class MimicBoard {
             return new BoardBlockEntity(Criticality.MIMIC_BOARD_BE.get(), pos, state);
         }
 
-        /** A wrench turns the symbol it is pointed at. */
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            VoxelShape shape = part(state, -0.5f, -0.5f, 1f, 0f, THICKNESS);
+            if (level.getBlockEntity(pos) instanceof BoardBlockEntity board)
+                for (int i = 0; i < 4; i++)
+                    if (board.taken(i)) shape = Shapes.or(shape, part(state, (i & 1) == 0 ? -0.5f : 0f, (i & 2) == 0 ? -0.5f : 0f, 0.5f,
+                            THICKNESS, THICKNESS + (board.gauges.slots[i] != null ? ReactorGauge.THICKNESS : 5f / 16f)));
+            return shape;
+        }
+
+        /** A square box on the face: its top left corner and size, and how far it stands off the mount, in blocks. */
+        private static VoxelShape part(BlockState state, float u, float v, float size, float from, float to) {
+            ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+            Vector3f a = new Vector3f(f.right()).mul(u).add(new Vector3f(f.down()).mul(v)).add(new Vector3f(f.normal()).mul(from - 0.5f));
+            Vector3f b = new Vector3f(f.right()).mul(u + size).add(new Vector3f(f.down()).mul(v + size)).add(new Vector3f(f.normal()).mul(to - 0.5f));
+            return Shapes.box(Math.min(a.x, b.x) + 0.5, Math.min(a.y, b.y) + 0.5, Math.min(a.z, b.z) + 0.5,
+                    Math.max(a.x, b.x) + 0.5, Math.max(a.y, b.y) + 0.5, Math.max(a.z, b.z) + 0.5);
+        }
+
+        /** The edges between boards of one surface are never seen. */
+        @Override
+        protected boolean skipRendering(BlockState state, BlockState other, Direction side) {
+            return state == other || super.skipRendering(state, other, side);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+            if (level.isClientSide() || type != Criticality.MIMIC_BOARD_BE.get()) return null;
+            return (BlockEntityTicker<T>) (BlockEntityTicker<BoardBlockEntity>) (l, p, s, be) -> {
+                be.gauges.tick();
+                be.controls.tick();
+            };
+        }
+
+        /** What is set into the quarter aimed at works as it does on a panel of its own. */
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (!(level.getBlockEntity(pos) instanceof BoardBlockEntity board)) return InteractionResult.PASS;
+            int index = PanelControls.aimed(state, pos, hit);
+            if (board.controls.slots[index] != null) return Criticality.CONTROL_PANEL.get().useWithoutItem(state, level, pos, player, hit);
+            if (board.gauges.slots[index] != null) return Criticality.GAUGE_PANEL.get().useWithoutItem(state, level, pos, player, hit);
+            return InteractionResult.PASS;
+        }
+
+        /** Breaking takes off the gauge or control you are looking at; the board itself where there is none. */
+        @Override
+        public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
+            if (level.getBlockEntity(pos) instanceof BoardBlockEntity board) {
+                int index = PanelControls.aimed(state, pos, player.pick(player.blockInteractionRange(), 1f, false));
+                if (board.taken(index)) {
+                    if (!level.isClientSide()) {
+                        if (!player.isCreative()) Block.popResource(level, pos, board.stack(index));
+                        board.gauges.slots[index] = null;
+                        board.controls.slots[index] = null;
+                        board.sync();
+                    }
+                    level.playSound(player, pos, getSoundType(state, level, pos, player).getBreakSound(), SoundSource.BLOCKS, 0.8f, 1f);
+                    return false;
+                }
+                if (player.isCreative()) {
+                    java.util.Arrays.fill(board.gauges.slots, null);
+                    java.util.Arrays.fill(board.controls.slots, null);
+                }
+            }
+            return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+            if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BoardBlockEntity board)
+                for (int i = 0; i < 4; i++) if (board.taken(i)) Block.popResource(level, pos, board.stack(i));
+            super.onRemove(state, level, pos, newState, moving);
+        }
+
+        @Override
+        public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
+            if (level.getBlockEntity(pos) instanceof BoardBlockEntity board) {
+                int index = PanelControls.aimed(state, pos, target);
+                if (board.taken(index)) return board.stack(index);
+            }
+            return super.getCloneItemStack(state, target, level, pos, player);
+        }
+
+        /** The pen draws under what is set into the board; a wrench turns the symbol it is pointed at. */
         @Override
         protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                   InteractionHand hand, BlockHitResult hit) {
+            if (stack.getItem() instanceof PenItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            if (level.getBlockEntity(pos) instanceof BoardBlockEntity board) {
+                int index = PanelControls.aimed(state, pos, hit);
+                if (board.controls.slots[index] != null) return Criticality.CONTROL_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit);
+                if (board.gauges.slots[index] != null) return Criticality.GAUGE_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit);
+            }
             if (ControlRoom.isWrench(stack) && hit.getDirection() == front(state)) {
                 Found found = find(level, state, pos, hit.getLocation());
                 if (found != null && found.mark.symbol != Symbol.LABEL) {
@@ -311,15 +416,66 @@ public final class MimicBoard {
 
     // ── The block entity ──────────────────────────────────────────────────────
 
-    public static class BoardBlockEntity extends BlockEntity {
+    public static class BoardBlockEntity extends BlockEntity implements IHaveGoggleInformation {
         /** For each point, the stretch to its right and the one below it: a dye's id plus one, or 0. */
         final byte[] traces = new byte[N * N * 2];
         final List<Mark> marks = new ArrayList<>();
         /** Counts the changes to the drawing: the client lays it out again only then. */
         int revision;
+        /** The gauges and controls set into it, by quarter; no quarter holds both. */
+        final ReactorGauge.PanelBlockEntity gauges;
+        final PanelControls.PanelBlockEntity controls;
+        private ListTag marksRead;
+        private List<BlockPos> points = List.of();
+        private long pointsAt = Long.MIN_VALUE;
 
         public BoardBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
+            gauges = new ReactorGauge.PanelBlockEntity(type, pos, state);
+            controls = new PanelControls.PanelBlockEntity(type, pos, state);
+            gauges.board = controls.board = this;
+        }
+
+        @Override
+        public void setLevel(Level level) {
+            super.setLevel(level);
+            gauges.setLevel(level);
+            controls.setLevel(level);
+        }
+
+        boolean taken(int quarter) {
+            return gauges.slots[quarter] != null || controls.slots[quarter] != null;
+        }
+
+        /** What is set into a taken quarter, as an item. */
+        ItemStack stack(int quarter) {
+            return gauges.slots[quarter] != null ? gauges.slots[quarter].toStack() : controls.slots[quarter].toStack();
+        }
+
+        /** The blocks of this board with a cable, so one cable serves everything on it; this block if there are none. Looked up every two seconds. */
+        List<BlockPos> points() {
+            if (level == null || !SignalNetwork.required()) return List.of(worldPosition);
+            if (pointsAt != Long.MIN_VALUE && level.getGameTime() - pointsAt < 40 && level.getGameTime() >= pointsAt) return points;
+            pointsAt = level.getGameTime();
+            List<BlockPos> found = new ArrayList<>();
+            BlockPos right = HeatDisplay.step(getBlockState(), false), down = HeatDisplay.step(getBlockState(), true);
+            Set<BlockPos> seen = new HashSet<>(Set.of(worldPosition));
+            Deque<BlockPos> open = new ArrayDeque<>(seen);
+            while (!open.isEmpty()) {
+                BlockPos at = open.poll();
+                if (SignalNetwork.cabled(level, at)) found.add(at);
+                for (BlockPos next : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
+                    if (seen.size() < MOST_BLOCKS && !seen.contains(next) && level.isLoaded(next) && level.getBlockState(next) == getBlockState()) {
+                        seen.add(next);
+                        open.add(next);
+                    }
+            }
+            return points = found.isEmpty() ? List.of(worldPosition) : found;
+        }
+
+        @Override
+        public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+            return gauges.count() > 0 && gauges.addToGoggleTooltip(tooltip, isPlayerSneaking);
         }
 
         Mark at(int x, int y) {
@@ -329,11 +485,14 @@ public final class MimicBoard {
 
         void sync() {
             revision++;
+            marksRead = null;
             setChanged();
             if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
 
-        private void save(CompoundTag tag) {
+        private void save(CompoundTag tag, boolean client) {
+            gauges.save(tag, client);
+            controls.save(tag, client);
             tag.putByteArray("Traces", traces.clone());
             ListTag list = new ListTag();
             for (Mark mark : marks) list.add(mark.save());
@@ -343,24 +502,30 @@ public final class MimicBoard {
         @Override
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
-            save(tag);
+            save(tag, false);
         }
 
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            gauges.loadAdditional(tag, registries);
+            controls.loadAdditional(tag, registries);
+            // A dial that moved comes with the whole board: the drawing is laid out again only if it changed too
             byte[] read = tag.getByteArray("Traces");
+            ListTag list = tag.getList("Marks", Tag.TAG_COMPOUND);
+            if (list.equals(marksRead) && java.util.Arrays.equals(read, traces)) return;
+            marksRead = list.copy();
             java.util.Arrays.fill(traces, (byte) 0);
             for (int i = 0; i < Math.min(read.length, traces.length); i++) traces[i] = (byte) Mth.clamp(read[i], 0, 16);
             marks.clear();
-            for (Tag mark : tag.getList("Marks", Tag.TAG_COMPOUND)) if (marks.size() < N * N) marks.add(Mark.load((CompoundTag) mark));
+            for (Tag mark : list) if (marks.size() < N * N) marks.add(Mark.load((CompoundTag) mark));
             revision++;
         }
 
         @Override
         public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             CompoundTag tag = new CompoundTag();
-            save(tag);
+            save(tag, true);
             return tag;
         }
 
@@ -372,6 +537,45 @@ public final class MimicBoard {
         @Override
         public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
             loadAdditional(packet.getTag(), registries);
+        }
+    }
+
+    // ── The item ──────────────────────────────────────────────────────────────
+
+    /** Against a board, another one carries its surface on, past the edge nearest the click. Sneak to place it as any block. */
+    public static class BoardItem extends BlockItem {
+        public BoardItem(Block block, Properties properties) {
+            super(block, properties);
+        }
+
+        private static class Beside extends BlockPlaceContext {
+            final BlockState like;
+
+            Beside(UseOnContext context, BlockPos pos, BlockState like) {
+                super(context.getPlayer(), context.getHand(), context.getItemInHand(),
+                        new BlockHitResult(pos.getCenter(), context.getClickedFace(), pos, false));
+                this.like = like;
+            }
+        }
+
+        @Override
+        public InteractionResult useOn(UseOnContext context) {
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            BlockState state = level.getBlockState(pos);
+            if (!(state.getBlock() instanceof BoardBlock) || context.getPlayer() == null || context.getPlayer().isShiftKeyDown()) return super.useOn(context);
+            float[] p = pixels(state, pos, context.getClickLocation());
+            float x = p[0] - 8f, y = p[1] - 8f;
+            boolean down = Math.abs(y) > Math.abs(x);
+            BlockPos step = HeatDisplay.step(state, down), at = (down ? y : x) < 0 ? pos.subtract(step) : pos.offset(step);
+            Beside beside = new Beside(context, at, state);
+            return beside.replacingClickedOnBlock() ? place(beside) : InteractionResult.FAIL;
+        }
+
+        @Override
+        protected BlockState getPlacementState(BlockPlaceContext context) {
+            if (!(context instanceof Beside beside)) return super.getPlacementState(context);
+            return canPlace(context, beside.like) ? beside.like : null;
         }
     }
 
@@ -517,7 +721,7 @@ public final class MimicBoard {
             BlockPos pos = context.getClickedPos();
             BlockState state = level.getBlockState(pos);
             Player player = context.getPlayer();
-            if (player == null || !(state.getBlock() instanceof BoardBlock) || context.getClickedFace() != front(state)) return InteractionResult.PASS;
+            if (player == null || !(state.getBlock() instanceof BoardBlock) || context.getClickedFace() == front(state).getOpposite()) return InteractionResult.PASS;
             if (!player.mayUseItemAt(pos, context.getClickedFace(), context.getItemInHand())) return InteractionResult.FAIL;
             ItemStack stack = context.getItemInHand();
             Spot at = spot(state, pos, context.getClickLocation());

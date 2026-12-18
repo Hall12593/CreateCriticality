@@ -1792,12 +1792,12 @@ public final class NuclearPonderScenes {
         mimicSymbol(scene, corner, 20, 14, MimicBoard.Symbol.CONDENSER, net.minecraft.world.item.DyeColor.LIGHT_BLUE, "");
         mimicSymbol(scene, corner, 13, 20, MimicBoard.Symbol.PUMP, net.minecraft.world.item.DyeColor.LIGHT_BLUE, "");
         scene.idle(5);
-        mimicSymbol(scene, corner, 27, 6, MimicBoard.Symbol.GENERATOR, net.minecraft.world.item.DyeColor.RED, "");
-        mimicSymbol(scene, corner, 32, 6, MimicBoard.Symbol.BREAKER, net.minecraft.world.item.DyeColor.RED, "");
+        mimicSymbol(scene, corner, 25, 6, MimicBoard.Symbol.GENERATOR, net.minecraft.world.item.DyeColor.RED, "");
+        mimicSymbol(scene, corner, 34, 6, MimicBoard.Symbol.BREAKER, net.minecraft.world.item.DyeColor.RED, "");
         mimicSymbol(scene, corner, 37, 13, MimicBoard.Symbol.TRANSFORMER, net.minecraft.world.item.DyeColor.RED, "");
         scene.overlay().showText(100)
                 .text("Symbols stand for the machines. Put them on the traces, and turn one with a wrench.")
-                .pointAt(mimicPoint(corner, 27, 6)).placeNearTarget().attachKeyFrame();
+                .pointAt(mimicPoint(corner, 25, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
 
         mimicSymbol(scene, corner, 28, 18, MimicBoard.Symbol.LABEL, net.minecraft.world.item.DyeColor.WHITE, "UNIT 1");
@@ -1806,12 +1806,37 @@ public final class NuclearPonderScenes {
                 .text("A label writes a few words on the board, or under the symbol you click.")
                 .pointAt(mimicPoint(corner, 28, 18)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
-        scene.overlay().showControls(mimicPoint(corner, 34, 6), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(pen);
+        scene.overlay().showControls(mimicPoint(corner, 29, 6), Pointing.DOWN, 30).rightClick()
+                .withItem(new ItemStack(Criticality.SWITCH_LEVER_ITEM.get()));
         scene.idle(10);
-        scene.addInstruction(s -> MimicBoard.erase(s.getWorld(), s.getWorld().getBlockState(corner), corner.west(4), mimicPoint(corner, 34, 6)));
+        scene.addInstruction(s -> {
+            if (s.getWorld().getBlockEntity(corner.west(3)) instanceof MimicBoard.BoardBlockEntity board) {
+                PanelControls.Slot on = new PanelControls.Slot();
+                on.kind = PanelControls.Kind.SWITCH;
+                on.position = 1;
+                on.state = PanelControls.OK;
+                board.controls.slots[3] = on;
+            }
+            if (s.getWorld().getBlockEntity(corner.west()) instanceof MimicBoard.BoardBlockEntity board) {
+                ReactorGauge.Slot dial = new ReactorGauge.Slot();
+                dial.reading = ReactorReadings.HEAT;
+                dial.state = ReactorGauge.OK;
+                dial.title = dial.reading.shortName();
+                dial.value = "62%";
+                dial.fraction = 0.62f;
+                board.gauges.slots[2] = dial;
+            }
+        });
+        scene.overlay().showText(120)
+                .text("Gauges, levers, switches, knobs and buttons go right onto the board, four to a block: set a switch or a dial into the line it belongs to.")
+                .pointAt(mimicPoint(corner, 29, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+        scene.overlay().showControls(mimicPoint(corner, 37, 8), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(pen);
+        scene.idle(10);
+        scene.addInstruction(s -> MimicBoard.erase(s.getWorld(), s.getWorld().getBlockState(corner), corner.west(4), mimicPoint(corner, 37, 8)));
         scene.overlay().showText(90)
                 .text("Sneak-right-click rubs out a symbol, or a trace up to the next symbol or branch.")
-                .pointAt(mimicPoint(corner, 34, 6)).placeNearTarget().attachKeyFrame();
+                .pointAt(mimicPoint(corner, 37, 8)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
     }
 

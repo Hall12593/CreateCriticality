@@ -34,7 +34,7 @@ public record ControlNamePacket(BlockPos pos, int slot, String name) implements 
         Player player = ctx.player();
         if (p.slot < 0 || p.slot > 3 || !player.level().isLoaded(p.pos)
                 || player.distanceToSqr(p.pos.getCenter()) > 64) return;
-        if (player.level().getBlockEntity(p.pos) instanceof PanelControls.PanelBlockEntity panel)
+        if (PanelControls.panel(player.level(), p.pos) instanceof PanelControls.PanelBlockEntity panel)
             panel.name(p.slot, p.name);
     }
 }

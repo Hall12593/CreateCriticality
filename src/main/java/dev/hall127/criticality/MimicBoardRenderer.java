@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.createmod.catnip.outliner.Outliner;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -36,22 +35,31 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     private static final float WIDE = 0.45f;
 
     private final Font font;
+    private final ReactorGaugeRenderer gauges;
+    private final PanelControlsRenderer controls;
     private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
     public MimicBoardRenderer(BlockEntityRendererProvider.Context context) {
         font = context.getFont();
+        gauges = new ReactorGaugeRenderer(context);
+        controls = new PanelControlsRenderer(context);
     }
 
     @Override
     public void render(MimicBoard.BoardBlockEntity board, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (board.getLevel() == null) return;
         BlockState state = board.getBlockState();
-        // Inside a full block it is dark: the light falls on its face
-        int lit = LevelRenderer.getLightColor(board.getLevel(), board.getBlockPos().relative(MimicBoard.front(state)));
         // A trace into the next block shows only while that block is there
         boolean right = joined(board, false), down = joined(board, true);
-        long key = PanelMesh.mix(PanelMesh.mix(lit, board.revision), (right ? 1 : 0) + (down ? 2 : 0));
-        meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, p, b, lit));
+        long key = PanelMesh.mix(PanelMesh.mix(light, board.revision), (right ? 1 : 0) + (down ? 2 : 0));
+        meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, p, b, light));
+        // Gauges and controls stand on its face, as they would on a wall
+        org.joml.Vector3f off = ReactorGauge.Frame.of(state).normal().mul(MimicBoard.THICKNESS);
+        pose.pushPose();
+        pose.translate(off.x, off.y, off.z);
+        if (board.gauges.count() > 0) gauges.render(board.gauges, partialTick, pose, buffers, light, overlay);
+        if (board.controls.count() > 0) controls.render(board.controls, partialTick, pose, buffers, light, overlay);
+        pose.popPose();
     }
 
     private static boolean joined(MimicBoard.BoardBlockEntity board, boolean down) {
@@ -67,7 +75,8 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     private void lay(MimicBoard.BoardBlockEntity board, boolean right, boolean down, PoseStack pose, MultiBufferSource buffers, int light) {
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(board.getBlockState());
         pose.pushPose();
-        pose.translate(0.5f + frame.normal().x * 0.5f, 0.5f + frame.normal().y * 0.5f, 0.5f + frame.normal().z * 0.5f);
+        float face = MimicBoard.THICKNESS - 0.5f;
+        pose.translate(0.5f + frame.normal().x * face, 0.5f + frame.normal().y * face, 0.5f + frame.normal().z * face);
         pose.last().pose().mul(new Matrix4f(
                 frame.right().x, frame.right().y, frame.right().z, 0,
                 frame.down().x, frame.down().y, frame.down().z, 0,
@@ -250,7 +259,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (!(pen.getItem() instanceof MimicBoard.PenItem)) return;
         BlockPos pos = hit.getBlockPos();
         BlockState state = mc.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof MimicBoard.BoardBlock) || hit.getDirection() != MimicBoard.front(state)) return;
+        if (!(state.getBlock() instanceof MimicBoard.BoardBlock) || hit.getDirection() == MimicBoard.front(state).getOpposite()) return;
         int colour = colour(MimicBoard.PenItem.colour(pen)) & 0xFFFFFF;
         MimicBoard.Spot at = MimicBoard.spot(state, pos, hit.getLocation());
         Vec3 here = at.at(state);

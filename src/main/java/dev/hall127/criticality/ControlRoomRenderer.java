@@ -285,7 +285,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.ControlsBlockEntity controls) return Annunciator.label(controls, state, hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.PanelBlockEntity panel) return RodSelect.label(panel, state, mc.player.getEyePosition(), hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.MotionBlockEntity controls) return RodSelect.label(controls, state, mc.player.getEyePosition(), hit);
-        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof PanelControls.PanelBlockEntity panel) return PanelControls.label(panel, state, hit);
+        if (PanelControls.panel(mc.level, hit.getBlockPos()) instanceof PanelControls.PanelBlockEntity panel) return PanelControls.label(panel, state, hit);
         if (!(mc.level.getBlockEntity(hit.getBlockPos()) instanceof ControlRoom.LinkedBlockEntity be)) {
             if (state.getBlock() instanceof ControlRoom.TerminalBlock) return List.of(Component.translatable(
                     state.getValue(ControlRoom.OPEN) ? "criticality.terminal.open" : "criticality.terminal.closed"));
