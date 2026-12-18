@@ -460,7 +460,7 @@ public final class LargePump {
             tooltip.add(Component.literal(indent).append(targetName().copy().withStyle(ChatFormatting.WHITE)));
             if (!problem.isEmpty()) {
                 tooltip.add(Component.literal(indent).append(Component.translatable(problem, problemArgs).withStyle(ChatFormatting.GOLD)));
-                return true;
+                return GoggleText.wrap(tooltip);
             }
             if (kind == Kind.WATER)
                 tooltip.add(Component.literal(indent).append(Component.translatable("criticality.large_pump.flow",
@@ -475,7 +475,7 @@ public final class LargePump {
                 tooltip.add(Component.literal(indent).append(Component.translatable("criticality.large_pump.stopped")
                         .withStyle(ChatFormatting.RED)));
             if (supply != null) supply.addToGoggles(tooltip, shaftShare() > 0f);
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

@@ -143,7 +143,7 @@ public final class PlantAnchor {
                             : "criticality.plant_anchor.disabled").withStyle(ChatFormatting.GOLD);
             tooltip.add(Component.literal("    ").append(line));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

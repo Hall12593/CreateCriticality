@@ -330,7 +330,7 @@ public final class ReactorAlarm {
                     .withStyle(ChatFormatting.GRAY));
             tooltip.add(Component.literal("    ").append(Component.translatable(active ? "criticality.alarm.sounding"
                     : "criticality.alarm.quiet")).withStyle(active ? ChatFormatting.RED : ChatFormatting.DARK_GREEN));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

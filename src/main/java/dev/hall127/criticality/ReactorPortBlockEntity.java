@@ -144,7 +144,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         if (asleep > 0)
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.pipes.asleep",
                     asleep, outlets).withStyle(ChatFormatting.GOLD)));
-        return true;
+        return GoggleText.wrap(tooltip);
     }
 
     @Override

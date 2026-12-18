@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "criticality:item/trace_pen",
+    "layer1": "criticality:item/trace_pen_nib"
+  }
+}

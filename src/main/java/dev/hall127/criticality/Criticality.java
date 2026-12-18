@@ -239,6 +239,19 @@ public class Criticality {
     public static final DeferredItem<BlackBox.LocatorItem> BLACK_BOX_LOCATOR = ITEMS.register("black_box_locator",
             () -> new BlackBox.LocatorItem(new Item.Properties()));
 
+    // ── Mimic Board ───────────────────────────────────────────────────────────
+
+    public static final DeferredBlock<MimicBoard.BoardBlock> MIMIC_BOARD = BLOCKS.registerBlock("mimic_board",
+            MimicBoard.BoardBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2f, 6f)
+                    .requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> MIMIC_BOARD_ITEM = ITEMS.registerSimpleBlockItem("mimic_board", MIMIC_BOARD);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MimicBoard.BoardBlockEntity>> MIMIC_BOARD_BE =
+            BLOCK_ENTITY_TYPES.register("mimic_board", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new MimicBoard.BoardBlockEntity(Criticality.MIMIC_BOARD_BE.get(), pos, state),
+                    MIMIC_BOARD.get()).build(null));
+    public static final DeferredItem<MimicBoard.PenItem> TRACE_PEN = ITEMS.registerItem("trace_pen",
+            MimicBoard.PenItem::new, new Item.Properties().stacksTo(1));
+
     // ── Core heat display ─────────────────────────────────────────────────────
 
     public static final DeferredBlock<HeatDisplay.DisplayBlock> HEAT_DISPLAY = BLOCKS.registerBlock("core_heat_display",
@@ -1105,6 +1118,8 @@ public class Criticality {
                 output.accept(PUSH_BUTTON_ITEM.get());
                 output.accept(PANEL_RELAY_ITEM.get());
                 output.accept(HEAT_DISPLAY_ITEM.get());
+                output.accept(MIMIC_BOARD_ITEM.get());
+                output.accept(TRACE_PEN.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());
                 output.accept(GEIGER_COUNTER.get());

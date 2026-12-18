@@ -276,13 +276,13 @@ public final class CoolingTower {
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.cooling_tower.title")));
             if (!problem.isEmpty()) {
                 tooltip.add(line("problem." + problem, ChatFormatting.RED, MIN_GAP, gap, MIN_HEIGHT, height));
-                return true;
+                return GoggleText.wrap(tooltip);
             }
             tooltip.add(line("flow", ChatFormatting.GRAY, flow, rate));
             tooltip.add(line("column", ChatFormatting.DARK_GRAY, fills, gap, height));
             tooltip.add(line("evaporation", ChatFormatting.DARK_GRAY, Math.round(EVAPORATION * 100)));
             if (overflow > 0) tooltip.add(line("overflow", ChatFormatting.GOLD, overflow));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         private static Component line(String key, ChatFormatting color, Object... args) {

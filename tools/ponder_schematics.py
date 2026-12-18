@@ -538,7 +538,17 @@ def rod_select():
     write('control_room/rod_select', b)
 
 
+def mimic_board():
+    """A wall of empty Mimic Boards, 5 by 3; the scene draws on them."""
+    b = {}
+    plate(b, 7, 7)
+    for x in range(1, 6):
+        for y in range(1, 4):
+            b[(x, y, 4)] = M + 'mimic_board[face=wall,facing=north]'
+    write('control_room/mimic_board', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board()

@@ -309,7 +309,7 @@ public final class IndustrialValve {
             if (redstone > 0)
                 tooltip.add(Component.literal("    ").append(Component.translatable("criticality.valve.redstone",
                         Math.round(redstone * 100 / 15f))).withStyle(ChatFormatting.RED));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

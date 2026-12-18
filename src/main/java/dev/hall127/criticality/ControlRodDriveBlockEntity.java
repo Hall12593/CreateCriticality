@@ -466,7 +466,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                     .withStyle(ChatFormatting.GOLD)));
         tooltip.add(Component.literal("    ").append(Component.translatable(
                 "criticality.drive.depth", String.format("%.2f", offset)).withStyle(ChatFormatting.GRAY)));
-        return true;
+        return GoggleText.wrap(tooltip);
     }
 
     @Override

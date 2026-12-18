@@ -264,14 +264,14 @@ public final class HeatDisplay {
                     screen.width(), screen.height(), origin.columns, origin.rows).withStyle(ChatFormatting.GRAY)));
             if (origin.state != OK) {
                 tooltip.add(Component.literal("    ").append(Component.translatable(problemKey(origin.state)).withStyle(ChatFormatting.RED)));
-                return true;
+                return GoggleText.wrap(tooltip);
             }
             int hottest = -1;
             for (int t : origin.temps) hottest = Math.max(hottest, t);
             if (hottest >= 0)
                 tooltip.add(Component.literal("    ").append(Component.translatable("criticality.heat_display.hottest", hottest)
                         .withStyle(ChatFormatting.GOLD)));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         static String problemKey(int state) {

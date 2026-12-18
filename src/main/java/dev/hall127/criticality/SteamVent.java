@@ -176,7 +176,7 @@ public final class SteamVent {
                     .withStyle(ChatFormatting.GRAY));
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.vent.flow", flow, capacity()))
                     .withStyle(ChatFormatting.GRAY));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

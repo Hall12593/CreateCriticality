@@ -1,0 +1,581 @@
+package dev.hall127.criticality;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * The Mimic Board: a wall or desk of plates on which a player draws the plant, as control rooms do:
+ * coloured traces for its steam, water and electricity, with symbols for its machines and labels.
+ * Boards side by side facing the same way are one surface, and a trace runs on from one to the next.
+ *
+ * <p>Each block is a grid of {@link #N} by {@link #N} points, two pixels apart. A block keeps the
+ * stretch of trace from each of its points to the next one right and the next one down, so every
+ * stretch belongs to one block only. It is a full block: gauges, switches and lamps hang on it.
+ */
+public final class MimicBoard {
+
+    private MimicBoard() {}
+
+    /** Points along each side of a block. */
+    static final int N = 8;
+    /** Longest trace one click may draw, in points: sixteen blocks each way. */
+    private static final int REACH = 16 * N;
+    /** Stretches one sneak-click may rub out. */
+    private static final int MOST_ERASED = 4096;
+    static final int MAX_TEXT = 24;
+
+    /** What can stand on a board. {@code half} is how far it reaches from its point, in pixels. */
+    enum Symbol {
+        GENERATOR(3f), TRANSFORMER(3.5f), BREAKER(2f), BATTERY(3f), PUMP(3f), VALVE(3f), TURBINE(5f), REACTOR(5f), CONDENSER(4f), LABEL(0.9f);
+
+        final float half;
+
+        Symbol(float half) {
+            this.half = half;
+        }
+
+        String key() {
+            return "criticality.mimic." + name().toLowerCase(Locale.ROOT);
+        }
+
+        static Symbol of(int i) {
+            return values()[Math.floorMod(i, values().length)];
+        }
+    }
+
+    /** A symbol at a point of its block. */
+    static final class Mark {
+        final int x, y;
+        Symbol symbol;
+        /** Lying along an upright trace rather than a level one. */
+        boolean upright;
+        /** A dye's id. */
+        int colour;
+        String text = "";
+
+        Mark(int x, int y, Symbol symbol, int colour) {
+            this.x = x;
+            this.y = y;
+            this.symbol = symbol;
+            this.colour = colour;
+        }
+
+        CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putByte("X", (byte) x);
+            tag.putByte("Y", (byte) y);
+            tag.putString("Symbol", symbol.name());
+            tag.putBoolean("Upright", upright);
+            tag.putByte("Colour", (byte) colour);
+            if (!text.isEmpty()) tag.putString("Text", text);
+            return tag;
+        }
+
+        static Mark load(CompoundTag tag) {
+            Symbol symbol;
+            try {
+                symbol = Symbol.valueOf(tag.getString("Symbol"));
+            } catch (IllegalArgumentException unknown) {
+                symbol = Symbol.LABEL;
+            }
+            Mark mark = new Mark(Mth.clamp(tag.getByte("X"), 0, N - 1), Mth.clamp(tag.getByte("Y"), 0, N - 1), symbol, tag.getByte("Colour") & 15);
+            mark.upright = tag.getBoolean("Upright");
+            mark.text = tag.getString("Text");
+            return mark;
+        }
+    }
+
+    // ── Places on a board ─────────────────────────────────────────────────────
+
+    /** A point of a board: its block, and its column and row there. */
+    record Spot(BlockPos pos, int x, int y) {
+        /** The point this far right and down, on whichever block that is. */
+        Spot move(BlockState state, int right, int down) {
+            int c = x + right, r = y + down;
+            return new Spot(pos.offset(HeatDisplay.step(state, false).multiply(Math.floorDiv(c, N)))
+                    .offset(HeatDisplay.step(state, true).multiply(Math.floorDiv(r, N))), Math.floorMod(c, N), Math.floorMod(r, N));
+        }
+
+        /** Where it is in the world, just clear of the board's face. */
+        Vec3 at(BlockState state) {
+            ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+            Vector3f v = new Vector3f(f.normal()).mul(0.51f).add(new Vector3f(f.right()).mul((2 * x + 1) / 16f - 0.5f))
+                    .add(new Vector3f(f.down()).mul((2 * y + 1) / 16f - 0.5f));
+            return pos.getCenter().add(v.x, v.y, v.z);
+        }
+    }
+
+    /** One stretch of trace: from its point to the next one right, or down. */
+    record Stretch(Spot from, boolean down) {
+        Spot to(BlockState state) {
+            return from.move(state, down ? 0 : 1, down ? 1 : 0);
+        }
+    }
+
+    static Direction front(BlockState state) {
+        Vector3f n = ReactorGauge.Frame.of(state).normal();
+        return Direction.getNearest(n.x, n.y, n.z);
+    }
+
+    /** Where on its face a point of the world is, in pixels from the top left. */
+    static float[] pixels(BlockState state, BlockPos pos, Vec3 at) {
+        ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+        Vector3f local = at.subtract(pos.getCenter()).toVector3f();
+        return new float[]{Mth.clamp(local.dot(f.right()) * 16f + 8f, 0f, 15.99f), Mth.clamp(local.dot(f.down()) * 16f + 8f, 0f, 15.99f)};
+    }
+
+    static Spot spot(BlockState state, BlockPos pos, Vec3 at) {
+        float[] p = pixels(state, pos, at);
+        return new Spot(pos.immutable(), (int) (p[0] / 2f), (int) (p[1] / 2f));
+    }
+
+    /** The way from one point to another of the same surface: {right, down}, in points, or null if they share none. */
+    static int[] between(BlockState state, Spot a, Spot b) {
+        BlockPos d = b.pos().subtract(a.pos()), right = HeatDisplay.step(state, false), down = HeatDisplay.step(state, true);
+        int c = d.getX() * right.getX() + d.getY() * right.getY() + d.getZ() * right.getZ();
+        int r = d.getX() * down.getX() + d.getY() * down.getY() + d.getZ() * down.getZ();
+        if (!right.multiply(c).offset(down.multiply(r)).equals(d)) return null;
+        return new int[]{c * N + b.x() - a.x(), r * N + b.y() - a.y()};
+    }
+
+    /** Where a trace between two points turns: it runs the longer way first. */
+    static Spot corner(BlockState state, Spot a, int[] way) {
+        return Math.abs(way[0]) >= Math.abs(way[1]) ? a.move(state, way[0], 0) : a.move(state, 0, way[1]);
+    }
+
+    /** The stretches of a trace from a to b, or null if it is too long or runs off the board. */
+    static List<Stretch> route(BlockGetter level, BlockState state, Spot a, Spot b) {
+        int[] way = between(state, a, b);
+        if (way == null || Math.abs(way[0]) > REACH || Math.abs(way[1]) > REACH) return null;
+        Spot corner = corner(state, a, way);
+        List<Stretch> all = new ArrayList<>();
+        if (!run(level, state, a, corner, all) || !run(level, state, corner, b, all)) return null;
+        return all;
+    }
+
+    private static boolean run(BlockGetter level, BlockState state, Spot a, Spot b, List<Stretch> into) {
+        int[] way = between(state, a, b);
+        if (way == null) return false;
+        boolean down = way[1] != 0;
+        int length = down ? way[1] : way[0];
+        Spot from = length < 0 ? b : a;
+        for (int i = 0; i < Math.abs(length); i++) {
+            Stretch s = new Stretch(from, down);
+            from = s.to(state);
+            if (board(level, state, s.from().pos()) == null || board(level, state, from.pos()) == null) return false;
+            into.add(s);
+        }
+        return true;
+    }
+
+    /** The board at pos, if it is on the same surface as one in this state. */
+    static BoardBlockEntity board(BlockGetter level, BlockState state, BlockPos pos) {
+        return level.getBlockState(pos) == state && level.getBlockEntity(pos) instanceof BoardBlockEntity be ? be : null;
+    }
+
+    /** The colour of a stretch: a dye's id plus one, or 0 for no trace. */
+    static int trace(BlockGetter level, BlockState state, Stretch s) {
+        BoardBlockEntity be = board(level, state, s.from().pos());
+        return be == null || board(level, state, s.to(state).pos()) == null ? 0 : be.traces[index(s)];
+    }
+
+    private static int index(Stretch s) {
+        return (s.from().y() * N + s.from().x()) * 2 + (s.down() ? 1 : 0);
+    }
+
+    /** The four stretches that meet at a point. */
+    static List<Stretch> around(BlockState state, Spot at) {
+        return List.of(new Stretch(at, false), new Stretch(at, true), new Stretch(at.move(state, -1, 0), false), new Stretch(at.move(state, 0, -1), true));
+    }
+
+    // ── The block ─────────────────────────────────────────────────────────────
+
+    public static class BoardBlock extends FaceAttachedHorizontalDirectionalBlock implements EntityBlock {
+        public static final MapCodec<BoardBlock> CODEC = simpleCodec(BoardBlock::new);
+
+        public BoardBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected MapCodec<? extends FaceAttachedHorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACE, FACING);
+        }
+
+        /** A full block: it stands on its own. */
+        @Override
+        protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+            return true;
+        }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new BoardBlockEntity(Criticality.MIMIC_BOARD_BE.get(), pos, state);
+        }
+
+        /** A wrench turns the symbol it is pointed at. */
+        @Override
+        protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                                  InteractionHand hand, BlockHitResult hit) {
+            if (ControlRoom.isWrench(stack) && hit.getDirection() == front(state)) {
+                Found found = find(level, state, pos, hit.getLocation());
+                if (found != null && found.mark.symbol != Symbol.LABEL) {
+                    if (!level.isClientSide()) {
+                        found.mark.upright = !found.mark.upright;
+                        found.board.sync();
+                        sound(level, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, 1f);
+                    }
+                    return ItemInteractionResult.sidedSuccess(level.isClientSide());
+                }
+            }
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+    }
+
+    record Found(BoardBlockEntity board, Mark mark) {}
+
+    /** The symbol whose drawing covers a point of the world, on this block or over its edge from the next. */
+    static Found find(BlockGetter level, BlockState state, BlockPos pos, Vec3 at) {
+        float[] p = pixels(state, pos, at);
+        Found best = null;
+        float nearest = Float.MAX_VALUE;
+        for (int r = -1; r <= 1; r++)
+            for (int c = -1; c <= 1; c++) {
+                BoardBlockEntity be = board(level, state, pos.offset(HeatDisplay.step(state, false).multiply(c)).offset(HeatDisplay.step(state, true).multiply(r)));
+                if (be == null) continue;
+                for (Mark mark : be.marks) {
+                    float dx = Math.abs(c * 16 + 2 * mark.x + 1 - p[0]), dy = Math.abs(r * 16 + 2 * mark.y + 1 - p[1]);
+                    float wide = mark.symbol == Symbol.LABEL ? Math.max(1f, mark.text.length() * 0.45f) : mark.symbol.half;
+                    if (dx > wide || dy > Math.max(1f, mark.symbol.half) || dx + dy >= nearest) continue;
+                    nearest = dx + dy;
+                    best = new Found(be, mark);
+                }
+            }
+        return best;
+    }
+
+    private static void sound(Level level, BlockPos pos, SoundEvent event, float pitch) {
+        level.playSound(null, pos, event, SoundSource.BLOCKS, 0.6f, pitch);
+    }
+
+    // ── The block entity ──────────────────────────────────────────────────────
+
+    public static class BoardBlockEntity extends BlockEntity {
+        /** For each point, the stretch to its right and the one below it: a dye's id plus one, or 0. */
+        final byte[] traces = new byte[N * N * 2];
+        final List<Mark> marks = new ArrayList<>();
+        /** Counts the changes to the drawing: the client lays it out again only then. */
+        int revision;
+
+        public BoardBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+            super(type, pos, state);
+        }
+
+        Mark at(int x, int y) {
+            for (Mark mark : marks) if (mark.x == x && mark.y == y) return mark;
+            return null;
+        }
+
+        void sync() {
+            revision++;
+            setChanged();
+            if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+
+        private void save(CompoundTag tag) {
+            tag.putByteArray("Traces", traces.clone());
+            ListTag list = new ListTag();
+            for (Mark mark : marks) list.add(mark.save());
+            tag.put("Marks", list);
+        }
+
+        @Override
+        protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
+            save(tag);
+        }
+
+        @Override
+        protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
+            byte[] read = tag.getByteArray("Traces");
+            java.util.Arrays.fill(traces, (byte) 0);
+            for (int i = 0; i < Math.min(read.length, traces.length); i++) traces[i] = (byte) Mth.clamp(read[i], 0, 16);
+            marks.clear();
+            for (Tag mark : tag.getList("Marks", Tag.TAG_COMPOUND)) if (marks.size() < N * N) marks.add(Mark.load((CompoundTag) mark));
+            revision++;
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            CompoundTag tag = new CompoundTag();
+            save(tag);
+            return tag;
+        }
+
+        @Override
+        public Packet<ClientGamePacketListener> getUpdatePacket() {
+            return ClientboundBlockEntityDataPacket.create(this);
+        }
+
+        @Override
+        public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+            loadAdditional(packet.getTag(), registries);
+        }
+    }
+
+    // ── Drawing, on the server ────────────────────────────────────────────────
+
+    static void draw(Level level, BlockState state, List<Stretch> route, int colour) {
+        Set<BoardBlockEntity> touched = new HashSet<>();
+        for (Stretch s : route) {
+            BoardBlockEntity be = board(level, state, s.from().pos());
+            if (be == null) continue;
+            be.traces[index(s)] = (byte) colour;
+            touched.add(be);
+        }
+        touched.forEach(BoardBlockEntity::sync);
+    }
+
+    /** Puts a symbol at a point, lying along the trace there, in place of whatever stood on it, which leaves it its words. */
+    static void place(Level level, BlockState state, Spot at, Symbol symbol, int colour, String text) {
+        BoardBlockEntity be = board(level, state, at.pos());
+        if (be == null) return;
+        Mark old = be.at(at.x(), at.y());
+        be.marks.remove(old);
+        Mark mark = new Mark(at.x(), at.y(), symbol, colour);
+        mark.text = text.isEmpty() && old != null ? old.text : text;
+        boolean flat = false, up = false;
+        for (Stretch s : around(state, at)) if (trace(level, state, s) != 0) {
+            if (s.down()) up = true;
+            else flat = true;
+        }
+        // A vessel and a condenser stand as they do in the plant, whichever way their traces run
+        mark.upright = up && !flat && symbol != Symbol.REACTOR && symbol != Symbol.CONDENSER;
+        be.marks.add(mark);
+        be.sync();
+    }
+
+    /** Rubs out the symbol under a point of the world, or else the trace nearest it as far as it runs without branching. */
+    static boolean erase(Level level, BlockState state, BlockPos pos, Vec3 at) {
+        Found found = find(level, state, pos, at);
+        if (found != null) {
+            found.board.marks.remove(found.mark);
+            found.board.sync();
+            return true;
+        }
+        Spot near = spot(state, pos, at);
+        float[] p = pixels(state, pos, at);
+        Stretch start = null;
+        float nearest = 1.6f;
+        for (Stretch s : around(state, near)) {
+            if (trace(level, state, s) == 0) continue;
+            int[] way = between(state, new Spot(pos, 0, 0), s.from());
+            float x0 = way[0] * 2 + 1, y0 = way[1] * 2 + 1;
+            float dx = p[0] - Mth.clamp(p[0], x0, s.down() ? x0 : x0 + 2), dy = p[1] - Mth.clamp(p[1], y0, s.down() ? y0 + 2 : y0);
+            float d = Mth.sqrt(dx * dx + dy * dy);
+            if (d < nearest) {
+                nearest = d;
+                start = s;
+            }
+        }
+        if (start == null) return false;
+        int colour = trace(level, state, start);
+        Set<Stretch> run = new HashSet<>();
+        Deque<Stretch> open = new ArrayDeque<>(List.of(start));
+        while (!open.isEmpty() && run.size() < MOST_ERASED) {
+            Stretch s = open.poll();
+            if (!run.add(s)) continue;
+            for (Spot end : new Spot[]{s.from(), s.to(state)}) {
+                BoardBlockEntity be = board(level, state, end.pos());
+                if (be == null || be.at(end.x(), end.y()) != null) continue;
+                List<Stretch> on = new ArrayList<>();
+                for (Stretch next : around(state, end)) if (trace(level, state, next) == colour) on.add(next);
+                if (on.size() == 2) open.addAll(on);
+            }
+        }
+        draw(level, state, List.copyOf(run), 0);
+        return true;
+    }
+
+    // ── The Trace Pen ─────────────────────────────────────────────────────────
+
+    /**
+     * Draws on Mimic Boards. Right-click in the air to choose a colour and what to draw: a trace, a
+     * symbol or a label. A trace goes from point to point, each click running on from the last;
+     * clicking the same point again lets go of it. Sneak-right-click rubs out.
+     */
+    public static class PenItem extends Item {
+        /** What the pen draws: a trace, or the symbol of this number plus one. */
+        static final int TRACE = 0;
+
+        public PenItem(Item.Properties properties) {
+            super(properties);
+        }
+
+        private static CompoundTag data(ItemStack stack) {
+            return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        }
+
+        static int mode(ItemStack stack) {
+            return Mth.clamp(data(stack).getInt("Mode"), 0, Symbol.values().length);
+        }
+
+        /** A dye's id; red to begin with. */
+        static int colour(ItemStack stack) {
+            CompoundTag tag = data(stack);
+            return tag.contains("Colour") ? tag.getInt("Colour") & 15 : net.minecraft.world.item.DyeColor.RED.getId();
+        }
+
+        static void set(ItemStack stack, int mode, int colour) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                tag.putInt("Mode", Mth.clamp(mode, 0, Symbol.values().length));
+                tag.putInt("Colour", colour & 15);
+                tag.remove("Start");
+            });
+        }
+
+        /** The point the next trace runs from, or null. */
+        static Spot start(ItemStack stack) {
+            CompoundTag tag = data(stack);
+            return tag.contains("Start") ? new Spot(BlockPos.of(tag.getLong("Start")), tag.getInt("StartX") & 7, tag.getInt("StartY") & 7) : null;
+        }
+
+        private static void setStart(ItemStack stack, Spot at) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                if (at == null) {
+                    tag.remove("Start");
+                    return;
+                }
+                tag.putLong("Start", at.pos().asLong());
+                tag.putInt("StartX", at.x());
+                tag.putInt("StartY", at.y());
+            });
+        }
+
+        @Override
+        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (level.isClientSide()) MimicPenScreen.open(hand, mode(stack), colour(stack));
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
+
+        @Override
+        public InteractionResult useOn(UseOnContext context) {
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            BlockState state = level.getBlockState(pos);
+            Player player = context.getPlayer();
+            if (player == null || !(state.getBlock() instanceof BoardBlock) || context.getClickedFace() != front(state)) return InteractionResult.PASS;
+            if (!player.mayUseItemAt(pos, context.getClickedFace(), context.getItemInHand())) return InteractionResult.FAIL;
+            ItemStack stack = context.getItemInHand();
+            Spot at = spot(state, pos, context.getClickLocation());
+            int mode = mode(stack), colour = colour(stack);
+            if (mode == Symbol.LABEL.ordinal() + 1 && !player.isShiftKeyDown()) {
+                if (level.isClientSide()) {
+                    Found found = find(level, state, pos, context.getClickLocation());
+                    Spot on = found == null ? at : new Spot(found.board.getBlockPos(), found.mark.x, found.mark.y);
+                    MimicPenScreen.write(on, found == null ? "" : found.mark.text);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+
+            if (player.isShiftKeyDown()) {
+                setStart(stack, null);
+                if (erase(level, state, pos, context.getClickLocation())) sound(level, pos, SoundEvents.BRUSH_GENERIC, 1.3f);
+                return InteractionResult.CONSUME;
+            }
+            if (mode != TRACE) {
+                place(level, state, at, Symbol.of(mode - 1), colour, "");
+                sound(level, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, 1.1f);
+                return InteractionResult.CONSUME;
+            }
+            Spot start = start(stack);
+            // A start left on a board since broken, or on another wall, is a new start here
+            if (start == null || board(level, state, start.pos()) == null || between(state, start, at) == null) {
+                setStart(stack, at);
+                sound(level, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.6f);
+                return InteractionResult.CONSUME;
+            }
+            if (start.equals(at)) {
+                setStart(stack, null);
+                return InteractionResult.CONSUME;
+            }
+            List<Stretch> route = route(level, state, start, at);
+            if (route == null) {
+                player.displayClientMessage(Component.translatable("criticality.mimic.gap").withStyle(ChatFormatting.RED), true);
+                return InteractionResult.FAIL;
+            }
+            draw(level, state, route, colour + 1);
+            setStart(stack, at);
+            sound(level, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.3f);
+            return InteractionResult.CONSUME;
+        }
+
+        @Override
+        public Component getName(ItemStack stack) {
+            int mode = mode(stack);
+            if (!data(stack).contains("Mode")) return super.getName(stack);
+            Component what = Component.translatable(mode == TRACE ? "criticality.mimic.trace" : Symbol.of(mode - 1).key());
+            return Component.translatable("criticality.mimic.pen", super.getName(stack), what,
+                    Component.translatable("color.minecraft." + net.minecraft.world.item.DyeColor.byId(colour(stack)).getName()));
+        }
+
+        @Override
+        public boolean shouldCauseReequipAnimation(ItemStack old, ItemStack now, boolean slotChanged) {
+            return slotChanged;
+        }
+    }
+}

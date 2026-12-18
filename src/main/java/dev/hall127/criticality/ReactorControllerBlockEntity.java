@@ -1519,7 +1519,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.literal("    ").append(status()));
-        if (!formed()) return true;
+        if (!formed()) return GoggleText.wrap(tooltip);
         // Some chunk round it is not running: the whole reactor waits, rods and all, as it was
         if (!ready()) tooltip.add(line("paused", ChatFormatting.GOLD));
         if (keptCount > 0) tooltip.add(line(keptCapped ? "kept_capped" : "kept", keptCapped ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY, keptCount));
@@ -1547,7 +1547,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (pumpCount > 0)
             tooltip.add(line("flow", pumpsRunning < pumpCount ? ChatFormatting.GOLD : ChatFormatting.GRAY,
                     Math.round(flow * 100), pumpsRunning, pumpCount));
-        return true;
+        return GoggleText.wrap(tooltip);
     }
 
     @Override

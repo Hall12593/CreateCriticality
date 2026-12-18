@@ -1,0 +1,267 @@
+package dev.hall127.criticality;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.createmod.catnip.outliner.Outliner;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.joml.Matrix4f;
+
+import static dev.hall127.criticality.ControlRoomRenderer.box;
+import static dev.hall127.criticality.ControlRoomRenderer.quad;
+import static dev.hall127.criticality.MimicBoard.N;
+
+/** Draws what is on a Mimic Board, in pixels of its face from the top left (x right, y down, z out of the board). */
+@EventBusSubscriber(modid = Criticality.MODID, value = Dist.CLIENT)
+public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardBlockEntity> {
+
+    private static final int BACK = 0xFF2B322F, PLATE = 0xFF1B1D1C;
+    /** Half a trace's width. */
+    private static final float WIDE = 0.45f;
+
+    private final Font font;
+    private final PanelMesh.Cache meshes = new PanelMesh.Cache();
+
+    public MimicBoardRenderer(BlockEntityRendererProvider.Context context) {
+        font = context.getFont();
+    }
+
+    @Override
+    public void render(MimicBoard.BoardBlockEntity board, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        if (board.getLevel() == null) return;
+        BlockState state = board.getBlockState();
+        // Inside a full block it is dark: the light falls on its face
+        int lit = LevelRenderer.getLightColor(board.getLevel(), board.getBlockPos().relative(MimicBoard.front(state)));
+        // A trace into the next block shows only while that block is there
+        boolean right = joined(board, false), down = joined(board, true);
+        long key = PanelMesh.mix(PanelMesh.mix(lit, board.revision), (right ? 1 : 0) + (down ? 2 : 0));
+        meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, p, b, lit));
+    }
+
+    private static boolean joined(MimicBoard.BoardBlockEntity board, boolean down) {
+        return MimicBoard.board(board.getLevel(), board.getBlockState(), board.getBlockPos().offset(HeatDisplay.step(board.getBlockState(), down))) != null;
+    }
+
+    /** Words and big symbols reach over the edge of their block. */
+    @Override
+    public AABB getRenderBoundingBox(MimicBoard.BoardBlockEntity board) {
+        return new AABB(board.getBlockPos()).inflate(2);
+    }
+
+    private void lay(MimicBoard.BoardBlockEntity board, boolean right, boolean down, PoseStack pose, MultiBufferSource buffers, int light) {
+        ReactorGauge.Frame frame = ReactorGauge.Frame.of(board.getBlockState());
+        pose.pushPose();
+        pose.translate(0.5f + frame.normal().x * 0.5f, 0.5f + frame.normal().y * 0.5f, 0.5f + frame.normal().z * 0.5f);
+        pose.last().pose().mul(new Matrix4f(
+                frame.right().x, frame.right().y, frame.right().z, 0,
+                frame.down().x, frame.down().y, frame.down().z, 0,
+                frame.normal().x, frame.normal().y, frame.normal().z, 0,
+                0, 0, 0, 1));
+        pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+        pose.translate(-8f, -8f, 0f);
+        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        Matrix4f m = pose.last().pose();
+        for (int line = 0; line < N; line++) {
+            runs(board.traces, line, false, right, m, vc, light);
+            runs(board.traces, line, true, down, m, vc, light);
+        }
+        for (MimicBoard.Mark mark : board.marks) {
+            float cx = 2 * mark.x + 1, cy = 2 * mark.y + 1;
+            if (mark.symbol == MimicBoard.Symbol.LABEL) {
+                words(pose, buffers, mark.text, cx, cy, light);
+                continue;
+            }
+            pose.pushPose();
+            pose.translate(cx, cy, 0.5f);
+            if (mark.upright) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90));
+            symbol(pose.last().pose(), vc, mark.symbol, colour(mark.colour), light);
+            pose.popPose();
+            if (!mark.text.isEmpty()) words(pose, buffers, mark.text, cx, cy + height(mark) + 1.1f, light);
+        }
+        pose.popPose();
+    }
+
+    private static float height(MimicBoard.Mark mark) {
+        return mark.symbol == MimicBoard.Symbol.TRANSFORMER && !mark.upright ? 2.3f : mark.symbol.half;
+    }
+
+    static int colour(int dye) {
+        return 0xFF000000 | DyeColor.byId(dye).getTextureDiffuseColor();
+    }
+
+    /** The traces along one row or column, each run of one colour as a single bar. */
+    private static void runs(byte[] traces, int line, boolean down, boolean joined, Matrix4f m, VertexConsumer vc, int light) {
+        for (int i = 0; i < N; ) {
+            int colour = stretch(traces, line, i, down, joined), from = i++;
+            if (colour == 0) continue;
+            while (i < N && stretch(traces, line, i, down, joined) == colour) i++;
+            float a = 2 * from + 1 - WIDE, b = 2 * i + 1 + WIDE, c = 2 * line + 1;
+            // Level traces a hair over upright ones, so colours that cross do not flicker
+            if (down) box(m, vc, c - WIDE, a, c + WIDE, b, 0f, 0.3f, colour(colour - 1), light);
+            else box(m, vc, a, c - WIDE, b, c + WIDE, 0f, 0.34f, colour(colour - 1), light);
+        }
+    }
+
+    private static int stretch(byte[] traces, int line, int i, boolean down, boolean joined) {
+        return i == N - 1 && !joined ? 0 : traces[(down ? i * N + line : line * N + i) * 2 + (down ? 1 : 0)];
+    }
+
+    /** White words on a small black plate. */
+    private void words(PoseStack pose, MultiBufferSource buffers, String s, float cx, float cy, int light) {
+        float scale = 0.17f, half = font.width(s) * scale / 2f;
+        box(pose.last().pose(), buffers.getBuffer(RenderType.textBackground()), cx - half - 0.5f, cy - 0.95f, cx + half + 0.4f, cy + 0.95f, 0f, 0.75f, PLATE, light);
+        pose.pushPose();
+        pose.translate(cx, cy - 0.65f, 0.8f);
+        pose.scale(scale, scale, scale);
+        font.drawInBatch(s, -font.width(s) / 2f, 0, 0xFFF0ECDC, false, pose.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0, light);
+        pose.popPose();
+    }
+
+    // ── Symbols ──────────────────────────────────────────────────────────────
+
+    /** One symbol round the origin, lying along x. Also drawn on the pen's screen. */
+    static void symbol(Matrix4f m, VertexConsumer vc, MimicBoard.Symbol symbol, int c, int light) {
+        float z = 0.1f, w = 0.6f;
+        switch (symbol) {
+            case GENERATOR -> {
+                disc(m, vc, 0, 0, 3f, 0, BACK, light);
+                ring(m, vc, 0, 0, 2.4f, 3f, z, c, light);
+                // One turn of alternating current
+                for (int i = 0; i < 10; i++) {
+                    float a = i / 10f, b = (i + 1) / 10f;
+                    line(m, vc, -1.5f + 3 * a, wave(a), -1.5f + 3 * b, wave(b), 0.5f, z, c, light);
+                }
+            }
+            case TRANSFORMER -> {
+                disc(m, vc, -1.3f, 0, 2.2f, 0, BACK, light);
+                disc(m, vc, 1.3f, 0, 2.2f, 0, BACK, light);
+                ring(m, vc, -1.3f, 0, 1.65f, 2.2f, z, c, light);
+                ring(m, vc, 1.3f, 0, 1.65f, 2.2f, z + 0.05f, c, light);
+            }
+            case BREAKER -> {
+                flat(m, vc, -2, -2, 2, 2, 0, c, light);
+                flat(m, vc, -1.4f, -1.4f, 1.4f, 1.4f, z, BACK, light);
+                line(m, vc, -1.4f, 0, 1.4f, 0, 0.9f, z * 2, c, light);
+            }
+            case BATTERY -> {
+                flat(m, vc, -2, -2.6f, 2, 2.6f, 0, BACK, light);
+                line(m, vc, -3, 0, -1.6f, 0, w, z, c, light);
+                line(m, vc, 1.6f, 0, 3, 0, w, z, c, light);
+                for (int i = 0; i < 2; i++) {
+                    float x = i * 2.1f;
+                    line(m, vc, -1.5f + x, -2.4f, -1.5f + x, 2.4f, 0.5f, z, c, light);
+                    line(m, vc, -0.6f + x, -1.2f, -0.6f + x, 1.2f, 0.8f, z, c, light);
+                }
+            }
+            case PUMP -> {
+                disc(m, vc, 0, 0, 3f, 0, BACK, light);
+                ring(m, vc, 0, 0, 2.4f, 3f, z, c, light);
+                quad(m, vc, -1.2f, -1.9f, z, 2.1f, 0, z, 2.1f, 0, z, -1.2f, 1.9f, z, c, light);
+            }
+            case VALVE -> {
+                flat(m, vc, -2.8f, -1.8f, 2.8f, 1.8f, 0, BACK, light);
+                quad(m, vc, -2.8f, -1.8f, z, 0, 0, z, 0, 0, z, -2.8f, 1.8f, z, c, light);
+                quad(m, vc, 2.8f, -1.8f, z, 2.8f, 1.8f, z, 0, 0, z, 0, 0, z, c, light);
+                line(m, vc, 0, 0, 0, -2.5f, 0.5f, z, c, light);
+                line(m, vc, -1.2f, -2.5f, 1.2f, -2.5f, 0.6f, z, c, light);
+            }
+            case TURBINE -> {
+                quad(m, vc, -5, -1.6f, 0, 5, -4.2f, 0, 5, 4.2f, 0, -5, 1.6f, 0, c, light);
+                quad(m, vc, -4.4f, -1.2f, z, 4.4f, -3.45f, z, 4.4f, 3.45f, z, -4.4f, 1.2f, z, BACK, light);
+                for (float x = -2.5f; x <= 3f; x += 1.75f)
+                    line(m, vc, x, -1.5f - (x + 5) * 0.2f, x, 1.5f + (x + 5) * 0.2f, 0.45f, z * 2, c, light);
+            }
+            case REACTOR -> {
+                // A tall vessel with a domed head, its core and one rod
+                flat(m, vc, -3.2f, -3.6f, 3.2f, 5, 0, c, light);
+                flat(m, vc, -2.2f, -4.4f, 2.2f, -3.6f, 0, c, light);
+                flat(m, vc, -1.2f, -5, 1.2f, -4.4f, 0, c, light);
+                flat(m, vc, -2.6f, -3, 2.6f, 4.4f, z, BACK, light);
+                for (float x = -1.8f; x <= 2f; x += 1.2f) line(m, vc, x, 0, x, 3.6f, 0.55f, z * 2, c, light);
+                line(m, vc, 0, -2.6f, 0, -0.6f, 0.5f, z * 2, c, light);
+            }
+            case CONDENSER -> {
+                flat(m, vc, -4, -2.8f, 4, 2.8f, 0, c, light);
+                flat(m, vc, -3.4f, -2.2f, 3.4f, 2.2f, z, BACK, light);
+                float[] x = {-3.4f, -1.8f, -0.6f, 0.6f, 1.8f, 3.4f}, y = {0.9f, 0.9f, -1.2f, 1.2f, -0.9f, -0.9f};
+                for (int i = 0; i < 5; i++) line(m, vc, x[i], y[i], x[i + 1], y[i + 1], 0.5f, z * 2, c, light);
+            }
+            case LABEL -> {
+                flat(m, vc, -4, -1.6f, 4, 1.6f, 0, PLATE, light);
+                for (int i = 0; i < 3; i++) flat(m, vc, -2.9f + i * 2.1f, -0.6f, -1.3f + i * 2.1f, 0.6f, z, 0xFFF0ECDC, light);
+            }
+        }
+    }
+
+    private static float wave(float t) {
+        return (float) -Math.sin(t * Math.PI * 2) * 1.1f;
+    }
+
+    private static void flat(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int c, int light) {
+        quad(m, vc, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z, c, light);
+    }
+
+    private static void line(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float width, float z, int c, int light) {
+        float dx = x1 - x0, dy = y1 - y0, k = width / 2f / (float) Math.sqrt(dx * dx + dy * dy), nx = dy * k, ny = -dx * k;
+        quad(m, vc, x0 + nx, y0 + ny, z, x1 + nx, y1 + ny, z, x1 - nx, y1 - ny, z, x0 - nx, y0 - ny, z, c, light);
+    }
+
+    private static void ring(Matrix4f m, VertexConsumer vc, float cx, float cy, float in, float out, float z, int c, int light) {
+        int parts = 16;
+        for (int i = 0; i < parts; i++) {
+            double a = Math.PI * 2 * i / parts, b = Math.PI * 2 * (i + 1) / parts;
+            float ax = (float) Math.cos(a), ay = (float) Math.sin(a), bx = (float) Math.cos(b), by = (float) Math.sin(b);
+            quad(m, vc, cx + ax * out, cy + ay * out, z, cx + bx * out, cy + by * out, z, cx + bx * in, cy + by * in, z, cx + ax * in, cy + ay * in, z, c, light);
+        }
+    }
+
+    private static void disc(Matrix4f m, VertexConsumer vc, float cx, float cy, float r, float z, int c, int light) {
+        ring(m, vc, cx, cy, 0f, r, z, c, light);
+    }
+
+    // ── What the pen would draw ──────────────────────────────────────────────
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        preview();
+    }
+
+    /** With a pen in hand: marks the point aimed at, and the way a trace would run to it. */
+    private static void preview() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || !(mc.hitResult instanceof BlockHitResult hit)) return;
+        ItemStack pen = mc.player.getMainHandItem().getItem() instanceof MimicBoard.PenItem ? mc.player.getMainHandItem() : mc.player.getOffhandItem();
+        if (!(pen.getItem() instanceof MimicBoard.PenItem)) return;
+        BlockPos pos = hit.getBlockPos();
+        BlockState state = mc.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof MimicBoard.BoardBlock) || hit.getDirection() != MimicBoard.front(state)) return;
+        int colour = colour(MimicBoard.PenItem.colour(pen)) & 0xFFFFFF;
+        MimicBoard.Spot at = MimicBoard.spot(state, pos, hit.getLocation());
+        Vec3 here = at.at(state);
+        Outliner.getInstance().showAABB("mimic_point", new AABB(here, here).inflate(0.03)).colored(colour).lineWidth(1 / 64f);
+        MimicBoard.Spot start = MimicBoard.PenItem.mode(pen) == MimicBoard.PenItem.TRACE ? MimicBoard.PenItem.start(pen) : null;
+        if (start == null || start.equals(at)) return;
+        int[] way = MimicBoard.between(state, start, at);
+        if (way == null || MimicBoard.board(mc.level, state, start.pos()) == null) return;
+        int shown = MimicBoard.route(mc.level, state, start, at) == null ? 0xE03020 : colour;
+        Vec3 corner = MimicBoard.corner(state, start, way).at(state);
+        Outliner.getInstance().showLine("mimic_a", start.at(state), corner).colored(shown).lineWidth(1 / 24f);
+        Outliner.getInstance().showLine("mimic_b", corner, here).colored(shown).lineWidth(1 / 24f);
+    }
+}

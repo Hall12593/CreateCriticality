@@ -1748,6 +1748,105 @@ public final class NuclearPonderScenes {
         });
     }
 
+    public static void mimicBoard(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("mimic_board", "Drawing the Plant on Mimic Boards");
+        scene.scaleSceneView(0.9f);
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+        // The boards face north, so their top left corner is the east one
+        BlockPos corner = util.grid().at(5, 3, 4);
+        net.minecraft.world.phys.Vec3 middle = util.vector().blockSurface(util.grid().at(3, 2, 4), Direction.NORTH);
+        scene.world().showSection(util.select().fromTo(1, 1, 4, 5, 3, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("Place Mimic Boards side by side, all facing the same way: together they are one surface to draw your plant on.")
+                .pointAt(middle).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showText(80)
+                .text("Right-click the air with a Trace Pen to choose what it draws and in which colour.")
+                .independent(40).attachKeyFrame();
+        scene.idle(90);
+
+        ItemStack pen = new ItemStack(Criticality.TRACE_PEN.get());
+        scene.overlay().showControls(mimicPoint(corner, 6, 14), Pointing.DOWN, 20).rightClick().withItem(pen);
+        scene.idle(25);
+        scene.overlay().showControls(mimicPoint(corner, 20, 6), Pointing.DOWN, 20).rightClick().withItem(pen);
+        mimicTrace(scene, corner, net.minecraft.world.item.DyeColor.YELLOW, 6, 14, 6, 6, 20, 6);
+        scene.idle(5);
+        scene.overlay().showText(110)
+                .text("Click one point and then another to draw a trace between them. Each click carries on from the last; click the same point again to let go.")
+                .pointAt(mimicPoint(corner, 13, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(60);
+        mimicTrace(scene, corner, net.minecraft.world.item.DyeColor.LIGHT_BLUE, 20, 6, 20, 20, 6, 20, 6, 14);
+        scene.idle(20);
+        mimicTrace(scene, corner, net.minecraft.world.item.DyeColor.RED, 20, 6, 37, 6, 37, 20);
+        scene.idle(40);
+
+        mimicSymbol(scene, corner, 6, 14, MimicBoard.Symbol.REACTOR, net.minecraft.world.item.DyeColor.ORANGE, "");
+        scene.idle(5);
+        mimicSymbol(scene, corner, 13, 6, MimicBoard.Symbol.VALVE, net.minecraft.world.item.DyeColor.YELLOW, "");
+        mimicSymbol(scene, corner, 20, 6, MimicBoard.Symbol.TURBINE, net.minecraft.world.item.DyeColor.YELLOW, "");
+        scene.idle(5);
+        mimicSymbol(scene, corner, 20, 14, MimicBoard.Symbol.CONDENSER, net.minecraft.world.item.DyeColor.LIGHT_BLUE, "");
+        mimicSymbol(scene, corner, 13, 20, MimicBoard.Symbol.PUMP, net.minecraft.world.item.DyeColor.LIGHT_BLUE, "");
+        scene.idle(5);
+        mimicSymbol(scene, corner, 27, 6, MimicBoard.Symbol.GENERATOR, net.minecraft.world.item.DyeColor.RED, "");
+        mimicSymbol(scene, corner, 32, 6, MimicBoard.Symbol.BREAKER, net.minecraft.world.item.DyeColor.RED, "");
+        mimicSymbol(scene, corner, 37, 13, MimicBoard.Symbol.TRANSFORMER, net.minecraft.world.item.DyeColor.RED, "");
+        scene.overlay().showText(100)
+                .text("Symbols stand for the machines. Put them on the traces, and turn one with a wrench.")
+                .pointAt(mimicPoint(corner, 27, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        mimicSymbol(scene, corner, 28, 18, MimicBoard.Symbol.LABEL, net.minecraft.world.item.DyeColor.WHITE, "UNIT 1");
+        mimicSymbol(scene, corner, 6, 14, MimicBoard.Symbol.REACTOR, net.minecraft.world.item.DyeColor.ORANGE, "REACTOR");
+        scene.overlay().showText(90)
+                .text("A label writes a few words on the board, or under the symbol you click.")
+                .pointAt(mimicPoint(corner, 28, 18)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showControls(mimicPoint(corner, 34, 6), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(pen);
+        scene.idle(10);
+        scene.addInstruction(s -> MimicBoard.erase(s.getWorld(), s.getWorld().getBlockState(corner), corner.west(4), mimicPoint(corner, 34, 6)));
+        scene.overlay().showText(90)
+                .text("Sneak-right-click rubs out a symbol, or a trace up to the next symbol or branch.")
+                .pointAt(mimicPoint(corner, 34, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+    }
+
+    /** A point of the scene's boards, counted right and down from the top left one. */
+    private static MimicBoard.Spot mimicSpot(BlockPos corner, BlockState state, int x, int y) {
+        return new MimicBoard.Spot(corner, 0, 0).move(state, x, y);
+    }
+
+    private static net.minecraft.world.phys.Vec3 mimicPoint(BlockPos corner, int x, int y) {
+        BlockState state = Criticality.MIMIC_BOARD.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACING, Direction.NORTH);
+        return mimicSpot(corner, state, x, y).at(state);
+    }
+
+    /** Draws a trace through the points given as x, y, x, y and so on. */
+    private static void mimicTrace(CreateSceneBuilder scene, BlockPos corner, net.minecraft.world.item.DyeColor colour, int... points) {
+        scene.addInstruction(s -> {
+            BlockState state = s.getWorld().getBlockState(corner);
+            for (int i = 0; i + 3 < points.length; i += 2) {
+                java.util.List<MimicBoard.Stretch> route = MimicBoard.route(s.getWorld(), state, mimicSpot(corner, state, points[i], points[i + 1]),
+                        mimicSpot(corner, state, points[i + 2], points[i + 3]));
+                if (route != null) MimicBoard.draw(s.getWorld(), state, route, colour.getId() + 1);
+            }
+        });
+    }
+
+    private static void mimicSymbol(CreateSceneBuilder scene, BlockPos corner, int x, int y, MimicBoard.Symbol symbol,
+                                    net.minecraft.world.item.DyeColor colour, String text) {
+        scene.addInstruction(s -> {
+            BlockState state = s.getWorld().getBlockState(corner);
+            MimicBoard.place(s.getWorld(), state, mimicSpot(corner, state, x, y), symbol, colour.getId(), text);
+        });
+    }
+
     public static void rodSelect(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("rod_select", "Selecting and Moving Single Rods");

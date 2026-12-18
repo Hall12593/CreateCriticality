@@ -133,7 +133,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.pipes.asleep",
                     asleep, reached).withStyle(ChatFormatting.GOLD)));
         if (supply != null) supply.addToGoggles(tooltip, shaftShare() > 0f);
-        return true;
+        return GoggleText.wrap(tooltip);
     }
 
     @Override

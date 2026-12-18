@@ -34,6 +34,7 @@
     "criticality:rod_gripper",
     "criticality:black_box",
     "criticality:core_heat_display",
+    "criticality:mimic_board",
     "criticality:plant_anchor",
     "criticality:cable_hub",
     "criticality:reactor_data_port",

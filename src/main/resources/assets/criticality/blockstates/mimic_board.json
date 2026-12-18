@@ -1,0 +1,71 @@
+{
+  "variants": {
+    "face=wall,facing=north": {
+      "model": "criticality:block/mimic_board",
+      "uvlock": true
+    },
+    "face=floor,facing=north": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 0,
+      "uvlock": true
+    },
+    "face=ceiling,facing=north": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 0,
+      "uvlock": true
+    },
+    "face=wall,facing=east": {
+      "model": "criticality:block/mimic_board",
+      "y": 90,
+      "uvlock": true
+    },
+    "face=floor,facing=east": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 90,
+      "uvlock": true
+    },
+    "face=ceiling,facing=east": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 90,
+      "uvlock": true
+    },
+    "face=wall,facing=south": {
+      "model": "criticality:block/mimic_board",
+      "y": 180,
+      "uvlock": true
+    },
+    "face=floor,facing=south": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 180,
+      "uvlock": true
+    },
+    "face=ceiling,facing=south": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 180,
+      "uvlock": true
+    },
+    "face=wall,facing=west": {
+      "model": "criticality:block/mimic_board",
+      "y": 270,
+      "uvlock": true
+    },
+    "face=floor,facing=west": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 270,
+      "uvlock": true
+    },
+    "face=ceiling,facing=west": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 270,
+      "uvlock": true
+    }
+  }
+}

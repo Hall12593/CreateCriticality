@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "criticality:block/mimic_board",
+    "side": "criticality:block/mimic_board_side",
+    "top": "criticality:block/mimic_board_side"
+  }
+}

@@ -356,7 +356,7 @@ public final class FuelTransfer {
             for (int i = SEND; i < SEND + RECEIVED; i++) received += inventory.getStackInSlot(i).getCount();
             tooltip.add(Component.literal("    ").append(Component.translatable(p + "contents", send, carriages.size(), received)
                     .withStyle(ChatFormatting.GRAY)));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

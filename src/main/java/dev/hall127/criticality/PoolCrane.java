@@ -509,7 +509,7 @@ public final class PoolCrane {
                         .withStyle(ChatFormatting.GRAY)));
             tooltip.add(Component.literal("    ").append(Component.translatable(p + "contents", clientIn, clientOut).withStyle(ChatFormatting.GRAY)));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

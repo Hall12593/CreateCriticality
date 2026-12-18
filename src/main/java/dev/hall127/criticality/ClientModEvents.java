@@ -71,6 +71,8 @@ public class ClientModEvents {
             registerTooltip(Criticality.INDUSTRIAL_VALVE_ITEM.get());
             registerTooltip(Criticality.STEAM_VENT_ITEM.get());
             registerTooltip(Criticality.HEAT_DISPLAY_ITEM.get());
+            registerTooltip(Criticality.MIMIC_BOARD_ITEM.get());
+            registerTooltip(Criticality.TRACE_PEN.get());
             registerTooltip(Criticality.PLANT_ANCHOR_ITEM.get());
             registerTooltip(Criticality.RADIO_BASE_ITEM.get());
             registerTooltip(Criticality.RADIO_MAST_ITEM.get());
@@ -137,6 +139,12 @@ public class ClientModEvents {
         };
     }
 
+    /** The Trace Pen's nib shows the colour it draws in. */
+    @SubscribeEvent
+    public static void onRegisterPenColour(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
+        event.register((stack, layer) -> layer == 1 ? MimicBoardRenderer.colour(MimicBoard.PenItem.colour(stack)) : -1, Criticality.TRACE_PEN.get());
+    }
+
     @SubscribeEvent
     public static void onRegisterParticles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(Criticality.STEAM_PARTICLE.get(), SteamParticle.Provider::new);
@@ -155,6 +163,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(Criticality.SETPOINT_KEYPAD_BE.get(), SetpointKeypadRenderer::new);
         event.registerBlockEntityRenderer(Criticality.CONTROL_PANEL_BE.get(), PanelControlsRenderer::new);
         event.registerBlockEntityRenderer(Criticality.HEAT_DISPLAY_BE.get(), HeatDisplayRenderer::new);
+        event.registerBlockEntityRenderer(Criticality.MIMIC_BOARD_BE.get(), MimicBoardRenderer::new);
         event.registerBlockEntityRenderer(
                 Criticality.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);

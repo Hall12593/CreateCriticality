@@ -110,6 +110,45 @@ def casings():
     return base
 
 
+PAINT = ['#46544d', '#4b5a53', '#4f5f57', '#526259']
+
+
+def mimic_board():
+    """Create's brass casing with its planks painted over as control room panels are: the traces
+    drawn on it need a calm ground, so the plate is nearly one colour. The sides keep it darker."""
+    base, sheet = template('brass_casing'), template('brass_casing_connected')
+    for im, paint, name in ((base, PAINT, 'mimic_board'), (sheet, PAINT, 'mimic_board_connected'),
+                            (base, ['#2b322f', '#323a36', '#39423e'], 'mimic_board_side')):
+        # Tiles with no edge in the sheet, and the middle of the single casing, are all planks
+        bare = (64, 51, 112, 61) if im is sheet else (2, 2, 14, 14)
+        planks = sorted(set(im.crop(bare).getdata()), key=lum)
+        out = im.copy()
+        px = out.load()
+        for y in range(im.height):
+            for x in range(im.width):
+                if px[x, y] in planks:
+                    px[x, y] = hex_rgb(paint[planks.index(px[x, y]) * len(paint) // len(planks)]) + (255,)
+        save(out, name)
+
+
+def trace_pen():
+    """A drafting pen, brass with a dark grip; its nib is a layer of its own, tinted by the game."""
+    pen, nib = blank(), blank()
+    p, n = pen.load(), nib.load()
+    for i in range(3, 11):  # along the shaft, from the end at the bottom left
+        grip = i >= 8
+        tones = ('#5c5f5a', '#3a3c39', '#222321') if grip else (BRASS[6], BRASS[4], BRASS[2])
+        for d, c in ((-1, tones[0]), (0, tones[1]), (1, tones[2])):
+            p[i + (d > 0), 15 - i - 1 + (d < 0) * -1 + (d > 0)] = hex_rgb(c) + (255,)
+            p[i + 1, 15 - i - 1] = hex_rgb(tones[1]) + (255,)
+    for x, y in ((2, 13), (2, 12), (3, 13)):
+        p[x, y] = hex_rgb(BRASS[1]) + (255,)
+    for x, y, v in ((11, 3, 255), (12, 3, 225), (11, 2, 255), (12, 2, 255), (13, 2, 225), (13, 1, 255), (12, 4, 190)):
+        n[x, y] = (v, v, v, 255)
+    for im, name in ((pen, 'trace_pen'), (nib, 'trace_pen_nib')):
+        im.save(os.path.join(OUT, '..', 'item', name + '.png'))
+
+
 def steel_frame(im):
     out = im.copy()
     px = out.load()
@@ -933,6 +972,8 @@ def main():
     handling_parts()
     lead_and_cask()
     reprocessing()
+    mimic_board()
+    trace_pen()
 
 
 if __name__ == '__main__':

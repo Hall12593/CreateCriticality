@@ -484,7 +484,7 @@ public final class BlackBox {
             tooltip.add(Component.literal("    ").append(Component.translatable("block.criticality.black_box")));
             tooltip.add(Component.literal("    ").append(Component.translatable(linked ? "criticality.black_box.recording"
                     : "criticality.black_box.idle")).withStyle(ChatFormatting.GRAY));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

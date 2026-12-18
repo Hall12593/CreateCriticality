@@ -42,6 +42,14 @@ public class CommonModEvents {
                 ControlNamePacket.TYPE,
                 ControlNamePacket.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> ControlNamePacket.handle(pkt, ctx)));
+        event.registrar("2").playToServer(
+                MimicPacket.Pen.TYPE,
+                MimicPacket.Pen.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> MimicPacket.Pen.handle(pkt, ctx)));
+        event.registrar("2").playToServer(
+                MimicPacket.Label.TYPE,
+                MimicPacket.Label.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> MimicPacket.Label.handle(pkt, ctx)));
     }
 
     @SubscribeEvent

@@ -279,7 +279,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.literal("    ").append(Component.translatable("criticality.fuel.goggles.title")));
         describe(tooltip, fuel(), level == null ? 0L : level.getGameTime(), "    ");
-        return true;
+        return GoggleText.wrap(tooltip);
     }
 
     /** Burnup, what is left and decay heat, for the goggles and the item's tooltip. */

@@ -344,7 +344,7 @@ public final class SpentFuelRack {
                     tooltip.add(Component.literal("    ").append(Component.translatable(p + "temperature", Math.round(temperature))
                             .withStyle(temperature > 300f ? ChatFormatting.RED : ChatFormatting.GOLD)));
             }
-            return true;
+            return GoggleText.wrap(tooltip);
         }
     }
 }

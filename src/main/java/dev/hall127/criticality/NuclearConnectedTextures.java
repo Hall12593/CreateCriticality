@@ -8,7 +8,10 @@ import com.simibubi.create.foundation.block.connected.SimpleCTBehaviour;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.ModelEvent;
@@ -26,6 +29,7 @@ final class NuclearConnectedTextures {
     private static final CTSpriteShiftEntry REACTOR_GLASS = omni("reactor_glass");
     private static final CTSpriteShiftEntry TURBINE_CASING = omni("turbine_casing");
     private static final CTSpriteShiftEntry CONDENSER = omni("condenser");
+    private static final CTSpriteShiftEntry MIMIC_BOARD = omni("mimic_board");
 
     private NuclearConnectedTextures() {}
 
@@ -41,14 +45,26 @@ final class NuclearConnectedTextures {
         wrap(models, Criticality.REACTOR_GLASS, REACTOR_GLASS);
         wrap(models, Criticality.TURBINE_CASING, TURBINE_CASING);
         wrap(models, Criticality.CONDENSER, CONDENSER);
+        // Boards join only those facing the same way: a trace runs on from one to the next
+        wrap(models, Criticality.MIMIC_BOARD, new SimpleCTBehaviour(MIMIC_BOARD) {
+            @Override
+            public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter reader, BlockPos pos, BlockPos otherPos, Direction face) {
+                return state == other && super.connectsTo(state, other, reader, pos, otherPos, face);
+            }
+        });
     }
 
     private static void wrap(Map<ModelResourceLocation, BakedModel> models, Supplier<? extends Block> block,
                              CTSpriteShiftEntry shift) {
+        wrap(models, block, new SimpleCTBehaviour(shift));
+    }
+
+    private static void wrap(Map<ModelResourceLocation, BakedModel> models, Supplier<? extends Block> block,
+                             SimpleCTBehaviour behaviour) {
         for (BlockState state : block.get().getStateDefinition().getPossibleStates()) {
             ModelResourceLocation location = BlockModelShaper.stateToModelLocation(state);
             BakedModel model = models.get(location);
-            if (model != null) models.put(location, new CTModel(model, new SimpleCTBehaviour(shift)));
+            if (model != null) models.put(location, new CTModel(model, behaviour));
         }
     }
 }

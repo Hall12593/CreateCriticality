@@ -262,7 +262,7 @@ public final class Radio {
             if (storm) tooltip.add(Component.literal("    ").append(Component.translatable("criticality.radio.storm")
                     .withStyle(ChatFormatting.YELLOW)));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

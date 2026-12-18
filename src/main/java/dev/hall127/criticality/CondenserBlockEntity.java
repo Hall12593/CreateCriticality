@@ -460,7 +460,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             case AT_LIMIT, COOLANT_SHORT, COOLANT_FAR -> ChatFormatting.GOLD;
             case WARM_FULL, WATER_FULL -> ChatFormatting.RED;
         }));
-        return true;
+        return GoggleText.wrap(tooltip);
     }
 
     private static Component line(String key, ChatFormatting color, Object... args) {

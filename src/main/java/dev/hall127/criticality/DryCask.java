@@ -198,7 +198,7 @@ public final class DryCask {
                     count(), SLOTS * PER_SLOT).withStyle(ChatFormatting.GRAY)));
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.dry_cask.sealed")
                     .withStyle(ChatFormatting.AQUA)));
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         // The contents travel with the block as a container component, like a shulker box's

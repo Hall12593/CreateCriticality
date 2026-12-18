@@ -321,7 +321,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         super.addToGoggleTooltip(tooltip, isPlayerSneaking);
         tooltip.add(Component.literal("    ").append(status()));
-        if (!formed()) return true;
+        if (!formed()) return GoggleText.wrap(tooltip);
         tooltip.add(line("efficiency", efficiency >= 0.85f ? ChatFormatting.GOLD : ChatFormatting.AQUA,
                 Math.round(efficiency * 100), Component.translatable("criticality.turbine.grade." + grade(efficiency)),
                 Math.round(ENERGY_PER_STEAM * power)));
@@ -345,7 +345,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         } else {
             tooltip.add(line("sneak", ChatFormatting.DARK_GRAY));
         }
-        return true;
+        return GoggleText.wrap(tooltip);
     }
 
     // ── Saving ───────────────────────────────────────────────────────────────

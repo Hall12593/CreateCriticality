@@ -509,7 +509,7 @@ public final class ReactorGauge {
                                 Component.translatable(slot.reading.key()), slot.value).withStyle(ChatFormatting.GRAY);
                 tooltip.add(Component.literal("    ").append(line));
             }
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override

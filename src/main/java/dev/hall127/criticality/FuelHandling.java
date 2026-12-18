@@ -647,7 +647,7 @@ public final class FuelHandling {
                     .withStyle(status.equals("working") ? ChatFormatting.GREEN : bad ? ChatFormatting.GOLD : ChatFormatting.GRAY)));
             tooltip.add(Component.literal("    ").append(Component.translatable(p + "contents", rodsIn, rodsOut).withStyle(ChatFormatting.GRAY)));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
-            return true;
+            return GoggleText.wrap(tooltip);
         }
 
         @Override
