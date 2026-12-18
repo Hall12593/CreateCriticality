@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M",
+    "C"
+  ],
+  "key": {
+    "M": {
+      "item": "criticality:mimic_board"
+    },
+    "C": {
+      "item": "create:brass_casing"
+    }
+  },
+  "result": {
+    "id": "criticality:control_desk",
+    "count": 1
+  }
+}

@@ -159,6 +159,11 @@ public final class SteamVent {
         }
 
         @Override
+        public boolean running() {
+            return flow > 0;
+        }
+
+        @Override
         public List<Meter> meters() {
             return List.of(Metered.rate("vent_flow", "VENT", flow, FULL_FLOW, Metered.Scale.LOAD),
                     Metered.percent("damper", "DAMPR", setting, Metered.Scale.PLAIN));

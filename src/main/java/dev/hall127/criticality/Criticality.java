@@ -249,7 +249,12 @@ public class Criticality {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MimicBoard.BoardBlockEntity>> MIMIC_BOARD_BE =
             BLOCK_ENTITY_TYPES.register("mimic_board", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new MimicBoard.BoardBlockEntity(Criticality.MIMIC_BOARD_BE.get(), pos, state),
-                    MIMIC_BOARD.get()).build(null));
+                    MIMIC_BOARD.get(), Criticality.CONTROL_DESK.get()).build(null));
+    public static final DeferredBlock<ControlDesk.DeskBlock> CONTROL_DESK = BLOCKS.registerBlock("control_desk",
+            ControlDesk.DeskBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2f, 6f).noOcclusion()
+                    .requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<MimicBoard.BoardItem> CONTROL_DESK_ITEM = ITEMS.register("control_desk",
+            () -> new MimicBoard.BoardItem(CONTROL_DESK.get(), new Item.Properties()));
     public static final DeferredItem<MimicBoard.PenItem> TRACE_PEN = ITEMS.registerItem("trace_pen",
             MimicBoard.PenItem::new, new Item.Properties().stacksTo(1));
 
@@ -1120,6 +1125,7 @@ public class Criticality {
                 output.accept(PANEL_RELAY_ITEM.get());
                 output.accept(HEAT_DISPLAY_ITEM.get());
                 output.accept(MIMIC_BOARD_ITEM.get());
+                output.accept(CONTROL_DESK_ITEM.get());
                 output.accept(TRACE_PEN.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());

@@ -548,7 +548,16 @@ def mimic_board():
     write('control_room/mimic_board', b)
 
 
+def control_desk():
+    """Three desks in a row; the scene sets controls into them."""
+    b = {}
+    plate(b, 7, 7)
+    for x in range(2, 5):
+        b[(x, 1, 3)] = M + 'control_desk[facing=north]'
+    write('control_room/control_desk', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk()

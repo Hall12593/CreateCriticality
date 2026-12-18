@@ -1831,6 +1831,21 @@ public final class NuclearPonderScenes {
                 .text("Gauges, levers, switches, knobs and buttons go right onto the board, four to a block: set a switch or a dial into the line it belongs to.")
                 .pointAt(mimicPoint(corner, 29, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
+        // Every machine linked; the breaker is closed
+        mimicLive(scene, corner, MimicLive.ON, 1);
+        scene.overlay().showText(110)
+                .text("Sneak-right-click a machine with the pen and then right-click its symbol to link them. Signal Cables carry the link, as for a gauge.")
+                .pointAt(mimicPoint(corner, 20, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(130)
+                .text("A linked machine that runs lights the traces that meet at its symbol. The light goes on along each trace until a machine that stands still, an open breaker or a shut valve.")
+                .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 13, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(140);
+        mimicLive(scene, corner, MimicLive.OFF, 0);
+        scene.overlay().showText(110)
+                .text("A switch or Speed Lever set to nothing on the board ends it too. Light passes into a trace of another colour only through a linked machine that runs.")
+                .colored(PonderPalette.RED).pointAt(mimicPoint(corner, 29, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
         scene.overlay().showControls(mimicPoint(corner, 37, 8), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(pen);
         scene.idle(10);
         scene.addInstruction(s -> MimicBoard.erase(s.getWorld(), s.getWorld().getBlockState(corner), corner.west(4), mimicPoint(corner, 37, 8)));
@@ -1838,6 +1853,59 @@ public final class NuclearPonderScenes {
                 .text("Sneak-right-click rubs out a symbol, or a trace up to the next symbol or branch.")
                 .pointAt(mimicPoint(corner, 37, 8)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
+    }
+
+    public static void controlDesk(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("control_desk", "Working Controls at a Desk");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+        BlockPos left = util.grid().at(4, 1, 3);
+        BlockState desk = Criticality.CONTROL_DESK.get().defaultBlockState();
+        for (int i = 0; i < 3; i++) {
+            scene.world().showSection(util.select().position(left.west(i)), Direction.DOWN);
+            scene.idle(5);
+        }
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Control Desks stand on the floor and lean their top back, so what is on it faces you. Side by side they are one surface.")
+                .pointAt(mimicSpot(left, desk, 12, 4).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        PanelControls.Kind[] kinds = {PanelControls.Kind.SPEED_LEVER, PanelControls.Kind.SPEED_LEVER, PanelControls.Kind.SWITCH, PanelControls.Kind.SWITCH,
+                PanelControls.Kind.KNOB, PanelControls.Kind.BUTTON};
+        scene.overlay().showControls(mimicSpot(left, desk, 2, 5).at(desk), Pointing.DOWN, 50).rightClick()
+                .withItem(new ItemStack(Criticality.SPEED_LEVER_ITEM.get()));
+        for (int i = 0; i < kinds.length; i++) {
+            int n = i;
+            scene.idle(6);
+            scene.addInstruction(s -> {
+                if (!(s.getWorld().getBlockEntity(left.west(n / 2)) instanceof MimicBoard.BoardBlockEntity be)) return;
+                PanelControls.Slot control = new PanelControls.Slot();
+                control.kind = kinds[n];
+                control.position = n == 0 ? 10 : n == 1 ? 5 : n == 2 ? 1 : 0;
+                control.state = PanelControls.OK;
+                be.controls.slots[2 + n % 2] = control;
+            });
+        }
+        scene.overlay().showText(90)
+                .text("Set levers, switches, knobs, buttons and gauges into the top, four to a desk.")
+                .pointAt(mimicSpot(left, desk, 10, 5).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        mimicTrace(scene, left, net.minecraft.world.item.DyeColor.RED, 2, 1, 10, 1, 10, 5);
+        mimicTrace(scene, left, net.minecraft.world.item.DyeColor.YELLOW, 14, 5, 14, 1, 21, 1);
+        mimicSymbol(scene, left, 5, 1, MimicBoard.Symbol.GENERATOR, net.minecraft.world.item.DyeColor.RED, "");
+        mimicSymbol(scene, left, 18, 1, MimicBoard.Symbol.PUMP, net.minecraft.world.item.DyeColor.YELLOW, "");
+        scene.overlay().showControls(mimicSpot(left, desk, 10, 1).at(desk), Pointing.DOWN, 50).rightClick()
+                .withItem(new ItemStack(Criticality.TRACE_PEN.get()));
+        scene.overlay().showText(100)
+                .text("A Trace Pen draws on desks as it does on Mimic Boards: a switch can sit in the line it belongs to.")
+                .pointAt(mimicSpot(left, desk, 10, 2).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(80)
+                .text("One Signal Cable to any desk of the row serves everything on it.")
+                .pointAt(mimicSpot(left, desk, 21, 4).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(90);
     }
 
     /** A point of the scene's boards, counted right and down from the top left one. */
@@ -1864,11 +1932,27 @@ public final class NuclearPonderScenes {
         });
     }
 
+    /** Links the scene's symbols to machines that run, the transformer's as given, and sets its switch. */
+    private static void mimicLive(CreateSceneBuilder scene, BlockPos corner, byte transformer, int switched) {
+        scene.addInstruction(s -> {
+            for (BlockPos at : BlockPos.betweenClosed(corner, corner.west(4).below(2)))
+                if (s.getWorld().getBlockEntity(at) instanceof MimicBoard.BoardBlockEntity board) {
+                    for (MimicBoard.Mark mark : board.marks) {
+                        if (mark.symbol == MimicBoard.Symbol.LABEL) continue;
+                        mark.link = corner;
+                        mark.status = mark.symbol == MimicBoard.Symbol.TRANSFORMER ? transformer : MimicLive.ON;
+                    }
+                    for (PanelControls.Slot slot : board.controls.slots) if (slot != null) slot.position = switched;
+                    board.sync();
+                }
+        });
+    }
+
     private static void mimicSymbol(CreateSceneBuilder scene, BlockPos corner, int x, int y, MimicBoard.Symbol symbol,
                                     net.minecraft.world.item.DyeColor colour, String text) {
         scene.addInstruction(s -> {
             BlockState state = s.getWorld().getBlockState(corner);
-            MimicBoard.place(s.getWorld(), state, mimicSpot(corner, state, x, y), symbol, colour.getId(), text);
+            MimicBoard.place(s.getWorld(), state, mimicSpot(corner, state, x, y), symbol, colour.getId(), text, null);
         });
     }
 

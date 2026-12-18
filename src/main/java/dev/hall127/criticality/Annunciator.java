@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Annunciator Panel: seventeen backlit windows, each naming one thing wrong with the reactor its
+ * The Annunciator Panel: twenty backlit windows, each naming one thing wrong with the reactor its
  * cables reach. A window that comes on flashes fast and sounds its own tone until acknowledged,
  * then stays lit while the trouble lasts; once it clears it flashes slowly until reset.
  * Right-clicking the panel acknowledges and resets at once; sneak-right-click tests every lamp.
@@ -85,7 +85,10 @@ public final class Annunciator {
         // Last, so panels saved before it keep their windows in place
         LEVEL_LOW("RX LEVEL", "LOW", AMBER, 6),
         // The fuel is near the end of its rated life: plan a refuel before it coasts down
-        FUEL_BURNUP("FUEL", "BURNUP HI", WHITE, 7);
+        FUEL_BURNUP("FUEL", "BURNUP HI", WHITE, 7),
+        // The plant's own electricity, with Create: Power Grid
+        UNDERVOLTAGE("BUS", "UNDERVOLT", AMBER, 5),
+        BREAKER_OPEN("GRID BKR", "OPEN", AMBER, 6);
 
         final String top, bottom;
         final int colour, sound;
@@ -106,7 +109,7 @@ public final class Annunciator {
         }
 
         /** Whether the trouble holds; reactor is null when the panel reaches none. */
-        boolean on(ReactorControllerBlockEntity r) {
+        boolean on(ReactorControllerBlockEntity r, Grid grid) {
             if (this == SIGNAL_LOST) return r == null;
             if (r == null) return false;
             return switch (this) {
@@ -130,12 +133,39 @@ public final class Annunciator {
                 case RELIEF_OPEN -> r.reliefOpen;
                 case TRIP_BYPASS -> r.computers > 0 && (!r.autoScram || !r.tripPrompt || !r.tripFuel || !r.tripWater || !r.tripPressure);
                 case NO_COMPUTER -> r.computers == 0;
+                case UNDERVOLTAGE -> grid.undervoltage;
+                case BREAKER_OPEN -> grid.breakerOpen;
                 default -> false;
             };
         }
 
         boolean spare() {
             return top.isEmpty();
+        }
+    }
+
+    /**
+     * The electricity of the plant, from what is cabled to the panel's network or the reactor's: a
+     * pump motor with wires that gets too little voltage, and a high voltage breaker standing open.
+     */
+    record Grid(boolean undervoltage, boolean breakerOpen) {
+        static final Grid FINE = new Grid(false, false);
+
+        static Grid of(Level level, ReactorControllerBlockEntity reactor, List<BlockPos> panel) {
+            if (!MotorSupply.AVAILABLE || !SignalNetwork.required() || !(level instanceof net.minecraft.server.level.ServerLevel server)) return FINE;
+            boolean low = false, open = false;
+            for (List<BlockPos> network : SignalNetwork.groups(server)) {
+                if (network.stream().noneMatch(p -> reactor.isWallBlock(p) || panel.contains(p))) continue;
+                for (BlockPos p : network) {
+                    if (!level.isLoaded(p)) continue;
+                    BlockEntity be = level.getBlockEntity(p);
+                    MotorSupply supply = be instanceof LargePump.DriveBlockEntity drive ? drive.supply
+                            : be instanceof IndustrialPumpBlockEntity pump ? pump.supply : null;
+                    low |= supply != null && supply.undervoltage();
+                    open |= be != null && GridMachines.openBreaker(be);
+                }
+            }
+            return new Grid(low, open);
         }
     }
 
@@ -148,7 +178,7 @@ public final class Annunciator {
      * pixels of the whole panel from its top left.
      */
     record Layout(int cols, int rows, int width, int height) {
-        static final int[][] GRIDS = {{5, 4}, {4, 5}, {9, 2}, {6, 3}, {3, 6}, {17, 1}, {2, 9}, {1, 17}};
+        static final int[][] GRIDS = {{5, 4}, {4, 5}, {10, 2}, {7, 3}, {3, 7}, {20, 1}, {2, 10}, {1, 20}};
         static final float ASPECT = 1.15f;
 
         static Layout of(int width, int height) {
@@ -334,13 +364,14 @@ public final class Annunciator {
                 return;
             }
             ReactorControllerBlockEntity r = reactor(level, screen.blocks(getBlockState()));
+            Grid grid = r == null ? Grid.FINE : Grid.of(level, r, screen.blocks(getBlockState()));
             boolean dirty = false;
             for (Window w : Window.values()) {
                 // With the reactor gone from the network the panel cannot know: every other window
                 // keeps what it last showed, and its tone, rather than going quiet under SIGNAL LOST
                 if (r == null && w != Window.SIGNAL_LOST) continue;
                 byte s = windows[w.ordinal()], n = s;
-                boolean on = w.on(r);
+                boolean on = w.on(r, grid);
                 if (on && (s == OFF || s == CLEARED)) {
                     n = NEW;
                     silenced = false;

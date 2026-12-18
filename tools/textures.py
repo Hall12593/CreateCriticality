@@ -131,6 +131,47 @@ def mimic_board():
         save(out, name)
 
 
+def control_desk():
+    """The Mimic Board's plate on a desk cased in the same brass. The plate's sheet joins desks in a
+    row: each tile loses the frame on the sides where another desk follows."""
+    plate = Image.open(os.path.join(OUT, 'mimic_board.png')).convert('RGBA')
+    case = Image.open(os.path.join(OUT, 'mimic_board_side.png')).convert('RGBA')
+
+    def open_sides(im, left, right):
+        out = im.copy()
+        for x in ([0, 1, 2] if left else []) + ([13, 14, 15] if right else []):  # the frame and its shadow
+            out.paste(im.crop((x % 4 + 6, 0, x % 4 + 7, 16)), (x, 0))
+        return out
+
+    sheet = Image.new('RGBA', (32, 32))
+    for i in range(4):
+        sheet.paste(open_sides(plate, i & 2, i & 1), (i % 2 * 16, i // 2 * 16))
+    save(plate, 'control_desk_top')
+    save(sheet, 'control_desk_top_connected')
+    save(open_sides(case, True, True), 'control_desk_back')
+
+    # The front is seven pixels high, with a dark plinth to stand against; the top edge is its trim
+    front = open_sides(case, True, True)
+    px = front.load()
+    brass = [case.getpixel((7, y)) for y in (0, 1)]
+    for x in range(16):
+        px[x, 9], px[x, 10] = brass
+        for y, c in ((14, '#22262a'), (15, '#1a1d20')):
+            px[x, y] = hex_rgb(c) + (255,)
+    save(front, 'control_desk_front')
+
+    # The trim along the slope is a strip of the model's own; the frame here is only upright
+    side = open_sides(case, True, True)
+    for x in (0, 1, 14, 15):
+        side.paste(case.crop((x, 4, x + 1, 12)).resize((1, 16), Image.NEAREST), (x, 0))
+    px = side.load()
+    for x in range(16):
+        if x >= 14:
+            px[x, 0] = brass[0]
+        px[x, 14], px[x, 15] = [hex_rgb(c) + (255,) for c in ('#22262a', '#1a1d20')]
+    save(side, 'control_desk_side')
+
+
 def trace_pen():
     """A drafting pen, brass with a dark grip; its nib is a layer of its own, tinted by the game."""
     pen, nib = blank(), blank()
@@ -973,6 +1014,7 @@ def main():
     lead_and_cask()
     reprocessing()
     mimic_board()
+    control_desk()
     trace_pen()
 
 

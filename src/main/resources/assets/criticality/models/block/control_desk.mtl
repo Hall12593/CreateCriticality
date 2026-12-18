@@ -1,0 +1,8 @@
+newmtl top
+map_Kd #top
+newmtl front
+map_Kd #front
+newmtl back
+map_Kd #back
+newmtl side
+map_Kd #side

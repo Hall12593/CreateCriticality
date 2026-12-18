@@ -255,6 +255,11 @@ public final class IndustrialValve {
         }
 
         @Override
+        public boolean running() {
+            return opening > 0;
+        }
+
+        @Override
         public List<Meter> meters() {
             return List.of(Metered.percent("valve_open", "OPEN", opening, Metered.Scale.PLAIN),
                     Metered.rate("valve_flow", "FLOW", flow, FULL_FLOW, Metered.Scale.LOAD));

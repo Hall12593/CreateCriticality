@@ -7,6 +7,7 @@
     "criticality:gauge_panel",
     "criticality:core_heat_display",
     "criticality:mimic_board",
+    "criticality:control_desk",
     "criticality:black_box",
     "criticality:reactor_alarm",
     "criticality:reactor_data_port",
@@ -35,6 +36,50 @@
     "criticality:cooling_tower_basin",
     {
       "id": "create:redstone_link",
+      "required": false
+    },
+    {
+      "id": "powergrid:hv_breaker",
+      "required": false
+    },
+    {
+      "id": "powergrid:hv_switch",
+      "required": false
+    },
+    {
+      "id": "powergrid:contactor",
+      "required": false
+    },
+    {
+      "id": "powergrid:generator_commutator",
+      "required": false
+    },
+    {
+      "id": "powergrid:generator_vertical_commutator",
+      "required": false
+    },
+    {
+      "id": "powergrid:battery",
+      "required": false
+    },
+    {
+      "id": "powergrid:transformer_small",
+      "required": false
+    },
+    {
+      "id": "powergrid:transformer_medium",
+      "required": false
+    },
+    {
+      "id": "powergrid:voltage_gauge",
+      "required": false
+    },
+    {
+      "id": "powergrid:current_gauge",
+      "required": false
+    },
+    {
+      "id": "powergrid:power_gauge",
       "required": false
     }
   ]

@@ -64,7 +64,7 @@ public final class MimicPacket {
             else if (text.isEmpty()) board.marks.remove(mark);
             else {
                 MimicBoard.place(player.level(), state, new MimicBoard.Spot(p.pos, p.x, p.y), MimicBoard.Symbol.LABEL,
-                        MimicBoard.PenItem.colour(pen), text);
+                        MimicBoard.PenItem.colour(pen), text, null);
                 return;
             }
             board.sync();

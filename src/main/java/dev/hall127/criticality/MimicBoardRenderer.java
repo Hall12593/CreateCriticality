@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.createmod.catnip.outliner.Outliner;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -51,15 +52,19 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         BlockState state = board.getBlockState();
         // A trace into the next block shows only while that block is there
         boolean right = joined(board, false), down = joined(board, true);
-        long key = PanelMesh.mix(PanelMesh.mix(light, board.revision), (right ? 1 : 0) + (down ? 2 : 0));
+        MimicLive.follow(board);
+        long key = PanelMesh.mix(PanelMesh.mix(light, board.revision), (right ? 1 : 0) + (down ? 2 : 0) + (board.live ? 4 : 0));
+        key = PanelMesh.mix(key, java.util.Arrays.hashCode(board.lit));
         meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, p, b, light));
         // Gauges and controls stand on its face, as they would on a wall
-        org.joml.Vector3f off = ReactorGauge.Frame.of(state).normal().mul(MimicBoard.THICKNESS);
+        ReactorGauge.Frame frame = ReactorGauge.Frame.of(state);
+        org.joml.Vector3f off = frame.normal().mul(MimicBoard.THICKNESS).add(frame.shift());
         pose.pushPose();
         pose.translate(off.x, off.y, off.z);
         if (board.gauges.count() > 0) gauges.render(board.gauges, partialTick, pose, buffers, light, overlay);
         if (board.controls.count() > 0) controls.render(board.controls, partialTick, pose, buffers, light, overlay);
         pose.popPose();
+        if (ghost != null && board.getBlockPos().equals(ghostAt) && board.getLevel() == Minecraft.getInstance().level) ghost(state, pose, buffers, light);
     }
 
     private static boolean joined(MimicBoard.BoardBlockEntity board, boolean down) {
@@ -72,9 +77,10 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         return new AABB(board.getBlockPos()).inflate(2);
     }
 
-    private void lay(MimicBoard.BoardBlockEntity board, boolean right, boolean down, PoseStack pose, MultiBufferSource buffers, int light) {
-        ReactorGauge.Frame frame = ReactorGauge.Frame.of(board.getBlockState());
-        pose.pushPose();
+    /** Moves to the top left corner of a board's face, in its pixels. */
+    private static void toFace(BlockState state, PoseStack pose) {
+        ReactorGauge.Frame frame = ReactorGauge.Frame.of(state);
+        pose.translate(frame.shift().x, frame.shift().y, frame.shift().z);
         float face = MimicBoard.THICKNESS - 0.5f;
         pose.translate(0.5f + frame.normal().x * face, 0.5f + frame.normal().y * face, 0.5f + frame.normal().z * face);
         pose.last().pose().mul(new Matrix4f(
@@ -84,11 +90,16 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         pose.translate(-8f, -8f, 0f);
+    }
+
+    private void lay(MimicBoard.BoardBlockEntity board, boolean right, boolean down, PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.pushPose();
+        toFace(board.getBlockState(), pose);
         VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
         Matrix4f m = pose.last().pose();
         for (int line = 0; line < N; line++) {
-            runs(board.traces, line, false, right, m, vc, light);
-            runs(board.traces, line, true, down, m, vc, light);
+            runs(board, line, false, right, m, vc, light);
+            runs(board, line, true, down, m, vc, light);
         }
         for (MimicBoard.Mark mark : board.marks) {
             float cx = 2 * mark.x + 1, cy = 2 * mark.y + 1;
@@ -99,7 +110,13 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             pose.pushPose();
             pose.translate(cx, cy, 0.5f);
             if (mark.upright) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90));
-            symbol(pose.last().pose(), vc, mark.symbol, colour(mark.colour), light);
+            boolean on = mark.status == MimicLive.ON;
+            int c = colour(mark.colour);
+            if (mark.link != null) c = on ? glow(c) : dead(c);
+            if (mark.symbol == MimicBoard.Symbol.BREAKER) breaker(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);
+            else symbol(pose.last().pose(), vc, mark.symbol, c, on ? LightTexture.FULL_BRIGHT : light);
+            // Linked, but its machine does not answer
+            if (mark.link != null && mark.status <= MimicLive.LOST) flat(pose.last().pose(), vc, 1.2f, -2.2f, 2.2f, -1.2f, 0.4f, 0xFFE03020, LightTexture.FULL_BRIGHT);
             pose.popPose();
             if (!mark.text.isEmpty()) words(pose, buffers, mark.text, cx, cy + height(mark) + 1.1f, light);
         }
@@ -115,20 +132,40 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     }
 
     /** The traces along one row or column, each run of one colour as a single bar. */
-    private static void runs(byte[] traces, int line, boolean down, boolean joined, Matrix4f m, VertexConsumer vc, int light) {
+    private static void runs(MimicBoard.BoardBlockEntity board, int line, boolean down, boolean joined, Matrix4f m, VertexConsumer vc, int light) {
         for (int i = 0; i < N; ) {
-            int colour = stretch(traces, line, i, down, joined), from = i++;
+            int colour = stretch(board, line, i, down, joined), from = i++;
             if (colour == 0) continue;
-            while (i < N && stretch(traces, line, i, down, joined) == colour) i++;
+            while (i < N && stretch(board, line, i, down, joined) == colour) i++;
             float a = 2 * from + 1 - WIDE, b = 2 * i + 1 + WIDE, c = 2 * line + 1;
             // Level traces a hair over upright ones, so colours that cross do not flicker
-            if (down) box(m, vc, c - WIDE, a, c + WIDE, b, 0f, 0.3f, colour(colour - 1), light);
-            else box(m, vc, a, c - WIDE, b, c + WIDE, 0f, 0.34f, colour(colour - 1), light);
+            boolean lit = colour > 16;
+            int shown = colour((colour - 1) % 16), lamp = lit ? LightTexture.FULL_BRIGHT : light;
+            if (board.live) shown = lit ? glow(shown) : dead(shown);
+            if (down) box(m, vc, c - WIDE, a, c + WIDE, b, 0f, 0.3f, shown, lamp);
+            else box(m, vc, a, c - WIDE, b, c + WIDE, 0f, 0.34f, shown, lamp);
         }
     }
 
-    private static int stretch(byte[] traces, int line, int i, boolean down, boolean joined) {
-        return i == N - 1 && !joined ? 0 : traces[(down ? i * N + line : line * N + i) * 2 + (down ? 1 : 0)];
+    /** A stretch's colour, 16 more if it is live; 0 for none. */
+    private static int stretch(MimicBoard.BoardBlockEntity board, int line, int i, boolean down, boolean joined) {
+        int at = (down ? i * N + line : line * N + i) * 2 + (down ? 1 : 0);
+        return i == N - 1 && !joined || board.traces[at] == 0 ? 0 : board.traces[at] + (board.lit[at] ? 16 : 0);
+    }
+
+    /** The colour of a live trace or machine: a lamp behind it. */
+    private static int glow(int c) {
+        return mix(c, 0xFFFFFFFF, 0.22f);
+    }
+
+    /** The colour of one with nothing in it. */
+    private static int dead(int c) {
+        return mix(c, BACK, 0.62f);
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = Math.round((a >> 16 & 255) * (1 - t) + (b >> 16 & 255) * t), g = Math.round((a >> 8 & 255) * (1 - t) + (b >> 8 & 255) * t);
+        return 0xFF000000 | r << 16 | g << 8 | Math.round((a & 255) * (1 - t) + (b & 255) * t);
     }
 
     /** White words on a small black plate. */
@@ -163,11 +200,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                 ring(m, vc, -1.3f, 0, 1.65f, 2.2f, z, c, light);
                 ring(m, vc, 1.3f, 0, 1.65f, 2.2f, z + 0.05f, c, light);
             }
-            case BREAKER -> {
-                flat(m, vc, -2, -2, 2, 2, 0, c, light);
-                flat(m, vc, -1.4f, -1.4f, 1.4f, 1.4f, z, BACK, light);
-                line(m, vc, -1.4f, 0, 1.4f, 0, 0.9f, z * 2, c, light);
-            }
+            case BREAKER -> breaker(m, vc, true, c, light);
             case BATTERY -> {
                 flat(m, vc, -2, -2.6f, 2, 2.6f, 0, BACK, light);
                 line(m, vc, -3, 0, -1.6f, 0, w, z, c, light);
@@ -218,6 +251,14 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         }
     }
 
+    /** A box with its contact along the trace when closed, and turned across it when open. */
+    private static void breaker(Matrix4f m, VertexConsumer vc, boolean closed, int c, int light) {
+        flat(m, vc, -2, -2, 2, 2, 0, c, light);
+        flat(m, vc, -1.4f, -1.4f, 1.4f, 1.4f, 0.1f, BACK, light);
+        if (closed) line(m, vc, -1.4f, 0, 1.4f, 0, 0.9f, 0.2f, c, light);
+        else line(m, vc, 0, -1.1f, 0, 1.1f, 0.9f, 0.2f, c, light);
+    }
+
     private static float wave(float t) {
         return (float) -Math.sin(t * Math.PI * 2) * 1.1f;
     }
@@ -246,12 +287,83 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
 
     // ── What the pen would draw ──────────────────────────────────────────────
 
+    /** The symbol a click would put down, and the board it would go on; null for none. */
+    private static MimicBoard.Mark ghost;
+    private static BlockPos ghostAt;
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        ghost = null;
         preview();
     }
 
-    /** With a pen in hand: marks the point aimed at, and the way a trace would run to it. */
+    /** Draws the symbol half seen through, over whatever stands there now. */
+    private static void ghost(BlockState state, PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.pushPose();
+        toFace(state, pose);
+        pose.translate(2 * ghost.x + 1, 2 * ghost.y + 1, 0.9f);
+        VertexConsumer vc = new Faint(buffers.getBuffer(RenderType.textBackground()));
+        if (ghost.symbol == MimicBoard.Symbol.LABEL) box(pose.last().pose(), vc, -3f, -0.95f, 3f, 0.95f, 0f, 0.1f, PLATE, light);
+        else {
+            if (ghost.upright) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90));
+            symbol(pose.last().pose(), vc, ghost.symbol, colour(ghost.colour), light);
+        }
+        pose.popPose();
+    }
+
+    /** Passes shapes on with a little over half their colour. */
+    private record Faint(VertexConsumer to) implements VertexConsumer {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            to.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            to.setColor(r, g, b, a * 5 / 9);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            to.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            to.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            to.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            to.setNormal(x, y, z);
+            return this;
+        }
+    }
+
+    /** Outlines a symbol already there that a click would change. */
+    private static void mark(BlockState state, MimicBoard.Found found, int colour) {
+        ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+        MimicBoard.Mark mark = found.mark();
+        float high = (mark.symbol == MimicBoard.Symbol.LABEL ? 1.1f : mark.symbol.half + 0.3f) / 16f;
+        float wide = mark.symbol == MimicBoard.Symbol.LABEL ? (Minecraft.getInstance().font.width(mark.text) * 0.085f + 0.6f) / 16f : high;
+        Vec3 middle = new MimicBoard.Spot(found.board().getBlockPos(), mark.x, mark.y).at(state);
+        Vec3 right = new Vec3(f.right()).scale(wide), down = new Vec3(f.down()).scale(high);
+        Vec3[] corners = {middle.subtract(right).subtract(down), middle.add(right).subtract(down), middle.add(right).add(down), middle.subtract(right).add(down)};
+        for (int i = 0; i < 4; i++)
+            Outliner.getInstance().showLine("mimic_mark" + i, corners[i], corners[(i + 1) % 4]).colored(colour).lineWidth(1 / 48f);
+    }
+
+    /** With a pen in hand: shows the symbol a click would put down or change, or the way a trace would run. */
     private static void preview() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || !(mc.hitResult instanceof BlockHitResult hit)) return;
@@ -259,12 +371,31 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (!(pen.getItem() instanceof MimicBoard.PenItem)) return;
         BlockPos pos = hit.getBlockPos();
         BlockState state = mc.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof MimicBoard.BoardBlock) || hit.getDirection() == MimicBoard.front(state).getOpposite()) return;
+        if (!(state.getBlock() instanceof MimicBoard.BoardBlock) || hit.getDirection() == MimicBoard.front(state).getOpposite()
+                || !MimicBoard.onFace(state, pos, hit.getLocation())) return;
         int colour = colour(MimicBoard.PenItem.colour(pen)) & 0xFFFFFF;
         MimicBoard.Spot at = MimicBoard.spot(state, pos, hit.getLocation());
         Vec3 here = at.at(state);
         Outliner.getInstance().showAABB("mimic_point", new AABB(here, here).inflate(0.03)).colored(colour).lineWidth(1 / 64f);
-        MimicBoard.Spot start = MimicBoard.PenItem.mode(pen) == MimicBoard.PenItem.TRACE ? MimicBoard.PenItem.start(pen) : null;
+        int mode = MimicBoard.PenItem.mode(pen);
+        MimicBoard.Found found = MimicBoard.find(mc.level, state, pos, hit.getLocation());
+        if (mc.player.isShiftKeyDown()) {
+            if (found != null) mark(state, found, 0xE03020);
+            return;
+        }
+        boolean label = mode == MimicBoard.Symbol.LABEL.ordinal() + 1;
+        // A pen that holds a machine links the symbol clicked; words go to the symbol clicked
+        if (found != null && (label || MimicBoard.PenItem.link(pen) != null && found.mark().symbol != MimicBoard.Symbol.LABEL)) {
+            mark(state, found, label ? 0xF0ECDC : 0x50D060);
+            return;
+        }
+        if (mode != MimicBoard.PenItem.TRACE) {
+            MimicBoard.Symbol symbol = MimicBoard.Symbol.of(mode - 1);
+            ghost = new MimicBoard.Mark(at.x(), at.y(), symbol, MimicBoard.PenItem.colour(pen));
+            ghost.upright = MimicBoard.upright(mc.level, state, at, symbol);
+            ghostAt = at.pos();
+        }
+        MimicBoard.Spot start = mode == MimicBoard.PenItem.TRACE ? MimicBoard.PenItem.start(pen) : null;
         if (start == null || start.equals(at)) return;
         int[] way = MimicBoard.between(state, start, at);
         if (way == null || MimicBoard.board(mc.level, state, start.pos()) == null) return;

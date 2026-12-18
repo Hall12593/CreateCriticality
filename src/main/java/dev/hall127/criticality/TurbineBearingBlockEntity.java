@@ -274,6 +274,11 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
 
     /** For a Machine Gauge: steam through it, rotor speed, power out, efficiency and the exhaust backing up. */
     @Override
+    public boolean running() {
+        return rpm >= 1f;
+    }
+
+    @Override
     public List<Meter> meters() {
         int most = Math.max(1, throughput);
         float su = calculateAddedStressCapacity() * Math.abs(speed);

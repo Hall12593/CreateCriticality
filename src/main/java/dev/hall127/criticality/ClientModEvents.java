@@ -72,6 +72,7 @@ public class ClientModEvents {
             registerTooltip(Criticality.STEAM_VENT_ITEM.get());
             registerTooltip(Criticality.HEAT_DISPLAY_ITEM.get());
             registerTooltip(Criticality.MIMIC_BOARD_ITEM.get());
+            registerTooltip(Criticality.CONTROL_DESK_ITEM.get());
             registerTooltip(Criticality.TRACE_PEN.get());
             registerTooltip(Criticality.PLANT_ANCHOR_ITEM.get());
             registerTooltip(Criticality.RADIO_BASE_ITEM.get());

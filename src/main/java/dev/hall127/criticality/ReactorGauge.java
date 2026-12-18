@@ -71,9 +71,13 @@ public final class ReactorGauge {
 
     // ── Where things are on a panel ──────────────────────────────────────────
 
-    /** The way the panel faces, and its "right" and "down" for someone reading it. */
-    record Frame(Vector3f normal, Vector3f right, Vector3f down) {
+    /**
+     * The way the panel faces, and its "right" and "down" for someone reading it. What it is mounted
+     * on is the side of the block behind it, moved by the shift: that of a Control Desk leans inside its block.
+     */
+    record Frame(Vector3f normal, Vector3f right, Vector3f down, Vector3f shift) {
         static Frame of(BlockState state) {
+            if (state.getBlock() instanceof ControlDesk.DeskBlock) return ControlDesk.frame(state);
             AttachFace face = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACE);
             Direction facing = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING);
             Vector3f normal, up;
@@ -82,13 +86,13 @@ public final class ReactorGauge {
                 case CEILING -> { normal = new Vector3f(0, -1, 0); up = facing.getOpposite().step(); }
                 default -> { normal = facing.step(); up = new Vector3f(0, 1, 0); }
             }
-            return new Frame(normal, new Vector3f(normal).negate().cross(up), new Vector3f(up).negate());
+            return new Frame(normal, new Vector3f(normal).negate().cross(up), new Vector3f(up).negate(), new Vector3f());
         }
 
         /** The quarter of the face a point is over: 0 top left, 1 top right, 2 bottom left, 3 bottom right. */
         int slotAt(BlockPos pos, Vec3 point) {
             Vector3f local = new Vector3f((float) (point.x - pos.getX() - 0.5), (float) (point.y - pos.getY() - 0.5),
-                    (float) (point.z - pos.getZ() - 0.5));
+                    (float) (point.z - pos.getZ() - 0.5)).sub(shift);
             return (local.dot(right) >= 0 ? 1 : 0) + (local.dot(down) >= 0 ? 2 : 0);
         }
     }
@@ -348,8 +352,7 @@ public final class ReactorGauge {
 
         /** The machine it is linked to, if that is loaded and can be read. */
         Metered machine(Level level) {
-            if (link == null || !level.isLoaded(link)) return null;
-            return level.getBlockEntity(link) instanceof Metered m ? m : null;
+            return Metered.at(level, link);
         }
 
         /** A Machine Gauge reads its machine, over the cables; true if anything the client shows changed. */
@@ -621,7 +624,7 @@ public final class ReactorGauge {
             Player player = context.getPlayer();
             BlockState clickedState = level.getBlockState(pos);
             Block clicked = clickedState.getBlock();
-            boolean target = machine ? level.getBlockEntity(pos) instanceof Metered
+            boolean target = machine ? Metered.at(level, pos) != null
                     : rod ? clicked instanceof ControlRodDriveBlock : clicked instanceof ReactorComputerBlock;
             if (target && player != null && player.isShiftKeyDown()) return link(context);
 
@@ -685,7 +688,8 @@ public final class ReactorGauge {
             Player player = context.getPlayer();
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (machine) {
-                if (!(level.getBlockEntity(pos) instanceof Metered target)) return InteractionResult.FAIL;
+                Metered target = Metered.at(level, pos);
+                if (target == null) return InteractionResult.FAIL;
                 setLink(context.getItemInHand(), pos);
                 player.displayClientMessage(Component.translatable(SignalNetwork.required()
                         ? "criticality.gauge.linked_machine_cable" : "criticality.gauge.linked_machine",

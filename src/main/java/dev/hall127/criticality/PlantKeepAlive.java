@@ -84,7 +84,7 @@ final class PlantKeepAlive {
                 for (BlockPos p : group) {
                     more.add(ChunkPos.asLong(p));
                     // A machine of several blocks (a condenser group) runs as one: all of it
-                    if (level.isLoaded(p) && level.getBlockEntity(p) instanceof Metered m)
+                    if (Metered.at(level, p) instanceof Metered m)
                         for (BlockPos q : m.signalPoints()) more.add(ChunkPos.asLong(q));
                 }
             }

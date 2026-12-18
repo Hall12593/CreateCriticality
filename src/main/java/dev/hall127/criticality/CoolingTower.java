@@ -161,6 +161,11 @@ public final class CoolingTower {
 
         /** For a Machine Gauge: water cooled, warm water waiting, the basin's level and what spills over. */
         @Override
+        public boolean running() {
+            return flow > 0;
+        }
+
+        @Override
         public List<Meter> meters() {
             List<Meter> list = new java.util.ArrayList<>();
             list.add(Metered.rate("tower_cooled", "COOL", flow, Math.max(1, rate), Metered.Scale.LOAD));
@@ -384,6 +389,11 @@ public final class CoolingTower {
 
         boolean isEmpty() {
             return tank.isEmpty();
+        }
+
+        @Override
+        public boolean running() {
+            return handler.getFluidInTank(0).getAmount() > 0;
         }
 
         @Override

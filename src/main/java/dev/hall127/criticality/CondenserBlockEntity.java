@@ -411,6 +411,11 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
      * condense, the cooling water waiting and the warm water and condensed water backing up.
      */
     @Override
+    public boolean running() {
+        return flow > 0;
+    }
+
+    @Override
     public List<Meter> meters() {
         float most = Math.max(1, capacity);
         return List.of(

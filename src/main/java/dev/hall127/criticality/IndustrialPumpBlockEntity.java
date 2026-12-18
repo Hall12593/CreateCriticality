@@ -76,6 +76,11 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     }
 
     @Override
+    public boolean running() {
+        return speedShare() * throttle > 0f;
+    }
+
+    @Override
     public List<Meter> meters() {
         List<Meter> all = new java.util.ArrayList<>(List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Metered.Scale.LOAD),
                 Metered.percent("throttle", "THROT", throttle, Metered.Scale.PLAIN),

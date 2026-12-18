@@ -432,6 +432,11 @@ public final class LargePump {
 
         /** A Machine Gauge on the motor: what it moves, its throttle, its speed and how hard it is pulling. */
         @Override
+        public boolean running() {
+            return speedShare() * throttle > 0f;
+        }
+
+        @Override
         public List<Meter> meters() {
             Meter moved = kind == Kind.REACTOR
                     ? new Meter("pump_core", "CORE", Math.round(circulation() * 256) + " fuel",

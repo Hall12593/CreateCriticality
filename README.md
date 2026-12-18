@@ -14,7 +14,7 @@ from the first fuel rod to the full plant.
 Requires Minecraft 1.21.1, NeoForge and Create 6.0.10 or newer.
 
 Works with Create: Power Grid (0.6.2 or a later 0.6), which is optional: with it, pump motors have terminals and run
-from your electric grid.
+from your electric grid, and the control room reads its generators, transformers, batteries and breakers.
 
 ## Contributing
 

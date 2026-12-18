@@ -50,6 +50,16 @@ interface Metered {
         }
     }
 
+    /** The machine at pos, if it is loaded and can be read: one of this mod's, or of Create: Power Grid's. */
+    static Metered at(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (pos == null || !level.isLoaded(pos)) return null;
+        var be = level.getBlockEntity(pos);
+        return be instanceof Metered m ? m : be != null && MotorSupply.AVAILABLE ? GridMachines.of(be) : null;
+    }
+
+    /** Whether it runs, or for a valve or breaker lets anything through: a Mimic Board's traces light by it. */
+    boolean running();
+
     /** What a Machine Gauge can show of it, in the order a click steps through them. */
     List<Meter> meters();
 

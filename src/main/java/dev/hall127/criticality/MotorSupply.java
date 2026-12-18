@@ -43,6 +43,8 @@ final class MotorSupply {
     float share;
     float volts, amps, watts;
     boolean tripped;
+    /** Whether wires reach both its terminals. */
+    private boolean wired;
     /** Whether its shaft may turn it too: the server's setting, sent to the client for the goggles. */
     boolean shaftAllowed = true;
     private double ohms = IDLE_OHMS;
@@ -95,7 +97,7 @@ final class MotorSupply {
      */
     double tick(double measured, double current, boolean wanted, float throttle) {
         shaftAllowed = !Config.ELECTRICITY_REQUIRED.get();
-        boolean wired = !Double.isNaN(measured);
+        wired = !Double.isNaN(measured);
         if (age < LOAD_GRACE && !wired) {
             age++;
             return ohms;
@@ -114,6 +116,11 @@ final class MotorSupply {
         // Eased towards it: current that answers the voltage at once would make a weak supply hunt
         ohms = ohms >= IDLE_OHMS ? wants : ohms + (wants - ohms) * 0.2;
         return ohms;
+    }
+
+    /** On the server: wired to the grid, but not getting the voltage it is made for. */
+    boolean undervoltage() {
+        return wired && age >= LOAD_GRACE && volts < RATED_VOLTS * LOW;
     }
 
     /** Whether the client should hear of a change. */
@@ -196,15 +203,15 @@ final class MotorSupply {
         return Component.translatable("criticality.motor.rating", volts(RATED_VOLTS), amps(watts / RATED_VOLTS), watts(watts));
     }
 
-    private static String volts(float v) {
+    static String volts(float v) {
         return Math.round(v) + " V";
     }
 
-    private static String amps(float a) {
+    static String amps(float a) {
         return String.format(Locale.ROOT, "%.1f A", a);
     }
 
-    private static String watts(float w) {
+    static String watts(float w) {
         return w < 1000f ? Math.round(w) + " W" : String.format(Locale.ROOT, "%.2f kW", w / 1000f);
     }
 

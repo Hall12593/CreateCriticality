@@ -31,6 +31,10 @@ final class NuclearConnectedTextures {
     private static final CTSpriteShiftEntry CONDENSER = omni("condenser");
     private static final CTSpriteShiftEntry MIMIC_BOARD = omni("mimic_board");
 
+    private static final CTSpriteShiftEntry CONTROL_DESK = CTSpriteShifter.getCT(AllCTTypes.HORIZONTAL,
+            ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "block/control_desk_top"),
+            ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "block/control_desk_top_connected"));
+
     private NuclearConnectedTextures() {}
 
     private static CTSpriteShiftEntry omni(String name) {
@@ -50,6 +54,22 @@ final class NuclearConnectedTextures {
             @Override
             public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter reader, BlockPos pos, BlockPos otherPos, Direction face) {
                 return state == other && super.connectsTo(state, other, reader, pos, otherPos, face);
+            }
+        });
+        // Only the top of a desk joins, to those beside it in its row; its picture turns with the desk
+        wrap(models, Criticality.CONTROL_DESK, new SimpleCTBehaviour(CONTROL_DESK) {
+            @Override
+            public boolean buildContextForOccludedDirections() {
+                return true;
+            }
+
+            @Override
+            public CTContext buildContext(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face, ContextRequirement requirement) {
+                CTContext context = new CTContext();
+                BlockPos right = HeatDisplay.step(state, false);
+                context.right = reader.getBlockState(pos.offset(right)) == state;
+                context.left = reader.getBlockState(pos.subtract(right)) == state;
+                return context;
             }
         });
     }

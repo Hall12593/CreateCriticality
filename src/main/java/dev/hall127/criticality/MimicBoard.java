@@ -113,6 +113,11 @@ public final class MimicBoard {
         /** A dye's id. */
         int colour;
         String text = "";
+        /** The machine it stands for, or null. */
+        BlockPos link;
+        /** How that machine is (see {@link MimicLive}), and its readings: lang keys and values in turn. */
+        byte status;
+        List<String> lines = List.of();
 
         Mark(int x, int y, Symbol symbol, int colour) {
             this.x = x;
@@ -129,6 +134,19 @@ public final class MimicBoard {
             tag.putBoolean("Upright", upright);
             tag.putByte("Colour", (byte) colour);
             if (!text.isEmpty()) tag.putString("Text", text);
+            if (link != null) tag.putLong("Link", link.asLong());
+            return tag;
+        }
+
+        /** What its machine shows, for the clients; sent apart from the drawing, as it changes far more often. */
+        CompoundTag saveLive() {
+            CompoundTag tag = new CompoundTag();
+            tag.putByte("X", (byte) x);
+            tag.putByte("Y", (byte) y);
+            tag.putByte("Status", status);
+            ListTag list = new ListTag();
+            for (String line : lines) list.add(net.minecraft.nbt.StringTag.valueOf(line));
+            tag.put("Lines", list);
             return tag;
         }
 
@@ -142,6 +160,7 @@ public final class MimicBoard {
             Mark mark = new Mark(Mth.clamp(tag.getByte("X"), 0, N - 1), Mth.clamp(tag.getByte("Y"), 0, N - 1), symbol, tag.getByte("Colour") & 15);
             mark.upright = tag.getBoolean("Upright");
             mark.text = tag.getString("Text");
+            mark.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             return mark;
         }
     }
@@ -162,6 +181,7 @@ public final class MimicBoard {
             ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
             Vector3f v = new Vector3f(f.normal()).mul(-0.5f + THICKNESS + 0.01f).add(new Vector3f(f.right()).mul((2 * x + 1) / 16f - 0.5f))
                     .add(new Vector3f(f.down()).mul((2 * y + 1) / 16f - 0.5f));
+            v.add(f.shift());
             return pos.getCenter().add(v.x, v.y, v.z);
         }
     }
@@ -178,10 +198,25 @@ public final class MimicBoard {
         return Direction.getNearest(n.x, n.y, n.z);
     }
 
+    /** Whether a point clicked is on the face or what is set into it. A thin board is all face; a desk has sides of its own. */
+    static boolean onFace(BlockState state, BlockPos pos, Vec3 at) {
+        if (!(state.getBlock() instanceof ControlDesk.DeskBlock)) return true;
+        ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+        return at.subtract(pos.getCenter()).toVector3f().sub(f.shift()).dot(f.normal()) > THICKNESS - 0.5f - 0.005f;
+    }
+
+    /** The quarter whose gauge or control is aimed at, or -1 for none. */
+    static int aimed(BoardBlockEntity board, HitResult hit) {
+        BlockState state = board.getBlockState();
+        if (!onFace(state, board.getBlockPos(), hit.getLocation())) return -1;
+        int index = PanelControls.aimed(state, board.getBlockPos(), hit);
+        return board.taken(index) ? index : -1;
+    }
+
     /** Where on its face a point of the world is, in pixels from the top left. */
     static float[] pixels(BlockState state, BlockPos pos, Vec3 at) {
         ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
-        Vector3f local = at.subtract(pos.getCenter()).toVector3f();
+        Vector3f local = at.subtract(pos.getCenter()).toVector3f().sub(f.shift());
         return new float[]{Mth.clamp(local.dot(f.right()) * 16f + 8f, 0f, 15.99f), Mth.clamp(local.dot(f.down()) * 16f + 8f, 0f, 15.99f)};
     }
 
@@ -196,6 +231,8 @@ public final class MimicBoard {
         int c = d.getX() * right.getX() + d.getY() * right.getY() + d.getZ() * right.getZ();
         int r = d.getX() * down.getX() + d.getY() * down.getY() + d.getZ() * down.getZ();
         if (!right.multiply(c).offset(down.multiply(r)).equals(d)) return null;
+        // A desk in front of another is a surface of its own
+        if (r != 0 && state.getBlock() instanceof ControlDesk.DeskBlock) return null;
         return new int[]{c * N + b.x() - a.x(), r * N + b.y() - a.y()};
     }
 
@@ -240,7 +277,7 @@ public final class MimicBoard {
         return be == null || board(level, state, s.to(state).pos()) == null ? 0 : be.traces[index(s)];
     }
 
-    private static int index(Stretch s) {
+    static int index(Stretch s) {
         return (s.from().y() * N + s.from().x()) * 2 + (s.down() ? 1 : 0);
     }
 
@@ -311,6 +348,7 @@ public final class MimicBoard {
             return (BlockEntityTicker<T>) (BlockEntityTicker<BoardBlockEntity>) (l, p, s, be) -> {
                 be.gauges.tick();
                 be.controls.tick();
+                be.readMachines();
             };
         }
 
@@ -318,18 +356,30 @@ public final class MimicBoard {
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (!(level.getBlockEntity(pos) instanceof BoardBlockEntity board)) return InteractionResult.PASS;
-            int index = PanelControls.aimed(state, pos, hit);
-            if (board.controls.slots[index] != null) return Criticality.CONTROL_PANEL.get().useWithoutItem(state, level, pos, player, hit);
-            if (board.gauges.slots[index] != null) return Criticality.GAUGE_PANEL.get().useWithoutItem(state, level, pos, player, hit);
-            return InteractionResult.PASS;
+            if (!onFace(state, pos, hit.getLocation())) return InteractionResult.PASS;
+            int index = aimed(board, hit);
+            if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useWithoutItem(state, level, pos, player, hit)
+                    : Criticality.GAUGE_PANEL.get().useWithoutItem(state, level, pos, player, hit);
+            // A breaker's symbol works the breaker
+            Found found = find(level, state, pos, hit.getLocation());
+            if (found == null || found.mark.symbol != Symbol.BREAKER || found.mark.link == null) return InteractionResult.PASS;
+            if (!level.isClientSide()) {
+                Component said = MimicLive.work(found.mark, level);
+                if (said != null) {
+                    player.displayClientMessage(said, true);
+                    sound(level, pos, SoundEvents.STONE_BUTTON_CLICK_ON, 1.2f);
+                    found.board.readNow();
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
         }
 
         /** Breaking takes off the gauge or control you are looking at; the board itself where there is none. */
         @Override
         public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
             if (level.getBlockEntity(pos) instanceof BoardBlockEntity board) {
-                int index = PanelControls.aimed(state, pos, player.pick(player.blockInteractionRange(), 1f, false));
-                if (board.taken(index)) {
+                int index = aimed(board, player.pick(player.blockInteractionRange(), 1f, false));
+                if (index >= 0) {
                     if (!level.isClientSide()) {
                         if (!player.isCreative()) Block.popResource(level, pos, board.stack(index));
                         board.gauges.slots[index] = null;
@@ -357,8 +407,8 @@ public final class MimicBoard {
         @Override
         public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
             if (level.getBlockEntity(pos) instanceof BoardBlockEntity board) {
-                int index = PanelControls.aimed(state, pos, target);
-                if (board.taken(index)) return board.stack(index);
+                int index = aimed(board, target);
+                if (index >= 0) return board.stack(index);
             }
             return super.getCloneItemStack(state, target, level, pos, player);
         }
@@ -369,9 +419,9 @@ public final class MimicBoard {
                                                   InteractionHand hand, BlockHitResult hit) {
             if (stack.getItem() instanceof PenItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
             if (level.getBlockEntity(pos) instanceof BoardBlockEntity board) {
-                int index = PanelControls.aimed(state, pos, hit);
-                if (board.controls.slots[index] != null) return Criticality.CONTROL_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit);
-                if (board.gauges.slots[index] != null) return Criticality.GAUGE_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit);
+                int index = aimed(board, hit);
+                if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit)
+                        : Criticality.GAUGE_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit);
             }
             if (ControlRoom.isWrench(stack) && hit.getDirection() == front(state)) {
                 Found found = find(level, state, pos, hit.getLocation());
@@ -425,6 +475,10 @@ public final class MimicBoard {
         /** The gauges and controls set into it, by quarter; no quarter holds both. */
         final ReactorGauge.PanelBlockEntity gauges;
         final PanelControls.PanelBlockEntity controls;
+        /** Client: the stretches that are live, worked out by {@link MimicLive}, and whether its surface has any linked symbol. */
+        final boolean[] lit = new boolean[N * N * 2];
+        boolean live;
+        int litAt = -1;
         private ListTag marksRead;
         private List<BlockPos> points = List.of();
         private long pointsAt = Long.MIN_VALUE;
@@ -445,6 +499,13 @@ public final class MimicBoard {
 
         boolean taken(int quarter) {
             return gauges.slots[quarter] != null || controls.slots[quarter] != null;
+        }
+
+        /** The controls on it and how they stand, as one number: the traces go by it. */
+        private int switches() {
+            int all = 0;
+            for (PanelControls.Slot slot : controls.slots) all = all * 31 + (slot == null ? 0 : 1 + slot.kind.ordinal() * 8 + slot.position);
+            return all;
         }
 
         /** What is set into a taken quarter, as an item. */
@@ -473,6 +534,65 @@ public final class MimicBoard {
             return points = found.isEmpty() ? List.of(worldPosition) : found;
         }
 
+        /** Server: reads the machines its symbols stand for, twice a second, and their figures once. */
+        private void readMachines() {
+            if (level == null || level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
+            read(level.getGameTime() % 20 < 10);
+        }
+
+        void readNow() {
+            read(true);
+        }
+
+        private void read(boolean lines) {
+            boolean linked = false, changed = false;
+            for (Mark mark : marks) linked |= mark.link != null;
+            if (!linked || !(level instanceof net.minecraft.server.level.ServerLevel server)) return;
+            List<BlockPos> from = points();
+            for (Mark mark : marks) changed |= MimicLive.read(mark, level, from, lines);
+            if (!changed) return;
+            var packet = ClientboundBlockEntityDataPacket.create(this, (be, registries) -> {
+                CompoundTag tag = new CompoundTag();
+                tag.put("Live", saveLive());
+                return tag;
+            });
+            for (var player : server.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(worldPosition), false))
+                player.connection.send(packet);
+        }
+
+        private ListTag saveLive() {
+            ListTag list = new ListTag();
+            for (Mark mark : marks) if (mark.link != null) list.add(mark.saveLive());
+            return list;
+        }
+
+        private void loadLive(ListTag list) {
+            for (Tag t : list) {
+                CompoundTag one = (CompoundTag) t;
+                Mark mark = at(one.getByte("X"), one.getByte("Y"));
+                if (mark == null) continue;
+                List<String> lines = new ArrayList<>();
+                for (Tag line : one.getList("Lines", Tag.TAG_STRING)) lines.add(line.getAsString());
+                mark.lines = lines;
+                if (mark.status == one.getByte("Status")) continue;
+                mark.status = one.getByte("Status");
+                revision++;
+                MimicLive.changed();
+            }
+        }
+
+        @Override
+        public void setRemoved() {
+            super.setRemoved();
+            if (level != null && level.isClientSide()) MimicLive.changed();
+        }
+
+        @Override
+        public void clearRemoved() {
+            super.clearRemoved();
+            if (level != null && level.isClientSide()) MimicLive.changed();
+        }
+
         @Override
         public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
             return gauges.count() > 0 && gauges.addToGoggleTooltip(tooltip, isPlayerSneaking);
@@ -486,6 +606,7 @@ public final class MimicBoard {
         void sync() {
             revision++;
             marksRead = null;
+            if (level != null && level.isClientSide()) MimicLive.changed();
             setChanged();
             if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
@@ -497,6 +618,7 @@ public final class MimicBoard {
             ListTag list = new ListTag();
             for (Mark mark : marks) list.add(mark.save());
             tag.put("Marks", list);
+            if (client) tag.put("Live", saveLive());
         }
 
         @Override
@@ -508,18 +630,29 @@ public final class MimicBoard {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.contains("Live") && !tag.contains("Marks")) {
+                loadLive(tag.getList("Live", Tag.TAG_COMPOUND));
+                return;
+            }
+            int switches = switches();
             gauges.loadAdditional(tag, registries);
             controls.loadAdditional(tag, registries);
             // A dial that moved comes with the whole board: the drawing is laid out again only if it changed too
             byte[] read = tag.getByteArray("Traces");
             ListTag list = tag.getList("Marks", Tag.TAG_COMPOUND);
-            if (list.equals(marksRead) && java.util.Arrays.equals(read, traces)) return;
+            if (switches != switches()) MimicLive.changed();
+            if (list.equals(marksRead) && java.util.Arrays.equals(read, traces)) {
+                loadLive(tag.getList("Live", Tag.TAG_COMPOUND));
+                return;
+            }
             marksRead = list.copy();
             java.util.Arrays.fill(traces, (byte) 0);
             for (int i = 0; i < Math.min(read.length, traces.length); i++) traces[i] = (byte) Mth.clamp(read[i], 0, 16);
             marks.clear();
             for (Tag mark : list) if (marks.size() < N * N) marks.add(Mark.load((CompoundTag) mark));
+            loadLive(tag.getList("Live", Tag.TAG_COMPOUND));
             revision++;
+            MimicLive.changed();
         }
 
         @Override
@@ -563,10 +696,11 @@ public final class MimicBoard {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
             BlockState state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof BoardBlock) || context.getPlayer() == null || context.getPlayer().isShiftKeyDown()) return super.useOn(context);
+            if (!state.is(getBlock()) || context.getPlayer() == null || context.getPlayer().isShiftKeyDown()) return super.useOn(context);
             float[] p = pixels(state, pos, context.getClickLocation());
             float x = p[0] - 8f, y = p[1] - 8f;
-            boolean down = Math.abs(y) > Math.abs(x);
+            // Desks stand in rows only
+            boolean down = Math.abs(y) > Math.abs(x) && !(getBlock() instanceof ControlDesk.DeskBlock);
             BlockPos step = HeatDisplay.step(state, down), at = (down ? y : x) < 0 ? pos.subtract(step) : pos.offset(step);
             Beside beside = new Beside(context, at, state);
             return beside.replacingClickedOnBlock() ? place(beside) : InteractionResult.FAIL;
@@ -592,23 +726,29 @@ public final class MimicBoard {
         touched.forEach(BoardBlockEntity::sync);
     }
 
-    /** Puts a symbol at a point, lying along the trace there, in place of whatever stood on it, which leaves it its words. */
-    static void place(Level level, BlockState state, Spot at, Symbol symbol, int colour, String text) {
+    /** Puts a symbol at a point, lying along the trace there, in place of whatever stood on it, which leaves it its words and its link. */
+    static void place(Level level, BlockState state, Spot at, Symbol symbol, int colour, String text, BlockPos link) {
         BoardBlockEntity be = board(level, state, at.pos());
         if (be == null) return;
         Mark old = be.at(at.x(), at.y());
         be.marks.remove(old);
         Mark mark = new Mark(at.x(), at.y(), symbol, colour);
         mark.text = text.isEmpty() && old != null ? old.text : text;
+        mark.link = symbol == Symbol.LABEL ? null : link != null ? link : old != null ? old.link : null;
+        mark.upright = upright(level, state, at, symbol);
+        be.marks.add(mark);
+        be.sync();
+    }
+
+    /** Whether a symbol put at a point is turned to lie along an upright trace there. */
+    static boolean upright(BlockGetter level, BlockState state, Spot at, Symbol symbol) {
         boolean flat = false, up = false;
         for (Stretch s : around(state, at)) if (trace(level, state, s) != 0) {
             if (s.down()) up = true;
             else flat = true;
         }
         // A vessel and a condenser stand as they do in the plant, whichever way their traces run
-        mark.upright = up && !flat && symbol != Symbol.REACTOR && symbol != Symbol.CONDENSER;
-        be.marks.add(mark);
-        be.sync();
+        return up && !flat && symbol != Symbol.REACTOR && symbol != Symbol.CONDENSER;
     }
 
     /** Rubs out the symbol under a point of the world, or else the trace nearest it as far as it runs without branching. */
@@ -651,6 +791,31 @@ public final class MimicBoard {
         }
         draw(level, state, List.copyOf(run), 0);
         return true;
+    }
+
+    // ── What the player sees aimed at a symbol ────────────────────────────────
+
+    /** Client: the machine under the crosshair, how it is and what it reads; null away from any symbol with something to tell. */
+    static List<Component> label(Level level, BlockState state, BlockHitResult hit) {
+        if (hit.getDirection() != front(state)) return null;
+        Found found = find(level, state, hit.getBlockPos(), hit.getLocation());
+        if (found == null || found.mark.symbol == Symbol.LABEL || found.mark.link == null) return null;
+        Mark mark = found.mark;
+        List<Component> lines = new ArrayList<>();
+        lines.add((mark.text.isEmpty() ? Component.translatable(mark.symbol.key()) : Component.literal(mark.text))
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        if (mark.status <= MimicLive.LOST) {
+            lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+            return lines;
+        }
+        boolean on = mark.status == MimicLive.ON;
+        String way = mark.symbol == Symbol.BREAKER ? "breaker_" : mark.symbol == Symbol.VALVE ? "valve_" : "";
+        lines.add(Component.translatable("criticality.mimic.state." + way + (on ? "on" : "off")).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        for (int i = 0; i + 1 < mark.lines.size(); i += 2)
+            lines.add(Component.translatable(mark.lines.get(i)).append(": ").withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(mark.lines.get(i + 1)).withStyle(ChatFormatting.WHITE)));
+        if (mark.symbol == Symbol.BREAKER) lines.add(Component.translatable("criticality.mimic.work").withStyle(ChatFormatting.DARK_GRAY));
+        return lines;
     }
 
     // ── The Trace Pen ─────────────────────────────────────────────────────────
@@ -708,6 +873,42 @@ public final class MimicBoard {
             });
         }
 
+        /** The machine the next symbol clicked or drawn will stand for, or null. */
+        static BlockPos link(ItemStack stack) {
+            CompoundTag tag = data(stack);
+            return tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
+        }
+
+        private static void setLink(ItemStack stack, BlockPos link) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                if (link == null) tag.remove("Link");
+                else tag.putLong("Link", link.asLong());
+            });
+        }
+
+        private static InteractionResult link(UseOnContext context, Level level, BlockPos pos, Player player) {
+            Component name = MimicLive.linkable(level, pos);
+            if (name == null) return InteractionResult.PASS;
+            if (!level.isClientSide()) {
+                setLink(context.getItemInHand(), pos);
+                player.displayClientMessage(Component.translatable("criticality.mimic.pen_linked", name).withStyle(ChatFormatting.GREEN), true);
+                level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, 1.6f);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        @Override
+        public boolean isFoil(ItemStack stack) {
+            return link(stack) != null || super.isFoil(stack);
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+            super.appendHoverText(stack, context, tooltip, flag);
+            BlockPos link = link(stack);
+            if (link != null) tooltip.add(Component.translatable("criticality.gauge.linked_at", link.getX(), link.getY(), link.getZ()).withStyle(ChatFormatting.GREEN));
+        }
+
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             ItemStack stack = player.getItemInHand(hand);
@@ -721,7 +922,9 @@ public final class MimicBoard {
             BlockPos pos = context.getClickedPos();
             BlockState state = level.getBlockState(pos);
             Player player = context.getPlayer();
-            if (player == null || !(state.getBlock() instanceof BoardBlock) || context.getClickedFace() == front(state).getOpposite()) return InteractionResult.PASS;
+            if (player != null && player.isShiftKeyDown() && !(state.getBlock() instanceof BoardBlock)) return link(context, level, pos, player);
+            if (player == null || !(state.getBlock() instanceof BoardBlock) || context.getClickedFace() == front(state).getOpposite()
+                    || !onFace(state, pos, context.getClickLocation())) return InteractionResult.PASS;
             if (!player.mayUseItemAt(pos, context.getClickedFace(), context.getItemInHand())) return InteractionResult.FAIL;
             ItemStack stack = context.getItemInHand();
             Spot at = spot(state, pos, context.getClickLocation());
@@ -741,8 +944,25 @@ public final class MimicBoard {
                 if (erase(level, state, pos, context.getClickLocation())) sound(level, pos, SoundEvents.BRUSH_GENERIC, 1.3f);
                 return InteractionResult.CONSUME;
             }
+            BlockPos link = link(stack);
+            if (link != null) {
+                Found found = find(level, state, pos, context.getClickLocation());
+                if (found != null && found.mark.symbol != Symbol.LABEL) {
+                    found.mark.link = link;
+                    found.mark.status = MimicLive.LOST;
+                    setLink(stack, null);
+                    found.board.sync();
+                    found.board.readNow();
+                    player.displayClientMessage(Component.translatable(SignalNetwork.required() && found.mark.status == MimicLive.LOST
+                            ? "criticality.mimic.linked_cable" : "criticality.mimic.linked", Component.translatable(found.mark.symbol.key()))
+                            .withStyle(ChatFormatting.GREEN), true);
+                    sound(level, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, 1.4f);
+                    return InteractionResult.CONSUME;
+                }
+            }
             if (mode != TRACE) {
-                place(level, state, at, Symbol.of(mode - 1), colour, "");
+                place(level, state, at, Symbol.of(mode - 1), colour, "", link);
+                if (link != null) setLink(stack, null);
                 sound(level, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, 1.1f);
                 return InteractionResult.CONSUME;
             }
