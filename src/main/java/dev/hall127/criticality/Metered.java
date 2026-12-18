@@ -60,6 +60,11 @@ interface Metered {
     /** Whether it runs, or for a valve or breaker lets anything through: a Mimic Board's traces light by it. */
     boolean running();
 
+    /** Whether a machine that runs also moves anything: a pump may turn with nothing to pump. */
+    default boolean moving() {
+        return true;
+    }
+
     /** What a Machine Gauge can show of it, in the order a click steps through them. */
     List<Meter> meters();
 

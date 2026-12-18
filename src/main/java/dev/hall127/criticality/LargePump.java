@@ -436,6 +436,12 @@ public final class LargePump {
             return speedShare() * throttle > 0f;
         }
 
+        /** Only a Circulating Water Pump has a flow to measure; one inside a vessel always has water around it. */
+        @Override
+        public boolean moving() {
+            return kind != Kind.WATER || flow > 0;
+        }
+
         @Override
         public List<Meter> meters() {
             Meter moved = kind == Kind.REACTOR

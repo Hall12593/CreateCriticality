@@ -22,14 +22,16 @@ import java.util.Map;
  * apart, which only let through. From there the light follows the trace, keeping to its colour,
  * until a symbol. It goes on past one whose machine runs in any colour, as steam becomes power, and
  * past one with no link in its own colour only: what such a machine does with it is not known. A
- * stopped machine, an open breaker, a shut valve or a switch or lever set to nothing ends it.
+ * stopped machine, a pump that moves nothing, an open breaker, a shut valve or a switch or lever set to nothing ends it.
+ *
+ * <p>A trace meets a symbol at its middle, or by ending anywhere under its drawing.
  */
 final class MimicLive {
 
     private MimicLive() {}
 
-    /** How a symbol's machine is: none linked, linked but out of reach, stopped (or open), running (or closed). */
-    static final byte UNLINKED = 0, LOST = 1, OFF = 2, ON = 3;
+    /** How a symbol's machine is: none linked, linked but out of reach, stopped (or open), running (or closed), turning with nothing to move. */
+    static final byte UNLINKED = 0, LOST = 1, OFF = 2, ON = 3, IDLE = 4;
 
     /** Boards followed as one surface. */
     private static final int MOST_BOARDS = 1024;
@@ -54,7 +56,7 @@ final class MimicLive {
             Metered machine = Metered.at(level, mark.link);
             if (machine != null) {
                 if (from.stream().anyMatch(p -> SignalNetwork.reachesAny(level, p, machine.signalPoints()))) {
-                    now = machine.running() ? ON : OFF;
+                    now = !machine.running() ? OFF : machine.moving() ? ON : IDLE;
                     if (lines) for (Metered.Meter meter : machine.meters()) {
                         read.add(meter.key());
                         read.add(meter.value());
@@ -152,11 +154,31 @@ final class MimicLive {
             MimicBoard.BoardBlockEntity board = boards.get(at.pos());
             if (board == null || switchedOff(board, at)) return;
             MimicBoard.Mark mark = board.at(at.x(), at.y());
+            if ((mark == null || mark.symbol == MimicBoard.Symbol.LABEL) && ends(at)) {
+                MimicBoard.Spot over = over(at);
+                if (over != null) {
+                    at = over;
+                    board = boards.get(at.pos());
+                    mark = board.at(at.x(), at.y());
+                }
+            }
             int colour = arrival.colour;
             if (mark != null && mark.symbol != MimicBoard.Symbol.LABEL) {
-                if (mark.status == OFF || mark.status == LOST) return;
+                if (mark.status == OFF || mark.status == LOST || mark.status == IDLE) return;
                 if (mark.status == ON) colour = 0;
+                // Traces that stop at its edge
+                int reach = reach(mark.symbol);
+                for (int x = -reach; x <= reach; x++)
+                    for (int y = -reach; y <= reach; y++) {
+                        MimicBoard.Spot end = at.move(state, x, y);
+                        if (boards.containsKey(end.pos()) && ends(end) && at.equals(over(end)) && !switchedOff(boards.get(end.pos()), end)) light(end, colour);
+                    }
             }
+            light(at, colour);
+        }
+
+        /** Lights the traces at a point that are of this colour, and goes on to their other ends. */
+        private void light(MimicBoard.Spot at, int colour) {
             for (MimicBoard.Stretch s : MimicBoard.around(state, at)) {
                 MimicBoard.BoardBlockEntity on = boards.get(s.from().pos());
                 MimicBoard.Spot to = s.to(state);
@@ -166,6 +188,39 @@ final class MimicLive {
                 on.lit[i] = true;
                 open.add(new Arrival(s.from().equals(at) ? to : s.from(), on.traces[i]));
             }
+        }
+
+        /** How many points from a symbol's middle its drawing reaches. */
+        private static int reach(MimicBoard.Symbol symbol) {
+            return (int) ((symbol.half + 1f) / 2f);
+        }
+
+        /** Whether just one trace leaves the point, and no symbol stands on it. */
+        private boolean ends(MimicBoard.Spot at) {
+            MimicBoard.Mark mark = boards.get(at.pos()).at(at.x(), at.y());
+            if (mark != null && mark.symbol != MimicBoard.Symbol.LABEL) return false;
+            int traces = 0;
+            for (MimicBoard.Stretch s : MimicBoard.around(state, at)) {
+                MimicBoard.BoardBlockEntity on = boards.get(s.from().pos());
+                if (on != null && on.traces[MimicBoard.index(s)] != 0 && boards.containsKey(s.to(state).pos())) traces++;
+            }
+            return traces == 1;
+        }
+
+        /** The middle of the nearest symbol drawn over a point, or null. */
+        private MimicBoard.Spot over(MimicBoard.Spot at) {
+            MimicBoard.Spot best = null;
+            int nearest = Integer.MAX_VALUE;
+            for (int x = -3; x <= 3; x++)
+                for (int y = -3; y <= 3; y++) {
+                    MimicBoard.Spot middle = at.move(state, x, y);
+                    MimicBoard.BoardBlockEntity board = boards.get(middle.pos());
+                    MimicBoard.Mark mark = board == null ? null : board.at(middle.x(), middle.y());
+                    if (mark == null || mark.symbol == MimicBoard.Symbol.LABEL || Math.max(Math.abs(x), Math.abs(y)) > reach(mark.symbol) || x * x + y * y >= nearest) continue;
+                    nearest = x * x + y * y;
+                    best = middle;
+                }
+            return best;
         }
 
         /** Whether the point is under a switch or speed lever that is set to nothing. */

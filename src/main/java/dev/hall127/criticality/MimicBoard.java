@@ -808,9 +808,10 @@ public final class MimicBoard {
             lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
             return lines;
         }
+        if (mark.status == MimicLive.IDLE) lines.add(Component.translatable("criticality.mimic.state.idle").withStyle(ChatFormatting.YELLOW));
         boolean on = mark.status == MimicLive.ON;
         String way = mark.symbol == Symbol.BREAKER ? "breaker_" : mark.symbol == Symbol.VALVE ? "valve_" : "";
-        lines.add(Component.translatable("criticality.mimic.state." + way + (on ? "on" : "off")).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        if (mark.status != MimicLive.IDLE) lines.add(Component.translatable("criticality.mimic.state." + way + (on ? "on" : "off")).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         for (int i = 0; i + 1 < mark.lines.size(); i += 2)
             lines.add(Component.translatable(mark.lines.get(i)).append(": ").withStyle(ChatFormatting.GRAY)
                     .append(Component.literal(mark.lines.get(i + 1)).withStyle(ChatFormatting.WHITE)));

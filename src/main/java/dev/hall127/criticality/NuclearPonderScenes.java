@@ -1838,7 +1838,7 @@ public final class NuclearPonderScenes {
                 .pointAt(mimicPoint(corner, 20, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(130)
-                .text("A linked machine that runs lights the traces that meet at its symbol. The light goes on along each trace until a machine that stands still, an open breaker or a shut valve.")
+                .text("A linked machine that runs lights the traces that meet at its symbol. The light goes on along each trace until a machine that stands still, a pump that moves nothing, an open breaker or a shut valve.")
                 .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 13, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(140);
         mimicLive(scene, corner, MimicLive.OFF, 0);
