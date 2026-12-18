@@ -923,7 +923,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                     && o.side().getAxis() == valve.getBlockState().getValue(IndustrialValve.AXIS)
                     && vents(IndustrialPipes.outlets(level, o.pos(), o.side().getOpposite()), depth + 1)) return true;
             // A running Industrial Pump drawing from this side carries it on out of its front
-            if (be instanceof IndustrialPumpBlockEntity pump && depth < 4 && pump.capacity() > 0 && !pump.isOverStressed()) {
+            if (be instanceof IndustrialPumpBlockEntity pump && depth < 4 && pump.capacity() > 0) {
                 Direction out = pump.getBlockState().getValue(com.simibubi.create.content.kinetics.base.DirectionalKineticBlock.FACING);
                 if (o.side() == out.getOpposite() && vents(IndustrialPipes.outlets(level, o.pos(), out), depth + 1)) return true;
             }

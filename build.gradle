@@ -27,7 +27,11 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // Add here additional repositories if required by some of the dependencies below.
+    // Optional mods this one works with
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 base {
@@ -121,6 +125,13 @@ dependencies {
     // Mods loaded in dev environment only (not shipped as dependencies)
     localRuntime fileTree(dir: 'libs', include: ['*.jar'])
     compileOnly fileTree(dir: 'libs', include: ['*.jar'])
+
+    // Create: Power Grid is optional: built against, never required. Run with -Ppowergrid to have it in the dev game.
+    compileOnly "maven.modrinth:power-grid:${powergrid_version}"
+    if (project.hasProperty('powergrid')) {
+        localRuntime "maven.modrinth:power-grid:${powergrid_version}"
+        localRuntime "maven.modrinth:architectury-api:${architectury_version}"
+    }
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

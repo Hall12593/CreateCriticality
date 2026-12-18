@@ -28,6 +28,17 @@ public class NuclearPonderPlugin implements PonderPlugin {
      * rest of each topic they belong to, so related scenes always lead to one another.
      */
     private static List<List<Scene>> topics() {
+        List<List<Scene>> topics = new ArrayList<>(always());
+        if (MotorSupply.AVAILABLE) {
+            List<Scene> pumps = new ArrayList<>(topics.get(2));
+            pumps.add(1, new Scene("pumps/water_pump", NuclearPonderScenes::electricMotors, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM,
+                    INDUSTRIAL_PUMP_ITEM));
+            topics.set(2, pumps);
+        }
+        return topics;
+    }
+
+    private static List<List<Scene>> always() {
         return List.of(
                 List.of(new Scene("reactor/vessel", NuclearPonderScenes::vessel, REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM, REACTOR_PORT_ITEM),
                         new Scene("reactor/round", NuclearPonderScenes::round, REACTOR_CASING_ITEM, REACTOR_GLASS_ITEM, REACTOR_CONTROLLER_ITEM),

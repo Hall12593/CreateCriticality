@@ -1001,6 +1001,40 @@ public final class NuclearPonderScenes {
         scene.idle(110);
     }
 
+    /** Only with Create: Power Grid installed. */
+    public static void electricMotors(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("electric_motors", "Pump motors on the electric grid");
+        scene.scaleSceneView(0.8f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos drive = util.grid().at(4, 5, 4);
+        scene.world().showSection(util.select().fromTo(3, 1, 3, 5, 5, 5), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(0, 2, 4, 2, 2, 4).add(util.select().fromTo(6, 2, 4, 8, 2, 4)), Direction.DOWN);
+        scene.idle(20);
+        scene.overlay().showText(110)
+                .text("With Create: Power Grid installed, a Pump Motor Drive has two terminals beside its shaft. Industrial Pumps have them too.")
+                .pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.world().modifyBlockEntity(drive, LargePump.DriveBlockEntity.class, be -> {
+            if (be.supply != null) be.supply.share = 1f;
+        });
+        scene.overlay().showText(110)
+                .text("Wire both to a supply of 240 volts or more and the motor runs up to 256 RPM by itself, with no shaft.")
+                .colored(PonderPalette.GREEN).pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(120)
+                .text("Goggles show the voltage, current and power. Under 240 volts it runs slower; over 480 volts its protection trips until the voltage falls.")
+                .colored(PonderPalette.RED).pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+        scene.overlay().showText(110)
+                .text("A turning shaft takes over and the terminals draw next to nothing. If the shaft stops, the grid runs the motor up again.")
+                .pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     public static void internalPump(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("internal_pump", "Reactor Internal Pumps");

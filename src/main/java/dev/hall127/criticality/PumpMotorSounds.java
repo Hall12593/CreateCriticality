@@ -64,7 +64,7 @@ final class PumpMotorSounds {
                 finish();
                 return;
             }
-            float share = drive.kind == LargePump.Kind.NONE ? 0f : Math.min(1f, Math.abs(drive.getSpeed()) / LargePump.FULL_SPEED);
+            float share = drive.kind == LargePump.Kind.NONE ? 0f : drive.speedShare();
             float want = share > 0 ? 0.25f + 0.95f * (float) Math.sqrt(share) : 0f;
             // A heavy rotor: slow to run up, slower still to coast down
             level += (want - level) * (want > level ? 0.05f : 0.02f);

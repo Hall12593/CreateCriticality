@@ -465,7 +465,7 @@ public class Criticality {
     public static final DeferredItem<BlockItem> INDUSTRIAL_PUMP_ITEM = ITEMS.registerSimpleBlockItem("industrial_pump", INDUSTRIAL_PUMP);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IndustrialPumpBlockEntity>> INDUSTRIAL_PUMP_BE =
             BLOCK_ENTITY_TYPES.register("industrial_pump", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new IndustrialPumpBlockEntity(Criticality.INDUSTRIAL_PUMP_BE.get(), pos, state),
+                    MotorSupply::pump,
                     INDUSTRIAL_PUMP.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorPortBlockEntity>> REACTOR_PORT_BE =
             BLOCK_ENTITY_TYPES.register("reactor_port", () -> BlockEntityType.Builder.of(
@@ -610,7 +610,7 @@ public class Criticality {
     public static final DeferredItem<BlockItem> PUMP_MOTOR_DRIVE_ITEM = ITEMS.registerSimpleBlockItem("pump_motor_drive", PUMP_MOTOR_DRIVE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LargePump.DriveBlockEntity>> PUMP_MOTOR_DRIVE_BE =
             BLOCK_ENTITY_TYPES.register("pump_motor_drive", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new LargePump.DriveBlockEntity(Criticality.PUMP_MOTOR_DRIVE_BE.get(), pos, state),
+                    MotorSupply::drive,
                     PUMP_MOTOR_DRIVE.get()).build(null));
     public static final DeferredBlock<LargePump.HousingBlock> REACTOR_INTERNAL_PUMP = BLOCKS.registerBlock("reactor_internal_pump",
             LargePump.HousingBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)

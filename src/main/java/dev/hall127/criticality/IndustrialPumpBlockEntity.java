@@ -19,6 +19,8 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     /** Flow at full speed; less in proportion below it. */
     static final int FULL_FLOW = 4000;
     static final float FULL_SPEED = 256f;
+    /** Stress units per RPM it puts on its shaft. */
+    static final float STRESS = 8f;
     private static final int REPORT_TICKS = 20;
 
     /** The throttle panel controls set, in percent: how much of what its speed gives it lets through. */
@@ -33,8 +35,22 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
         super(type, pos, state);
     }
 
+    /** Its terminals, with Create: Power Grid installed; null without. */
+    final MotorSupply supply = MotorSupply.of(STRESS);
+
+    /** What the shaft gives, as a share of full speed. */
+    float shaftShare() {
+        return isOverStressed() || supply != null && !supply.shaftAllowed ? 0f : Math.min(1f, Math.abs(getSpeed()) / FULL_SPEED);
+    }
+
+    /** How fast it turns, by shaft or by wire, as a share of full speed. */
+    private float speedShare() {
+        float shaft = shaftShare();
+        return supply == null ? shaft : Math.max(shaft, supply.share);
+    }
+
     int capacity() {
-        return Math.round(FULL_FLOW * Math.min(1f, Math.abs(getSpeed()) / FULL_SPEED) * throttle / 100f);
+        return Math.round(FULL_FLOW * speedShare() * throttle / 100f);
     }
 
     @Override
@@ -61,9 +77,11 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
 
     @Override
     public List<Meter> meters() {
-        return List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Metered.Scale.LOAD),
+        List<Meter> all = new java.util.ArrayList<>(List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Metered.Scale.LOAD),
                 Metered.percent("throttle", "THROT", throttle, Metered.Scale.PLAIN),
-                Metered.rpm(getSpeed(), FULL_SPEED));
+                Metered.rpm(speedShare() * FULL_SPEED, FULL_SPEED)));
+        if (supply != null) all.addAll(supply.meters());
+        return all;
     }
 
     @Override
@@ -74,8 +92,12 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     @Override
     public void tick() {
         super.tick();
-        if (level == null || level.isClientSide()) return;
-        if (!isOverStressed()) movedThisSecond += pump(capacity());
+        if (level == null) return;
+        if (level.isClientSide()) {
+            if (supply != null) supply.spin();
+            return;
+        }
+        movedThisSecond += pump(capacity());
         if (level.getGameTime() % REPORT_TICKS == 0) {
             int now = Math.round(movedThisSecond / (float) REPORT_TICKS);
             movedThisSecond = 0;
@@ -110,6 +132,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
         if (asleep > 0)
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.pipes.asleep",
                     asleep, reached).withStyle(ChatFormatting.GOLD)));
+        if (supply != null) supply.addToGoggles(tooltip, shaftShare() > 0f);
         return true;
     }
 
@@ -117,6 +140,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
         tag.putInt("Throttle", throttle);
+        if (supply != null) supply.write(tag, clientPacket);
         if (clientPacket) {
             tag.putInt("Flow", flow);
             tag.putInt("Asleep", asleep);
@@ -128,6 +152,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         throttle = tag.contains("Throttle") ? tag.getInt("Throttle") : 100;
+        if (supply != null) supply.read(tag, clientPacket);
         if (clientPacket) {
             flow = tag.getInt("Flow");
             asleep = tag.getInt("Asleep");

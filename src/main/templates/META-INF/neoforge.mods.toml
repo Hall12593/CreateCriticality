@@ -102,3 +102,12 @@ Realistic nuclear power for Create: reactor physics, big turbines, a full contro
     versionRange="[6.0.10,)"
     ordering="AFTER"
     side="BOTH"
+
+# Create: Power Grid, if it is there: pump motors get terminals for its wires. Any version loads;
+# with one this mod does not know, pumps simply keep to their shafts.
+[[dependencies.${mod_id}]]
+    modId="powergrid"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"

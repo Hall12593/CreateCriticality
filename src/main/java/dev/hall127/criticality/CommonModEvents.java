@@ -111,9 +111,9 @@ public class CommonModEvents {
             BlockStressValues.IMPACTS.register(Criticality.FUEL_HANDLING_MACHINE.get(), () -> 8.0);
             BlockStressValues.IMPACTS.register(Criticality.POOL_CRANE.get(), () -> 8.0);
             // Twice a Create pump's load: it moves ten times the fluid
-            BlockStressValues.IMPACTS.register(Criticality.INDUSTRIAL_PUMP.get(), () -> 8.0);
+            BlockStressValues.IMPACTS.register(Criticality.INDUSTRIAL_PUMP.get(), () -> IndustrialPumpBlockEntity.STRESS);
             // A big motor: 24,000 mB/t of cooling water, or 512 blocks of fuel, for 36 SU per RPM
-            BlockStressValues.IMPACTS.register(Criticality.PUMP_MOTOR_DRIVE.get(), () -> 36.0);
+            BlockStressValues.IMPACTS.register(Criticality.PUMP_MOTOR_DRIVE.get(), () -> LargePump.STRESS);
             // Holding chunks is heavy: 4096 SU at 256 RPM, 512 at 32
             BlockStressValues.IMPACTS.register(Criticality.PLANT_ANCHOR.get(), () -> 16.0);
             BlockStressValues.IMPACTS.register(Criticality.RADIO_BASE.get(), () -> 8.0);

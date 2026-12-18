@@ -56,6 +56,8 @@ public final class LargePump {
     /** A Circulating Water Pump's flow at full speed, and the speed. */
     static final int WATER_FLOW = 24_000;
     static final float FULL_SPEED = 256f;
+    /** Stress units per RPM a motor puts on its shaft. */
+    static final float STRESS = 36f;
     /** What one Reactor Internal Pump drives at full speed, in units of 256 fuel blocks served. */
     static final float INTERNAL_PUMP_SHARE = 2f;
     private static final int CHECK_TICKS = 40, REPORT_TICKS = 20;
@@ -228,13 +230,22 @@ public final class LargePump {
         private int movedThisSecond;
         int flow;
         private long checkedAt = -CHECK_TICKS;
+        /** Its terminals, with Create: Power Grid installed; null without. */
+        final MotorSupply supply = MotorSupply.of(STRESS);
 
         public DriveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
         }
 
-        private float speedShare() {
-            return isOverStressed() ? 0f : Math.min(1f, Math.abs(getSpeed()) / FULL_SPEED);
+        /** What the shaft gives, as a share of full speed. */
+        float shaftShare() {
+            return isOverStressed() || supply != null && !supply.shaftAllowed ? 0f : Math.min(1f, Math.abs(getSpeed()) / FULL_SPEED);
+        }
+
+        /** How fast it turns, by shaft or by wire, as a share of full speed. */
+        float speedShare() {
+            float shaft = shaftShare();
+            return supply == null ? shaft : Math.max(shaft, supply.share);
         }
 
         /** A Circulating Water Pump's flow this tick, in mB. */
@@ -252,7 +263,8 @@ public final class LargePump {
             super.tick();
             if (level == null) return;
             if (level.isClientSide()) {
-                if (kind != Kind.NONE && getSpeed() != 0) PumpMotorSounds.update(this);
+                if (supply != null) supply.spin();
+                if (kind != Kind.NONE && speedShare() > 0f) PumpMotorSounds.update(this);
                 return;
             }
             long now = level.getGameTime();
@@ -426,10 +438,12 @@ public final class LargePump {
                             circulation() / INTERNAL_PUMP_SHARE, Metered.Scale.LOAD)
                     : Metered.rate("pump_flow", "FLOW", flow, WATER_FLOW, Metered.Scale.LOAD);
             float load = speedShare() * throttle / 100f;
-            return List.of(moved, Metered.percent("throttle", "THROT", throttle, Metered.Scale.PLAIN),
-                    Metered.rpm(getSpeed(), FULL_SPEED),
-                    new Meter("motor_load", "LOAD", isOverStressed() ? "OVER" : Math.round(load * 100) + "%",
-                            isOverStressed() ? 1f : load, Metered.Scale.BUILDUP));
+            boolean over = isOverStressed() && load == 0f;
+            List<Meter> all = new ArrayList<>(List.of(moved, Metered.percent("throttle", "THROT", throttle, Metered.Scale.PLAIN),
+                    Metered.rpm(speedShare() * FULL_SPEED, FULL_SPEED),
+                    new Meter("motor_load", "LOAD", over ? "OVER" : Math.round(load * 100) + "%", over ? 1f : load, Metered.Scale.BUILDUP)));
+            if (supply != null) all.addAll(supply.meters());
+            return all;
         }
 
         @Override
@@ -460,6 +474,7 @@ public final class LargePump {
             if (speedShare() == 0f)
                 tooltip.add(Component.literal(indent).append(Component.translatable("criticality.large_pump.stopped")
                         .withStyle(ChatFormatting.RED)));
+            if (supply != null) supply.addToGoggles(tooltip, shaftShare() > 0f);
             return true;
         }
 
@@ -469,6 +484,7 @@ public final class LargePump {
             tag.putInt("Throttle", throttle);
             // Kept on save too, so a pump runs on from where it was while its world loads
             tag.putInt("Kind", kind.ordinal());
+            if (supply != null) supply.write(tag, clientPacket);
             if (clientPacket) {
                 tag.putString("Problem", problem);
                 if (problemArgs.length == 3) tag.putIntArray("ProblemAt", new int[]{
@@ -481,6 +497,7 @@ public final class LargePump {
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
             throttle = tag.contains("Throttle") ? tag.getInt("Throttle") : 100;
+            if (supply != null) supply.read(tag, clientPacket);
             kind = Kind.values()[Math.max(0, Math.min(Kind.values().length - 1, tag.getInt("Kind")))];
             if (clientPacket) {
                 problem = tag.getString("Problem");
