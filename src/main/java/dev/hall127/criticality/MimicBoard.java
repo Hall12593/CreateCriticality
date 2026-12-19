@@ -108,6 +108,15 @@ public final class MimicBoard {
             return this == BREAKER || this == VALVE || this == CONTACTOR;
         }
 
+        /** Ways a wrench turns it: all four where they differ, two where half a turn changes nothing, one where it would only fall over. */
+        int ways() {
+            return switch (this) {
+                case PUMP, TURBINE, VALVE, BATTERY -> 4;
+                case BREAKER, TRANSFORMER, CONTACTOR, CONDENSER -> 2;
+                default -> 1;
+            };
+        }
+
         /** It stands for one machine only: a click on it works that one. */
         boolean single() {
             return this == BREAKER;
@@ -126,8 +135,8 @@ public final class MimicBoard {
     static final class Mark {
         final int x, y;
         Symbol symbol;
-        /** Lying along an upright trace rather than a level one. */
-        boolean upright;
+        /** Quarter turns clockwise, fewer than its symbol's {@link Symbol#ways}. */
+        int turn;
         /** A dye's id. */
         int colour;
         String text = "";
@@ -196,7 +205,7 @@ public final class MimicBoard {
         /** The same symbol at another point. */
         Mark at(Spot to) {
             Mark mark = new Mark(to.x(), to.y(), symbol, colour);
-            mark.upright = upright;
+            mark.turn = turn;
             mark.text = text;
             mark.link = link;
             mark.more = more;
@@ -218,7 +227,7 @@ public final class MimicBoard {
             tag.putByte("X", (byte) x);
             tag.putByte("Y", (byte) y);
             tag.putString("Symbol", symbol.name());
-            tag.putBoolean("Upright", upright);
+            tag.putByte("Turn", (byte) turn);
             tag.putByte("Colour", (byte) colour);
             if (!text.isEmpty()) tag.putString("Text", text);
             if (link != null) tag.putLong("Link", link.asLong());
@@ -283,7 +292,8 @@ public final class MimicBoard {
                 symbol = Symbol.LABEL;
             }
             Mark mark = new Mark(Mth.clamp(tag.getByte("X"), 0, N - 1), Mth.clamp(tag.getByte("Y"), 0, N - 1), symbol, tag.getByte("Colour") & 15);
-            mark.upright = tag.getBoolean("Upright");
+            // Boards of before kept only whether it was turned at all
+            mark.turn = Math.floorMod(tag.contains("Turn") ? tag.getByte("Turn") : tag.getBoolean("Upright") ? 1 : 0, symbol.ways());
             mark.text = tag.getString("Text");
             mark.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             if (mark.link != null) mark.more = java.util.Arrays.stream(tag.getLongArray("More")).limit(MimicBank.MOST - 1).mapToObj(BlockPos::of).toList();
@@ -573,8 +583,12 @@ public final class MimicBoard {
             if (ControlRoom.isWrench(stack) && hit.getDirection() == front(state)) {
                 Found found = find(level, state, pos, hit.getLocation());
                 if (found != null && found.mark.symbol != Symbol.LABEL) {
+                    if (found.mark.symbol.ways() == 1) {
+                        if (!level.isClientSide()) player.displayClientMessage(Component.translatable("criticality.mimic.stands", Component.translatable(found.mark.symbol.key())), true);
+                        return ItemInteractionResult.sidedSuccess(level.isClientSide());
+                    }
                     if (!level.isClientSide()) {
-                        found.mark.upright = !found.mark.upright;
+                        found.mark.turn = (found.mark.turn + 1) % found.mark.symbol.ways();
                         found.board.sync();
                         sound(level, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, 1f);
                     }
@@ -897,23 +911,21 @@ public final class MimicBoard {
             mark.link(symbol.single() && all.size() > 1 ? all.subList(0, 1) : all);
             if (old != null) mark.meter = old.meter;
         }
-        mark.upright = upright(level, state, at, symbol);
+        // The same symbol put there again, in another colour, stays as it was turned
+        mark.turn = old != null && old.symbol == symbol ? old.turn : turn(level, state, at, symbol);
         be.marks.add(mark);
         be.sync();
     }
 
-    /** Whether a symbol put at a point is turned to lie along an upright trace there. */
-    static boolean upright(BlockGetter level, BlockState state, Spot at, Symbol symbol) {
+    /** How a symbol put at a point is turned: to lie along an upright trace there. */
+    static int turn(BlockGetter level, BlockState state, Spot at, Symbol symbol) {
         boolean flat = false, up = false;
         for (Stretch s : around(state, at)) if (trace(level, state, s) != 0) {
             if (s.down()) up = true;
             else flat = true;
         }
-        // Vessels, a condenser and a motor's letter stand upright, whichever way their traces run
-        return up && !flat && switch (symbol) {
-            case REACTOR, CONDENSER, COOLING_TOWER, TANK, MOTOR, METER -> false;
-            default -> true;
-        };
+        // A condenser's pipes are on its sides: it lies only if the player turns it
+        return up && !flat && symbol.ways() > 1 && symbol != Symbol.CONDENSER ? 1 : 0;
     }
 
     /** Rubs out the symbol under a point of the world, or else the trace nearest it as far as it runs without branching. */

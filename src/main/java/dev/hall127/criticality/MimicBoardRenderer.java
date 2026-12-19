@@ -112,7 +112,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             }
             pose.pushPose();
             pose.translate(cx, cy, 0.5f);
-            if (mark.upright) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90));
+            if (mark.turn != 0) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90 * mark.turn));
             boolean shows = mark.link != null || mark.symbol.driven && board.live;
             boolean on = mark.link != null ? mark.status >= MimicLive.ON : shows && mark.fed;
             int c = colour(mark.colour);
@@ -121,6 +121,8 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             else if (mark.symbol == MimicBoard.Symbol.CONTACTOR) contactor(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);
             else if (mark.symbol == MimicBoard.Symbol.METER) meter(pose.last().pose(), vc, Math.max(0, mark.needle) / (float) MimicBoard.Mark.DIAL, c, on ? LightTexture.FULL_BRIGHT : light);
             else symbol(pose.last().pose(), vc, mark.symbol, c, on ? LightTexture.FULL_BRIGHT : light);
+            // The tags on its corners stay where they are, however it is turned
+            if (mark.turn != 0) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90 * mark.turn));
             // Linked, but its machine does not answer
             if (mark.link != null && mark.status <= MimicLive.LOST) flat(pose.last().pose(), vc, 1.2f, -2.2f, 2.2f, -1.2f, 0.4f, 0xFFE03020, LightTexture.FULL_BRIGHT);
             // No alarm when open: a pale tag on its lower corner, struck through
@@ -146,7 +148,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     }
 
     private static float height(MimicBoard.Mark mark) {
-        return mark.symbol == MimicBoard.Symbol.TRANSFORMER && !mark.upright ? 2.3f : mark.symbol.half;
+        return mark.symbol == MimicBoard.Symbol.TRANSFORMER && mark.turn == 0 ? 2.3f : mark.symbol.half;
     }
 
     static int colour(int dye) {
@@ -426,7 +428,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         pose.translate(2 * ghost.x + 1, 2 * ghost.y + 1, 0.9f);
         if (ghost.symbol == MimicBoard.Symbol.LABEL) box(pose.last().pose(), vc, -3f, -0.95f, 3f, 0.95f, 0f, 0.1f, PLATE, light);
         else {
-            if (ghost.upright) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90));
+            if (ghost.turn != 0) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90 * ghost.turn));
             symbol(pose.last().pose(), vc, ghost.symbol, colour(ghost.colour), light);
         }
         pose.popPose();
@@ -562,7 +564,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (mode != MimicBoard.PenItem.TRACE) {
             MimicBoard.Symbol symbol = MimicBoard.Symbol.of(mode - 1);
             MimicBoard.Mark ghost = new MimicBoard.Mark(at.x(), at.y(), symbol, MimicBoard.PenItem.colour(pen));
-            ghost.upright = MimicBoard.upright(mc.level, state, at, symbol);
+            ghost.turn = MimicBoard.turn(mc.level, state, at, symbol);
             ghosts(GHOSTS, at.pos()).marks.add(ghost);
         }
         MimicBoard.Spot start = mode == MimicBoard.PenItem.TRACE ? MimicBoard.PenItem.start(pen) : null;
