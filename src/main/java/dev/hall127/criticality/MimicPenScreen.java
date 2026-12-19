@@ -44,8 +44,8 @@ public class MimicPenScreen extends Screen {
     @Override
     protected void init() {
         int left = (width - WIDTH) / 2, top = (height - HEIGHT) / 2;
-        // The trace first, then every symbol
-        for (int i = 0; i <= MimicBoard.Symbol.values().length; i++)
+        // The trace first, then every symbol, then moving
+        for (int i = 0; i <= MimicBoard.PenItem.MOVE; i++)
             addRenderableWidget(new Choice(left + 4 + i % 6 * CELL, top + 18 + i / 6 * CELL, CELL, i, true));
         for (int i = 0; i < 16; i++)
             addRenderableWidget(new Choice(left + 20 + i % 8 * SWATCH, top + 90 + i / 8 * SWATCH, SWATCH, i, false));
@@ -78,7 +78,7 @@ public class MimicPenScreen extends Screen {
 
         Choice(int x, int y, int size, int value, boolean thing) {
             super(x, y, size, size, Component.translatable(!thing ? "color.minecraft." + DyeColor.byId(value).getName()
-                    : value == 0 ? "criticality.mimic.trace" : MimicBoard.Symbol.of(value - 1).key()));
+                    : value == 0 ? "criticality.mimic.trace" : value == MimicBoard.PenItem.MOVE ? "criticality.mimic.move" : MimicBoard.Symbol.of(value - 1).key()));
             this.value = value;
             this.thing = thing;
             setTooltip(Tooltip.create(getMessage()));
@@ -102,6 +102,19 @@ public class MimicPenScreen extends Screen {
                 graphics.fill(x0 + 4, y0 + 8, x0 + 16, y0 + 11, ink);
                 graphics.fill(x0 + 13, y0 + 11, x0 + 16, y0 + 19, ink);
                 graphics.fill(x0 + 13, y0 + 19, x1 - 4, y0 + 22, ink);
+                return;
+            }
+            if (value == MimicBoard.PenItem.MOVE) {
+                // Arrows four ways from the middle
+                int x = getX() + width / 2, y = getY() + height / 2;
+                graphics.fill(x - 9, y - 1, x + 9, y + 1, INK);
+                graphics.fill(x - 1, y - 9, x + 1, y + 9, INK);
+                for (int i = 0; i < 4; i++) {
+                    graphics.fill(x - 11 + i, y - 1 - i, x - 10 + i, y + 1 + i, INK);
+                    graphics.fill(x + 10 - i, y - 1 - i, x + 11 - i, y + 1 + i, INK);
+                    graphics.fill(x - 1 - i, y - 11 + i, x + 1 + i, y - 10 + i, INK);
+                    graphics.fill(x - 1 - i, y + 10 - i, x + 1 + i, y + 11 - i, INK);
+                }
                 return;
             }
             graphics.pose().pushPose();

@@ -1846,6 +1846,17 @@ public final class NuclearPonderScenes {
                 .text("A switch or Speed Lever set to nothing on the board ends it too. Light passes into a trace of another colour only through a linked machine that runs.")
                 .colored(PonderPalette.RED).pointAt(mimicPoint(corner, 29, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
+        scene.overlay().showControls(mimicPoint(corner, 13, 20), Pointing.DOWN, 40).rightClick().withItem(pen);
+        scene.overlay().showText(120)
+                .text("The pen can also move things. Click a symbol, or two corners around a section, then click where it goes: the traces that lead out of it follow.")
+                .pointAt(mimicPoint(corner, 13, 18)).placeNearTarget().attachKeyFrame();
+        scene.idle(60);
+        scene.addInstruction(s -> {
+            BlockState state = s.getWorld().getBlockState(corner);
+            MimicMove move = MimicMove.plan(s.getWorld(), state, mimicSpot(corner, state, 13, 20), mimicSpot(corner, state, 13, 20), 0, -3);
+            if (move != null) move.apply();
+        });
+        scene.idle(70);
         scene.overlay().showControls(mimicPoint(corner, 37, 8), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(pen);
         scene.idle(10);
         scene.addInstruction(s -> MimicBoard.erase(s.getWorld(), s.getWorld().getBlockState(corner), corner.west(4), mimicPoint(corner, 37, 8)));

@@ -64,7 +64,8 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (board.gauges.count() > 0) gauges.render(board.gauges, partialTick, pose, buffers, light, overlay);
         if (board.controls.count() > 0) controls.render(board.controls, partialTick, pose, buffers, light, overlay);
         pose.popPose();
-        if (ghost != null && board.getBlockPos().equals(ghostAt) && board.getLevel() == Minecraft.getInstance().level) ghost(state, pose, buffers, light);
+        Ghosts ghosts = GHOSTS.get(board.getBlockPos());
+        if (ghosts != null && board.getLevel() == Minecraft.getInstance().level) ghosts(ghosts, state, pose, buffers, light);
     }
 
     private static boolean joined(MimicBoard.BoardBlockEntity board, boolean down) {
@@ -287,22 +288,44 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
 
     // ── What the pen would draw ──────────────────────────────────────────────
 
-    /** The symbol a click would put down, and the board it would go on; null for none. */
-    private static MimicBoard.Mark ghost;
-    private static BlockPos ghostAt;
+    /** The symbols and traces a click would put on a board. */
+    private record Ghosts(java.util.List<MimicBoard.Mark> marks, java.util.Map<Integer, Integer> traces) {}
+
+    private static final java.util.Map<BlockPos, Ghosts> GHOSTS = new java.util.HashMap<>();
+
+    /** The move last shown: for which points and drawing, what it would put where, and whether it cannot go there. */
+    private static java.util.List<Object> planned;
+    private static final java.util.Map<BlockPos, Ghosts> PLANNED = new java.util.HashMap<>();
+    private static boolean planBlocked;
+
+    private static Ghosts ghosts(java.util.Map<BlockPos, Ghosts> all, BlockPos at) {
+        return all.computeIfAbsent(at, p -> new Ghosts(new java.util.ArrayList<>(), new java.util.HashMap<>()));
+    }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        ghost = null;
+        GHOSTS.clear();
         preview();
     }
 
-    /** Draws the symbol half seen through, over whatever stands there now. */
-    private static void ghost(BlockState state, PoseStack pose, MultiBufferSource buffers, int light) {
+    /** Draws them half seen through, over whatever stands there now. */
+    private static void ghosts(Ghosts ghosts, BlockState state, PoseStack pose, MultiBufferSource buffers, int light) {
+        VertexConsumer vc = new Faint(buffers.getBuffer(RenderType.textBackground()));
+        pose.pushPose();
+        toFace(state, pose);
+        ghosts.traces.forEach((index, colour) -> {
+            float x = index / 2 % N * 2 + 1, y = index / 2 / N * 2 + 1;
+            boolean down = index % 2 == 1;
+            box(pose.last().pose(), vc, x - WIDE, y - WIDE, x + (down ? 0 : 2) + WIDE, y + (down ? 2 : 0) + WIDE, 0.4f, 0.6f, colour(colour - 1), light);
+        });
+        pose.popPose();
+        for (MimicBoard.Mark mark : ghosts.marks) ghost(mark, state, pose, vc, light);
+    }
+
+    private static void ghost(MimicBoard.Mark ghost, BlockState state, PoseStack pose, VertexConsumer vc, int light) {
         pose.pushPose();
         toFace(state, pose);
         pose.translate(2 * ghost.x + 1, 2 * ghost.y + 1, 0.9f);
-        VertexConsumer vc = new Faint(buffers.getBuffer(RenderType.textBackground()));
         if (ghost.symbol == MimicBoard.Symbol.LABEL) box(pose.last().pose(), vc, -3f, -0.95f, 3f, 0.95f, 0f, 0.1f, PLATE, light);
         else {
             if (ghost.upright) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90));
@@ -363,6 +386,51 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             Outliner.getInstance().showLine("mimic_mark" + i, corners[i], corners[(i + 1) % 4]).colored(colour).lineWidth(1 / 48f);
     }
 
+    /** The part picked up, where it would go and how the traces that lead out of it would run. */
+    private static void move(net.minecraft.world.level.Level level, BlockState state, ItemStack pen, MimicBoard.Spot at, MimicBoard.Found found) {
+        MimicBoard.Spot start = MimicBoard.PenItem.start(pen), end = MimicBoard.PenItem.end(pen);
+        if (start == null || MimicBoard.board(level, state, start.pos()) == null || MimicBoard.between(state, start, at) == null) {
+            if (found != null) mark(state, found, 0xF0ECDC);
+            return;
+        }
+        rectangle(state, "mimic_part", start, end == null ? at : end, 0, 0, 0xF0ECDC);
+        int[] way = end == null ? null : MimicBoard.between(state, end, at);
+        if (way == null || way[0] == 0 && way[1] == 0) return;
+        // Worked out again only when something is different: a big part takes a while
+        java.util.List<Object> now = java.util.List.of(level.dimension(), start, end, at, MimicLive.epoch());
+        if (!now.equals(planned)) {
+            planned = now;
+            PLANNED.clear();
+            MimicMove part = MimicMove.plan(level, state, start, end, way[0], way[1]);
+            planBlocked = part == null || part.blocked;
+            if (part != null) {
+                part.marks().forEach((to, mark) -> ghosts(PLANNED, to.pos()).marks.add(mark.at(to)));
+                part.drawn().forEach((stretch, colour) -> ghosts(PLANNED, stretch.from().pos()).traces.put(MimicBoard.index(stretch), colour));
+            }
+        }
+        GHOSTS.putAll(PLANNED);
+        rectangle(state, "mimic_to", start, end, way[0], way[1], planBlocked ? 0xFF4030 : 0x50D060);
+    }
+
+    /** Outlines what lies between two corners, moved by so many points. */
+    private static void rectangle(BlockState state, String key, MimicBoard.Spot a, MimicBoard.Spot b, int dx, int dy, int colour) {
+        int[] way = MimicBoard.between(state, a, b);
+        if (way == null) return;
+        ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+        Vec3 right = new Vec3(f.right()).scale(1 / 16.0), down = new Vec3(f.down()).scale(1 / 16.0), from = a.at(state);
+        // A single symbol is outlined whole
+        MimicBoard.BoardBlockEntity board = way[0] == 0 && way[1] == 0 ? MimicBoard.board(Minecraft.getInstance().level, state, a.pos()) : null;
+        MimicBoard.Mark only = board == null ? null : board.at(a.x(), a.y());
+        double pad = only == null ? 1 : only.symbol.half + 0.6;
+        double x0 = 2 * (Math.min(0, way[0]) + dx) - pad, x1 = 2 * (Math.max(0, way[0]) + dx) + pad, y0 = 2 * (Math.min(0, way[1]) + dy) - pad, y1 = 2 * (Math.max(0, way[1]) + dy) + pad;
+        double[][] corners = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+        for (int i = 0; i < 4; i++) {
+            double[] p = corners[i], q = corners[(i + 1) % 4];
+            Outliner.getInstance().showLine(key + i, from.add(right.scale(p[0])).add(down.scale(p[1])), from.add(right.scale(q[0])).add(down.scale(q[1])))
+                    .colored(colour).lineWidth(1 / 48f);
+        }
+    }
+
     /** With a pen in hand: shows the symbol a click would put down or change, or the way a trace would run. */
     private static void preview() {
         Minecraft mc = Minecraft.getInstance();
@@ -380,7 +448,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         int mode = MimicBoard.PenItem.mode(pen);
         MimicBoard.Found found = MimicBoard.find(mc.level, state, pos, hit.getLocation());
         if (mc.player.isShiftKeyDown()) {
-            if (found != null) mark(state, found, 0xE03020);
+            if (found != null && (mode != MimicBoard.PenItem.MOVE || MimicBoard.PenItem.start(pen) == null)) mark(state, found, 0xE03020);
             return;
         }
         boolean label = mode == MimicBoard.Symbol.LABEL.ordinal() + 1;
@@ -389,11 +457,15 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             mark(state, found, label ? 0xF0ECDC : 0x50D060);
             return;
         }
+        if (mode == MimicBoard.PenItem.MOVE) {
+            move(mc.level, state, pen, at, found);
+            return;
+        }
         if (mode != MimicBoard.PenItem.TRACE) {
             MimicBoard.Symbol symbol = MimicBoard.Symbol.of(mode - 1);
-            ghost = new MimicBoard.Mark(at.x(), at.y(), symbol, MimicBoard.PenItem.colour(pen));
+            MimicBoard.Mark ghost = new MimicBoard.Mark(at.x(), at.y(), symbol, MimicBoard.PenItem.colour(pen));
             ghost.upright = MimicBoard.upright(mc.level, state, at, symbol);
-            ghostAt = at.pos();
+            ghosts(GHOSTS, at.pos()).marks.add(ghost);
         }
         MimicBoard.Spot start = mode == MimicBoard.PenItem.TRACE ? MimicBoard.PenItem.start(pen) : null;
         if (start == null || start.equals(at)) return;

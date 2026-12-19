@@ -126,6 +126,17 @@ public final class MimicBoard {
             this.colour = colour;
         }
 
+        /** The same symbol at another point. */
+        Mark at(Spot to) {
+            Mark mark = new Mark(to.x(), to.y(), symbol, colour);
+            mark.upright = upright;
+            mark.text = text;
+            mark.link = link;
+            mark.status = status;
+            mark.lines = lines;
+            return mark;
+        }
+
         CompoundTag save() {
             CompoundTag tag = new CompoundTag();
             tag.putByte("X", (byte) x);
@@ -829,6 +840,8 @@ public final class MimicBoard {
     public static class PenItem extends Item {
         /** What the pen draws: a trace, or the symbol of this number plus one. */
         static final int TRACE = 0;
+        /** Or it moves what is drawn already. */
+        static final int MOVE = Symbol.values().length + 1;
 
         public PenItem(Item.Properties properties) {
             super(properties);
@@ -839,7 +852,7 @@ public final class MimicBoard {
         }
 
         static int mode(ItemStack stack) {
-            return Mth.clamp(data(stack).getInt("Mode"), 0, Symbol.values().length);
+            return Mth.clamp(data(stack).getInt("Mode"), 0, MOVE);
         }
 
         /** A dye's id; red to begin with. */
@@ -850,28 +863,76 @@ public final class MimicBoard {
 
         static void set(ItemStack stack, int mode, int colour) {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
-                tag.putInt("Mode", Mth.clamp(mode, 0, Symbol.values().length));
+                tag.putInt("Mode", Mth.clamp(mode, 0, MOVE));
                 tag.putInt("Colour", colour & 15);
                 tag.remove("Start");
+                tag.remove("End");
             });
         }
 
-        /** The point the next trace runs from, or null. */
+        /** The point the next trace runs from, or the first corner of the part to move; null for none. */
         static Spot start(ItemStack stack) {
+            return point(stack, "Start");
+        }
+
+        /** The other corner of the part to move, by which it is held; null until it is chosen. */
+        static Spot end(ItemStack stack) {
+            return point(stack, "End");
+        }
+
+        private static Spot point(ItemStack stack, String key) {
             CompoundTag tag = data(stack);
-            return tag.contains("Start") ? new Spot(BlockPos.of(tag.getLong("Start")), tag.getInt("StartX") & 7, tag.getInt("StartY") & 7) : null;
+            return tag.contains(key) ? new Spot(BlockPos.of(tag.getLong(key)), tag.getInt(key + "X") & 7, tag.getInt(key + "Y") & 7) : null;
         }
 
         private static void setStart(ItemStack stack, Spot at) {
+            setPoint(stack, "Start", at);
+        }
+
+        private static void setPoint(ItemStack stack, String key, Spot at) {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
                 if (at == null) {
-                    tag.remove("Start");
+                    tag.remove(key);
                     return;
                 }
-                tag.putLong("Start", at.pos().asLong());
-                tag.putInt("StartX", at.x());
-                tag.putInt("StartY", at.y());
+                tag.putLong(key, at.pos().asLong());
+                tag.putInt(key + "X", at.x());
+                tag.putInt(key + "Y", at.y());
             });
+        }
+
+        /** Picks up the symbol clicked, or the part between two corners, and puts it down at the next click. */
+        private static InteractionResult move(Level level, BlockState state, BlockPos pos, Vec3 clicked, Spot at, ItemStack stack, Player player) {
+            Spot start = start(stack), end = end(stack);
+            if (start == null || board(level, state, start.pos()) == null || between(state, start, at) == null) {
+                Found found = find(level, state, pos, clicked);
+                Spot first = found == null ? at : new Spot(found.board.getBlockPos(), found.mark.x, found.mark.y);
+                setStart(stack, first);
+                setPoint(stack, "End", found == null ? null : first);
+                sound(level, pos, found == null ? SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT : SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.4f);
+                return InteractionResult.CONSUME;
+            }
+            if (end == null) {
+                MimicMove part = MimicMove.plan(level, state, start, at, 0, 0);
+                boolean nothing = part == null || part.empty();
+                if (nothing) setStart(stack, null);
+                else setPoint(stack, "End", at);
+                if (nothing) player.displayClientMessage(Component.translatable("criticality.mimic.move_empty").withStyle(ChatFormatting.RED), true);
+                sound(level, pos, nothing ? SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT : SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.1f);
+                return InteractionResult.CONSUME;
+            }
+            int[] way = between(state, end, at);
+            if (way != null && (way[0] != 0 || way[1] != 0)) {
+                MimicMove part = MimicMove.plan(level, state, start, end, way[0], way[1]);
+                if (part != null && !part.apply()) {
+                    player.displayClientMessage(Component.translatable("criticality.mimic.move_blocked").withStyle(ChatFormatting.RED), true);
+                    return InteractionResult.FAIL;
+                }
+                sound(level, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, 1.1f);
+            }
+            setStart(stack, null);
+            setPoint(stack, "End", null);
+            return InteractionResult.CONSUME;
         }
 
         /** The machine the next symbol clicked or drawn will stand for, or null. */
@@ -941,8 +1002,11 @@ public final class MimicBoard {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
 
             if (player.isShiftKeyDown()) {
+                // With a part picked up, it only lets go of that
+                boolean holds = mode == MOVE && start(stack) != null;
                 setStart(stack, null);
-                if (erase(level, state, pos, context.getClickLocation())) sound(level, pos, SoundEvents.BRUSH_GENERIC, 1.3f);
+                setPoint(stack, "End", null);
+                if (!holds && erase(level, state, pos, context.getClickLocation())) sound(level, pos, SoundEvents.BRUSH_GENERIC, 1.3f);
                 return InteractionResult.CONSUME;
             }
             BlockPos link = link(stack);
@@ -961,6 +1025,7 @@ public final class MimicBoard {
                     return InteractionResult.CONSUME;
                 }
             }
+            if (mode == MOVE) return move(level, state, pos, context.getClickLocation(), at, stack, player);
             if (mode != TRACE) {
                 place(level, state, at, Symbol.of(mode - 1), colour, "", link);
                 if (link != null) setLink(stack, null);
@@ -993,7 +1058,8 @@ public final class MimicBoard {
         public Component getName(ItemStack stack) {
             int mode = mode(stack);
             if (!data(stack).contains("Mode")) return super.getName(stack);
-            Component what = Component.translatable(mode == TRACE ? "criticality.mimic.trace" : Symbol.of(mode - 1).key());
+            Component what = Component.translatable(mode == TRACE ? "criticality.mimic.trace" : mode == MOVE ? "criticality.mimic.move" : Symbol.of(mode - 1).key());
+            if (mode == MOVE) return Component.translatable("criticality.mimic.pen_move", super.getName(stack), what);
             return Component.translatable("criticality.mimic.pen", super.getName(stack), what,
                     Component.translatable("color.minecraft." + net.minecraft.world.item.DyeColor.byId(colour(stack)).getName()));
         }
