@@ -239,7 +239,8 @@ public final class CustomAnnunciator {
         if (value == null) return Float.NaN;
         // A motor past its load limit shows a word instead
         if (value.equals("OVER")) return Float.POSITIVE_INFINITY;
-        Matcher m = NUMBER.matcher(value);
+        // "7,703" is seven thousand, not seven
+        Matcher m = NUMBER.matcher(value.replaceAll("(?<=\\d),(?=\\d{3}(?!\\d))", ""));
         if (!m.find()) return Float.NaN;
         float n = Float.parseFloat(m.group(1));
         if (m.group(3).isEmpty()) return n;

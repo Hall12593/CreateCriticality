@@ -29,6 +29,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -140,10 +141,16 @@ final class GridMachines {
                 return all;
             });
             case GaugeBlockEntity gauge -> new Machine(be, blocks, () -> Math.abs(gauge.getValue()) > 0.01f, () -> List.of(new Metered.Meter("grid_gauge",
-                    gauge.getUnit().getName().getString(), gauge.getUnit().format(Math.abs(gauge.getValue()) < 0.005f ? 0 : gauge.getValue()).getString(),
+                    gauge.getUnit().getName().getString(), figure(gauge.getValue(), gauge.getUnit().getName().getString()),
                     Math.min(1f, Math.abs(gauge.getValue()) / Math.max(0.001f, gauge.getMaxValue())), Metered.Scale.PLAIN)));
             case null, default -> null;
         };
+    }
+
+    /** A gauge's figure, in the way of every other reading here: Power Grid's own has a thousands comma and three decimals. */
+    static String figure(float value, String unit) {
+        if (unit.equals("W") && Math.abs(value) >= 1000) return String.format(Locale.ROOT, "%.2f kW", value / 1000);
+        return (Math.abs(value) < 0.005f ? "0" : Math.abs(value) < 100 ? String.format(Locale.ROOT, "%.2f", value) : String.valueOf(Math.round(value))) + " " + unit;
     }
 
     private static Metered.Meter volts(String id, String label, double v) {
