@@ -216,6 +216,11 @@ final class GridMachines {
         return true;
     }
 
+    /** A high voltage breaker, whether or not it can be worked from here. */
+    static boolean breaker(BlockEntity be) {
+        return be instanceof HvBreakerBlockEntity;
+    }
+
     /** An open high voltage breaker. */
     static boolean openBreaker(BlockEntity be) {
         return be instanceof HvBreakerBlockEntity breaker && breaker.getSignal() != 15;

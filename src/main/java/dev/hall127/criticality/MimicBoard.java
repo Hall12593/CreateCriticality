@@ -127,6 +127,8 @@ public final class MimicBoard {
         byte status;
         /** Client: a live trace reaches it, though no machine is linked. */
         boolean fed;
+        /** Its breaker raises no alarm when it stands open. */
+        boolean quiet;
         List<String> lines = List.of();
 
         Mark(int x, int y, Symbol symbol, int colour) {
@@ -143,6 +145,7 @@ public final class MimicBoard {
             mark.text = text;
             mark.link = link;
             mark.status = status;
+            mark.quiet = quiet;
             mark.lines = lines;
             return mark;
         }
@@ -165,6 +168,7 @@ public final class MimicBoard {
             tag.putByte("X", (byte) x);
             tag.putByte("Y", (byte) y);
             tag.putByte("Status", status);
+            if (quiet) tag.putBoolean("Quiet", true);
             ListTag list = new ListTag();
             for (String line : lines) list.add(net.minecraft.nbt.StringTag.valueOf(line));
             tag.put("Lines", list);
@@ -381,11 +385,11 @@ public final class MimicBoard {
             int index = aimed(board, hit);
             if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useWithoutItem(state, level, pos, player, hit)
                     : Criticality.GAUGE_PANEL.get().useWithoutItem(state, level, pos, player, hit);
-            // A breaker's symbol works the breaker
+            // A breaker's symbol works the breaker; sneaking, sets whether it raises an alarm
             Found found = find(level, state, pos, hit.getLocation());
             if (found == null || found.mark.symbol != Symbol.BREAKER || found.mark.link == null) return InteractionResult.PASS;
             if (!level.isClientSide()) {
-                Component said = MimicLive.work(found.mark, level);
+                Component said = player.isShiftKeyDown() ? MimicLive.alarm(found.mark, level) : MimicLive.work(found.mark, level);
                 if (said != null) {
                     player.displayClientMessage(said, true);
                     sound(level, pos, SoundEvents.STONE_BUTTON_CLICK_ON, 1.2f);
@@ -570,7 +574,10 @@ public final class MimicBoard {
             for (Mark mark : marks) linked |= mark.link != null;
             if (!linked || !(level instanceof net.minecraft.server.level.ServerLevel server)) return;
             List<BlockPos> from = points();
-            for (Mark mark : marks) changed |= MimicLive.read(mark, level, from, lines);
+            for (Mark mark : marks) {
+                changed |= MimicLive.read(mark, level, from, lines);
+                if (lines) changed |= MimicLive.readAlarm(mark, server, getBlockState(), worldPosition);
+            }
             if (!changed) return;
             var packet = ClientboundBlockEntityDataPacket.create(this, (be, registries) -> {
                 CompoundTag tag = new CompoundTag();
@@ -595,6 +602,10 @@ public final class MimicBoard {
                 List<String> lines = new ArrayList<>();
                 for (Tag line : one.getList("Lines", Tag.TAG_STRING)) lines.add(line.getAsString());
                 mark.lines = lines;
+                if (mark.quiet != one.getBoolean("Quiet")) {
+                    mark.quiet = !mark.quiet;
+                    revision++;
+                }
                 if (mark.status == one.getByte("Status")) continue;
                 mark.status = one.getByte("Status");
                 revision++;
@@ -839,7 +850,11 @@ public final class MimicBoard {
         for (int i = 0; i + 1 < mark.lines.size(); i += 2)
             lines.add(Component.translatable(mark.lines.get(i)).append(": ").withStyle(ChatFormatting.GRAY)
                     .append(Component.literal(mark.lines.get(i + 1)).withStyle(ChatFormatting.WHITE)));
-        if (mark.symbol == Symbol.BREAKER) lines.add(Component.translatable("criticality.mimic.work").withStyle(ChatFormatting.DARK_GRAY));
+        if (mark.quiet) lines.add(Component.translatable("criticality.mimic.quiet").withStyle(ChatFormatting.AQUA));
+        if (mark.symbol == Symbol.BREAKER) {
+            lines.add(Component.translatable("criticality.mimic.work").withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(Component.translatable(mark.quiet ? "criticality.mimic.make_essential" : "criticality.mimic.make_quiet").withStyle(ChatFormatting.DARK_GRAY));
+        }
         return lines;
     }
 

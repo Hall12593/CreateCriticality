@@ -62,6 +62,9 @@ public final class Annunciator {
     /** RX LEVEL LOW lights this many percent above the water trip limit (LO LO at ReactorAlarm.WATER_MARGIN). */
     static final int LEVEL_LOW_MARGIN = 20;
 
+    /** Open breakers named when the window is looked at. */
+    private static final int MOST_NAMED = 8;
+
     static final int RED = 0xFFE8453A, AMBER = 0xFFF2A52C, WHITE = 0xFFEDEBDF;
 
     /** The windows in reading order, four across and four down; earlier ones sound first. */
@@ -134,7 +137,7 @@ public final class Annunciator {
                 case TRIP_BYPASS -> r.computers > 0 && (!r.autoScram || !r.tripPrompt || !r.tripFuel || !r.tripWater || !r.tripPressure);
                 case NO_COMPUTER -> r.computers == 0;
                 case UNDERVOLTAGE -> grid.undervoltage;
-                case BREAKER_OPEN -> grid.breakerOpen;
+                case BREAKER_OPEN -> !grid.open.isEmpty();
                 default -> false;
             };
         }
@@ -146,14 +149,17 @@ public final class Annunciator {
 
     /**
      * The electricity of the plant, from what is cabled to the panel's network or the reactor's: a
-     * pump motor with wires that gets too little voltage, and a high voltage breaker standing open.
+     * pump motor with wires that gets too little voltage, and the essential high voltage breakers
+     * standing open, by name.
      */
-    record Grid(boolean undervoltage, boolean breakerOpen) {
-        static final Grid FINE = new Grid(false, false);
+    record Grid(boolean undervoltage, List<String> open) {
+        static final Grid FINE = new Grid(false, List.of());
 
         static Grid of(Level level, ReactorControllerBlockEntity reactor, List<BlockPos> panel) {
             if (!MotorSupply.AVAILABLE || !SignalNetwork.required() || !(level instanceof net.minecraft.server.level.ServerLevel server)) return FINE;
-            boolean low = false, open = false;
+            boolean low = false;
+            SignalNetwork net = SignalNetwork.of(server);
+            Set<String> open = new java.util.TreeSet<>();
             for (List<BlockPos> network : SignalNetwork.groups(server)) {
                 if (network.stream().noneMatch(p -> reactor.isWallBlock(p) || panel.contains(p))) continue;
                 for (BlockPos p : network) {
@@ -162,10 +168,14 @@ public final class Annunciator {
                     MotorSupply supply = be instanceof LargePump.DriveBlockEntity drive ? drive.supply
                             : be instanceof IndustrialPumpBlockEntity pump ? pump.supply : null;
                     low |= supply != null && supply.undervoltage();
-                    open |= be != null && GridMachines.openBreaker(be);
+                    if (net.quiet(p)) {
+                        if (GridMachines.breaker(be)) continue;
+                        net.quiet(p, false);
+                    }
+                    if (be != null && GridMachines.openBreaker(be)) open.add(net.name(p));
                 }
             }
-            return new Grid(low, open);
+            return new Grid(low, List.copyOf(open));
         }
     }
 
@@ -339,6 +349,8 @@ public final class Annunciator {
         /** Synced: whether the lamp test runs, and the tones sounding, a bit per tone (see Window.sound). */
         boolean testing;
         int horn;
+        /** Synced: the essential breakers standing open, by name. */
+        List<String> open = List.of();
 
         public PanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -365,7 +377,8 @@ public final class Annunciator {
             }
             ReactorControllerBlockEntity r = reactor(level, screen.blocks(getBlockState()));
             Grid grid = r == null ? Grid.FINE : Grid.of(level, r, screen.blocks(getBlockState()));
-            boolean dirty = false;
+            boolean dirty = r != null && !grid.open.equals(open);
+            if (dirty) open = grid.open;
             for (Window w : Window.values()) {
                 // With the reactor gone from the network the panel cannot know: every other window
                 // keeps what it last showed, and its tone, rather than going quiet under SIGNAL LOST
@@ -467,6 +480,9 @@ public final class Annunciator {
             tag.putInt("Horn", horn);
             tag.putBoolean("Silenced", silenced);
             tag.putInt("TestWindow", testWindow);
+            net.minecraft.nbt.ListTag names = new net.minecraft.nbt.ListTag();
+            for (String name : open) names.add(net.minecraft.nbt.StringTag.valueOf(name));
+            tag.put("Open", names);
             return tag;
         }
 
@@ -478,6 +494,7 @@ public final class Annunciator {
             testing = tag.getBoolean("Testing");
             horn = tag.getInt("Horn");
             silenced = tag.getBoolean("Silenced");
+            open = tag.getList("Open", net.minecraft.nbt.Tag.TAG_STRING).stream().map(net.minecraft.nbt.Tag::getAsString).toList();
             testWindow = tag.contains("TestWindow") ? tag.getInt("TestWindow") : -1;
         }
 
@@ -741,6 +758,11 @@ public final class Annunciator {
         if (w != null) {
             byte s = be.windows[w.ordinal()];
             lines.add(Component.translatable(w.key()));
+            if (w == Window.BREAKER_OPEN) {
+                for (String name : be.open.subList(0, Math.min(be.open.size(), MOST_NAMED)))
+                    lines.add(Component.literal("  " + name).withStyle(ChatFormatting.WHITE));
+                if (be.open.size() > MOST_NAMED) lines.add(Component.translatable("criticality.annunciator.more", be.open.size() - MOST_NAMED).withStyle(ChatFormatting.WHITE));
+            }
             lines.add(Component.translatable("criticality.annunciator.state." + s)
                     .withStyle(s == NEW ? ChatFormatting.RED : s == LIT ? ChatFormatting.GOLD : s == CLEARED ? ChatFormatting.YELLOW : ChatFormatting.GRAY));
         }

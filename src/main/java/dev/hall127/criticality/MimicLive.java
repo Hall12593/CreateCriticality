@@ -83,6 +83,44 @@ final class MimicLive {
         return changed;
     }
 
+    /** Reads whether a breaker's symbol stands for one that raises no alarm, and tells the network what the board calls it; true if it shows differently. */
+    static boolean readAlarm(MimicBoard.Mark mark, net.minecraft.server.level.ServerLevel level, BlockState state, BlockPos board) {
+        if (!MotorSupply.AVAILABLE || mark.link == null || !level.isLoaded(mark.link)) return false;
+        SignalNetwork net = SignalNetwork.of(level);
+        boolean breaker = GridMachines.breaker(level.getBlockEntity(mark.link));
+        // Another breaker put there later starts as essential
+        if (!breaker) net.quiet(mark.link, false);
+        else if (mark.symbol == MimicBoard.Symbol.BREAKER) {
+            String name = mark.text.isEmpty() ? under(level, state, new MimicBoard.Spot(board, mark.x, mark.y)) : mark.text;
+            if (name != null) net.name(mark.link, name);
+        }
+        boolean was = mark.quiet;
+        mark.quiet = breaker && net.quiet(mark.link);
+        return mark.quiet != was;
+    }
+
+    /** The first label straight below a breaker, past what it feeds; null if there is none, or another breaker comes first. */
+    private static String under(Level level, BlockState state, MimicBoard.Spot breaker) {
+        for (int y = 1; y <= 12; y++) {
+            MimicBoard.Spot at = breaker.move(state, 0, y);
+            MimicBoard.BoardBlockEntity be = MimicBoard.board(level, state, at.pos());
+            MimicBoard.Mark mark = be == null ? null : be.at(at.x(), at.y());
+            if (be == null || mark != null && mark.symbol == MimicBoard.Symbol.BREAKER) return null;
+            if (mark != null && mark.symbol == MimicBoard.Symbol.LABEL && !mark.text.isEmpty()) return mark.text;
+        }
+        return null;
+    }
+
+    /** Sets whether the breaker a symbol is linked to raises an alarm when open; null if it is not one, else what to tell the player. */
+    static Component alarm(MimicBoard.Mark mark, Level level) {
+        if (!MotorSupply.AVAILABLE || mark.link == null || !(level instanceof net.minecraft.server.level.ServerLevel server) || !level.isLoaded(mark.link)
+                || !GridMachines.breaker(level.getBlockEntity(mark.link))) return null;
+        if (mark.status == LOST) return Component.translatable("criticality.control.cut_off");
+        SignalNetwork net = SignalNetwork.of(server);
+        net.quiet(mark.link, !net.quiet(mark.link));
+        return Component.translatable(net.quiet(mark.link) ? "criticality.mimic.now_quiet" : "criticality.mimic.now_essential");
+    }
+
     /** Opens or closes the breaker a symbol is linked to; null if it is not one, else what to tell the player. */
     static Component work(MimicBoard.Mark mark, Level level) {
         if (!MotorSupply.AVAILABLE || mark.link == null || !level.isLoaded(mark.link)) return null;

@@ -1851,6 +1851,19 @@ public final class NuclearPonderScenes {
                 .text("A switch or Speed Lever set to nothing on the board ends it too. Light passes into a trace of another colour only through a linked machine that runs.")
                 .colored(PonderPalette.RED).pointAt(mimicPoint(corner, 29, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
+        scene.overlay().showControls(mimicPoint(corner, 34, 6), Pointing.DOWN, 40).rightClick().whileSneaking();
+        scene.idle(10);
+        scene.addInstruction(s -> {
+            MimicBoard.Spot at = mimicSpot(corner, s.getWorld().getBlockState(corner), 34, 6);
+            if (s.getWorld().getBlockEntity(at.pos()) instanceof MimicBoard.BoardBlockEntity board && board.at(at.x(), at.y()) instanceof MimicBoard.Mark mark) {
+                mark.quiet = true;
+                board.sync();
+            }
+        });
+        scene.overlay().showText(120)
+                .text("Sneak-right-click a linked breaker with empty hands to set it as non-essential: the Annunciator Panel then raises no alarm when it stands open. A pale tag marks it.")
+                .pointAt(mimicPoint(corner, 34, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
         scene.overlay().showControls(mimicPoint(corner, 13, 20), Pointing.DOWN, 40).rightClick().withItem(pen);
         scene.overlay().showText(120)
                 .text("The pen can also move things. Click a symbol, or two corners around a section, then click where it goes: the traces that lead out of it follow.")

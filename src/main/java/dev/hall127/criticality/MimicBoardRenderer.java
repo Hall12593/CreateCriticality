@@ -119,6 +119,11 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             else symbol(pose.last().pose(), vc, mark.symbol, c, on ? LightTexture.FULL_BRIGHT : light);
             // Linked, but its machine does not answer
             if (mark.link != null && mark.status <= MimicLive.LOST) flat(pose.last().pose(), vc, 1.2f, -2.2f, 2.2f, -1.2f, 0.4f, 0xFFE03020, LightTexture.FULL_BRIGHT);
+            // No alarm when open: a pale tag on its lower corner, struck through
+            if (mark.quiet) {
+                flat(pose.last().pose(), vc, 1f, 1f, 2.6f, 2.6f, 0.4f, 0xFFD8D8CC, light);
+                line(pose.last().pose(), vc, 1.2f, 2.4f, 2.4f, 1.2f, 0.4f, 0.5f, 0xFF303030, light);
+            }
             pose.popPose();
             if (!mark.text.isEmpty()) words(pose, buffers, mark.text, cx, cy + height(mark) + 1.1f, light);
         }

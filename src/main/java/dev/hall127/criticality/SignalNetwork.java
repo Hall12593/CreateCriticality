@@ -87,6 +87,10 @@ public final class SignalNetwork extends SavedData {
     private final Map<BlockPos, Integer> hubs = new HashMap<>();
     /** Working radio masts, as their bases report them each second; not saved. */
     private final Map<BlockPos, Radio.Station> stations = new HashMap<>();
+    /** High voltage breakers set as non-essential: the annunciator does not mind them standing open. */
+    private final Set<BlockPos> quiet = new HashSet<>();
+    /** What Mimic Boards call the breakers drawn on them, as the boards report it; not saved. */
+    private final Map<BlockPos, String> names = new HashMap<>();
     // Which network each position is on, worked out again after any change
     private Map<BlockPos, Integer> component;
     private Map<Integer, List<BlockPos>> members;
@@ -287,6 +291,23 @@ public final class SignalNetwork extends SavedData {
         if (old == null || old != touching) changed();
     }
 
+    boolean quiet(BlockPos breaker) {
+        return quiet.contains(breaker);
+    }
+
+    void quiet(BlockPos breaker, boolean set) {
+        if (set ? quiet.add(breaker.immutable()) : quiet.remove(breaker)) setDirty();
+    }
+
+    /** A breaker's name from a Mimic Board, or its position. */
+    String name(BlockPos breaker) {
+        return names.getOrDefault(breaker, breaker.getX() + ", " + breaker.getY() + ", " + breaker.getZ());
+    }
+
+    void name(BlockPos breaker, String name) {
+        names.put(breaker.immutable(), name);
+    }
+
     /** Sets or (null) clears what the radio mast standing on pos reaches. */
     void station(BlockPos pos, Radio.Station station) {
         Radio.Station old = station == null ? stations.remove(pos) : stations.put(pos.immutable(), station);
@@ -445,6 +466,7 @@ public final class SignalNetwork extends SavedData {
             list.add(hub);
         });
         tag.put("Hubs", list);
+        tag.putLongArray("QuietBreakers", quiet.stream().mapToLong(BlockPos::asLong).toArray());
         return tag;
     }
 
@@ -456,6 +478,7 @@ public final class SignalNetwork extends SavedData {
             CompoundTag hub = (CompoundTag) t;
             net.hubs.put(BlockPos.of(hub.getLong("Pos")), hub.getInt("Touching"));
         }
+        for (long p : tag.getLongArray("QuietBreakers")) net.quiet.add(BlockPos.of(p));
         return net;
     }
 
