@@ -56,6 +56,28 @@ public final class Annunciator {
     /** Panels loaded on the server, for the controls to find. */
     private static final Set<PanelBlockEntity> LOADED = Collections.newSetFromMap(new WeakHashMap<>());
 
+    /** Panels that the Annunciator Controls work as one. */
+    interface Working {
+        void act(Button button);
+
+        boolean any(byte state);
+
+        /** Whether a new window has been silenced. */
+        boolean hushed();
+
+        /** Tells the players near by. */
+        void changed();
+    }
+
+    /** A panel that sounds tones, a bit for each of {@link Criticality#ANNUNCIATOR_SOUNDS}. */
+    interface Sounding {
+        int horn();
+
+        BlockPos getBlockPos();
+
+        boolean isRemoved();
+    }
+
     /** Window states. */
     static final byte OFF = 0, NEW = 1, LIT = 2, CLEARED = 3;
 
@@ -338,7 +360,7 @@ public final class Annunciator {
         }
     }
 
-    public static class PanelBlockEntity extends ControlRoom.LinkedBlockEntity {
+    public static class PanelBlockEntity extends ControlRoom.LinkedBlockEntity implements Working, Sounding {
         final byte[] windows = new byte[Window.values().length];
         long testUntil;
         /** A window under test by wrench (-1 for none, synced) and until when. */
@@ -433,7 +455,23 @@ public final class Annunciator {
             act(Button.RESET);
         }
 
-        void act(Button button) {
+        @Override
+        public int horn() {
+            return horn;
+        }
+
+        @Override
+        public boolean hushed() {
+            return silenced && any(NEW);
+        }
+
+        @Override
+        public void changed() {
+            super.changed();
+        }
+
+        @Override
+        public void act(Button button) {
             switch (button) {
                 case ACKNOWLEDGE -> {
                     for (int i = 0; i < windows.length; i++) if (windows[i] == NEW) windows[i] = LIT;
@@ -452,7 +490,8 @@ public final class Annunciator {
             }
         }
 
-        boolean any(byte state) {
+        @Override
+        public boolean any(byte state) {
             for (byte w : windows) if (w == state) return true;
             return false;
         }
@@ -556,12 +595,12 @@ public final class Annunciator {
         }
     }
 
-    /** The panels a control at pos works: every loaded one on the same reactor, or on its network without one. */
-    static List<PanelBlockEntity> panels(Level level, BlockPos pos) {
+    /** The panels a control at pos works: every loaded one on the same reactor, or on its network without one; Custom Annunciators too. */
+    static List<Working> panels(Level level, BlockPos pos) {
         ReactorControllerBlockEntity reactor = ControlRoom.reactor(level, pos);
         List<BlockPos> network = level instanceof net.minecraft.server.level.ServerLevel server && SignalNetwork.required()
                 ? SignalNetwork.network(server, pos) : List.of();
-        List<PanelBlockEntity> found = new ArrayList<>();
+        List<Working> found = new ArrayList<>(CustomAnnunciator.worked(level, pos));
         for (PanelBlockEntity panel : List.copyOf(LOADED)) {
             if (panel.isRemoved() || panel.getLevel() != level) continue;
             HeatDisplay.Screen screen = screen(level, panel.getBlockPos(), panel.getBlockState());
@@ -609,8 +648,8 @@ public final class Annunciator {
             if (button == null) return InteractionResult.PASS;
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.6f);
-            List<PanelBlockEntity> panels = panels(level, pos);
-            for (PanelBlockEntity panel : panels) {
+            List<Working> panels = panels(level, pos);
+            for (Working panel : panels) {
                 panel.act(button);
                 panel.changed();
             }
@@ -649,10 +688,10 @@ public final class Annunciator {
 
         void refresh() {
             boolean n = false, c = false, s = false;
-            for (PanelBlockEntity panel : panels(level, worldPosition)) {
+            for (Working panel : panels(level, worldPosition)) {
                 n |= panel.any(NEW);
                 c |= panel.any(CLEARED);
-                s |= panel.silenced && panel.any(NEW);
+                s |= panel.hushed();
             }
             if (n != anyNew || c != anyCleared || s != silenced || pressed >= 0) {
                 anyNew = n;
@@ -865,19 +904,19 @@ public final class Annunciator {
 
         private Sounds() {}
 
-        static void update(PanelBlockEntity panel) {
+        static void update(Sounding panel) {
             BlockPos pos = panel.getBlockPos();
             Map<Integer, Loop> loops = PLAYING.computeIfAbsent(pos, p -> new HashMap<>());
             var sounds = Minecraft.getInstance().getSoundManager();
             loops.entrySet().removeIf(e -> {
-                boolean wanted = (panel.horn & (1 << e.getKey())) != 0;
+                boolean wanted = (panel.horn() & (1 << e.getKey())) != 0;
                 if (wanted && sounds.isActive(e.getValue())) return false;
                 if (wanted) LoopRetry.dropped(new Tone(pos, e.getKey()));
                 e.getValue().end();
                 return true;
             });
             for (int tone = 0; tone < 8; tone++)
-                if ((panel.horn & (1 << tone)) != 0 && !loops.containsKey(tone) && LoopRetry.mayStart(new Tone(pos, tone))) {
+                if ((panel.horn() & (1 << tone)) != 0 && !loops.containsKey(tone) && LoopRetry.mayStart(new Tone(pos, tone))) {
                     Loop loop = new Loop(panel, tone);
                     loops.put(tone, loop);
                     sounds.play(loop);
@@ -886,10 +925,10 @@ public final class Annunciator {
         }
 
         private static final class Loop extends AbstractTickableSoundInstance {
-            final PanelBlockEntity panel;
+            final Sounding panel;
             final int tone;
 
-            Loop(PanelBlockEntity panel, int tone) {
+            Loop(Sounding panel, int tone) {
                 super(Criticality.ANNUNCIATOR_SOUNDS.get(tone).get(), SoundSource.BLOCKS, RandomSource.create());
                 this.panel = panel;
                 this.tone = tone;
@@ -904,7 +943,7 @@ public final class Annunciator {
 
             @Override
             public void tick() {
-                if (panel.isRemoved() || (panel.horn & (1 << tone)) == 0) stop();
+                if (panel.isRemoved() || (panel.horn() & (1 << tone)) == 0) stop();
             }
 
             void end() {

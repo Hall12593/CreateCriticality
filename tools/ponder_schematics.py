@@ -557,7 +557,21 @@ def control_desk():
     write('control_room/control_desk', b)
 
 
+def custom_annunciator():
+    """Two Custom Annunciators on a wall of casing over a Cable Hub, with Annunciator Controls before them; the scene sets the windows."""
+    b = {}
+    plate(b, 7, 7)
+    for x in range(1, 6):
+        for y in range(1, 4):
+            b[(x, y, 5)] = 'create:brass_casing'
+    for x in (3, 4):
+        b[(x, 3, 4)] = M + 'custom_annunciator[face=wall,facing=north]'
+    b[(1, 1, 4)] = M + 'cable_hub'
+    b[(3, 1, 2)] = M + 'annunciator_controls[face=floor,facing=north]'
+    write('control_room/custom_annunciator', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk()
+    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator()

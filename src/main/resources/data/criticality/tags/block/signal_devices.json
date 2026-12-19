@@ -25,6 +25,7 @@
     "criticality:mode_panel",
     "criticality:radio_base",
     "criticality:annunciator_panel",
+    "criticality:custom_annunciator",
     "criticality:annunciator_controls",
     "criticality:rod_select_panel",
     "criticality:rod_motion_controls",

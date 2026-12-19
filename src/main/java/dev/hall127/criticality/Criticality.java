@@ -529,6 +529,14 @@ public class Criticality {
             BLOCK_ENTITY_TYPES.register("annunciator_panel", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new Annunciator.PanelBlockEntity(Criticality.ANNUNCIATOR_BE.get(), pos, state),
                     ANNUNCIATOR_PANEL.get()).build(null));
+    public static final DeferredBlock<CustomAnnunciator.PanelBlock> CUSTOM_ANNUNCIATOR = BLOCKS.registerBlock("custom_annunciator",
+            CustomAnnunciator.PanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().lightLevel(s -> 4).sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> CUSTOM_ANNUNCIATOR_ITEM = ITEMS.registerSimpleBlockItem("custom_annunciator", CUSTOM_ANNUNCIATOR);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CustomAnnunciator.PanelBlockEntity>> CUSTOM_ANNUNCIATOR_BE =
+            BLOCK_ENTITY_TYPES.register("custom_annunciator", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new CustomAnnunciator.PanelBlockEntity(Criticality.CUSTOM_ANNUNCIATOR_BE.get(), pos, state),
+                    CUSTOM_ANNUNCIATOR.get()).build(null));
     public static final DeferredBlock<Annunciator.ControlsBlock> ANNUNCIATOR_CONTROLS = BLOCKS.registerBlock("annunciator_controls",
             Annunciator.ControlsBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -1085,6 +1093,7 @@ public class Criticality {
                 output.accept(TRIP_BREAKER_ITEM.get());
                 output.accept(SOURCE_RANGE_ITEM.get());
                 output.accept(ANNUNCIATOR_PANEL_ITEM.get());
+                output.accept(CUSTOM_ANNUNCIATOR_ITEM.get());
                 output.accept(ANNUNCIATOR_CONTROLS_ITEM.get());
                 output.accept(ROD_SELECT_PANEL_ITEM.get());
                 output.accept(ROD_MOTION_CONTROLS_ITEM.get());

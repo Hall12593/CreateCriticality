@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GOB",
+    "LEL",
+    "PSP"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:green_stained_glass_pane"
+    },
+    "O": {
+      "item": "minecraft:orange_stained_glass_pane"
+    },
+    "B": {
+      "item": "minecraft:light_blue_stained_glass_pane"
+    },
+    "L": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "P": {
+      "item": "create:brass_sheet"
+    },
+    "S": {
+      "item": "criticality:signal_cable"
+    }
+  },
+  "result": {
+    "id": "criticality:custom_annunciator",
+    "count": 1
+  }
+}

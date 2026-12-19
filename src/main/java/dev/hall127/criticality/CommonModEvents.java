@@ -50,6 +50,14 @@ public class CommonModEvents {
                 MimicPacket.Label.TYPE,
                 MimicPacket.Label.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> MimicPacket.Label.handle(pkt, ctx)));
+        event.registrar("2").playToClient(
+                CustomAnnunciatorPacket.Open.TYPE,
+                CustomAnnunciatorPacket.Open.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> CustomAnnunciatorScreen.open(pkt)));
+        event.registrar("2").playToServer(
+                CustomAnnunciatorPacket.Set.TYPE,
+                CustomAnnunciatorPacket.Set.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> CustomAnnunciatorPacket.Set.handle(pkt, ctx)));
     }
 
     @SubscribeEvent

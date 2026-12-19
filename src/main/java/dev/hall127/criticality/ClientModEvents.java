@@ -90,6 +90,7 @@ public class ClientModEvents {
             registerTooltip(Criticality.ROD_MOTION_CONTROLS_ITEM.get());
             registerTooltip(Criticality.MODE_PANEL_ITEM.get());
             registerTooltip(Criticality.ANNUNCIATOR_PANEL_ITEM.get());
+            registerTooltip(Criticality.CUSTOM_ANNUNCIATOR_ITEM.get());
             registerTooltip(Criticality.ANNUNCIATOR_CONTROLS_ITEM.get());
             registerTooltip(Criticality.COMPUTER_TERMINAL_ITEM.get());
             registerTooltip(Criticality.PLOTTER_ITEM.get());
@@ -173,6 +174,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(Criticality.ROD_SELECT_PANEL_BE.get(), RodSelect.PanelRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_MOTION_CONTROLS_BE.get(), RodSelect.MotionRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ANNUNCIATOR_BE.get(), Annunciator.Renderer::new);
+        event.registerBlockEntityRenderer(Criticality.CUSTOM_ANNUNCIATOR_BE.get(), CustomAnnunciator.Renderer::new);
         event.registerBlockEntityRenderer(Criticality.ANNUNCIATOR_CONTROLS_BE.get(), Annunciator.ControlsRenderer::new);
         event.registerBlockEntityRenderer(Criticality.SCRAM_BUTTON_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(Criticality.TRIP_BREAKER_BE.get(), ControlRoomRenderer::new);

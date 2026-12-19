@@ -89,7 +89,7 @@ public final class SignalNetwork extends SavedData {
     private final Map<BlockPos, Radio.Station> stations = new HashMap<>();
     /** High voltage breakers set as non-essential: the annunciator does not mind them standing open. */
     private final Set<BlockPos> quiet = new HashSet<>();
-    /** What Mimic Boards call the breakers drawn on them, as the boards report it; not saved. */
+    /** What Mimic Boards call the machines drawn on them, as the boards report it; not saved. */
     private final Map<BlockPos, String> names = new HashMap<>();
     // Which network each position is on, worked out again after any change
     private Map<BlockPos, Integer> component;
@@ -304,8 +304,13 @@ public final class SignalNetwork extends SavedData {
         return names.getOrDefault(breaker, breaker.getX() + ", " + breaker.getY() + ", " + breaker.getZ());
     }
 
-    void name(BlockPos breaker, String name) {
-        names.put(breaker.immutable(), name);
+    /** A machine's name from a Mimic Board, or null. */
+    String named(BlockPos machine) {
+        return names.get(machine);
+    }
+
+    void name(BlockPos machine, String name) {
+        names.put(machine.immutable(), name);
     }
 
     /** Sets or (null) clears what the radio mast standing on pos reaches. */

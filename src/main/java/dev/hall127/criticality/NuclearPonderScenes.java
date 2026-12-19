@@ -1884,6 +1884,78 @@ public final class NuclearPonderScenes {
         scene.idle(100);
     }
 
+    public static void customAnnunciator(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("custom_annunciator", "Alarms of Your Own");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.world().showSection(util.select().fromTo(1, 1, 5, 5, 3, 5), Direction.DOWN);
+        scene.idle(15);
+        // Seen from the front, the one further west is on the right
+        BlockPos left = util.grid().at(4, 3, 4), right = util.grid().at(3, 3, 4), hub = util.grid().at(1, 1, 4), controls = util.grid().at(3, 1, 2);
+        // Below the panels, so the words do not cover them
+        net.minecraft.world.phys.Vec3 under = util.vector().blockSurface(left.below(), Direction.NORTH);
+        scene.world().showSection(util.select().fromTo(right, left), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A Custom Annunciator has eight blank windows for alarms of your own. Panels side by side work as one.")
+                .pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().position(hub), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Run a Signal Cable from it to a Cable Hub of your plant. Then right-click a blank window to set it up.")
+                .pointAt(util.vector().centerOf(hub)).placeNearTarget().attachKeyFrame();
+        scene.idle(40);
+        scene.overlay().showControls(util.vector().blockSurface(left, Direction.NORTH), Pointing.DOWN, 50).rightClick();
+        scene.idle(70);
+        customWindow(scene, left, 0, "LIGHTS", "BKR OPEN", 1, false, Annunciator.OFF);
+        customWindow(scene, left, 2, "FEED PUMP", "STOPPED", 0, false, Annunciator.OFF);
+        customWindow(scene, right, 0, "GEN 1", "RUNNING", 3, true, Annunciator.OFF);
+        customWindow(scene, right, 2, "GEN 2", "RUNNING", 3, true, Annunciator.OFF);
+        customWindow(scene, right, 4, "TANK", "FULL", 4, true, Annunciator.OFF);
+        scene.overlay().showText(120)
+                .text("Write its words, pick a colour and a tone, choose what lights it, and tick the machines it watches. They go by the names on your Mimic Board.")
+                .pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+        customWindow(scene, left, 0, "LIGHTS", "BKR OPEN", 1, false, Annunciator.NEW);
+        scene.overlay().showText(120)
+                .text("An alarm window flashes and sounds until you right-click the panel. One window can watch several machines, such as every breaker of the lights.")
+                .colored(PonderPalette.RED).pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(80);
+        scene.overlay().showControls(util.vector().blockSurface(left, Direction.NORTH), Pointing.DOWN, 40).rightClick();
+        scene.idle(10);
+        customWindow(scene, left, 0, "LIGHTS", "BKR OPEN", 1, false, Annunciator.LIT);
+        scene.idle(40);
+        customWindow(scene, right, 0, "GEN 1", "RUNNING", 3, true, Annunciator.LIT);
+        customWindow(scene, right, 2, "GEN 2", "RUNNING", 3, true, Annunciator.LIT);
+        scene.overlay().showText(90)
+                .text("A status window only lights while its condition holds. It makes no sound and needs no reset.")
+                .colored(PonderPalette.GREEN).pointAt(util.vector().blockSurface(right.below(), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().position(controls), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Use a wrench to change a window. Annunciator Controls on the same cables work these panels too.")
+                .pointAt(util.vector().topOf(controls)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
+    /** Letters a window of a Custom Annunciator in the scene and sets how it stands. */
+    private static void customWindow(CreateSceneBuilder scene, BlockPos panel, int index, String top, String bottom, int colour, boolean status, byte state) {
+        scene.addInstruction(s -> {
+            if (!(s.getWorld().getBlockEntity(panel) instanceof CustomAnnunciator.PanelBlockEntity be)) return;
+            CustomAnnunciator.Window w = be.windows[index];
+            w.top = top;
+            w.bottom = bottom;
+            w.colour = colour;
+            w.status = status;
+            w.state = state;
+            w.links = new java.util.ArrayList<>(java.util.List.of(panel));
+            be.revision++;
+        });
+    }
+
     public static void controlDesk(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("control_desk", "Working Controls at a Desk");

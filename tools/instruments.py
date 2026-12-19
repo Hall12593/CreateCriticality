@@ -605,6 +605,17 @@ def annunciator_texture():
     return img
 
 
+def custom_annunciator_texture():
+    """The Custom Annunciator's item icon: wide windows, two by four, green, amber and blue in a brass edge."""
+    img = Image.new('RGBA', (16, 16)); px = img.load()
+    rect(px, 0, 0, 16, 16, '#b08a3c'); rect(px, 0, 15, 16, 16, '#7d5f26'); rect(px, 15, 0, 16, 16, '#7d5f26'); rect(px, 1, 1, 15, 15, '#16181a')
+    rows = [['#62c95a', '#2c5a29'], ['#6e4a14', '#f2a52c'], ['#69aef0', '#2f4e6c'], ['#2c3033', '#2c3033']]
+    for r, row in enumerate(rows):
+        for c, col in enumerate(row):
+            rect(px, 2 + c * 7, 2 + r * 3, 7 + c * 7, 4 + r * 3, col)
+    return img
+
+
 def annunciator_controls_texture():
     """The controls' item icon: three push buttons, grey, blue and black, a lamp over each."""
     img = Image.new('RGBA', (16, 16)); px = img.load()
@@ -990,6 +1001,7 @@ if __name__ == '__main__':
 
     annunciator_texture().save(OUT + 'annunciator_panel.png')
 
+    custom_annunciator_texture().save(OUT + 'custom_annunciator.png')
     annunciator_controls_texture().save(OUT + 'annunciator_controls.png')
 
     for name, img in rod_select_textures().items():

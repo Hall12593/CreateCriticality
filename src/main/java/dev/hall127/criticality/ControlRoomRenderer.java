@@ -282,6 +282,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         BlockState state = mc.level.getBlockState(hit.getBlockPos());
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Plotter.PlotterBlockEntity plotter) return Plotter.label(plotter);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.PanelBlockEntity panel) return Annunciator.label(panel, state, hit);
+        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof CustomAnnunciator.PanelBlockEntity panel) return CustomAnnunciator.label(panel, state, hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.ControlsBlockEntity controls) return Annunciator.label(controls, state, hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.PanelBlockEntity panel) return RodSelect.label(panel, state, mc.player.getEyePosition(), hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.MotionBlockEntity controls) return RodSelect.label(controls, state, mc.player.getEyePosition(), hit);
@@ -332,12 +333,15 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
     static void drawLabel(GuiGraphics graphics) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.screen != null) return;
-        List<Component> lines = label();
-        if (lines == null || lines.isEmpty()) return;
+        List<Component> told = label();
+        if (told == null || told.isEmpty()) return;
+        int x = graphics.guiWidth() / 2 + 12;
+        // Kept on the screen: long lines are broken, and a tall label moves up
+        List<Component> lines = new ArrayList<>(told);
+        GoggleText.wrap(lines, Math.max(60, graphics.guiWidth() - x - 8));
         int width = 0;
         for (Component line : lines) width = Math.max(width, mc.font.width(line));
-        int x = graphics.guiWidth() / 2 + 12, y = graphics.guiHeight() / 2 - 6;
-        int h = lines.size() * 10 + 4;
+        int h = lines.size() * 10 + 4, y = Math.max(4, Math.min(graphics.guiHeight() / 2 - 6, graphics.guiHeight() - h - 24));
         graphics.fill(x - 3, y - 3, x + width + 3, y + h - 3, 0xC0100010);
         graphics.fill(x - 3, y - 3, x + width + 3, y - 2, 0xFF5000FF);
         graphics.fill(x - 3, y + h - 4, x + width + 3, y + h - 3, 0xFF28007F);

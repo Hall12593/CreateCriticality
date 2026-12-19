@@ -1012,6 +1012,11 @@ public final class MimicBoard {
             BlockPos pos = context.getClickedPos();
             BlockState state = level.getBlockState(pos);
             Player player = context.getPlayer();
+            if (player != null && state.getBlock() instanceof CustomAnnunciator.PanelBlock) {
+                InteractionResult done = CustomAnnunciator.pen(level, pos, context.getClickLocation(), player, link(context.getItemInHand()));
+                if (done == InteractionResult.CONSUME && link(context.getItemInHand()) != null) setLink(context.getItemInHand(), null);
+                return done;
+            }
             if (player != null && player.isShiftKeyDown() && !(state.getBlock() instanceof BoardBlock)) return link(context, level, pos, player);
             if (player == null || !(state.getBlock() instanceof BoardBlock) || context.getClickedFace() == front(state).getOpposite()
                     || !onFace(state, pos, context.getClickLocation())) return InteractionResult.PASS;

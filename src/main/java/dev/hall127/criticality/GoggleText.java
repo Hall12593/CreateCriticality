@@ -20,10 +20,16 @@ final class GoggleText {
 
     /** Breaks the long lines of a finished tooltip, each piece keeping its colours. Always true, as the caller returns. */
     static boolean wrap(List<Component> tooltip) {
+        return wrap(tooltip, WIDTH);
+    }
+
+    /** The same, with no more than this much room across. */
+    static boolean wrap(List<Component> tooltip, int room) {
+        int most = Math.min(WIDTH, room);
         var font = Minecraft.getInstance().font;
         for (int i = 0; i < tooltip.size(); i++) {
-            if (font.width(tooltip.get(i)) <= WIDTH) continue;
-            List<FormattedText> pieces = font.getSplitter().splitLines(tooltip.get(i), WIDTH, Style.EMPTY);
+            if (font.width(tooltip.get(i)) <= most) continue;
+            List<FormattedText> pieces = font.getSplitter().splitLines(tooltip.get(i), most - font.width(INDENT), Style.EMPTY);
             tooltip.remove(i);
             for (int n = 0; n < pieces.size(); n++) {
                 MutableComponent line = Component.literal(n == 0 ? "" : INDENT);

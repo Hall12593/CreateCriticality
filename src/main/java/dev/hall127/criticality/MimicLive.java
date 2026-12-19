@@ -83,29 +83,29 @@ final class MimicLive {
         return changed;
     }
 
-    /** Reads whether a breaker's symbol stands for one that raises no alarm, and tells the network what the board calls it; true if it shows differently. */
+    /** Tells the network what the board calls a symbol's machine, and reads whether it is a breaker that raises no alarm; true if it shows differently. */
     static boolean readAlarm(MimicBoard.Mark mark, net.minecraft.server.level.ServerLevel level, BlockState state, BlockPos board) {
-        if (!MotorSupply.AVAILABLE || mark.link == null || !level.isLoaded(mark.link)) return false;
+        if (mark.link == null || mark.symbol == MimicBoard.Symbol.LABEL || !level.isLoaded(mark.link)) return false;
         SignalNetwork net = SignalNetwork.of(level);
+        String name = mark.text.isEmpty() ? under(level, state, new MimicBoard.Spot(board, mark.x, mark.y), mark.symbol) : mark.text;
+        if (name != null) net.name(CustomAnnunciator.canonical(level, mark.link), name);
+        if (!MotorSupply.AVAILABLE) return false;
         boolean breaker = GridMachines.breaker(level.getBlockEntity(mark.link));
         // Another breaker put there later starts as essential
         if (!breaker) net.quiet(mark.link, false);
-        else if (mark.symbol == MimicBoard.Symbol.BREAKER) {
-            String name = mark.text.isEmpty() ? under(level, state, new MimicBoard.Spot(board, mark.x, mark.y)) : mark.text;
-            if (name != null) net.name(mark.link, name);
-        }
         boolean was = mark.quiet;
         mark.quiet = breaker && net.quiet(mark.link);
         return mark.quiet != was;
     }
 
-    /** The first label straight below a breaker, past what it feeds; null if there is none, or another breaker comes first. */
-    private static String under(Level level, BlockState state, MimicBoard.Spot breaker) {
-        for (int y = 1; y <= 12; y++) {
-            MimicBoard.Spot at = breaker.move(state, 0, y);
+    /** The first label straight below a symbol, for a breaker or transformer past what it feeds; null if there is none, or another of its kind comes first. */
+    private static String under(Level level, BlockState state, MimicBoard.Spot from, MimicBoard.Symbol symbol) {
+        int far = symbol == MimicBoard.Symbol.BREAKER || symbol == MimicBoard.Symbol.TRANSFORMER ? 12 : 5;
+        for (int y = 1; y <= far; y++) {
+            MimicBoard.Spot at = from.move(state, 0, y);
             MimicBoard.BoardBlockEntity be = MimicBoard.board(level, state, at.pos());
             MimicBoard.Mark mark = be == null ? null : be.at(at.x(), at.y());
-            if (be == null || mark != null && mark.symbol == MimicBoard.Symbol.BREAKER) return null;
+            if (be == null || mark != null && mark.symbol == symbol) return null;
             if (mark != null && mark.symbol == MimicBoard.Symbol.LABEL && !mark.text.isEmpty()) return mark.text;
         }
         return null;
