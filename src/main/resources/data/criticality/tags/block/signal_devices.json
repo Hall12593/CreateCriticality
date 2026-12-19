@@ -40,6 +40,14 @@
       "required": false
     },
     {
+      "id": "create:speedometer",
+      "required": false
+    },
+    {
+      "id": "create:stressometer",
+      "required": false
+    },
+    {
       "id": "powergrid:hv_breaker",
       "required": false
     },

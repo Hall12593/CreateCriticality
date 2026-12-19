@@ -1851,6 +1851,36 @@ public final class NuclearPonderScenes {
                 .text("A switch or Speed Lever set to nothing on the board ends it too. Light passes into a trace of another colour only through a linked machine that runs.")
                 .colored(PonderPalette.RED).pointAt(mimicPoint(corner, 29, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
+        mimicLive(scene, corner, MimicLive.ON, 1);
+        scene.idle(10);
+        scene.addInstruction(s -> {
+            for (BlockPos at : BlockPos.betweenClosed(corner, corner.west(4).below(2)))
+                if (s.getWorld().getBlockEntity(at) instanceof MimicBoard.BoardBlockEntity board)
+                    for (MimicBoard.Mark mark : board.marks) if (mark.symbol == MimicBoard.Symbol.TRANSFORMER) {
+                        mark.total = 5;
+                        mark.on = 4;
+                        board.sync();
+                    }
+        });
+        scene.overlay().showText(130)
+                .text("One symbol can stand for a bank: sneak-right-click each machine, then the symbol. Or right-click the symbol with empty hands and tick them. The count turns amber when only some run.")
+                .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 37, 13)).placeNearTarget().attachKeyFrame();
+        scene.idle(140);
+        mimicSymbol(scene, corner, METER_X, METER_Y, MimicBoard.Symbol.METER, net.minecraft.world.item.DyeColor.LIGHT_BLUE, "");
+        scene.addInstruction(s -> {
+            MimicBoard.Spot at = mimicSpot(corner, s.getWorld().getBlockState(corner), METER_X, METER_Y);
+            if (s.getWorld().getBlockEntity(at.pos()) instanceof MimicBoard.BoardBlockEntity board && board.at(at.x(), at.y()) instanceof MimicBoard.Mark mark) {
+                mark.link(java.util.List.of(corner));
+                mark.status = MimicLive.ON;
+                mark.lines = java.util.List.of("criticality.meter.speed", "128 RPM");
+                mark.needle = MimicBoard.Mark.DIAL / 2;
+                board.sync();
+            }
+        });
+        scene.overlay().showText(120)
+                .text("A Meter shows one reading of the machine it is linked to, in figures. Link it to a machine, a Speedometer or a Stressometer, and right-click it for the next reading.")
+                .pointAt(mimicPoint(corner, METER_X, METER_Y)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
         scene.overlay().showControls(mimicPoint(corner, 34, 6), Pointing.DOWN, 40).rightClick().whileSneaking();
         scene.idle(10);
         scene.addInstruction(s -> {
@@ -2032,6 +2062,8 @@ public final class NuclearPonderScenes {
             }
         });
     }
+
+    private static final int METER_X = 29, METER_Y = 12;
 
     /** Links the scene's symbols to machines that run, the transformer's as given, and sets its switch. */
     private static void mimicLive(CreateSceneBuilder scene, BlockPos corner, byte transformer, int switched) {

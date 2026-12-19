@@ -18,8 +18,8 @@ import java.util.Map;
  * Mimic Boards that show the plant as it runs. The server reads the machine each linked symbol
  * stands for; from that, each client works out which traces are live.
  *
- * <p>Every linked symbol whose machine runs feeds the traces that meet at it, breakers and valves
- * apart, which only let through. From there the light follows the trace, keeping to its colour,
+ * <p>Every linked symbol whose machine runs feeds the traces that meet at it, breakers, contactors
+ * and valves apart, which only let through, and meters, which change nothing. From there the light follows the trace, keeping to its colour,
  * until a symbol. It goes on past one whose machine runs in any colour, as steam becomes power, and
  * past one with no link in its own colour only: what such a machine does with it is not known. A
  * stopped machine, a pump that moves nothing, an open breaker, a shut valve or a switch or lever set to nothing ends it.
@@ -48,54 +48,88 @@ final class MimicLive {
                 || state.getBlock() instanceof SignalNetwork.DataPortBlock ? state.getBlock().getName() : null;
     }
 
-    /** Reads a symbol's machine again; true if it shows differently. The lines are read less often than the rest. */
+    /** Reads a symbol's machines again; true if it shows differently. The lines are read less often than the rest. */
     static boolean read(MimicBoard.Mark mark, Level level, List<BlockPos> from, boolean lines) {
+        List<BlockPos> links = mark.all();
+        List<MimicBank.Reading> bank = new ArrayList<>();
+        for (BlockPos link : links) bank.add(one(level, from, link, lines));
+        // A bank runs while any of it does
         byte now = UNLINKED;
-        List<String> read = new ArrayList<>();
-        if (mark.link != null) {
-            now = LOST;
-            Metered machine = Metered.at(level, mark.link);
-            if (machine != null) {
-                if (from.stream().anyMatch(p -> SignalNetwork.reachesAny(level, p, machine.signalPoints()))) {
-                    now = !machine.running() ? OFF : machine.moving() ? ON : IDLE;
-                    if (lines) for (Metered.Meter meter : machine.meters()) {
-                        read.add(meter.key());
-                        read.add(meter.value());
-                    }
-                }
-            } else if (level.isLoaded(mark.link)) {
-                ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, mark.link);
-                if (reactor != null && SignalNetwork.reaches(level, from, mark.link)) {
-                    now = reactor.steamRate >= 1f ? ON : OFF;
-                    if (lines) for (ReactorReadings reading : new ReactorReadings[]{ReactorReadings.HEAT, ReactorReadings.BOILING, ReactorReadings.PRESSURE, ReactorReadings.WATER}) {
-                        read.add(reading.key());
-                        read.add(reading.value(reactor).getString());
-                    }
-                }
-            }
-        }
-        boolean changed = now != mark.status;
+        int on = 0;
+        for (byte status : new byte[]{LOST, OFF, IDLE, ON}) for (MimicBank.Reading one : bank) if (one.status() == status) now = status;
+        for (MimicBank.Reading one : bank) if (one.status() == ON) on++;
+        boolean changed = now != mark.status || on != mark.on || links.size() != mark.total;
         mark.status = now;
-        if ((lines || now < OFF) && !read.equals(mark.lines)) {
-            mark.lines = read;
-            changed = true;
+        mark.on = on;
+        mark.total = links.size();
+        if (!lines && now >= OFF) return changed;
+        List<MimicBank.Line> all = bank.size() == 1 ? bank.getFirst().lines() : MimicBank.combine(bank);
+        List<String> read = new ArrayList<>(), down = new ArrayList<>();
+        for (MimicBank.Line line : all) {
+            read.add(line.key());
+            read.add(line.value());
         }
+        if (on > 0 && on < bank.size() && level instanceof net.minecraft.server.level.ServerLevel server)
+            for (int i = 0; i < bank.size() && down.size() < 3; i++) if (bank.get(i).status() != ON) down.add(CustomAnnunciator.called(server, links.get(i)));
+        changed |= !read.equals(mark.lines) || !down.equals(mark.down);
+        mark.lines = read;
+        mark.down = down;
+        int shown = mark.symbol == MimicBoard.Symbol.METER ? mark.shown() / 2 : -1;
+        float part = mark.lines.isEmpty() || shown < 0 ? -1 : all.get(shown).fraction();
+        int needle = part < 0 ? -1 : Math.round(Math.min(1f, part) * MimicBoard.Mark.DIAL);
+        changed |= needle != mark.needle;
+        mark.needle = needle;
         return changed;
+    }
+
+    private static MimicBank.Reading one(Level level, List<BlockPos> from, BlockPos link, boolean lines) {
+        List<MimicBank.Line> read = new ArrayList<>();
+        Metered machine = Metered.at(level, link);
+        if (machine != null) {
+            if (from.stream().noneMatch(p -> SignalNetwork.reachesAny(level, p, machine.signalPoints()))) return new MimicBank.Reading(LOST, read, 0);
+            if (lines) for (Metered.Meter meter : machine.meters()) read.add(new MimicBank.Line(meter.key(), meter.value(), meter.fraction()));
+            return new MimicBank.Reading(!machine.running() ? OFF : machine.moving() ? ON : IDLE, read, machine.weight());
+        }
+        if (!level.isLoaded(link)) return new MimicBank.Reading(LOST, read, 0);
+        ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, link);
+        if (reactor == null || !SignalNetwork.reaches(level, from, link)) return new MimicBank.Reading(LOST, read, 0);
+        if (lines) for (ReactorReadings reading : new ReactorReadings[]{ReactorReadings.HEAT, ReactorReadings.BOILING, ReactorReadings.PRESSURE, ReactorReadings.WATER})
+            read.add(new MimicBank.Line(reading.key(), reading.value(reactor).getString(), reading.fraction(reactor)));
+        return new MimicBank.Reading(reactor.steamRate >= 1f ? ON : OFF, read, 1);
     }
 
     /** Tells the network what the board calls a symbol's machine, and reads whether it is a breaker that raises no alarm; true if it shows differently. */
     static boolean readAlarm(MimicBoard.Mark mark, net.minecraft.server.level.ServerLevel level, BlockState state, BlockPos board) {
-        if (mark.link == null || mark.symbol == MimicBoard.Symbol.LABEL || !level.isLoaded(mark.link)) return false;
+        if (mark.link == null || mark.symbol == MimicBoard.Symbol.LABEL) return false;
         SignalNetwork net = SignalNetwork.of(level);
         String name = mark.text.isEmpty() ? under(level, state, new MimicBoard.Spot(board, mark.x, mark.y), mark.symbol) : mark.text;
-        if (name != null) net.name(CustomAnnunciator.canonical(level, mark.link), name);
-        if (!MotorSupply.AVAILABLE) return false;
-        boolean breaker = GridMachines.breaker(level.getBlockEntity(mark.link));
+        if (name != null) name(net, mark, level, name);
+        if (!MotorSupply.AVAILABLE || !level.isLoaded(mark.link)) return false;
+        BlockEntity be = level.getBlockEntity(mark.link);
+        boolean breaker = GridMachines.breaker(be);
         // Another breaker put there later starts as essential
         if (!breaker) net.quiet(mark.link, false);
-        boolean was = mark.quiet;
+        boolean quiet = mark.quiet, works = mark.works;
         mark.quiet = breaker && net.quiet(mark.link);
-        return mark.quiet != was;
+        mark.works = GridMachines.isBreaker(be);
+        return mark.quiet != quiet || mark.works != works;
+    }
+
+    /** Names a symbol's machine after it. Those of a bank are numbered, and keep the name a symbol of their own gave them. */
+    private static void name(SignalNetwork net, MimicBoard.Mark mark, Level level, String name) {
+        int rank = mark.symbol == MimicBoard.Symbol.METER ? SignalNetwork.METER : mark.total > 1 ? SignalNetwork.BANK : SignalNetwork.OWN;
+        String told = mark.told == null ? name : mark.told;
+        int i = 0;
+        for (BlockPos link : mark.all()) {
+            i++;
+            if (!level.isLoaded(link)) continue;
+            BlockPos at = CustomAnnunciator.canonical(level, link);
+            String now = net.named(at);
+            boolean ours = now == null || now.equals(told) || now.startsWith(told + " #");
+            if (!ours && rank < SignalNetwork.OWN && rank <= net.rank(at)) continue;
+            net.name(at, mark.total > 1 ? name + " #" + i : name, rank);
+        }
+        mark.told = name;
     }
 
     /** The first label straight below a symbol, for a breaker or transformer past what it feeds; null if there is none, or another of its kind comes first. */
@@ -195,7 +229,7 @@ final class MimicLive {
                     mark.fed = false;
                     if (mark.link == null) continue;
                     live = true;
-                    if (mark.status == ON && mark.symbol != MimicBoard.Symbol.BREAKER && mark.symbol != MimicBoard.Symbol.VALVE)
+                    if (mark.status == ON && !mark.symbol.gate() && mark.symbol != MimicBoard.Symbol.METER)
                         open.add(new Arrival(new MimicBoard.Spot(board.getBlockPos(), mark.x, mark.y), 0));
                 }
             }
@@ -222,8 +256,11 @@ final class MimicLive {
             int colour = arrival.colour;
             if (mark != null && mark.symbol != MimicBoard.Symbol.LABEL) {
                 if (mark.link == null) mark.fed = true;
-                if (mark.status == OFF || mark.status == LOST || mark.status == IDLE) return;
-                if (mark.status == ON) colour = 0;
+                // A meter only looks on
+                if (mark.symbol != MimicBoard.Symbol.METER) {
+                    if (mark.status == OFF || mark.status == LOST || mark.status == IDLE) return;
+                    if (mark.status == ON) colour = 0;
+                }
                 // Traces that stop or turn at its edge
                 int reach = reach(mark.symbol);
                 for (int x = -reach; x <= reach; x++)

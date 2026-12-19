@@ -67,6 +67,23 @@ final class GridMachines {
         public Collection<BlockPos> signalPoints() {
             return blocks;
         }
+
+        /** Of any size, transformers are one kind and so are batteries. A breaker stands alone: a click on its symbol works it. */
+        @Override
+        public Object kind() {
+            return switch (be) {
+                case HvBreakerBlockEntity breaker -> null;
+                case TransformerBlockEntity transformer -> TransformerBlockEntity.class;
+                case BatteryBlockEntity battery -> BatteryBlockEntity.class;
+                case CommutatorBlockEntity generator -> CommutatorBlockEntity.class;
+                default -> be.getClass();
+            };
+        }
+
+        @Override
+        public double weight() {
+            return be instanceof BatteryBlockEntity battery ? battery.getCapacity() : 1;
+        }
     }
 
     /**

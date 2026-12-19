@@ -17,6 +17,17 @@ public final class CustomAnnunciatorPacket {
 
     private CustomAnnunciatorPacket() {}
 
+    static void write(FriendlyByteBuf buf, CustomAnnunciator.Machine m) {
+        buf.writeBlockPos(m.at());
+        buf.writeUtf(m.name());
+        buf.writeByte(m.status());
+        buf.writeCollection(m.lines(), FriendlyByteBuf::writeUtf);
+    }
+
+    static CustomAnnunciator.Machine read(FriendlyByteBuf buf) {
+        return new CustomAnnunciator.Machine(buf.readBlockPos(), buf.readUtf(), buf.readByte(), buf.readList(FriendlyByteBuf::readUtf));
+    }
+
     public record Open(BlockPos pos, int index, CompoundTag window, List<CustomAnnunciator.Machine> machines) implements CustomPacketPayload {
         public static final Type<Open> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "custom_annunciator_open"));
         public static final StreamCodec<FriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.of(
@@ -24,15 +35,9 @@ public final class CustomAnnunciatorPacket {
                     buf.writeBlockPos(p.pos);
                     buf.writeByte(p.index);
                     buf.writeNbt(p.window);
-                    buf.writeCollection(p.machines, (b, m) -> {
-                        b.writeBlockPos(m.at());
-                        b.writeUtf(m.name());
-                        b.writeByte(m.status());
-                        b.writeCollection(m.lines(), FriendlyByteBuf::writeUtf);
-                    });
+                    buf.writeCollection(p.machines, CustomAnnunciatorPacket::write);
                 },
-                buf -> new Open(buf.readBlockPos(), buf.readByte(), buf.readNbt(), buf.readList(b ->
-                        new CustomAnnunciator.Machine(b.readBlockPos(), b.readUtf(), b.readByte(), b.readList(FriendlyByteBuf::readUtf)))));
+                buf -> new Open(buf.readBlockPos(), buf.readByte(), buf.readNbt(), buf.readList(CustomAnnunciatorPacket::read)));
 
         @Override
         public Type<Open> type() {

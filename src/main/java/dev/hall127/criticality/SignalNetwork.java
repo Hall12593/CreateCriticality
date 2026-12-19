@@ -310,7 +310,20 @@ public final class SignalNetwork extends SavedData {
     }
 
     void name(BlockPos machine, String name) {
+        name(machine, name, OWN);
+    }
+
+    void name(BlockPos machine, String name, int rank) {
         names.put(machine.immutable(), name);
+        ranks.put(machine.immutable(), rank);
+    }
+
+    /** How much the name of a machine counts: a meter on it names it least, then a bank it is in, then a symbol of its own. */
+    static final int METER = 0, BANK = 1, OWN = 2;
+    private final Map<BlockPos, Integer> ranks = new java.util.HashMap<>();
+
+    int rank(BlockPos machine) {
+        return ranks.getOrDefault(machine, METER);
     }
 
     /** Sets or (null) clears what the radio mast standing on pos reaches. */

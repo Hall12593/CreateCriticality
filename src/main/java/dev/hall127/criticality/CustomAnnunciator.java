@@ -453,19 +453,21 @@ public final class CustomAnnunciator {
                 machines(world, panel.points(), pos, panel.windows[index].links)));
     }
 
-    /** A Trace Pen on a window: the machine it holds joins those the window watches; holding none, it sets the window up. */
-    static InteractionResult pen(Level level, BlockPos pos, Vec3 hit, Player player, BlockPos held) {
+    /** A Trace Pen on a window: the machines it holds join those the window watches; holding none, it sets the window up. */
+    static InteractionResult pen(Level level, BlockPos pos, Vec3 hit, Player player, List<BlockPos> held) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         int i = windowAt(level.getBlockState(pos), pos, hit);
         if (i < 0 || !(level instanceof ServerLevel server) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
-        if (held == null) {
+        if (held.isEmpty()) {
             open(level, pos, i, player);
             return InteractionResult.CONSUME;
         }
         Window w = panel.windows[i];
-        BlockPos link = canonical(level, held);
         if (w.when == When.REDSTONE) w.when = When.STOPS;
-        if (!w.links.contains(link)) {
+        BlockPos link = null;
+        for (BlockPos one : held) {
+            link = canonical(level, one);
+            if (w.links.contains(link)) continue;
             if (w.links.size() >= MAX_LINKS) {
                 player.displayClientMessage(Component.translatable("criticality.custom_annunciator.full", MAX_LINKS).withStyle(ChatFormatting.RED), true);
                 return InteractionResult.FAIL;

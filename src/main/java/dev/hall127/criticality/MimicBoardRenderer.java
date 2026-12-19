@@ -32,6 +32,8 @@ import static dev.hall127.criticality.MimicBoard.N;
 public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardBlockEntity> {
 
     private static final int BACK = 0xFF2B322F, PLATE = 0xFF1B1D1C;
+    /** A meter's figures while its machine runs, and the count of a bank that runs in part. */
+    private static final int READING = 0xFF9CF08C, PART = 0xFFFFB030;
     /** Half a trace's width. */
     private static final float WIDE = 0.45f;
 
@@ -116,6 +118,8 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             int c = colour(mark.colour);
             if (shows) c = on ? glow(c) : dead(c);
             if (mark.symbol == MimicBoard.Symbol.BREAKER) breaker(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);
+            else if (mark.symbol == MimicBoard.Symbol.CONTACTOR) contactor(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);
+            else if (mark.symbol == MimicBoard.Symbol.METER) meter(pose.last().pose(), vc, Math.max(0, mark.needle) / (float) MimicBoard.Mark.DIAL, c, on ? LightTexture.FULL_BRIGHT : light);
             else symbol(pose.last().pose(), vc, mark.symbol, c, on ? LightTexture.FULL_BRIGHT : light);
             // Linked, but its machine does not answer
             if (mark.link != null && mark.status <= MimicLive.LOST) flat(pose.last().pose(), vc, 1.2f, -2.2f, 2.2f, -1.2f, 0.4f, 0xFFE03020, LightTexture.FULL_BRIGHT);
@@ -125,7 +129,18 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                 line(pose.last().pose(), vc, 1.2f, 2.4f, 2.4f, 1.2f, 0.4f, 0.5f, 0xFF303030, light);
             }
             pose.popPose();
-            if (!mark.text.isEmpty()) words(pose, buffers, mark.text, cx, cy + height(mark) + 1.1f, light);
+            float below = cy + height(mark) + 1.1f;
+            if (mark.symbol == MimicBoard.Symbol.METER) {
+                words(pose, buffers, mark.value(), cx, below, on ? LightTexture.FULL_BRIGHT : light, on ? READING : 0xFF9AA29A);
+                below += 2.1f;
+            }
+            if (!mark.text.isEmpty()) words(pose, buffers, mark.text, cx, below, light);
+            // A bank: how many machines, or in amber how many of them run
+            if (mark.total > 1) {
+                boolean part = mark.on > 0 && mark.on < mark.total;
+                String count = part ? mark.on + "/" + mark.total : "x" + mark.total;
+                words(pose, buffers, count, cx + mark.symbol.half + 0.4f, cy - height(mark) - 0.2f, part ? LightTexture.FULL_BRIGHT : light, part ? PART : 0xFFF0ECDC);
+            }
         }
         pose.popPose();
     }
@@ -177,12 +192,16 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
 
     /** White words on a small black plate. */
     private void words(PoseStack pose, MultiBufferSource buffers, String s, float cx, float cy, int light) {
+        words(pose, buffers, s, cx, cy, light, 0xFFF0ECDC);
+    }
+
+    private void words(PoseStack pose, MultiBufferSource buffers, String s, float cx, float cy, int light, int ink) {
         float scale = 0.17f, half = font.width(s) * scale / 2f;
         box(pose.last().pose(), buffers.getBuffer(RenderType.textBackground()), cx - half - 0.5f, cy - 0.95f, cx + half + 0.4f, cy + 0.95f, 0f, 0.75f, PLATE, light);
         pose.pushPose();
         pose.translate(cx, cy - 0.65f, 0.8f);
         pose.scale(scale, scale, scale);
-        font.drawInBatch(s, -font.width(s) / 2f, 0, 0xFFF0ECDC, false, pose.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0, light);
+        font.drawInBatch(s, -font.width(s) / 2f, 0, ink, false, pose.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0, light);
         pose.popPose();
     }
 
@@ -298,6 +317,8 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                     line(m, vc, 2.2f * x, 2.2f * y, 3.2f * x, 3.2f * y, 1f, z, c, light);
                 }
             }
+            case CONTACTOR -> contactor(m, vc, false, c, light);
+            case METER -> meter(m, vc, 0.65f, c, light);
             case LABEL -> {
                 flat(m, vc, -4, -1.6f, 4, 1.6f, 0, PLATE, light);
                 for (int i = 0; i < 3; i++) flat(m, vc, -2.9f + i * 2.1f, -0.6f, -1.3f + i * 2.1f, 0.6f, z, 0xFFF0ECDC, light);
@@ -311,6 +332,29 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         flat(m, vc, -1.4f, -1.4f, 1.4f, 1.4f, 0.1f, BACK, light);
         if (closed) line(m, vc, -1.4f, 0, 1.4f, 0, 0.9f, 0.2f, c, light);
         else line(m, vc, 0, -1.1f, 0, 1.1f, 0.9f, 0.2f, c, light);
+    }
+
+    /** Two contacts: apart when it is open, touching when it is closed. */
+    private static void contactor(Matrix4f m, VertexConsumer vc, boolean closed, int c, int light) {
+        float at = closed ? 0.45f : 1.35f;
+        flat(m, vc, -2, -2.4f, 2, 2.4f, 0, BACK, light);
+        line(m, vc, -3, 0, -at, 0, 0.6f, 0.1f, c, light);
+        line(m, vc, at, 0, 3, 0, 0.6f, 0.1f, c, light);
+        line(m, vc, -at, -2.2f, -at, 2.2f, 0.9f, 0.15f, c, light);
+        line(m, vc, at, -2.2f, at, 2.2f, 0.9f, 0.15f, c, light);
+    }
+
+    /** A round dial with its needle, three quarters of a turn from empty to full. */
+    private static void meter(Matrix4f m, VertexConsumer vc, float part, int c, int light) {
+        disc(m, vc, 0, 0, 3f, 0, BACK, light);
+        ring(m, vc, 0, 0, 2.5f, 3f, 0.1f, c, light);
+        for (int i = 0; i <= 4; i++) {
+            double a = Math.PI * (0.75 + 1.5 * i / 4);
+            line(m, vc, 1.9f * (float) Math.cos(a), 1.9f * (float) Math.sin(a), 2.5f * (float) Math.cos(a), 2.5f * (float) Math.sin(a), 0.35f, 0.1f, c, light);
+        }
+        double a = Math.PI * (0.75 + 1.5 * part);
+        line(m, vc, -0.5f * (float) Math.cos(a), -0.5f * (float) Math.sin(a), 2f * (float) Math.cos(a), 2f * (float) Math.sin(a), 0.45f, 0.2f, 0xFFF0ECDC, light);
+        disc(m, vc, 0, 0, 0.55f, 0.25f, c, light);
     }
 
     private static float wave(float t) {

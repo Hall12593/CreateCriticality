@@ -50,11 +50,13 @@ interface Metered {
         }
     }
 
-    /** The machine at pos, if it is loaded and can be read: one of this mod's, or of Create: Power Grid's. */
+    /** The machine at pos, if it is loaded and can be read: one of this mod's, a gauge of Create's, or one of Create: Power Grid's. */
     static Metered at(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         if (pos == null || !level.isLoaded(pos)) return null;
         var be = level.getBlockEntity(pos);
-        return be instanceof Metered m ? m : MotorSupply.AVAILABLE ? GridMachines.at(level, pos) : null;
+        if (be instanceof Metered m) return m;
+        Metered gauge = KineticGauge.at(be);
+        return gauge != null ? gauge : MotorSupply.AVAILABLE ? GridMachines.at(level, pos) : null;
     }
 
     /** Whether it runs, or for a valve or breaker lets anything through: a Mimic Board's traces light by it. */
@@ -67,6 +69,16 @@ interface Metered {
 
     /** What a Machine Gauge can show of it, in the order a click steps through them. */
     List<Meter> meters();
+
+    /** Machines of equal kind can share a Mimic Board symbol; null for one that stands alone. */
+    default Object kind() {
+        return getClass();
+    }
+
+    /** How much it counts in the average of a bank: a big battery more than a small one. */
+    default double weight() {
+        return 1;
+    }
 
     /** The machine's name, as in "Linked to {name}". */
     Component meteredName();

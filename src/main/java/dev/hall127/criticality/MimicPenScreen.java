@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
 /** Where a player chooses what the Trace Pen draws and in which colour. */
 public class MimicPenScreen extends Screen {
 
-    private static final int WIDTH = 200, HEIGHT = 168, CELL = 32, SWATCH = 20;
+    private static final int WIDTH = 232, HEIGHT = 168, CELL = 32, SWATCH = 20;
     private static final int FRAME = 0xFF8A6A28, FRAME_LIGHT = 0xFFC8A040, PLATE = 0xFF4E5A54, WELL = 0xFF2B322F, INK = 0xFFF0ECDC;
 
     private final InteractionHand hand;
@@ -46,9 +46,9 @@ public class MimicPenScreen extends Screen {
         int left = (width - WIDTH) / 2, top = (height - HEIGHT) / 2;
         // The trace first, then every symbol, then moving
         for (int i = 0; i <= MimicBoard.PenItem.MOVE; i++)
-            addRenderableWidget(new Choice(left + 4 + i % 6 * CELL, top + 18 + i / 6 * CELL, CELL, i, true));
+            addRenderableWidget(new Choice(left + 4 + i % 7 * CELL, top + 18 + i / 7 * CELL, CELL, i, true));
         for (int i = 0; i < 16; i++)
-            addRenderableWidget(new Choice(left + 20 + i % 8 * SWATCH, top + 122 + i / 8 * SWATCH, SWATCH, i, false));
+            addRenderableWidget(new Choice(left + 36 + i % 8 * SWATCH, top + 122 + i / 8 * SWATCH, SWATCH, i, false));
     }
 
     @Override

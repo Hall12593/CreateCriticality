@@ -12,7 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -23,7 +22,7 @@ import java.util.List;
 /** Sets up one window of a Custom Annunciator: its words, colour and tone on the left, what lights it on the right. */
 public class CustomAnnunciatorScreen extends Screen {
 
-    private static final int WIDTH = 312, HEIGHT = 220, LEFT = 140, RIGHT = 148, ROW = 13;
+    private static final int WIDTH = 312, HEIGHT = 220, LEFT = 140, RIGHT = 148, ROW = MachineRow.HIGH;
     private static final int FRAME = 0xFF8A6A28, FRAME_LIGHT = 0xFFC8A040, PLATE = 0xFF4E5A54, WELL = 0xFF2B322F, INK = 0xFFF0ECDC;
 
     private final CustomAnnunciatorPacket.Open from;
@@ -253,32 +252,28 @@ public class CustomAnnunciatorScreen extends Screen {
     }
 
     /** One machine of the list, ticked if the window watches it. */
-    private final class Row extends AbstractButton {
+    private final class Row extends MachineRow {
         private final int line;
-        private CustomAnnunciator.Machine told;
 
         Row(int x, int y, int line) {
-            super(x, y, RIGHT - 4, ROW, Component.empty());
+            super(x, y, RIGHT - 4);
             this.line = line;
             tell();
         }
 
-        private CustomAnnunciator.Machine machine() {
+        @Override
+        protected CustomAnnunciator.Machine machine() {
             return machines.get(Math.min(line + scroll, machines.size() - 1));
         }
 
-        /** The name and tooltip of the machine scrolled to here. */
-        private void tell() {
-            CustomAnnunciator.Machine m = machine();
-            if (m == told) return;
-            told = m;
-            setMessage(CustomAnnunciator.shown(m.name(), false));
-            MutableComponent more = CustomAnnunciator.shown(m.name(), false).withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("\n" + m.at().getX() + ", " + m.at().getY() + ", " + m.at().getZ()).withStyle(ChatFormatting.GRAY));
-            if (m.status() <= MimicLive.LOST) more.append("\n").append(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.RED));
-            for (int i = 0; i + 1 < m.lines().size(); i += 2)
-                more.append("\n").append(Component.translatable(m.lines().get(i)).append(": ").withStyle(ChatFormatting.GRAY)).append(Component.literal(m.lines().get(i + 1)).withStyle(ChatFormatting.WHITE));
-            setTooltip(Tooltip.create(more));
+        @Override
+        protected boolean ticked() {
+            return window.links.contains(machine().at());
+        }
+
+        @Override
+        protected String value() {
+            return window.when.reads() ? machine().value(window.meter) : null;
         }
 
         @Override
@@ -286,34 +281,6 @@ public class CustomAnnunciatorScreen extends Screen {
             CustomAnnunciator.Machine m = machine();
             if (!window.links.remove(m.at()) && window.links.size() < CustomAnnunciator.MAX_LINKS) window.links.add(m.at());
             if (window.when.reads()) again();
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            tell();
-            CustomAnnunciator.Machine m = machine();
-            int x = getX(), y = getY();
-            if (isHoveredOrFocused()) graphics.fill(x, y, x + width, y + height, 0xFF44504A);
-            graphics.fill(x + 2, y + 2, x + 11, y + 11, FRAME_LIGHT);
-            graphics.fill(x + 3, y + 3, x + 10, y + 10, WELL);
-            if (window.links.contains(m.at())) graphics.fill(x + 4, y + 4, x + 9, y + 9, 0xFF62E05A);
-            String value = window.when.reads() ? m.value(window.meter) : null;
-            int wide = value == null ? 0 : font.width(value) + 4;
-            if (value != null) graphics.drawString(font, value, x + width - wide, y + 3, 0xFF9FE08A, false);
-            else {
-                // Running or closed, stopped or open, out of reach
-                graphics.fill(x + width - 7, y + 4, x + width - 2, y + 9, m.status() >= MimicLive.ON ? 0xFF62E05A : m.status() == MimicLive.OFF ? 0xFF8A8F8C : 0xFFE03020);
-                wide = 9;
-            }
-            String name = getMessage().getString();
-            int room = width - 16 - wide;
-            if (font.width(name) > room) name = font.plainSubstrByWidth(name, room - font.width("...")) + "...";
-            graphics.drawString(font, name, x + 14, y + 3, m.name().indexOf('\t') < 0 ? INK : 0xFFB8BCB2, false);
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            defaultButtonNarrationText(output);
         }
     }
 }
