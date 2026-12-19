@@ -23,6 +23,7 @@ import java.util.Map;
  * until a symbol. It goes on past one whose machine runs in any colour, as steam becomes power, and
  * past one with no link in its own colour only: what such a machine does with it is not known. A
  * stopped machine, a pump that moves nothing, an open breaker, a shut valve or a switch or lever set to nothing ends it.
+ * A load, motor or gearbox with no link lights itself when a live trace reaches it.
  *
  * <p>A trace meets a symbol at its middle, or by ending or turning anywhere under its drawing.
  */
@@ -153,6 +154,7 @@ final class MimicLive {
                 Arrays.fill(board.lit, false);
                 board.litAt = epoch;
                 for (MimicBoard.Mark mark : board.marks) {
+                    mark.fed = false;
                     if (mark.link == null) continue;
                     live = true;
                     if (mark.status == ON && mark.symbol != MimicBoard.Symbol.BREAKER && mark.symbol != MimicBoard.Symbol.VALVE)
@@ -181,6 +183,7 @@ final class MimicLive {
             }
             int colour = arrival.colour;
             if (mark != null && mark.symbol != MimicBoard.Symbol.LABEL) {
+                if (mark.link == null) mark.fed = true;
                 if (mark.status == OFF || mark.status == LOST || mark.status == IDLE) return;
                 if (mark.status == ON) colour = 0;
                 // Traces that stop or turn at its edge

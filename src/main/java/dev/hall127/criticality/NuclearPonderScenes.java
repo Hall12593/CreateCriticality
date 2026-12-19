@@ -1795,6 +1795,7 @@ public final class NuclearPonderScenes {
         mimicSymbol(scene, corner, 25, 6, MimicBoard.Symbol.GENERATOR, net.minecraft.world.item.DyeColor.RED, "");
         mimicSymbol(scene, corner, 34, 6, MimicBoard.Symbol.BREAKER, net.minecraft.world.item.DyeColor.RED, "");
         mimicSymbol(scene, corner, 37, 13, MimicBoard.Symbol.TRANSFORMER, net.minecraft.world.item.DyeColor.RED, "");
+        mimicSymbol(scene, corner, 37, 20, MimicBoard.Symbol.LOAD, net.minecraft.world.item.DyeColor.RED, "");
         scene.overlay().showText(100)
                 .text("Symbols stand for the machines. Put them on the traces, and turn one with a wrench.")
                 .pointAt(mimicPoint(corner, 25, 6)).placeNearTarget().attachKeyFrame();
@@ -1841,6 +1842,10 @@ public final class NuclearPonderScenes {
                 .text("A linked machine that runs lights the traces that meet at its symbol. The light goes on along each trace until a machine that stands still, a pump that moves nothing, an open breaker or a shut valve.")
                 .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 13, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(140);
+        scene.overlay().showText(90)
+                .text("A Load, Motor or Gearbox needs no link: it lights when a live trace reaches it.")
+                .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 37, 20)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
         mimicLive(scene, corner, MimicLive.OFF, 0);
         scene.overlay().showText(110)
                 .text("A switch or Speed Lever set to nothing on the board ends it too. Light passes into a trace of another colour only through a linked machine that runs.")
@@ -1949,7 +1954,7 @@ public final class NuclearPonderScenes {
             for (BlockPos at : BlockPos.betweenClosed(corner, corner.west(4).below(2)))
                 if (s.getWorld().getBlockEntity(at) instanceof MimicBoard.BoardBlockEntity board) {
                     for (MimicBoard.Mark mark : board.marks) {
-                        if (mark.symbol == MimicBoard.Symbol.LABEL) continue;
+                        if (mark.symbol == MimicBoard.Symbol.LABEL || mark.symbol.driven) continue;
                         mark.link = corner;
                         mark.status = mark.symbol == MimicBoard.Symbol.TRANSFORMER ? transformer : MimicLive.ON;
                     }

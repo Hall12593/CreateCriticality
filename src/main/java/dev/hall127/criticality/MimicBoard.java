@@ -87,12 +87,20 @@ public final class MimicBoard {
 
     /** What can stand on a board. {@code half} is how far it reaches from its point, in pixels. */
     enum Symbol {
-        GENERATOR(3f), TRANSFORMER(3.5f), BREAKER(2f), BATTERY(3f), PUMP(3f), VALVE(3f), TURBINE(5f), REACTOR(5f), CONDENSER(4f), LABEL(0.9f);
+        GENERATOR(3f), TRANSFORMER(3.5f), BREAKER(2f), BATTERY(3f), PUMP(3f), VALVE(3f), TURBINE(5f), REACTOR(5f), CONDENSER(4f),
+        COOLING_TOWER(4.5f), TANK(4f), LOAD(3f, true), MOTOR(3f, true), GEARBOX(3.2f, true), LABEL(0.9f);
 
         final float half;
+        /** It is driven by what reaches it: with no machine linked, it lights by its traces. */
+        final boolean driven;
 
         Symbol(float half) {
+            this(half, false);
+        }
+
+        Symbol(float half, boolean driven) {
             this.half = half;
+            this.driven = driven;
         }
 
         String key() {
@@ -117,6 +125,8 @@ public final class MimicBoard {
         BlockPos link;
         /** How that machine is (see {@link MimicLive}), and its readings: lang keys and values in turn. */
         byte status;
+        /** Client: a live trace reaches it, though no machine is linked. */
+        boolean fed;
         List<String> lines = List.of();
 
         Mark(int x, int y, Symbol symbol, int colour) {
@@ -758,8 +768,11 @@ public final class MimicBoard {
             if (s.down()) up = true;
             else flat = true;
         }
-        // A vessel and a condenser stand as they do in the plant, whichever way their traces run
-        return up && !flat && symbol != Symbol.REACTOR && symbol != Symbol.CONDENSER;
+        // Vessels, a condenser and a motor's letter stand upright, whichever way their traces run
+        return up && !flat && switch (symbol) {
+            case REACTOR, CONDENSER, COOLING_TOWER, TANK, MOTOR -> false;
+            default -> true;
+        };
     }
 
     /** Rubs out the symbol under a point of the world, or else the trace nearest it as far as it runs without branching. */

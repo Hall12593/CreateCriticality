@@ -111,9 +111,10 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             pose.pushPose();
             pose.translate(cx, cy, 0.5f);
             if (mark.upright) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90));
-            boolean on = mark.status >= MimicLive.ON;
+            boolean shows = mark.link != null || mark.symbol.driven && board.live;
+            boolean on = mark.link != null ? mark.status >= MimicLive.ON : shows && mark.fed;
             int c = colour(mark.colour);
-            if (mark.link != null) c = on ? glow(c) : dead(c);
+            if (shows) c = on ? glow(c) : dead(c);
             if (mark.symbol == MimicBoard.Symbol.BREAKER) breaker(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);
             else symbol(pose.last().pose(), vc, mark.symbol, c, on ? LightTexture.FULL_BRIGHT : light);
             // Linked, but its machine does not answer
@@ -244,6 +245,53 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                 flat(m, vc, -3.4f, -2.2f, 3.4f, 2.2f, z, BACK, light);
                 float[] x = {-3.4f, -1.8f, -0.6f, 0.6f, 1.8f, 3.4f}, y = {0.9f, 0.9f, -1.2f, 1.2f, -0.9f, -0.9f};
                 for (int i = 0; i < 5; i++) line(m, vc, x[i], y[i], x[i + 1], y[i + 1], 0.5f, z * 2, c, light);
+            }
+            case COOLING_TOWER -> {
+                // Wide at the foot, drawn in below the rim, with steam over it
+                float[] y = {5f, 1.6f, -0.6f, -2.2f}, half = {4.3f, 3.1f, 2.7f, 3f};
+                for (int i = 0; i < 3; i++) {
+                    float a = y[i], b = y[i + 1], p = half[i], q = half[i + 1];
+                    quad(m, vc, -q, b, 0, q, b, 0, p, a, 0, -p, a, 0, c, light);
+                    float foot = i == 0 ? a - 0.6f : a, rim = i == 2 ? b + 0.6f : b;
+                    quad(m, vc, -q + 0.65f, rim, z, q - 0.65f, rim, z, p - 0.75f, foot, z, -p + 0.75f, foot, z, BACK, light);
+                }
+                for (float x = -1.5f; x <= 1.5f; x += 1.5f) {
+                    line(m, vc, x, -2.9f, x + 0.5f, -3.7f, 0.45f, z, c, light);
+                    line(m, vc, x + 0.5f, -3.7f, x, -4.5f, 0.45f, z, c, light);
+                }
+            }
+            case TANK -> {
+                // A vessel part full
+                flat(m, vc, -3.4f, -3.4f, 3.4f, 3.4f, 0, c, light);
+                flat(m, vc, -2.4f, -4, 2.4f, 4, 0, c, light);
+                flat(m, vc, -2.8f, -2.8f, 2.8f, 2.8f, z, BACK, light);
+                flat(m, vc, -2.1f, -3.4f, 2.1f, 3.4f, z, BACK, light);
+                flat(m, vc, -2.2f, 0, 2.2f, 2.3f, z * 2, c, light);
+            }
+            case LOAD -> {
+                disc(m, vc, 0, 0, 3f, 0, BACK, light);
+                ring(m, vc, 0, 0, 2.4f, 3f, z, c, light);
+                line(m, vc, -1.8f, -1.8f, 1.8f, 1.8f, 0.6f, z, c, light);
+                line(m, vc, -1.8f, 1.8f, 1.8f, -1.8f, 0.6f, z, c, light);
+            }
+            case MOTOR -> {
+                disc(m, vc, 0, 0, 3f, 0, BACK, light);
+                ring(m, vc, 0, 0, 2.4f, 3f, z, c, light);
+                // An M
+                flat(m, vc, -1.5f, -1.3f, -0.95f, 1.3f, z, c, light);
+                flat(m, vc, 0.95f, -1.3f, 1.5f, 1.3f, z, c, light);
+                line(m, vc, -1.2f, -1.1f, 0, 0.5f, 0.5f, z, c, light);
+                line(m, vc, 0, 0.5f, 1.2f, -1.1f, 0.5f, z, c, light);
+            }
+            case GEARBOX -> {
+                // A cogwheel on its shaft
+                disc(m, vc, 0, 0, 2.3f, 0, BACK, light);
+                ring(m, vc, 0, 0, 1.6f, 2.4f, z, c, light);
+                disc(m, vc, 0, 0, 0.7f, z, c, light);
+                for (int i = 0; i < 8; i++) {
+                    float x = (float) Math.cos(Math.PI * i / 4), y = (float) Math.sin(Math.PI * i / 4);
+                    line(m, vc, 2.2f * x, 2.2f * y, 3.2f * x, 3.2f * y, 1f, z, c, light);
+                }
             }
             case LABEL -> {
                 flat(m, vc, -4, -1.6f, 4, 1.6f, 0, PLATE, light);
