@@ -66,7 +66,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().blockSurface(controller, Direction.WEST)).placeNearTarget();
         scene.idle(100);
         scene.overlay().showText(80)
-                .text("A comparator on the controller reads the fuel temperature. 15 means meltdown.")
+                .text("A comparator on the controller reads the fuel temperature. 15 means meltdown. A Display Link on any wall block reads the reactor's numbers.")
                 .pointAt(util.vector().blockSurface(controller, Direction.WEST)).placeNearTarget();
         scene.idle(90);
 
@@ -1646,7 +1646,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().blockSurface(lever, Direction.WEST)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(90)
-                .text("A reactor joins through the Reactor Data Port in its wall: cables plug straight into it. Levers reach all its drives through it, and unlinked gauges and displays read the reactor they reach.")
+                .text("A reactor joins through the Reactor Data Port in its wall: cables plug straight into it. Levers reach all its drives through it, and unlinked gauges and displays read the reactor they reach. All the Data Ports of one reactor are on the same network.")
                 .pointAt(util.vector().topOf(computer)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.overlay().showText(80)
@@ -1704,7 +1704,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(100)
-                .text("Red windows are trips, amber warnings, white status. Panels placed side by side in a rectangle join into one bigger panel, its windows spread out to fit, so they read from across the room.")
+                .text("Red windows are trips, amber warnings, white status. Panels placed side by side in a rectangle join into one bigger panel, its windows spread out to fit, so they read from across the room. With Create: Power Grid they also watch pump motors and essential breakers.")
                 .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget();
         scene.idle(110);
         BlockPos desk = util.grid().at(5, 1, 3);
@@ -1921,6 +1921,17 @@ public final class NuclearPonderScenes {
                 .text("Right-click a symbol with empty hands to set from which reading on its machine counts as running, such as a voltage for a Generator. Below that it stays dark.")
                 .pointAt(mimicPoint(corner, 25, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
+        scene.overlay().showControls(mimicPoint(corner, 6, 9), Pointing.DOWN, 40).rightClick().withItem(pen);
+        scene.overlay().showText(140)
+                .text("Edit traces, in the pen's menu, works on single pieces: click a straight piece and then where it goes, or sneak and hold right-click to rub out step by step. Undo takes back the last change.")
+                .pointAt(mimicPoint(corner, 6, 9)).placeNearTarget().attachKeyFrame();
+        scene.idle(60);
+        scene.addInstruction(s -> {
+            BlockState state = s.getWorld().getBlockState(corner);
+            MimicEdit piece = MimicEdit.plan(s.getWorld(), state, mimicSpot(corner, state, 6, 8), mimicSpot(corner, state, 6, 9), mimicSpot(corner, state, 3, 9));
+            if (piece != null) piece.apply();
+        });
+        scene.idle(90);
     }
 
     public static void customAnnunciator(SceneBuilder builder, SceneBuildingUtil util) {

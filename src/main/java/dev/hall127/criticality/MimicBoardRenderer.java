@@ -404,6 +404,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         GHOSTS.clear();
+        MimicKeys.tick();
         PenSelection.show();
         preview();
     }
@@ -512,6 +513,42 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         rectangle(state, "mimic_to", start, end, way[0], way[1], planBlocked ? 0xFF4030 : 0x50D060);
     }
 
+    /** The piece of trace a click would take hold of, where the one held would go, or the step that would be rubbed out. */
+    private static void edit(net.minecraft.world.level.Level level, BlockState state, ItemStack pen, MimicBoard.Spot at, BlockHitResult hit, boolean rubs) {
+        MimicBoard.Spot start = MimicBoard.PenItem.start(pen), end = MimicBoard.PenItem.end(pen);
+        boolean held = start != null && end != null && MimicBoard.board(level, state, start.pos()) != null && MimicBoard.between(state, start, at) != null;
+        if (held && rubs) return;
+        if (!held) {
+            MimicBoard.Stretch near = MimicBoard.nearest(level, state, hit.getBlockPos(), hit.getLocation());
+            if (near == null) return;
+            start = near.from();
+            end = near.to(state);
+            if (rubs) {
+                line("mimic_rub", state, start, end, 0xFF4030);
+                return;
+            }
+        }
+        java.util.List<Object> now = java.util.List.of(level.dimension(), start, end, held ? at : start, MimicLive.epoch());
+        if (!now.equals(planned)) {
+            planned = now;
+            PLANNED.clear();
+            slid = MimicEdit.plan(level, state, start, end, held ? at : start);
+            if (slid != null) slid.drawn().forEach((stretch, colour) -> ghosts(PLANNED, stretch.from().pos()).traces.put(MimicBoard.index(stretch), colour));
+        }
+        if (slid == null) return;
+        GHOSTS.putAll(PLANNED);
+        line("mimic_piece", state, slid.ends(false)[0], slid.ends(false)[1], 0xF0ECDC);
+        if (slid.by() != 0) line("mimic_slid", state, slid.ends(true)[0], slid.ends(true)[1], slid.blocked ? 0xFF4030 : 0x50D060);
+    }
+
+    private static MimicEdit slid;
+
+    /** Draws a line from point to point, over the symbols and what is shown half seen through. */
+    private static void line(String key, BlockState state, MimicBoard.Spot a, MimicBoard.Spot b, int colour) {
+        Vec3 off = new Vec3(ReactorGauge.Frame.of(state).normal()).scale(0.07);
+        Outliner.getInstance().showLine(key, a.at(state).add(off), b.at(state).add(off)).colored(colour).lineWidth(1 / 32f);
+    }
+
     /** Outlines what lies between two corners, moved by so many points. */
     private static void rectangle(BlockState state, String key, MimicBoard.Spot a, MimicBoard.Spot b, int dx, int dy, int colour) {
         int[] way = MimicBoard.between(state, a, b);
@@ -547,6 +584,10 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         Outliner.getInstance().showAABB("mimic_point", new AABB(here, here).inflate(0.03)).colored(colour).lineWidth(1 / 64f);
         int mode = MimicBoard.PenItem.mode(pen);
         MimicBoard.Found found = MimicBoard.find(mc.level, state, pos, hit.getLocation());
+        if (mode == MimicBoard.PenItem.EDIT && (mc.player.isShiftKeyDown() || found == null || MimicBoard.PenItem.link(pen) == null || found.mark().symbol == MimicBoard.Symbol.LABEL)) {
+            edit(mc.level, state, pen, at, hit, mc.player.isShiftKeyDown());
+            return;
+        }
         if (mc.player.isShiftKeyDown()) {
             if (found != null && (mode != MimicBoard.PenItem.MOVE || MimicBoard.PenItem.start(pen) == null)) mark(state, found, 0xE03020);
             return;

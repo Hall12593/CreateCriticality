@@ -516,17 +516,20 @@ final class MimicMove {
         lines.forEach((line, colour) -> {
             MimicBoard.BoardBlockEntity board = board(line.from);
             if (board == null) return;
+            MimicUndo.touch(board);
             board.traces[MimicBoard.index(new MimicBoard.Stretch(spot(line.from), line.down))] = (byte) (int) colour;
             touched.add(board);
         });
         // All lifted first: one may go where another stood
         marks.forEach((p, mark) -> {
             MimicBoard.BoardBlockEntity board = board(p.go(-dx, -dy));
+            MimicUndo.touch(board);
             board.marks.remove(mark);
             touched.add(board);
         });
         marks.forEach((p, mark) -> {
             MimicBoard.BoardBlockEntity board = board(p);
+            MimicUndo.touch(board);
             board.marks.add(mark.at(spot(p)));
             touched.add(board);
         });

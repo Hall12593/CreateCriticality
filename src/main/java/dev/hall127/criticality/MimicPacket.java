@@ -57,6 +57,25 @@ public final class MimicPacket {
         }
     }
 
+    /** Takes back the last change the player made with a pen. */
+    public record Undo() implements CustomPacketPayload {
+        public static final Type<Undo> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "mimic_undo"));
+        public static final StreamCodec<FriendlyByteBuf, Undo> STREAM_CODEC = StreamCodec.unit(new Undo());
+
+        @Override
+        public Type<Undo> type() {
+            return TYPE;
+        }
+
+        static void handle(IPayloadContext ctx) {
+            Player player = ctx.player();
+            ItemStack pen = player.getMainHandItem().getItem() instanceof MimicBoard.PenItem ? player.getMainHandItem() : player.getOffhandItem();
+            if (!(pen.getItem() instanceof MimicBoard.PenItem) || !player.mayBuild()) return;
+            player.displayClientMessage(MimicUndo.undo(player), true);
+            MimicBoard.PenItem.letGo(pen);
+        }
+    }
+
     public record Label(BlockPos pos, int x, int y, String text) implements CustomPacketPayload {
         public static final Type<Label> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "mimic_label"));
         public static final StreamCodec<FriendlyByteBuf, Label> STREAM_CODEC = StreamCodec.of(
@@ -81,6 +100,13 @@ public final class MimicPacket {
             ItemStack pen = player.getMainHandItem().getItem() instanceof MimicBoard.PenItem ? player.getMainHandItem() : player.getOffhandItem();
             BlockState state = player.level().getBlockState(p.pos);
             if (!(pen.getItem() instanceof MimicBoard.PenItem) || !(player.level().getBlockEntity(p.pos) instanceof MimicBoard.BoardBlockEntity board)) return;
+            try (MimicUndo.Recording change = MimicUndo.record(player)) {
+                write(p, player, state, pen, board);
+            }
+        }
+
+        private static void write(Label p, Player player, BlockState state, ItemStack pen, MimicBoard.BoardBlockEntity board) {
+            MimicUndo.touch(board);
             String text = p.text.strip();
             if (text.length() > MimicBoard.MAX_TEXT) text = text.substring(0, MimicBoard.MAX_TEXT);
             MimicBoard.Mark mark = board.at(p.x, p.y);

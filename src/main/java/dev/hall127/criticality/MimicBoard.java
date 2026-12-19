@@ -924,6 +924,7 @@ public final class MimicBoard {
         for (Stretch s : route) {
             BoardBlockEntity be = board(level, state, s.from().pos());
             if (be == null) continue;
+            MimicUndo.touch(be);
             be.traces[index(s)] = (byte) colour;
             touched.add(be);
         }
@@ -939,6 +940,7 @@ public final class MimicBoard {
     static void placeAll(Level level, BlockState state, Spot at, Symbol symbol, int colour, String text, List<BlockPos> links) {
         BoardBlockEntity be = board(level, state, at.pos());
         if (be == null) return;
+        MimicUndo.touch(be);
         Mark old = be.at(at.x(), at.y());
         be.marks.remove(old);
         Mark mark = new Mark(at.x(), at.y(), symbol, colour);
@@ -966,14 +968,8 @@ public final class MimicBoard {
         return up && !flat && symbol.ways() > 1 && symbol != Symbol.CONDENSER ? 1 : 0;
     }
 
-    /** Rubs out the symbol under a point of the world, or else the trace nearest it as far as it runs without branching. */
-    static boolean erase(Level level, BlockState state, BlockPos pos, Vec3 at) {
-        Found found = find(level, state, pos, at);
-        if (found != null) {
-            found.board.marks.remove(found.mark);
-            found.board.sync();
-            return true;
-        }
+    /** The stretch of trace nearest a point of the world, or null if none is close by. */
+    static Stretch nearest(BlockGetter level, BlockState state, BlockPos pos, Vec3 at) {
         Spot near = spot(state, pos, at);
         float[] p = pixels(state, pos, at);
         Stretch start = null;
@@ -989,6 +985,19 @@ public final class MimicBoard {
                 start = s;
             }
         }
+        return start;
+    }
+
+    /** Rubs out the symbol under a point of the world, or else the trace nearest it as far as it runs without branching. */
+    static boolean erase(Level level, BlockState state, BlockPos pos, Vec3 at) {
+        Found found = find(level, state, pos, at);
+        if (found != null) {
+            MimicUndo.touch(found.board);
+            found.board.marks.remove(found.mark);
+            found.board.sync();
+            return true;
+        }
+        Stretch start = nearest(level, state, pos, at);
         if (start == null) return false;
         int colour = trace(level, state, start);
         Set<Stretch> run = new HashSet<>();
@@ -1068,6 +1077,8 @@ public final class MimicBoard {
         static final int TRACE = 0;
         /** Or it moves what is drawn already. */
         static final int MOVE = Symbol.values().length + 1;
+        /** Or it works on single pieces of the traces. */
+        static final int EDIT = MOVE + 1;
 
         public PenItem(Item.Properties properties) {
             super(properties);
@@ -1078,7 +1089,7 @@ public final class MimicBoard {
         }
 
         static int mode(ItemStack stack) {
-            return Mth.clamp(data(stack).getInt("Mode"), 0, MOVE);
+            return Mth.clamp(data(stack).getInt("Mode"), 0, EDIT);
         }
 
         /** A dye's id; red to begin with. */
@@ -1089,7 +1100,7 @@ public final class MimicBoard {
 
         static void set(ItemStack stack, int mode, int colour) {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
-                tag.putInt("Mode", Mth.clamp(mode, 0, MOVE));
+                tag.putInt("Mode", Mth.clamp(mode, 0, EDIT));
                 tag.putInt("Colour", colour & 15);
                 tag.remove("Start");
                 tag.remove("End");
@@ -1159,6 +1170,39 @@ public final class MimicBoard {
             setStart(stack, null);
             setPoint(stack, "End", null);
             return InteractionResult.CONSUME;
+        }
+
+        /** Takes hold of the straight piece of trace clicked, and slides it to level with the next click. */
+        private static InteractionResult slide(Level level, BlockState state, BlockPos pos, Vec3 clicked, Spot at, ItemStack stack, Player player) {
+            Spot start = start(stack), end = end(stack);
+            MimicEdit piece = start == null || end == null || board(level, state, start.pos()) == null ? null : MimicEdit.plan(level, state, start, end, at);
+            if (piece == null) {
+                Stretch near = nearest(level, state, pos, clicked);
+                letGo(stack);
+                if (near == null) {
+                    player.displayClientMessage(Component.translatable("criticality.mimic.edit_empty").withStyle(ChatFormatting.RED), true);
+                    return InteractionResult.CONSUME;
+                }
+                setStart(stack, near.from());
+                setPoint(stack, "End", near.to(state));
+                sound(level, pos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.4f);
+                return InteractionResult.CONSUME;
+            }
+            if (piece.by() != 0) {
+                if (!piece.apply()) {
+                    player.displayClientMessage(Component.translatable("criticality.mimic.move_blocked").withStyle(ChatFormatting.RED), true);
+                    return InteractionResult.FAIL;
+                }
+                sound(level, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, 1.1f);
+            }
+            letGo(stack);
+            return InteractionResult.CONSUME;
+        }
+
+        /** Forgets the point or part the pen was at. */
+        static void letGo(ItemStack stack) {
+            setStart(stack, null);
+            setPoint(stack, "End", null);
         }
 
         /** The machine the next symbol clicked or drawn will stand for, or null. */
@@ -1252,7 +1296,7 @@ public final class MimicBoard {
             if (!player.mayUseItemAt(pos, context.getClickedFace(), context.getItemInHand())) return InteractionResult.FAIL;
             ItemStack stack = context.getItemInHand();
             Spot at = spot(state, pos, context.getClickLocation());
-            int mode = mode(stack), colour = colour(stack);
+            int mode = mode(stack);
             if (mode == Symbol.LABEL.ordinal() + 1 && !player.isShiftKeyDown()) {
                 if (level.isClientSide()) {
                     Found found = find(level, state, pos, context.getClickLocation());
@@ -1262,13 +1306,18 @@ public final class MimicBoard {
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
             if (level.isClientSide()) return InteractionResult.SUCCESS;
+            try (MimicUndo.Recording kept = MimicUndo.record(player)) {
+                return change(context, level, state, pos, at, stack, player);
+            }
+        }
 
+        private static InteractionResult change(UseOnContext context, Level level, BlockState state, BlockPos pos, Spot at, ItemStack stack, Player player) {
+            int mode = mode(stack), colour = colour(stack);
             if (player.isShiftKeyDown()) {
                 // With a part picked up, it only lets go of that
-                boolean holds = mode == MOVE && start(stack) != null;
-                setStart(stack, null);
-                setPoint(stack, "End", null);
-                if (!holds && erase(level, state, pos, context.getClickLocation())) sound(level, pos, SoundEvents.BRUSH_GENERIC, 1.3f);
+                boolean holds = (mode == MOVE || mode == EDIT) && start(stack) != null;
+                letGo(stack);
+                if (!holds && (mode == EDIT ? MimicEdit.rub(level, state, pos, context.getClickLocation(), player) : erase(level, state, pos, context.getClickLocation()))) sound(level, pos, SoundEvents.BRUSH_GENERIC, 1.3f);
                 return InteractionResult.CONSUME;
             }
             List<BlockPos> links = links(stack);
@@ -1278,6 +1327,7 @@ public final class MimicBoard {
                     Mark mark = found.mark;
                     List<BlockPos> now = mark.symbol.single() ? links.subList(0, 1) : MimicBank.with(level, mark.all(), links);
                     setLinks(stack, List.of());
+                    MimicUndo.touch(found.board);
                     found.board.link(mark, now);
                     if (now.size() > 1) player.displayClientMessage(Component.translatable("criticality.mimic.bank.linked", Component.translatable(mark.symbol.key()), now.size())
                             .withStyle(ChatFormatting.GREEN), true);
@@ -1289,6 +1339,7 @@ public final class MimicBoard {
                 }
             }
             if (mode == MOVE) return move(level, state, pos, context.getClickLocation(), at, stack, player);
+            if (mode == EDIT) return slide(level, state, pos, context.getClickLocation(), at, stack, player);
             if (mode != TRACE) {
                 placeAll(level, state, at, Symbol.of(mode - 1), colour, "", links);
                 if (!links.isEmpty()) setLinks(stack, List.of());
@@ -1321,8 +1372,8 @@ public final class MimicBoard {
         public Component getName(ItemStack stack) {
             int mode = mode(stack);
             if (!data(stack).contains("Mode")) return super.getName(stack);
-            Component what = Component.translatable(mode == TRACE ? "criticality.mimic.trace" : mode == MOVE ? "criticality.mimic.move" : Symbol.of(mode - 1).key());
-            if (mode == MOVE) return Component.translatable("criticality.mimic.pen_move", super.getName(stack), what);
+            Component what = Component.translatable(mode == TRACE ? "criticality.mimic.trace" : mode == MOVE ? "criticality.mimic.move" : mode == EDIT ? "criticality.mimic.edit" : Symbol.of(mode - 1).key());
+            if (mode >= MOVE) return Component.translatable("criticality.mimic.pen_move", super.getName(stack), what);
             return Component.translatable("criticality.mimic.pen", super.getName(stack), what,
                     Component.translatable("color.minecraft." + net.minecraft.world.item.DyeColor.byId(colour(stack)).getName()));
         }

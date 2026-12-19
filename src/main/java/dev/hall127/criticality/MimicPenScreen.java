@@ -53,8 +53,9 @@ public class MimicPenScreen extends Screen {
     @Override
     protected void init() {
         int left = (width - WIDTH) / 2, top = (height - HEIGHT) / 2;
-        // The trace first, then every symbol, then moving
-        for (int i = 0; i <= MimicBoard.PenItem.MOVE; i++)
+        // The trace first, then every symbol, then moving, editing and undo
+        addRenderableWidget(new Undo(left + 4 + 6 * CELL, top + 18 + 2 * CELL));
+        for (int i = 0; i <= MimicBoard.PenItem.EDIT; i++)
             addRenderableWidget(new Choice(left + 4 + i % 7 * CELL, top + 18 + i / 7 * CELL, CELL, i, true));
         for (int i = 0; i < 16; i++)
             addRenderableWidget(new Choice(left + 36 + i % 8 * SWATCH, top + 122 + i / 8 * SWATCH, SWATCH, i, false));
@@ -155,6 +156,37 @@ public class MimicPenScreen extends Screen {
         }
     }
 
+    /** Takes back the last change, and shows the board again. */
+    private final class Undo extends AbstractButton {
+        Undo(int x, int y) {
+            super(x, y, CELL, CELL, Component.translatable("criticality.mimic.undo"));
+            setTooltip(Tooltip.create(Component.translatable("criticality.mimic.undo.what", MimicKeys.UNDO.getTranslatedKeyMessage())));
+        }
+
+        @Override
+        public void onPress() {
+            onClose();
+            PacketDistributor.sendToServer(new MimicPacket.Undo());
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            int x0 = getX() + 1, y0 = getY() + 1, x1 = getX() + width - 1, y1 = getY() + height - 1;
+            graphics.fill(x0, y0, x1, y1, isHoveredOrFocused() ? FRAME_LIGHT : FRAME);
+            graphics.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, WELL);
+            // An arrow that turns back to the left
+            for (int i = 0; i < 6; i++) graphics.fill(x0 + 5 + i, y0 + 10 - i, x0 + 6 + i, y0 + 11 + i, INK);
+            graphics.fill(x0 + 10, y0 + 9, x0 + 21, y0 + 12, INK);
+            graphics.fill(x0 + 21, y0 + 10, x0 + 24, y0 + 20, INK);
+            graphics.fill(x0 + 9, y0 + 19, x0 + 22, y0 + 22, INK);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
+    }
+
     /** One thing to draw, or one colour. */
     private final class Choice extends AbstractButton {
         private final int value;
@@ -162,7 +194,7 @@ public class MimicPenScreen extends Screen {
 
         Choice(int x, int y, int size, int value, boolean thing) {
             super(x, y, size, size, Component.translatable(!thing ? "color.minecraft." + DyeColor.byId(value).getName()
-                    : value == 0 ? "criticality.mimic.trace" : value == MimicBoard.PenItem.MOVE ? "criticality.mimic.move" : MimicBoard.Symbol.of(value - 1).key()));
+                    : value == 0 ? "criticality.mimic.trace" : value == MimicBoard.PenItem.MOVE ? "criticality.mimic.move" : value == MimicBoard.PenItem.EDIT ? "criticality.mimic.edit" : MimicBoard.Symbol.of(value - 1).key()));
             this.value = value;
             this.thing = thing;
             setTooltip(Tooltip.create(getMessage()));
@@ -199,6 +231,16 @@ public class MimicPenScreen extends Screen {
                     graphics.fill(x - 1 - i, y - 11 + i, x + 1 + i, y - 10 + i, INK);
                     graphics.fill(x - 1 - i, y + 10 - i, x + 1 + i, y + 11 - i, INK);
                 }
+                return;
+            }
+            if (value == MimicBoard.PenItem.EDIT) {
+                // A trace with a piece slid up out of it, and a step rubbed out
+                graphics.fill(x0 + 3, y0 + 19, x0 + 9, y0 + 22, ink);
+                graphics.fill(x0 + 7, y0 + 8, x0 + 10, y0 + 22, ink);
+                graphics.fill(x0 + 7, y0 + 8, x0 + 22, y0 + 11, INK);
+                graphics.fill(x0 + 19, y0 + 11, x0 + 22, y0 + 14, ink);
+                graphics.fill(x0 + 19, y0 + 18, x0 + 22, y0 + 22, ink);
+                graphics.fill(x0 + 19, y0 + 19, x1 - 3, y0 + 22, ink);
                 return;
             }
             graphics.pose().pushPose();

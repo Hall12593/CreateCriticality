@@ -141,9 +141,19 @@ final class GridMachines {
                 return all;
             });
             case GaugeBlockEntity gauge -> new Machine(be, blocks, () -> Math.abs(gauge.getValue()) > 0.01f, () -> List.of(new Metered.Meter("grid_gauge",
-                    gauge.getUnit().getName().getString(), figure(gauge.getValue(), gauge.getUnit().getName().getString()),
+                    unit(gauge.getUnit()), figure(gauge.getValue(), unit(gauge.getUnit())),
                     Math.min(1f, Math.abs(gauge.getValue()) / Math.max(0.001f, gauge.getMaxValue())), Metered.Scale.PLAIN)));
             case null, default -> null;
+        };
+    }
+
+    /** A gauge's unit in short, as every other reading here has it: Power Grid's name for it is a word, in the server's language. */
+    static String unit(org.patryk3211.powergrid.utility.Unit unit) {
+        return switch (unit) {
+            case VOLTAGE -> "V";
+            case CURRENT -> "A";
+            case POWER -> "W";
+            default -> unit.getName().getString();
         };
     }
 

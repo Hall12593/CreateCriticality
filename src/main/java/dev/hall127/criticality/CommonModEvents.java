@@ -51,6 +51,10 @@ public class CommonModEvents {
                 MimicPacket.Keep.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> MimicPacket.Keep.handle(pkt, ctx)));
         event.registrar("2").playToServer(
+                MimicPacket.Undo.TYPE,
+                MimicPacket.Undo.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> MimicPacket.Undo.handle(ctx)));
+        event.registrar("2").playToServer(
                 MimicPacket.Label.TYPE,
                 MimicPacket.Label.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> MimicPacket.Label.handle(pkt, ctx)));
