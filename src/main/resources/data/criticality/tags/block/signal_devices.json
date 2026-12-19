@@ -1,6 +1,7 @@
 {
   "values": [
     "criticality:cable_hub",
+    "criticality:level_transmitter",
     "criticality:rod_lever",
     "criticality:control_rod_drive",
     "criticality:reactor_computer",
@@ -37,6 +38,10 @@
     "criticality:cooling_tower_basin",
     {
       "id": "create:redstone_link",
+      "required": false
+    },
+    {
+      "id": "create:mechanical_pump",
       "required": false
     },
     {

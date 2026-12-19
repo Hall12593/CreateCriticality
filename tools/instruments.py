@@ -718,6 +718,31 @@ def control_items():
     return out
 
 
+COPPER = ['#ffb88a', '#e08a5c', '#c06a44', '#964c34', '#6a3226', '#3c1c18']
+
+
+def level_transmitter_textures():
+    """The Level Transmitter: a copper case with a sight glass part full, and terminal screws."""
+    side = Image.new('RGBA', (16, 16)); px = side.load()
+    rect(px, 0, 0, 16, 16, COPPER[2])
+    bevel(px, 5, 4, 11, 12, COPPER[1], COPPER[2], COPPER[3], COPPER[4])
+    rect(px, 4, 3, 12, 4, COPPER[1]); rect(px, 4, 3, 5, 13, COPPER[1])
+    rect(px, 4, 12, 12, 13, COPPER[3]); rect(px, 11, 3, 12, 13, COPPER[3])
+    for x, y in ((4, 3), (11, 3), (4, 12), (11, 12)):
+        px[x, y] = rgba(BRASS[1])
+    rect(px, 0, 3, 3, 13, COPPER[2]); rect(px, 0, 3, 1, 13, COPPER[1]); rect(px, 2, 3, 3, 13, COPPER[4])
+    rect(px, 0, 3, 3, 4, COPPER[1]); rect(px, 0, 11, 3, 13, COPPER[3]); rect(px, 1, 6, 2, 9, COPPER[4])
+    rect(px, 4, 0, 12, 1, COPPER[1]); rect(px, 4, 1, 12, 2, COPPER[2]); rect(px, 4, 2, 12, 3, COPPER[3])
+    front = side.copy(); q = front.load()
+    rect(q, 5, 4, 11, 12, COPPER[2]); rect(q, 5, 4, 11, 5, COPPER[0]); rect(q, 5, 4, 6, 12, COPPER[1])
+    rect(q, 5, 11, 11, 12, COPPER[3]); rect(q, 10, 4, 11, 12, COPPER[3])
+    rect(q, 6, 5, 8, 11, '#10202c'); rect(q, 6, 7, 8, 11, '#3f76e4'); rect(q, 6, 7, 8, 8, '#8ab4ff')
+    for y in (5, 7, 9):
+        q[8, y] = rgba(CREAM)
+    q[9, 10] = rgba('#8af26a'); q[9, 5] = rgba(BRASS[1]); q[9, 7] = rgba(BRASS[1])
+    return side, front
+
+
 def panel_relay_textures():
     """The Panel Relay: a steel box with a red contact window and terminal screws."""
     side = Image.new('RGBA', (16, 16)); px = side.load()
@@ -1028,3 +1053,5 @@ if __name__ == '__main__':
         img.save(BLOCK_OUT + '../' + name + '.png')
     machine_gauge_item().save(OUT + 'machine_gauge.png')
     keypad_item().save(OUT + 'setpoint_keypad.png')
+    for name, img in zip(['level_transmitter_side', 'level_transmitter_front'], level_transmitter_textures()):
+        img.save(BLOCK_OUT + name + '.png')

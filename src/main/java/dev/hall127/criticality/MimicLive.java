@@ -79,12 +79,18 @@ final class MimicLive {
         changed |= !read.equals(mark.lines) || !down.equals(mark.down);
         mark.lines = read;
         mark.down = down;
-        int shown = mark.symbol == MimicBoard.Symbol.METER ? mark.shown() / 2 : -1;
+        int shown = mark.symbol == MimicBoard.Symbol.METER ? mark.shown() / 2 : mark.symbol == MimicBoard.Symbol.TANK ? level(all) : -1;
         float part = mark.lines.isEmpty() || shown < 0 ? -1 : all.get(shown).fraction();
         int needle = part < 0 ? -1 : Math.round(Math.min(1f, part) * MimicBoard.Mark.DIAL);
         changed |= needle != mark.needle;
         mark.needle = needle;
         return changed;
+    }
+
+    /** Which of a tank's readings is how full it is; -1 for none. */
+    private static int level(List<MimicBank.Line> lines) {
+        for (int i = 0; i < lines.size(); i++) if (lines.get(i).key().equals("criticality.meter.tank_level") || lines.get(i).key().equals("criticality.meter.tower_basin")) return i;
+        return -1;
     }
 
     private static MimicBank.Reading one(Level level, List<BlockPos> from, BlockPos link, boolean lines, MimicBoard.Mark mark) {
@@ -249,7 +255,11 @@ final class MimicLive {
                         open.add(new Arrival(new MimicBoard.Spot(board.getBlockPos(), mark.x, mark.y), 0));
                 }
             }
-            for (MimicBoard.BoardBlockEntity board : boards.values()) board.live = live;
+            for (MimicBoard.BoardBlockEntity board : boards.values()) {
+                board.live = live;
+                if (live) for (MimicBoard.Mark mark : board.marks)
+                    if (mark.link == null && mark.symbol.source()) open.add(new Arrival(new MimicBoard.Spot(board.getBlockPos(), mark.x, mark.y), 0));
+            }
             while (!open.isEmpty()) spread(open.poll());
         }
 

@@ -1617,6 +1617,84 @@ public final class NuclearPonderScenes {
         scene.idle(120);
     }
 
+    public static void tankLevel(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("tank_level", "Tanks and Copper Pumps");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos tank = util.grid().at(5, 1, 3), transmitter = util.grid().at(5, 2, 2), hub = util.grid().at(3, 1, 1);
+        BlockPos board = util.grid().at(1, 2, 4), pump = util.grid().at(3, 1, 3);
+        Selection tankSel = util.select().fromTo(5, 1, 3, 5, 3, 3), pumpSel = util.select().fromTo(3, 1, 3, 4, 1, 4), boardSel = util.select().position(board);
+        Vec3 face = util.vector().of(5.5, 2.5, 2.7), drawing = util.vector().blockSurface(board, Direction.NORTH).add(0, 0, 0.6);
+        tankFill(scene, tank, 0.6f);
+        scene.world().showSection(tankSel, Direction.DOWN);
+        scene.idle(15);
+        scene.world().showSection(util.select().position(transmitter), Direction.SOUTH);
+        scene.overlay().showText(100)
+                .text("A plain tank has no signals to send. A Level Transmitter reads it for the control room: place it on any side of the tank.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().position(hub), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showBigLine(PonderPalette.WHITE, face, util.vector().centerOf(hub), 90);
+        scene.overlay().showText(90)
+                .text("It works on anything that holds fluid, from any mod. Run a Signal Cable from it to a Cable Hub.")
+                .pointAt(util.vector().topOf(hub)).placeNearTarget();
+        scene.idle(100);
+
+        scene.overlay().showControls(face, Pointing.DOWN, 100).rightClick().whileSneaking().withItem(new ItemStack(Criticality.MACHINE_GAUGE_ITEM.get()));
+        scene.overlay().showText(130)
+                .text("Sneak and right-click the transmitter with a Machine Gauge to link it, or with a Trace Pen for a Mimic Board symbol. It shows the level, the amount and what is inside.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(140);
+
+        tankSymbol(scene, boardSel, 60);
+        scene.world().showSection(util.select().fromTo(0, 1, 4, 2, 3, 5), Direction.DOWN);
+        scene.idle(20);
+        scene.overlay().showText(110)
+                .text("A Tank symbol on a Mimic Board fills and empties with the tank it is linked to.")
+                .pointAt(drawing).placeNearTarget().attachKeyFrame();
+        for (int full = 55; full >= 20; full -= 5) {
+            tankFill(scene, tank, full / 100f);
+            tankSymbol(scene, boardSel, full);
+            scene.idle(8);
+        }
+        scene.idle(56);
+
+        scene.world().setKineticSpeed(pumpSel, 64);
+        scene.world().showSection(pumpSel, Direction.WEST);
+        scene.idle(15);
+        scene.overlay().showBigLine(PonderPalette.WHITE, util.vector().topOf(pump), util.vector().centerOf(hub), 100);
+        scene.overlay().showText(100)
+                .text("Create's Mechanical Pumps need no instrument: string a Signal Cable straight to the pump and link it the same way.")
+                .pointAt(util.vector().topOf(pump)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
+    private static void tankFill(CreateSceneBuilder scene, BlockPos tank, float full) {
+        scene.world().modifyBlockEntity(tank, com.simibubi.create.content.fluids.tank.FluidTankBlockEntity.class, be -> {
+            var inside = be.getTankInventory();
+            inside.setFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, Math.round(inside.getCapacity() * full)));
+        });
+    }
+
+    private static void tankSymbol(CreateSceneBuilder scene, Selection board, int percent) {
+        scene.world().modifyBlockEntityNBT(board, MimicBoard.BoardBlockEntity.class, nbt -> {
+            MimicBoard.Mark mark = new MimicBoard.Mark(3, 3, MimicBoard.Symbol.TANK, 3);
+            mark.link(java.util.List.of(new BlockPos(5, 2, 2)));
+            mark.status = MimicLive.ON;
+            mark.needle = percent * MimicBoard.Mark.DIAL / 100;
+            net.minecraft.nbt.ListTag marks = new net.minecraft.nbt.ListTag(), live = new net.minecraft.nbt.ListTag();
+            marks.add(mark.save());
+            live.add(mark.saveLive());
+            nbt.put("Marks", marks);
+            nbt.put("Live", live);
+        });
+    }
+
     public static void signalNetwork(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("signal_network", "Wiring the Plant");
@@ -1847,7 +1925,7 @@ public final class NuclearPonderScenes {
                 .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 13, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(140);
         scene.overlay().showText(90)
-                .text("A Load, Motor or Gearbox needs no link: it lights when a live trace reaches it.")
+                .text("A Load, Motor or Gearbox needs no link: it lights when a live trace reaches it. A River or Sea always has water, so its traces are always live.")
                 .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 37, 20)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         mimicLive(scene, corner, MimicLive.OFF, 0);

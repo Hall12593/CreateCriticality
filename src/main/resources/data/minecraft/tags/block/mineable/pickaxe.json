@@ -38,6 +38,7 @@
     "criticality:control_desk",
     "criticality:plant_anchor",
     "criticality:cable_hub",
+    "criticality:level_transmitter",
     "criticality:reactor_data_port",
     "criticality:scram_button",
     "criticality:trip_breaker",

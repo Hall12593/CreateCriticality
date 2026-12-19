@@ -76,6 +76,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
                         new Scene("control_room/control_desk", NuclearPonderScenes::controlDesk, CONTROL_DESK_ITEM),
                         new Scene("reactor/gauges", NuclearPonderScenes::gauges, REACTOR_GAUGE_ITEM, ROD_GAUGE_ITEM),
                         new Scene("control_room/plant_gauges", NuclearPonderScenes::plantGauges, MACHINE_GAUGE_ITEM, SETPOINT_KEYPAD_ITEM),
+                        new Scene("control_room/tank_level", NuclearPonderScenes::tankLevel, LEVEL_TRANSMITTER_ITEM, MACHINE_GAUGE_ITEM),
                         new Scene("signal_cable/network", NuclearPonderScenes::panelControls, SPEED_LEVER_ITEM, SWITCH_LEVER_ITEM, CONTROL_KNOB_ITEM,
                                 PUSH_BUTTON_ITEM, PANEL_RELAY_ITEM),
                         new Scene("reactor/gauges", NuclearPonderScenes::tripBreaker, TRIP_BREAKER_ITEM),

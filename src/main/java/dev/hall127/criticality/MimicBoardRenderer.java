@@ -120,6 +120,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             if (mark.symbol == MimicBoard.Symbol.BREAKER) breaker(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);
             else if (mark.symbol == MimicBoard.Symbol.CONTACTOR) contactor(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);
             else if (mark.symbol == MimicBoard.Symbol.METER) meter(pose.last().pose(), vc, Math.max(0, mark.needle) / (float) MimicBoard.Mark.DIAL, c, on ? LightTexture.FULL_BRIGHT : light);
+            else if (mark.symbol == MimicBoard.Symbol.TANK) tank(pose.last().pose(), vc, mark.link == null || mark.needle < 0 ? 0.5f : mark.needle / (float) MimicBoard.Mark.DIAL, c, on ? LightTexture.FULL_BRIGHT : light);
             else symbol(pose.last().pose(), vc, mark.symbol, c, on ? LightTexture.FULL_BRIGHT : light);
             // The tags on its corners stay where they are, however it is turned
             if (mark.turn != 0) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90 * mark.turn));
@@ -286,13 +287,24 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                     line(m, vc, x + 0.5f, -3.7f, x, -4.5f, 0.45f, z, c, light);
                 }
             }
-            case TANK -> {
-                // A vessel part full
-                flat(m, vc, -3.4f, -3.4f, 3.4f, 3.4f, 0, c, light);
-                flat(m, vc, -2.4f, -4, 2.4f, 4, 0, c, light);
-                flat(m, vc, -2.8f, -2.8f, 2.8f, 2.8f, z, BACK, light);
-                flat(m, vc, -2.1f, -3.4f, 2.1f, 3.4f, z, BACK, light);
-                flat(m, vc, -2.2f, 0, 2.2f, 2.3f, z * 2, c, light);
+            case TANK -> tank(m, vc, 0.5f, c, light);
+            case VENT -> {
+                // A stack with a flared top, and what it lets go
+                flat(m, vc, -1.4f, -0.4f, 1.4f, 3.6f, 0, c, light);
+                quad(m, vc, -2.5f, -1.5f, 0, 2.5f, -1.5f, 0, 1.4f, -0.4f, 0, -1.4f, -0.4f, 0, c, light);
+                flat(m, vc, -0.8f, -0.6f, 0.8f, 3.6f, z, BACK, light);
+                line(m, vc, 0, -2f, 0, -3.8f, w, z, c, light);
+                line(m, vc, -1.5f, -2f, -2.6f, -3.4f, w, z, c, light);
+                line(m, vc, 1.5f, -2f, 2.6f, -3.4f, w, z, c, light);
+            }
+            case INTAKE -> {
+                // Open water, three waves deep
+                flat(m, vc, -3.6f, -2.9f, 3.6f, 2.9f, 0, BACK, light);
+                for (float y = -1.9f; y <= 2f; y += 1.9f)
+                    for (int i = 0; i < 12; i++) {
+                        float a = i / 12f, b = (i + 1) / 12f;
+                        line(m, vc, -3.6f + 7.2f * a, y + 0.6f * wave(a * 2), -3.6f + 7.2f * b, y + 0.6f * wave(b * 2), 0.7f, z, c, light);
+                    }
             }
             case LOAD -> {
                 disc(m, vc, 0, 0, 3f, 0, BACK, light);
@@ -326,6 +338,15 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                 for (int i = 0; i < 3; i++) flat(m, vc, -2.9f + i * 2.1f, -0.6f, -1.3f + i * 2.1f, 0.6f, z, 0xFFF0ECDC, light);
             }
         }
+    }
+
+    /** A vessel, as full as its tank is. */
+    private static void tank(Matrix4f m, VertexConsumer vc, float full, int c, int light) {
+        flat(m, vc, -3.4f, -3.4f, 3.4f, 3.4f, 0, c, light);
+        flat(m, vc, -2.4f, -4, 2.4f, 4, 0, c, light);
+        flat(m, vc, -2.8f, -2.8f, 2.8f, 2.8f, 0.1f, BACK, light);
+        flat(m, vc, -2.1f, -3.4f, 2.1f, 3.4f, 0.1f, BACK, light);
+        if (full > 0) flat(m, vc, -2.2f, 2.3f - 4.6f * full, 2.2f, 2.3f, 0.2f, c, light);
     }
 
     /** A box with its contact along the trace when closed, and turned across it when open. */

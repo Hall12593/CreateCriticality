@@ -50,12 +50,13 @@ interface Metered {
         }
     }
 
-    /** The machine at pos, if it is loaded and can be read: one of this mod's, a gauge of Create's, or one of Create: Power Grid's. */
+    /** The machine at pos, if it is loaded and can be read: one of this mod's, a gauge or pump of Create's, or one of Create: Power Grid's. */
     static Metered at(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         if (pos == null || !level.isLoaded(pos)) return null;
         var be = level.getBlockEntity(pos);
         if (be instanceof Metered m) return m;
         Metered gauge = KineticGauge.at(be);
+        if (gauge == null) gauge = CreatePump.at(be);
         return gauge != null ? gauge : MotorSupply.AVAILABLE ? GridMachines.at(level, pos) : null;
     }
 

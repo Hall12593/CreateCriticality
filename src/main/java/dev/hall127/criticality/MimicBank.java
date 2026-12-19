@@ -126,7 +126,7 @@ final class MimicBank {
             case "%" -> new Line(key, Math.round(heavy > 0 ? average / heavy : sum / lines.size()) + "%", heavy > 0 ? (float) (round / heavy) : fraction);
             case "A" -> new Line(key, MotorSupply.amps((float) sum), fraction);
             case "W" -> new Line(key, MotorSupply.watts((float) sum), fraction);
-            case "mB/t", "su", "SU", "fuel" -> new Line(key, Math.round(sum) + " " + unit, fraction);
+            case "mB/t", "mB", "su", "SU", "fuel" -> new Line(key, Math.round(sum) + " " + unit, fraction);
             default -> new Line(key, range(lowest, highest), fraction);
         };
     }

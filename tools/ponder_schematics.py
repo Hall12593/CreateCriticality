@@ -25,12 +25,17 @@ def _payload(t, v):
     if t == 9:
         kind, items = v
         return bytes([kind]) + struct.pack('>i', len(items)) + b''.join(_payload(kind, i) for i in items)
+    if t == 1:
+        return struct.pack('>b', v)
+    if t == 11:
+        return struct.pack('>i', len(v)) + b''.join(struct.pack('>i', i) for i in v)
     if t == 10:
         return b''.join(bytes([ct]) + _s(n) + _payload(ct, cv) for n, (ct, cv) in v.items()) + b'\0'
     raise ValueError(t)
 
 
-def write(name, blocks):
+def write(name, blocks, data=None):
+    """data: (x, y, z) -> the block entity's tag, for blocks that need one."""
     xs, ys, zs = zip(*blocks)
     size = (max(xs) + 1, max(ys) + 1, max(zs) + 1)
     palette, index, entries = [], {}, []
@@ -42,7 +47,7 @@ def write(name, blocks):
             if props:
                 tag['Properties'] = (10, {k: (8, v) for k, v in (p.split('=') for p in props.rstrip(']').split(','))})
             palette.append(tag)
-        entries.append({'pos': (9, (3, list(pos))), 'state': (3, index[state])})
+        entries.append({'pos': (9, (3, list(pos))), 'state': (3, index[state]), **({'nbt': (10, data[pos])} if data and pos in data else {})})
     root = {'DataVersion': (3, 3955), 'size': (9, (3, list(size))), 'palette': (9, (10, palette)),
             'blocks': (9, (10, entries)), 'entities': (9, (10, []))}
     path = os.path.join(OUT, name + '.nbt')
@@ -413,6 +418,28 @@ def plant_gauges():
     write('control_room/plant_gauges', b)
 
 
+def tank_level():
+    """A tank three high with a Level Transmitter on it, a copper pump turned from behind, a Cable
+    Hub and a Mimic Board on a wall."""
+    b, data = {}, {}
+    plate(b, 7, 7)
+    for y, (top, bottom) in enumerate(((False, True), (False, False), (True, False)), 1):
+        b[(5, y, 3)] = 'create:fluid_tank[bottom=%s,shape=window,top=%s]' % (str(bottom).lower(), str(top).lower())
+        data[(5, y, 3)] = {'id': (8, 'create:fluid_tank'), 'LastKnownPos': (11, [5, y, 3]),
+                           **({'Window': (1, 1), 'Size': (3, 1), 'Height': (3, 3), 'TankContent': (10, {})} if y == 1
+                              else {'Controller': (11, [5, 1, 3])})}
+    b[(5, 2, 2)] = M + 'level_transmitter[facing=north]'
+    b[(3, 1, 1)] = M + 'cable_hub'
+    b[(4, 1, 3)] = 'create:fluid_pipe[east=true,west=true,north=false,south=false,up=false,down=false,waterlogged=false]'
+    b[(3, 1, 3)] = 'create:mechanical_pump[facing=east,waterlogged=false]'
+    b[(3, 1, 4)] = 'create:cogwheel[axis=x,waterlogged=false]'
+    for x in range(0, 3):
+        for y in range(1, 4):
+            b[(x, y, 5)] = 'minecraft:white_concrete'
+    b[(1, 2, 4)] = M + 'mimic_board[face=wall,facing=north]'
+    write('control_room/tank_level', b, data)
+
+
 def round_plan():
     """The floor plan of the round vessel: a circle 7 across, centred on (5, 5)."""
     return {(5 + dx, 5 + dz) for dx in range(-3, 4) for dz in range(-3, 4) if dx * dx + dz * dz <= 10}
@@ -574,4 +601,4 @@ def custom_annunciator():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator()
+    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator()

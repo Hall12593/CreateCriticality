@@ -88,7 +88,7 @@ public final class MimicBoard {
     /** What can stand on a board. {@code half} is how far it reaches from its point, in pixels. */
     enum Symbol {
         GENERATOR(3f), TRANSFORMER(3.5f), BREAKER(2f), BATTERY(3f), PUMP(3f), VALVE(3f), TURBINE(5f), REACTOR(5f), CONDENSER(4f),
-        COOLING_TOWER(4.5f), TANK(4f), LOAD(3f, true), MOTOR(3f, true), GEARBOX(3.2f, true), CONTACTOR(3f), METER(3f), LABEL(0.9f);
+        COOLING_TOWER(4.5f), TANK(4f), VENT(3.6f, true), INTAKE(3.6f, true), LOAD(3f, true), MOTOR(3f, true), GEARBOX(3.2f, true), CONTACTOR(3f), METER(3f), LABEL(0.9f);
 
         final float half;
         /** It is driven by what reaches it: with no machine linked, it lights by its traces. */
@@ -106,6 +106,11 @@ public final class MimicBoard {
         /** It only lets through what reaches it, and starts nothing. */
         boolean gate() {
             return this == BREAKER || this == VALVE || this == CONTACTOR;
+        }
+
+        /** Open water: it needs no machine, and what comes from it is always live. */
+        boolean source() {
+            return this == INTAKE;
         }
 
         /** Ways a wrench turns it: all four where they differ, two where half a turn changes nothing, one where it would only fall over. */
@@ -165,7 +170,7 @@ public final class MimicBoard {
         /** Of a bank: how many machines run, out of how many, and the names of a few that do not. */
         int on, total;
         List<String> down = List.of();
-        /** For a meter: how far round its needle stands, in parts of {@link #DIAL}; -1 for nowhere. */
+        /** For a meter, how far round its needle stands, and for a tank, how full it is, in parts of {@link #DIAL}; -1 for nowhere. */
         int needle = -1;
         static final int DIAL = 40;
         /** Server: what the network was last told it is called. */
@@ -1033,7 +1038,7 @@ public final class MimicBoard {
             return lines;
         }
         boolean meter = mark.symbol == Symbol.METER;
-        String does = mark.symbol == Symbol.BREAKER || mark.symbol == Symbol.CONTACTOR ? "closed" : mark.symbol == Symbol.VALVE ? "open" : "running";
+        String does = mark.symbol == Symbol.BREAKER || mark.symbol == Symbol.CONTACTOR ? "closed" : mark.symbol == Symbol.VALVE ? "open" : mark.symbol == Symbol.TANK ? "filled" : "running";
         if (mark.total > 1) {
             lines.add(Component.translatable("criticality.mimic.bank." + does, mark.on, mark.total)
                     .withStyle(mark.on == mark.total ? ChatFormatting.GREEN : mark.on == 0 ? ChatFormatting.GRAY : ChatFormatting.YELLOW));
@@ -1047,7 +1052,7 @@ public final class MimicBoard {
         if (mark.status == MimicLive.COASTING) lines.add(Component.translatable("criticality.mimic.state.coasting").withStyle(ChatFormatting.YELLOW));
         if (mark.status == MimicLive.LOW) lines.add(Component.translatable("criticality.mimic.state.low").withStyle(ChatFormatting.YELLOW));
         boolean on = mark.status == MimicLive.ON;
-        String way = does.equals("closed") ? "breaker_" : mark.symbol == Symbol.VALVE ? "valve_" : "";
+        String way = does.equals("closed") ? "breaker_" : mark.symbol == Symbol.VALVE ? "valve_" : mark.symbol == Symbol.TANK ? "tank_" : "";
         if ((on || mark.status == MimicLive.OFF) && mark.total < 2 && !meter) lines.add(Component.translatable("criticality.mimic.state." + way + (on ? "on" : "off")).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         for (int i = 0; i + 1 < mark.lines.size(); i += 2) {
             // Said above already

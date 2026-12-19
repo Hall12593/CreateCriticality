@@ -582,6 +582,14 @@ public class Criticality {
             BLOCK_ENTITY_TYPES.register("plotter", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new Plotter.PlotterBlockEntity(Criticality.PLOTTER_BE.get(), pos, state),
                     PLOTTER.get()).build(null));
+    public static final DeferredBlock<LevelTransmitter.TransmitterBlock> LEVEL_TRANSMITTER = BLOCKS.registerBlock("level_transmitter",
+            LevelTransmitter.TransmitterBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE)
+                    .strength(1.5f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.COPPER)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY));
+    public static final DeferredItem<BlockItem> LEVEL_TRANSMITTER_ITEM = ITEMS.registerSimpleBlockItem("level_transmitter", LEVEL_TRANSMITTER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LevelTransmitter.TransmitterBlockEntity>> LEVEL_TRANSMITTER_BE =
+            BLOCK_ENTITY_TYPES.register("level_transmitter", () -> BlockEntityType.Builder.of(LevelTransmitter.TransmitterBlockEntity::new,
+                    LEVEL_TRANSMITTER.get()).build(null));
     public static final DeferredBlock<SignalNetwork.DataPortBlock> REACTOR_DATA_PORT = BLOCKS.registerBlock("reactor_data_port",
             SignalNetwork.DataPortBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4.0f, 6.0f).requiresCorrectToolForDrops().lightLevel(s -> 3));
@@ -1089,6 +1097,7 @@ public class Criticality {
                 output.accept(RADIO_DETECTOR.get());
                 output.accept(SIGNAL_CABLE.get());
                 output.accept(CABLE_HUB_ITEM.get());
+                output.accept(LEVEL_TRANSMITTER_ITEM.get());
                 output.accept(SCRAM_BUTTON_ITEM.get());
                 output.accept(TRIP_BREAKER_ITEM.get());
                 output.accept(SOURCE_RANGE_ITEM.get());

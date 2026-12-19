@@ -81,6 +81,7 @@ public class ClientModEvents {
             registerTooltip(Criticality.RADIO_DETECTOR.get());
             registerTooltip(Criticality.SIGNAL_CABLE.get());
             registerTooltip(Criticality.CABLE_HUB_ITEM.get());
+            registerTooltip(Criticality.LEVEL_TRANSMITTER_ITEM.get());
             registerTooltip(Criticality.REACTOR_DATA_PORT_ITEM.get());
             registerTooltip(Criticality.SCRAM_BUTTON_ITEM.get());
             registerTooltip(Criticality.TRIP_BREAKER_ITEM.get());
