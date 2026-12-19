@@ -50,6 +50,11 @@ final class MimicLive {
 
     /** Reads a symbol's machines again; true if it shows differently. The lines are read less often than the rest. */
     static boolean read(MimicBoard.Mark mark, Level level, List<BlockPos> from, boolean lines) {
+        // Linked one by one, they may be blocks of one machine: a tower grown together, or linked before towers were one
+        if (lines && !mark.more.isEmpty()) {
+            List<BlockPos> once = MimicBank.tidy(level, mark.all());
+            if (once.size() <= mark.more.size()) mark.more = List.copyOf(once.subList(1, once.size()));
+        }
         List<BlockPos> links = mark.all();
         List<MimicBank.Reading> bank = new ArrayList<>();
         for (BlockPos link : links) bank.add(one(level, from, link, lines));

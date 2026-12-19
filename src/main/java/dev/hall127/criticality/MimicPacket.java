@@ -11,6 +11,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** From the Trace Pen's screens to the server: what the pen draws from now on, or the words written at a point of a board. */
 public final class MimicPacket {
 
@@ -30,6 +33,27 @@ public final class MimicPacket {
         static void handle(Pen p, IPayloadContext ctx) {
             ItemStack stack = ctx.player().getItemInHand(p.offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
             if (stack.getItem() instanceof MimicBoard.PenItem) MimicBoard.PenItem.set(stack, p.mode, p.colour);
+        }
+    }
+
+    /** Lets go of machines the pen holds: those left out. */
+    public record Keep(boolean offhand, List<BlockPos> links) implements CustomPacketPayload {
+        public static final Type<Keep> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "mimic_keep"));
+        public static final StreamCodec<FriendlyByteBuf, Keep> STREAM_CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeBoolean(p.offhand);
+                    buf.writeCollection(p.links, (b, at) -> b.writeBlockPos(at));
+                },
+                buf -> new Keep(buf.readBoolean(), buf.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, MimicBank.MOST), b -> b.readBlockPos())));
+
+        @Override
+        public Type<Keep> type() {
+            return TYPE;
+        }
+
+        static void handle(Keep p, IPayloadContext ctx) {
+            ItemStack stack = ctx.player().getItemInHand(p.offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+            if (stack.getItem() instanceof MimicBoard.PenItem) MimicBoard.PenItem.keep(stack, p.links);
         }
     }
 

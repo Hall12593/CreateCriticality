@@ -402,6 +402,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         GHOSTS.clear();
+        PenSelection.show();
         preview();
     }
 

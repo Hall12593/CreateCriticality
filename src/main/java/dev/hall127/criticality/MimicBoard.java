@@ -1132,6 +1132,11 @@ public final class MimicBoard {
             });
         }
 
+        /** Lets go of every machine held that is not among these. */
+        static void keep(ItemStack stack, List<BlockPos> kept) {
+            setLinks(stack, links(stack).stream().filter(kept::contains).toList());
+        }
+
         /** Picks up a machine: another of the same kind joins those held, one held already is let go of, one of another kind takes their place. */
         private static InteractionResult link(UseOnContext context, Level level, BlockPos pos, Player player) {
             Component name = MimicLive.linkable(level, pos);
@@ -1173,7 +1178,7 @@ public final class MimicBoard {
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             ItemStack stack = player.getItemInHand(hand);
-            if (level.isClientSide()) MimicPenScreen.open(hand, mode(stack), colour(stack));
+            if (level.isClientSide()) MimicPenScreen.open(hand, mode(stack), colour(stack), links(stack));
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
 

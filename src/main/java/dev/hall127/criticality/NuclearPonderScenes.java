@@ -1247,6 +1247,10 @@ public final class NuclearPonderScenes {
                 .text("Engineer's Goggles on a sprayer show its rate, or what is wrong with its column.")
                 .pointAt(util.vector().blockSurface(util.grid().at(2, 9, 2), Direction.NORTH)).placeNearTarget();
         scene.idle(90);
+        scene.overlay().showText(80)
+                .text("Gauges and Mimic Boards read the whole tower as one machine. One Signal Cable to any of its sprayers or basins is enough.")
+                .pointAt(util.vector().blockSurface(util.grid().at(2, 9, 2), Direction.NORTH)).placeNearTarget();
+        scene.idle(90);
     }
 
     public static void computer(SceneBuilder builder, SceneBuildingUtil util) {

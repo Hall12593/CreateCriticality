@@ -57,6 +57,11 @@ final class MimicBank {
         return once.values().stream().limit(MOST).toList();
     }
 
+    /** Every block of the machine that stands here. */
+    static java.util.Collection<BlockPos> blocks(Level level, BlockPos pos) {
+        return Metered.at(level, pos) instanceof Metered machine ? machine.signalPoints() : List.of(pos);
+    }
+
     // ── Many readings as one ─────────────────────────────────────────────────
 
     private static final Pattern PARTS = Pattern.compile("-?\\d+(?:\\.\\d+)?\\s*(.*)");
@@ -85,6 +90,7 @@ final class MimicBank {
     private static Line one(String key, List<Line> lines, List<Double> weights) {
         Line first = lines.getFirst();
         if (lines.size() == 1) return first;
+        if (lines.stream().allMatch(line -> line.value.matches("\\d+ of \\d+"))) return parts(key, lines);
         double sum = 0, low = Double.MAX_VALUE, high = -Double.MAX_VALUE, heavy = 0, average = 0, round = 0, dials = 0;
         String lowest = first.value, highest = first.value;
         for (int i = 0; i < lines.size(); i++) {
@@ -117,6 +123,17 @@ final class MimicBank {
             case "mB/t", "su", "SU", "fuel" -> new Line(key, Math.round(sum) + " " + unit, fraction);
             default -> new Line(key, range(lowest, highest), fraction);
         };
+    }
+
+    /** "46 of 48" and "20 of 20" make "66 of 68". */
+    private static Line parts(String key, List<Line> lines) {
+        int some = 0, all = 0;
+        for (Line line : lines) {
+            String[] two = line.value.split(" of ");
+            some += Integer.parseInt(two[0]);
+            all += Integer.parseInt(two[1]);
+        }
+        return new Line(key, some + " of " + all, all == 0 ? 0 : some / (float) all);
     }
 
     /** "832 V", or "820-835 V" where they differ. */

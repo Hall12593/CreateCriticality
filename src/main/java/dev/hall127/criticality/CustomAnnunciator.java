@@ -216,6 +216,9 @@ public final class CustomAnnunciator {
     static String called(ServerLevel level, BlockPos at) {
         String name = SignalNetwork.of(level).named(canonical(level, at));
         if (name != null) return name;
+        // A tower is named as a tower, not by the block that stands for it
+        if (Metered.at(level, at) instanceof CoolingTower.Part tower && tower.meteredName().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents whole)
+            return whole.getKey() + "\t" + at.getX() + ", " + at.getY() + ", " + at.getZ();
         String block = level.isLoaded(at) ? Metered.at(level, at) == null && ReactorControllerBlockEntity.around(level, at) != null
                 ? "criticality.mimic.reactor" : level.getBlockState(at).getBlock().getDescriptionId() : "criticality.custom_annunciator.away";
         return block + "\t" + at.getX() + ", " + at.getY() + ", " + at.getZ();

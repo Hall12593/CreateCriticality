@@ -25,7 +25,13 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A cooling tower, built as columns. Each Sprayer at the top rains the warm water piped into it
@@ -120,7 +126,146 @@ public final class CoolingTower {
         return new Column("", fills, gap, height, at.immutable());
     }
 
-    public static class SprayerBlockEntity extends BlockEntity implements IHaveGoggleInformation, Metered {
+    // ── The tower as one machine ─────────────────────────────────────────────
+
+    /** Ticks before a tower is looked over again, if any tower has changed since. */
+    private static final int LOOK_AGAIN = 100;
+    /** Goes up when a sprayer or basin comes or goes, or a sprayer finds another basin. */
+    private static volatile int changes;
+    /** Sprayers and basins one tower may have. */
+    private static final int MOST_BLOCKS = 4096;
+
+    /** Every sprayer and basin of one tower: those that touch, corners too, and each sprayer with the basin below it. */
+    private record Whole(List<SprayerBlockEntity> sprayers, List<BasinBlockEntity> basins, List<BlockPos> blocks, long at, int change) {}
+
+    /** The sprayer whose column ends at a basin, or null. */
+    private static BlockPos sprayerOver(Level level, BlockPos basin) {
+        BlockPos.MutableBlockPos at = basin.mutable().move(0, 1, 0);
+        while (level.getBlockState(at).isAir() && at.getY() - basin.getY() < MAX_SCAN) at.move(0, 1, 0);
+        while (level.getBlockState(at).getBlock() instanceof Fill && at.getY() - basin.getY() < MAX_SCAN) at.move(0, 1, 0);
+        return level.getBlockState(at).getBlock() instanceof SprayerBlock ? at.immutable() : null;
+    }
+
+    private static Whole look(Level level, BlockPos first) {
+        Whole whole = new Whole(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), level.getGameTime(), changes);
+        Set<BlockPos> seen = new LinkedHashSet<>(Set.of(first));
+        Deque<BlockPos> open = new ArrayDeque<>(seen);
+        while (!open.isEmpty()) {
+            BlockPos pos = open.poll();
+            BlockEntity be = level.getBlockEntity(pos);
+            if (!(be instanceof Part part)) continue;
+            part.whole = whole;
+            whole.blocks.add(pos);
+            if (be instanceof BasinBlockEntity basin) {
+                whole.basins.add(basin);
+                BlockPos above = sprayerOver(level, pos);
+                if (above != null && seen.size() < MOST_BLOCKS && seen.add(above)) open.add(above);
+            }
+            if (be instanceof SprayerBlockEntity sprayer) {
+                whole.sprayers.add(sprayer);
+                BlockPos below = (sprayer.column == null ? scan(level, pos) : sprayer.column).basin();
+                if (below != null && level.isLoaded(below) && seen.size() < MOST_BLOCKS && seen.add(below)) open.add(below);
+            }
+            Block kind = be.getBlockState().getBlock();
+            for (BlockPos near : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+                if (seen.size() >= MOST_BLOCKS || seen.contains(near) || !level.isLoaded(near) || level.getBlockState(near).getBlock() != kind) continue;
+                BlockPos at = near.immutable();
+                seen.add(at);
+                open.add(at);
+            }
+        }
+        return whole;
+    }
+
+    /** A sprayer or basin: cabled, linked or read, it stands for its whole tower. */
+    abstract static class Part extends BlockEntity implements Metered {
+        private Whole whole;
+
+        Part(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+            super(type, pos, state);
+        }
+
+        private Whole whole() {
+            if (level == null) return new Whole(List.of(), List.of(), List.of(worldPosition), 0, 0);
+            if (whole == null) return look(level, worldPosition);
+            long age = level.getGameTime() - whole.at;
+            return whole.change != changes && (age < 0 || age >= LOOK_AGAIN) ? look(level, worldPosition) : whole;
+        }
+
+        @Override
+        public void setRemoved() {
+            super.setRemoved();
+            changes++;
+        }
+
+        @Override
+        public void clearRemoved() {
+            super.clearRemoved();
+            changes++;
+        }
+
+        private List<SprayerBlockEntity> sprayers() {
+            return whole().sprayers.stream().filter(be -> !be.isRemoved()).toList();
+        }
+
+        /** It cools water; one of basins only holds some. */
+        @Override
+        public boolean running() {
+            List<SprayerBlockEntity> sprayers = sprayers();
+            return sprayers.isEmpty() ? whole().basins.stream().anyMatch(be -> !be.isEmpty()) : sprayers.stream().anyMatch(be -> be.flow > 0);
+        }
+
+        /** For a Machine Gauge: water cooled, warm water waiting, the basins' level, what spills over, and columns with nothing wrong. */
+        @Override
+        public List<Meter> meters() {
+            List<Meter> list = new ArrayList<>();
+            long held = 0, holds = 0;
+            for (BasinBlockEntity basin : whole().basins) if (!basin.isRemoved()) {
+                held += basin.tank.getFluidAmount();
+                holds += BasinBlockEntity.CAPACITY;
+            }
+            Meter level = Metered.percent("tower_basin", "BASIN", holds == 0 ? 0 : 100f * held / holds, Metered.Scale.SUPPLY);
+            List<SprayerBlockEntity> sprayers = sprayers();
+            if (sprayers.isEmpty()) return List.of(level);
+            int flow = 0, rate = 0, spilt = 0, ready = 0;
+            long waiting = 0;
+            for (SprayerBlockEntity be : sprayers) {
+                flow += be.flow;
+                rate += be.rate;
+                spilt += be.overflow;
+                waiting += be.tank.getFluidAmount();
+                if (be.problem.isEmpty()) ready++;
+            }
+            list.add(Metered.rate("tower_cooled", "COOL", flow, Math.max(1, rate), Metered.Scale.LOAD));
+            list.add(Metered.percent("tower_waiting", "WARM", 100f * waiting / ((long) sprayers.size() * SprayerBlockEntity.CAPACITY), Metered.Scale.BUILDUP));
+            if (holds > 0) list.add(level);
+            list.add(Metered.rate("tower_overflow", "SPILL", spilt, Math.max(1, rate), Metered.Scale.BUILDUP));
+            list.add(new Meter("tower_columns", "COLS", ready + " of " + sprayers.size(), ready / (float) sprayers.size(), Metered.Scale.SUPPLY));
+            return list;
+        }
+
+        @Override
+        public Collection<BlockPos> signalPoints() {
+            return whole().blocks;
+        }
+
+        @Override
+        public Object kind() {
+            return CoolingTower.class;
+        }
+
+        @Override
+        public double weight() {
+            return Math.max(1, whole().blocks.size());
+        }
+
+        @Override
+        public Component meteredName() {
+            return Component.translatable("criticality.mimic.cooling_tower");
+        }
+    }
+
+    public static class SprayerBlockEntity extends Part implements IHaveGoggleInformation {
         private static final int CAPACITY = 4000;
 
         private final FluidTank tank = new FluidTank(CAPACITY,
@@ -159,33 +304,14 @@ public final class CoolingTower {
             return handler;
         }
 
-        /** For a Machine Gauge: water cooled, warm water waiting, the basin's level and what spills over. */
-        @Override
-        public boolean running() {
-            return flow > 0;
-        }
-
-        @Override
-        public List<Meter> meters() {
-            List<Meter> list = new java.util.ArrayList<>();
-            list.add(Metered.rate("tower_cooled", "COOL", flow, Math.max(1, rate), Metered.Scale.LOAD));
-            list.add(Metered.tank("tower_waiting", "WARM", handler, 0, Metered.Scale.BUILDUP));
-            if (column != null && column.basin() != null && level != null && level.isLoaded(column.basin())
-                    && level.getBlockEntity(column.basin()) instanceof BasinBlockEntity basin)
-                list.add(Metered.tank("tower_basin", "BASIN", basin.handler, 0, Metered.Scale.SUPPLY));
-            list.add(Metered.rate("tower_overflow", "SPILL", overflow, Math.max(1, rate), Metered.Scale.BUILDUP));
-            return list;
-        }
-
-        @Override
-        public Component meteredName() {
-            return Component.translatable("block.criticality.cooling_tower_sprayer");
-        }
-
         void tick() {
             // Each at its own moment, or every sprayer of a tower looks down its column in the same tick
             long now = level.getGameTime() + Math.floorMod(worldPosition.hashCode(), CHECK_TICKS * REPORT_TICKS);
-            if (column == null || now % CHECK_TICKS == 0) column = scan(level, worldPosition);
+            if (column == null || now % CHECK_TICKS == 0) {
+                BlockPos was = column == null ? null : column.basin();
+                column = scan(level, worldPosition);
+                if (!java.util.Objects.equals(was, column.basin())) changes++;
+            }
             int cooled = 0;
             if (column.problem().isEmpty() && level.getBlockEntity(column.basin()) instanceof BasinBlockEntity basin) {
                 cooled = Math.min(column.rate(), tank.getFluidAmount());
@@ -357,7 +483,7 @@ public final class CoolingTower {
     }
 
     /** Catches the cooled water; pipes take it from here, and only from here. */
-    public static class BasinBlockEntity extends BlockEntity implements IHaveGoggleInformation, Metered {
+    public static class BasinBlockEntity extends Part implements IHaveGoggleInformation {
         private static final int CAPACITY = 8000;
 
         private final FluidTank tank = new FluidTank(CAPACITY, stack -> stack.getFluid() == Fluids.WATER);
@@ -391,19 +517,15 @@ public final class CoolingTower {
             return tank.isEmpty();
         }
 
-        @Override
-        public boolean running() {
-            return handler.getFluidInTank(0).getAmount() > 0;
-        }
-
+        /** A gauge linked to a basin shows the basins' level first. */
         @Override
         public List<Meter> meters() {
-            return List.of(Metered.tank("tower_basin", "BASIN", handler, 0, Metered.Scale.SUPPLY));
-        }
-
-        @Override
-        public Component meteredName() {
-            return Component.translatable("block.criticality.cooling_tower_basin");
+            List<Meter> list = new ArrayList<>(super.meters());
+            list.stream().filter(m -> m.id().equals("tower_basin")).findFirst().ifPresent(m -> {
+                list.remove(m);
+                list.addFirst(m);
+            });
+            return list;
         }
 
         /** Takes what fits of {@code amount} cold water, and says how much. */
