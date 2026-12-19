@@ -114,7 +114,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             pose.translate(cx, cy, 0.5f);
             if (mark.turn != 0) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90 * mark.turn));
             boolean shows = mark.link != null || mark.symbol.driven && board.live;
-            boolean on = mark.link != null ? mark.status >= MimicLive.ON : shows && mark.fed;
+            boolean on = mark.link != null ? mark.status == MimicLive.ON || mark.status == MimicLive.IDLE : shows && mark.fed;
             int c = colour(mark.colour);
             if (shows) c = on ? glow(c) : dead(c);
             if (mark.symbol == MimicBoard.Symbol.BREAKER) breaker(pose.last().pose(), vc, mark.status != MimicLive.OFF, c, on ? LightTexture.FULL_BRIGHT : light);

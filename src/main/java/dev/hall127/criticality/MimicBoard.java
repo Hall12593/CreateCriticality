@@ -117,6 +117,11 @@ public final class MimicBoard {
             };
         }
 
+        /** The player can set from which reading on its machine counts as running. */
+        boolean limits() {
+            return !gate() && this != METER && this != LABEL;
+        }
+
         /** It stands for one machine only: a click on it works that one. */
         boolean single() {
             return this == BREAKER;
@@ -146,6 +151,9 @@ public final class MimicBoard {
         List<BlockPos> more = List.of();
         /** For a meter: the reading it shows, by lang key; empty for the first its machine has. */
         String meter = "";
+        /** The reading its machine has to reach to count as running, by lang key, and from which figure on; 0 for no limit. */
+        String limit = "";
+        float least;
         /** How that machine is (see {@link MimicLive}), and its readings: lang keys and values in turn. */
         byte status;
         /** Client: a live trace reaches it, though no machine is linked. */
@@ -169,6 +177,28 @@ public final class MimicBoard {
             this.y = y;
             this.symbol = symbol;
             this.colour = colour;
+        }
+
+        boolean limited() {
+            return least > 0 && !limit.isEmpty() && symbol.limits();
+        }
+
+        void limit(String reading, float from) {
+            boolean set = symbol.limits() && !reading.isEmpty() && Float.isFinite(from) && from > 0;
+            limit = set ? reading : "";
+            least = set ? from : 0;
+        }
+
+        /** The limit as it is shown, with the unit of the reading where that is known. */
+        String least() {
+            String unit = "";
+            for (int i = 0; i + 1 < lines.size(); i += 2) if (lines.get(i).equals(limit)) unit = MimicBank.measure(lines.get(i + 1));
+            return number(least) + (unit.isEmpty() || unit.equals("%") ? unit : " " + unit);
+        }
+
+        /** A figure with no more decimals than it has. */
+        static String number(float n) {
+            return new java.math.BigDecimal(Float.toString(n)).stripTrailingZeros().toPlainString();
         }
 
         /** Every machine it stands for. */
@@ -210,6 +240,8 @@ public final class MimicBoard {
             mark.link = link;
             mark.more = more;
             mark.meter = meter;
+            mark.limit = limit;
+            mark.least = least;
             mark.status = status;
             mark.quiet = quiet;
             mark.works = works;
@@ -233,6 +265,10 @@ public final class MimicBoard {
             if (link != null) tag.putLong("Link", link.asLong());
             if (!more.isEmpty()) tag.putLongArray("More", more.stream().mapToLong(BlockPos::asLong).toArray());
             if (!meter.isEmpty()) tag.putString("Meter", meter);
+            if (limited()) {
+                tag.putString("Limit", limit);
+                tag.putFloat("Least", least);
+            }
             return tag;
         }
 
@@ -299,6 +335,7 @@ public final class MimicBoard {
             if (mark.link != null) mark.more = java.util.Arrays.stream(tag.getLongArray("More")).limit(MimicBank.MOST - 1).mapToObj(BlockPos::of).toList();
             mark.total = mark.all().size();
             mark.meter = tag.getString("Meter");
+            mark.limit(tag.getString("Limit"), tag.getFloat("Least"));
             return mark;
         }
     }
@@ -910,6 +947,7 @@ public final class MimicBoard {
             List<BlockPos> all = !links.isEmpty() ? links : old != null ? old.all() : List.of();
             mark.link(symbol.single() && all.size() > 1 ? all.subList(0, 1) : all);
             if (old != null) mark.meter = old.meter;
+            if (old != null && old.symbol == symbol) mark.limit(old.limit, old.least);
         }
         // The same symbol put there again, in another colour, stays as it was turned
         mark.turn = old != null && old.symbol == symbol ? old.turn : turn(level, state, at, symbol);
@@ -997,9 +1035,11 @@ public final class MimicBoard {
             }
         }
         if (mark.status == MimicLive.IDLE) lines.add(Component.translatable("criticality.mimic.state.idle").withStyle(ChatFormatting.YELLOW));
+        if (mark.status == MimicLive.COASTING) lines.add(Component.translatable("criticality.mimic.state.coasting").withStyle(ChatFormatting.YELLOW));
+        if (mark.status == MimicLive.LOW) lines.add(Component.translatable("criticality.mimic.state.low").withStyle(ChatFormatting.YELLOW));
         boolean on = mark.status == MimicLive.ON;
         String way = does.equals("closed") ? "breaker_" : mark.symbol == Symbol.VALVE ? "valve_" : "";
-        if (mark.status != MimicLive.IDLE && mark.total < 2 && !meter) lines.add(Component.translatable("criticality.mimic.state." + way + (on ? "on" : "off")).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        if ((on || mark.status == MimicLive.OFF) && mark.total < 2 && !meter) lines.add(Component.translatable("criticality.mimic.state." + way + (on ? "on" : "off")).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         for (int i = 0; i + 1 < mark.lines.size(); i += 2) {
             // Said above already
             if (does.equals("closed") && mark.lines.get(i + 1).equals(on ? "CLOSED" : "OPEN")) continue;
@@ -1007,6 +1047,7 @@ public final class MimicBoard {
                     .append(Component.literal(mark.lines.get(i + 1)).withStyle(meter && i == mark.shown() ? ChatFormatting.GREEN : ChatFormatting.WHITE)));
         }
         if (meter && mark.lines.size() > 2) lines.add(Component.translatable("criticality.mimic.next_reading").withStyle(ChatFormatting.DARK_GRAY));
+        if (mark.limited()) lines.add(Component.translatable("criticality.mimic.limit.from", Component.translatable(mark.limit), mark.least()).withStyle(ChatFormatting.DARK_GRAY));
         if (mark.quiet) lines.add(Component.translatable("criticality.mimic.quiet").withStyle(ChatFormatting.AQUA));
         if (mark.works) {
             lines.add(Component.translatable("criticality.mimic.work").withStyle(ChatFormatting.DARK_GRAY));

@@ -1843,7 +1843,7 @@ public final class NuclearPonderScenes {
                 .pointAt(mimicPoint(corner, 20, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(130)
-                .text("A linked machine that runs lights the traces that meet at its symbol. The light goes on along each trace until a machine that stands still, a pump that moves nothing, an open breaker or a shut valve.")
+                .text("A linked machine that runs lights the traces that meet at its symbol. The light goes on along each trace until a machine that stands still, a turbine without steam, a pump that moves nothing, an open breaker or a shut valve.")
                 .colored(PonderPalette.GREEN).pointAt(mimicPoint(corner, 13, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(140);
         scene.overlay().showText(90)
@@ -1916,6 +1916,11 @@ public final class NuclearPonderScenes {
                 .text("Sneak-right-click rubs out a symbol, or a trace up to the next symbol or branch.")
                 .pointAt(mimicPoint(corner, 37, 8)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
+        scene.overlay().showControls(mimicPoint(corner, 25, 6), Pointing.DOWN, 40).rightClick();
+        scene.overlay().showText(120)
+                .text("Right-click a symbol with empty hands to set from which reading on its machine counts as running, such as a voltage for a Generator. Below that it stays dark.")
+                .pointAt(mimicPoint(corner, 25, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
     }
 
     public static void customAnnunciator(SceneBuilder builder, SceneBuildingUtil util) {

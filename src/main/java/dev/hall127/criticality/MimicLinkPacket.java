@@ -19,17 +19,23 @@ public final class MimicLinkPacket {
 
     private MimicLinkPacket() {}
 
+    /** Longest lang key of a reading. */
+    private static final int MOST_KEY = 128;
+
     /** Machines with the same number in kinds can share a symbol; those with -1 stand alone. */
-    public record Open(BlockPos pos, int x, int y, boolean single, List<BlockPos> links, List<CustomAnnunciator.Machine> machines, List<Integer> kinds) implements CustomPacketPayload {
+    public record Open(BlockPos pos, int x, int y, boolean single, boolean limits, String limit, float least, List<BlockPos> links,
+                       List<CustomAnnunciator.Machine> machines, List<Integer> kinds) implements CustomPacketPayload {
         public static final Type<Open> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "mimic_link_open"));
         public static final StreamCodec<FriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.of(
                 (buf, p) -> {
-                    buf.writeBlockPos(p.pos).writeByte(p.x).writeByte(p.y).writeBoolean(p.single);
+                    buf.writeBlockPos(p.pos).writeByte(p.x).writeByte(p.y).writeBoolean(p.single).writeBoolean(p.limits);
+                    buf.writeUtf(p.limit, MOST_KEY).writeFloat(p.least);
                     buf.writeCollection(p.links, (b, at) -> b.writeBlockPos(at));
                     buf.writeCollection(p.machines, CustomAnnunciatorPacket::write);
                     buf.writeCollection(p.kinds, FriendlyByteBuf::writeVarInt);
                 },
-                buf -> new Open(buf.readBlockPos(), buf.readByte(), buf.readByte(), buf.readBoolean(), buf.readList(b -> b.readBlockPos()),
+                buf -> new Open(buf.readBlockPos(), buf.readByte(), buf.readByte(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(MOST_KEY), buf.readFloat(),
+                        buf.readList(b -> b.readBlockPos()),
                         buf.readList(CustomAnnunciatorPacket::read), buf.readList(FriendlyByteBuf::readVarInt)));
 
         @Override
@@ -38,15 +44,16 @@ public final class MimicLinkPacket {
         }
     }
 
-    public record Set(BlockPos pos, int x, int y, List<BlockPos> links) implements CustomPacketPayload {
+    public record Set(BlockPos pos, int x, int y, List<BlockPos> links, String limit, float least) implements CustomPacketPayload {
         public static final Type<Set> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "mimic_link_set"));
         public static final StreamCodec<FriendlyByteBuf, Set> STREAM_CODEC = StreamCodec.of(
                 (buf, p) -> {
                     buf.writeBlockPos(p.pos).writeByte(p.x).writeByte(p.y);
                     buf.writeCollection(p.links, (b, at) -> b.writeBlockPos(at));
+                    buf.writeUtf(p.limit, MOST_KEY).writeFloat(p.least);
                 },
                 buf -> new Set(buf.readBlockPos(), buf.readByte(), buf.readByte(),
-                        buf.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, MimicBank.MOST), b -> b.readBlockPos())));
+                        buf.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, MimicBank.MOST), b -> b.readBlockPos()), buf.readUtf(MOST_KEY), buf.readFloat()));
 
         @Override
         public Type<Set> type() {
@@ -72,7 +79,7 @@ public final class MimicLinkPacket {
             if (kind != null && !seen.contains(kind)) seen.add(kind);
             kinds.add(kind == null ? -1 : seen.indexOf(kind));
         }
-        PacketDistributor.sendToPlayer(player, new Open(board.getBlockPos(), mark.x, mark.y, mark.symbol.single(), links, machines, kinds));
+        PacketDistributor.sendToPlayer(player, new Open(board.getBlockPos(), mark.x, mark.y, mark.symbol.single(), mark.symbol.limits(), mark.limit, mark.least, links, machines, kinds));
     }
 
     static void set(ServerLevel level, Set p) {
@@ -88,6 +95,7 @@ public final class MimicLinkPacket {
             if (!kept && (!level.isLoaded(at) || MimicLive.linkable(level, at) == null)) continue;
             if (links.isEmpty() || !mark.symbol.single() && (kept || MimicBank.joins(level, links, at))) links.add(at);
         }
+        mark.limit(p.limit, p.least);
         board.link(mark, links);
     }
 }

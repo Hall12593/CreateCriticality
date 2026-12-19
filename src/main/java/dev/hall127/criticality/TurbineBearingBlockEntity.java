@@ -31,6 +31,10 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     /** Below this share of its steam the rotor does not come up to full speed. */
     private static final float FULL_SPEED_LOAD = 0.25f;
     private static final float MIN_FLOW = 0.5f;
+    /** Ticks without any steam before it counts as coasting: pipes may bring it in gulps. */
+    private static final int DRY_TICKS = 40;
+    /** Ticks since steam last came in, up to {@link #DRY_TICKS}. */
+    int dry;
     /** Ticks the averaged steam takes to follow a change: slower going down, as the heavy rotor keeps turning. */
     private static final float FLOW_RISE = 100f, FLOW_FALL = 300f;
     private static final int SPEED_STEP = 8;
@@ -220,6 +224,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
                         IFluidHandler.FluidAction.EXECUTE);
             }
         }
+        dry = used > 0 ? 0 : Math.min(DRY_TICKS, dry + 1);
         flow += (used - flow) / (used > flow ? FLOW_RISE : FLOW_FALL);
         if (flow < 0.01f) flow = 0f;
 
@@ -276,6 +281,12 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     @Override
     public boolean running() {
         return rpm >= 1f;
+    }
+
+    /** With no steam coming in the rotor only coasts. The flow is no measure of that: it fades for minutes, as the rotor does. */
+    @Override
+    public boolean moving() {
+        return dry < DRY_TICKS;
     }
 
     @Override

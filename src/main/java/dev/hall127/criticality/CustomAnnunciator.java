@@ -607,7 +607,7 @@ public final class CustomAnnunciator {
                     // Not a reading this machine has
                     if (Float.isNaN(n)) continue;
                     on = w.when == When.BELOW ? n < w.limit + band : n > w.limit - band;
-                } else on = (m.status == MimicLive.OFF) == (w.when == When.STOPS);
+                } else on = (m.status == MimicLive.OFF || m.status == MimicLive.COASTING) == (w.when == When.STOPS);
                 if (on) {
                     met++;
                     found.add(m.name);

@@ -64,8 +64,8 @@ abstract class MachineRow extends AbstractButton {
         int wide = value == null ? 0 : font.width(value) + 4;
         if (value != null) graphics.drawString(font, value, x + width - wide, y + 3, 0xFF9FE08A, false);
         else {
-            // Running or closed, stopped or open, out of reach
-            graphics.fill(x + width - 7, y + 4, x + width - 2, y + 9, m.status() >= MimicLive.ON ? 0xFF62E05A : m.status() == MimicLive.OFF ? 0xFF8A8F8C : 0xFFE03020);
+            // Coasting, running or closed, stopped or open, out of reach
+            graphics.fill(x + width - 7, y + 4, x + width - 2, y + 9, m.status() >= MimicLive.LOW ? 0xFFF0B429 : m.status() >= MimicLive.ON ? 0xFF62E05A : m.status() == MimicLive.OFF ? 0xFF8A8F8C : 0xFFE03020);
             wide = 9;
         }
         String name = getMessage().getString();

@@ -22,17 +22,17 @@ import java.util.Map;
  * and valves apart, which only let through, and meters, which change nothing. From there the light follows the trace, keeping to its colour,
  * until a symbol. It goes on past one whose machine runs in any colour, as steam becomes power, and
  * past one with no link in its own colour only: what such a machine does with it is not known. A
- * stopped machine, a pump that moves nothing, an open breaker, a shut valve or a switch or lever set to nothing ends it.
+ * stopped machine, one below the limit the player set for it, a turbine without steam, a pump that moves nothing, an open breaker, a shut valve or a switch or lever set to nothing ends it.
  * A load, motor or gearbox with no link lights itself when a live trace reaches it.
  *
- * <p>A trace meets a symbol at its middle, or by ending or turning anywhere under its drawing.
+ * <p>A trace meets a symbol at its middle, by turning under its drawing, or by ending there or one step short of it.
  */
 final class MimicLive {
 
     private MimicLive() {}
 
-    /** How a symbol's machine is: none linked, linked but out of reach, stopped (or open), running (or closed), turning with nothing to move. */
-    static final byte UNLINKED = 0, LOST = 1, OFF = 2, ON = 3, IDLE = 4;
+    /** How a symbol's machine is: none linked, linked but out of reach, stopped (or open), running (or closed), turning with nothing to move, running below the player's limit, a turbine without steam. */
+    static final byte UNLINKED = 0, LOST = 1, OFF = 2, ON = 3, IDLE = 4, LOW = 5, COASTING = 6;
 
     /** Boards followed as one surface. */
     private static final int MOST_BOARDS = 1024;
@@ -57,11 +57,11 @@ final class MimicLive {
         }
         List<BlockPos> links = mark.all();
         List<MimicBank.Reading> bank = new ArrayList<>();
-        for (BlockPos link : links) bank.add(one(level, from, link, lines));
+        for (BlockPos link : links) bank.add(one(level, from, link, lines, mark));
         // A bank runs while any of it does
         byte now = UNLINKED;
         int on = 0;
-        for (byte status : new byte[]{LOST, OFF, IDLE, ON}) for (MimicBank.Reading one : bank) if (one.status() == status) now = status;
+        for (byte status : new byte[]{LOST, OFF, LOW, COASTING, IDLE, ON}) for (MimicBank.Reading one : bank) if (one.status() == status) now = status;
         for (MimicBank.Reading one : bank) if (one.status() == ON) on++;
         boolean changed = now != mark.status || on != mark.on || links.size() != mark.total;
         mark.status = now;
@@ -87,20 +87,31 @@ final class MimicLive {
         return changed;
     }
 
-    private static MimicBank.Reading one(Level level, List<BlockPos> from, BlockPos link, boolean lines) {
+    private static MimicBank.Reading one(Level level, List<BlockPos> from, BlockPos link, boolean lines, MimicBoard.Mark mark) {
         List<MimicBank.Line> read = new ArrayList<>();
         Metered machine = Metered.at(level, link);
         if (machine != null) {
             if (from.stream().noneMatch(p -> SignalNetwork.reachesAny(level, p, machine.signalPoints()))) return new MimicBank.Reading(LOST, read, 0);
             if (lines) for (Metered.Meter meter : machine.meters()) read.add(new MimicBank.Line(meter.key(), meter.value(), meter.fraction()));
-            return new MimicBank.Reading(!machine.running() ? OFF : machine.moving() ? ON : IDLE, read, machine.weight());
+            byte status = !machine.running() ? OFF : machine.moving() ? ON : machine instanceof TurbineBearingBlockEntity ? COASTING : IDLE;
+            if (status == ON && mark.limited())
+                for (Metered.Meter meter : machine.meters()) if (meter.key().equals(mark.limit) && below(mark, meter.value())) status = LOW;
+            return new MimicBank.Reading(status, read, machine.weight());
         }
         if (!level.isLoaded(link)) return new MimicBank.Reading(LOST, read, 0);
         ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, link);
         if (reactor == null || !SignalNetwork.reaches(level, from, link)) return new MimicBank.Reading(LOST, read, 0);
         if (lines) for (ReactorReadings reading : new ReactorReadings[]{ReactorReadings.HEAT, ReactorReadings.BOILING, ReactorReadings.PRESSURE, ReactorReadings.WATER})
             read.add(new MimicBank.Line(reading.key(), reading.value(reactor).getString(), reading.fraction(reactor)));
-        return new MimicBank.Reading(reactor.steamRate >= 1f ? ON : OFF, read, 1);
+        byte status = reactor.steamRate >= 1f ? ON : OFF;
+        if (status == ON && mark.limited())
+            for (ReactorReadings reading : ReactorReadings.values()) if (reading.key().equals(mark.limit) && below(mark, reading.value(reactor).getString())) status = LOW;
+        return new MimicBank.Reading(status, read, 1);
+    }
+
+    /** Whether a reading falls short of the limit set on a symbol. One without a number never does. */
+    private static boolean below(MimicBoard.Mark mark, String value) {
+        return Math.abs(CustomAnnunciator.number(value)) < mark.least;
     }
 
     /** Tells the network what the board calls a symbol's machine, and reads whether it is a breaker that raises no alarm; true if it shows differently. */
@@ -248,8 +259,8 @@ final class MimicLive {
             MimicBoard.BoardBlockEntity board = boards.get(at.pos());
             if (board == null || switchedOff(board, at)) return;
             MimicBoard.Mark mark = board.at(at.x(), at.y());
-            if ((mark == null || mark.symbol == MimicBoard.Symbol.LABEL) && arrival.colour != 0 && meets(at, arrival.colour)) {
-                MimicBoard.Spot over = over(at);
+            if ((mark == null || mark.symbol == MimicBoard.Symbol.LABEL) && arrival.colour != 0) {
+                MimicBoard.Spot over = met(at, arrival.colour);
                 if (over != null) {
                     // One that turns here goes on round the corner too
                     light(at, arrival.colour);
@@ -263,7 +274,7 @@ final class MimicLive {
                 if (mark.link == null) mark.fed = true;
                 // A meter only looks on
                 if (mark.symbol != MimicBoard.Symbol.METER) {
-                    if (mark.status == OFF || mark.status == LOST || mark.status == IDLE) return;
+                    if (mark.status != UNLINKED && mark.status != ON) return;
                     if (mark.status == ON) colour = 0;
                 }
                 // Traces that stop or turn at its edge
@@ -273,8 +284,8 @@ final class MimicLive {
                         MimicBoard.Spot end = at.move(state, x, y);
                         MimicBoard.BoardBlockEntity under = boards.get(end.pos());
                         if (under == null || x == 0 && y == 0 || under.at(end.x(), end.y()) instanceof MimicBoard.Mark other && other.symbol != MimicBoard.Symbol.LABEL
-                                || switchedOff(under, end) || !at.equals(over(end))) continue;
-                        for (int c : colours(end)) if ((colour == 0 || colour == c) && meets(end, c)) light(end, c);
+                                || switchedOff(under, end)) continue;
+                        for (int c : colours(end)) if ((colour == 0 || colour == c) && at.equals(met(end, c))) light(end, c);
                     }
             }
             light(at, colour);
@@ -304,14 +315,15 @@ final class MimicLive {
             return on == null || !boards.containsKey(s.to(state).pos()) ? 0 : on.traces[MimicBoard.index(s)];
         }
 
-        private boolean meets(MimicBoard.Spot at, int colour) {
+        /** The middle of the symbol that a trace of this colour meets at a point, or null. */
+        private MimicBoard.Spot met(MimicBoard.Spot at, int colour) {
+            if (colour == 0) return null;
             int[] c = colours(at);
-            return colour != 0 && MimicLive.meets(c[0] == colour, c[1] == colour, c[2] == colour, c[3] == colour);
-        }
-
-        /** The middle of the nearest symbol drawn over a point, or null. */
-        private MimicBoard.Spot over(MimicBoard.Spot at) {
+            boolean left = c[0] == colour, right = c[1] == colour, up = c[2] == colour, down = c[3] == colour;
+            if (!meets(left, right, up, down)) return null;
             MimicBoard.Spot best = null;
+            float half = 0;
+            int far = 0;
             int nearest = Integer.MAX_VALUE;
             for (int x = -3; x <= 3; x++)
                 for (int y = -3; y <= 3; y++) {
@@ -321,8 +333,11 @@ final class MimicLive {
                     if (mark == null || mark.symbol == MimicBoard.Symbol.LABEL || Math.max(Math.abs(x), Math.abs(y)) > reach(mark.symbol) || x * x + y * y >= nearest) continue;
                     nearest = x * x + y * y;
                     best = middle;
+                    half = mark.symbol.half;
+                    far = Math.max(Math.abs(x), Math.abs(y));
                 }
-            return best;
+            // One that turns beside the drawing only goes round it
+            return (left || right) && (up || down) && 2 * far > half ? null : best;
         }
 
         /** Whether the point is under a switch or speed lever that is set to nothing. */

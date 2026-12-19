@@ -74,6 +74,12 @@ final class MimicBank {
         return unit.matches("[mkM][AVW]") ? unit.substring(1) : unit;
     }
 
+    /** The unit of a reading of one machine or several, with nothing in front of it for thousands; empty if it has none. */
+    static String measure(String value) {
+        String unit = value.replaceAll("^.*\\d\\s*", "");
+        return unit.equals(value) ? "" : unit.matches("[mkM][AVW]") ? unit.substring(1) : unit;
+    }
+
     static List<Line> combine(List<Reading> bank) {
         Map<String, List<Line>> byKey = new LinkedHashMap<>();
         Map<String, List<Double>> weights = new LinkedHashMap<>();
