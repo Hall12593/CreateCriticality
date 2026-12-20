@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "NPR",
+    "HHH",
+    "ISI"
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:green_dye"
+    },
+    "P": {
+      "item": "minecraft:paper"
+    },
+    "R": {
+      "item": "minecraft:red_dye"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "S": {
+      "item": "criticality:signal_cable"
+    },
+    "H": {
+      "item": "create:shaft"
+    }
+  },
+  "result": {
+    "id": "criticality:drum_gauge",
+    "count": 1
+  }
+}

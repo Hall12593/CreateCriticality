@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "criticality:block/drum_gauge"
+    }
+  }
+}

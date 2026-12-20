@@ -619,6 +619,18 @@ public class Criticality {
             BLOCK_ENTITY_TYPES.register("plotter", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new Plotter.PlotterBlockEntity(Criticality.PLOTTER_BE.get(), pos, state),
                     PLOTTER.get()).build(null));
+    public static final DeferredBlock<Recorder.PanelBlock> CHART_RECORDER = BLOCKS.registerBlock("chart_recorder",
+            Recorder.PanelBlock::chart, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> CHART_RECORDER_ITEM = ITEMS.registerSimpleBlockItem("chart_recorder", CHART_RECORDER);
+    public static final DeferredBlock<Recorder.PanelBlock> DRUM_GAUGE = BLOCKS.registerBlock("drum_gauge",
+            Recorder.PanelBlock::drums, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> DRUM_GAUGE_ITEM = ITEMS.registerSimpleBlockItem("drum_gauge", DRUM_GAUGE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Recorder.PanelBlockEntity>> RECORDER_BE =
+            BLOCK_ENTITY_TYPES.register("recorder", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new Recorder.PanelBlockEntity(Criticality.RECORDER_BE.get(), pos, state),
+                    CHART_RECORDER.get(), DRUM_GAUGE.get()).build(null));
     public static final DeferredBlock<LevelTransmitter.TransmitterBlock> LEVEL_TRANSMITTER = BLOCKS.registerBlock("level_transmitter",
             LevelTransmitter.TransmitterBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE)
                     .strength(1.5f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.COPPER)
@@ -1151,6 +1163,8 @@ public class Criticality {
                 output.accept(SWITCH_PANEL_ITEM.get());
                 output.accept(COMPUTER_TERMINAL_ITEM.get());
                 output.accept(PLOTTER_ITEM.get());
+                output.accept(CHART_RECORDER_ITEM.get());
+                output.accept(DRUM_GAUGE_ITEM.get());
                 output.accept(REACTOR_COMPUTER_ITEM.get());
                 output.accept(REACTOR_DATA_PORT_ITEM.get());
                 output.accept(TURBINE_CASING_ITEM.get());

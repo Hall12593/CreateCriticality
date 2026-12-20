@@ -2084,6 +2084,91 @@ public final class NuclearPonderScenes {
         });
     }
 
+    /** A Chart Recorder and a Drum Gauge on a wall, following a tank that fills past its limit. */
+    public static void recorders(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("recorders", "Charts and Drums");
+        scene.configureBasePlate(0, 0, 4);
+        scene.scaleSceneView(1.3f);
+        scene.showBasePlate();
+        scene.world().showSection(util.select().fromTo(0, 1, 3, 3, 2, 3), Direction.DOWN);
+        scene.idle(15);
+        BlockPos chart = util.grid().at(3, 2, 2), drums = util.grid().at(2, 2, 2), hub = util.grid().at(0, 1, 2);
+        net.minecraft.world.phys.Vec3 under = util.vector().blockSurface(chart.below(), Direction.NORTH);
+        scene.world().showSection(util.select().fromTo(drums, chart), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(90)
+                .text("A Chart Recorder draws one reading on moving paper. A Drum Gauge rolls three scales behind their windows.")
+                .pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.world().showSection(util.select().position(hub), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90)
+                .text("String a Signal Cable from one of them to a Cable Hub of your plant. Those side by side share it.")
+                .pointAt(util.vector().centerOf(hub)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        scene.overlay().showControls(util.vector().blockSurface(chart, Direction.NORTH), Pointing.DOWN, 50).rightClick();
+        scene.overlay().showText(110)
+                .text("Right-click one, or a single drum, to pick a machine and the reading. You can also write where normal starts and ends.")
+                .pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(60);
+        chartShows(scene, chart, 0);
+        drumsShow(scene, drums, 42);
+        scene.idle(60);
+        scene.overlay().showText(100)
+                .text("The normal range is green and all past it red. The scale fits itself to the reading, unless you write its ends.")
+                .colored(PonderPalette.GREEN).pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(130)
+                .text("Past a limit the pen draws in red and the lamp blinks. The paper shows the last 4 minutes, 16 minutes or hour, as you choose, and is kept when you leave.")
+                .colored(PonderPalette.RED).pointAt(under).placeNearTarget().attachKeyFrame();
+        for (int i = 1; i <= 26; i++) {
+            chartShows(scene, chart, i);
+            drumsShow(scene, drums, 42 + i * 2);
+            scene.idle(4);
+        }
+        scene.idle(40);
+    }
+
+    /** Draws a made-up tank level on the chart in the scene, moved on by so many samples. */
+    private static void chartShows(CreateSceneBuilder scene, BlockPos at, int moved) {
+        scene.world().modifyBlockEntity(at, Recorder.PanelBlockEntity.class, be -> {
+            for (int i = 0; i < Recorder.SAMPLES; i++) {
+                int n = i + moved;
+                be.trace[i] = n < 18 ? Float.NaN : Math.min(94f, 46f + 13f * (float) Math.sin(n * 0.11) + Math.max(0, n - 88) * 1.6f);
+            }
+            be.count = moved;
+            Recorder.Channel c = made(at, "Feed Tank", "criticality.meter.tank_level", be.trace[Recorder.SAMPLES - 1], "%", 25, 75);
+            c.shown = be.channels[0].shown;
+            be.channels[0] = c;
+        });
+    }
+
+    private static void drumsShow(CreateSceneBuilder scene, BlockPos at, float load) {
+        scene.world().modifyBlockEntity(at, Recorder.PanelBlockEntity.class, be -> {
+            Recorder.Channel[] all = {made(at, "Pump Speed", "criticality.meter.speed", 128, " RPM", 60, Float.NaN),
+                    made(at, "Motor Load", "criticality.meter.motor_load", load, "%", Float.NaN, 85), made(at, "Steam Flow", "criticality.meter.turbine_steam", 3100 + load * 10, " mB/t", 2000, 4500)};
+            for (int i = 0; i < all.length; i++) {
+                all[i].shown = be.channels[i].shown;
+                be.channels[i] = all[i];
+            }
+        });
+    }
+
+    private static Recorder.Channel made(BlockPos link, String name, String meter, float now, String unit, float low, float high) {
+        Recorder.Channel c = new Recorder.Channel();
+        c.link = link;
+        c.name = name;
+        c.meter = meter;
+        c.now = c.most = now;
+        c.value = Math.round(now) + unit;
+        c.percent = unit.equals("%");
+        c.low = low;
+        c.high = high;
+        c.signal = true;
+        return c;
+    }
+
     public static void controlDesk(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("control_desk", "Working Controls at a Desk");

@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.List;
 
-/** Setting up a window of a Custom Annunciator: to the player, its settings and the machines it can watch; back, what the player set. */
+/** Setting up a window of a Custom Annunciator, or a reading of a {@link Recorder}: to the player, its settings and the machines it can watch; back, what the player set. */
 public final class CustomAnnunciatorPacket {
 
     private CustomAnnunciatorPacket() {}
@@ -63,7 +63,10 @@ public final class CustomAnnunciatorPacket {
         static void handle(Set p, IPayloadContext ctx) {
             Player player = ctx.player();
             if (p.window != null && player.level() instanceof ServerLevel level && level.isLoaded(p.pos) && player.mayBuild()
-                    && player.distanceToSqr(p.pos.getCenter()) <= 100) CustomAnnunciator.set(level, p.pos, p.index, p.window);
+                    && player.distanceToSqr(p.pos.getCenter()) <= 100) {
+                if (level.getBlockEntity(p.pos) instanceof Recorder.PanelBlockEntity recorder) Recorder.set(level, recorder, p.index, p.window);
+                else CustomAnnunciator.set(level, p.pos, p.index, p.window);
+            }
         }
     }
 }

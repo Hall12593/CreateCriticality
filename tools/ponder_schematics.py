@@ -627,7 +627,20 @@ def custom_annunciator():
     write('control_room/custom_annunciator', b)
 
 
+def recorders():
+    """A Chart Recorder and a Drum Gauge on a wall of casing over a Cable Hub; the scene gives them readings."""
+    b = {}
+    plate(b, 4, 4)
+    for x in range(4):
+        for y in (1, 2):
+            b[(x, y, 3)] = 'create:andesite_casing'
+    b[(3, 2, 2)] = M + 'chart_recorder[face=wall,facing=north]'
+    b[(2, 2, 2)] = M + 'drum_gauge[face=wall,facing=north]'
+    b[(0, 1, 2)] = M + 'cable_hub'
+    write('control_room/recorders', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator()
+    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator(); recorders()

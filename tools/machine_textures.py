@@ -421,7 +421,39 @@ def controls():
     for a in out: a.im.save(ITEMS + a.name + '.png')
 
 
+def recorders():
+    """Icons of the Chart Recorder and the Drum Gauge, as they hang on a wall."""
+    def plate(name):
+        a = Tile(name)
+        for y in range(16):
+            for x in range(16):
+                low = y == 15 or x == 15 and y > 0
+                a.set(x, y, tone(IRON, 1 if low else 4.6 if x == 0 or y == 0 else 2.6 + .25 * ((y * 5) % 3 - 1)))
+        return a
+    a = plate('chart_recorder')
+    a.rect(2, 1, 14, 3, CREAM[5]); a.rect(4, 2, 11, 3, '#6b6454'); a.rect(1, 4, 15, 12, '#17181b')
+    a.rect(2, 5, 11, 11, CREAM[6]); a.rect(2, 7, 11, 10, '#d3e2b4'); a.rect(2, 6, 11, 7, '#d8564a'); a.rect(12, 5, 14, 11, CREAM[4])
+    a.rect(12, 5, 13, 7, '#c2301f'); a.rect(12, 7, 13, 11, '#4e9a3c')
+    for x, y in ((2, 9), (3, 9), (4, 8), (5, 8), (6, 7), (7, 8), (8, 9), (9, 8), (10, 8)): a.set(x, y, '#27407e')
+    a.set(11, 8, '#2c3036')
+    a.rect(2, 13, 11, 15, '#15181a'); a.rect(6, 13, 10, 14, '#ffc860'); a.rect(12, 13, 14, 15, '#c8281e'); a.set(12, 13, '#ff8a70')
+    out = [a]
+    a = plate('drum_gauge')
+    for x, at in ((1, 8), (6, 6), (11, 9)):
+        a.rect(x, 1, x + 4, 3, CREAM[5]); a.rect(x, 4, x + 4, 12, '#17181b')
+        for y in range(5, 11):
+            k = (3.1, 4.6, 5.8, 5.8, 4.6, 3.1)[y - 5]
+            a.rect(x + 1, y, x + 4, y + 1, tone(CREAM, k))
+            a.set(x, y, '#c2301f' if y < at - 2 else '#4e9a3c')
+            if (y + at) % 3 == 0: a.rect(x + 2, y, x + 4, y + 1, '#3a3630')
+        a.rect(x + 1, 8, x + 4, 9, '#c2301f')
+        a.rect(x, 13, x + 4, 15, '#15181a'); a.rect(x, 13, x + 2, 14, '#ffc860'); a.set(x + 3, 13, '#c8281e')
+    out.append(a)
+    for a in out: a.im.save(ITEMS + a.name + '.png')
+
+
 if __name__ == '__main__':
     machines()
     rod_drive_top()
     controls()
+    recorders()

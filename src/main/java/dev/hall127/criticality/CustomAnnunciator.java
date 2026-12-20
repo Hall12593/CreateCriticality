@@ -286,21 +286,26 @@ public final class CustomAnnunciator {
 
     /** Every panel joined side by side with this one, the one that sounds for them all first. */
     static List<PanelBlockEntity> joined(Level level, BlockPos pos, BlockState state) {
-        BlockPos right = HeatDisplay.step(state, false), down = HeatDisplay.step(state, true);
-        Set<BlockPos> seen = new HashSet<>(Set.of(pos));
-        Deque<BlockPos> open = new ArrayDeque<>(seen);
         List<PanelBlockEntity> found = new ArrayList<>();
+        for (BlockPos at : surface(level, pos, state, s -> s == state)) if (level.getBlockEntity(at) instanceof PanelBlockEntity be) found.add(be);
+        found.sort(Comparator.comparingLong(be -> be.getBlockPos().asLong()));
+        return found;
+    }
+
+    /** Every block that lies side by side with this one, as its face is read, and is one of the same kind. */
+    static Set<BlockPos> surface(Level level, BlockPos pos, BlockState state, java.util.function.Predicate<BlockState> same) {
+        BlockPos right = HeatDisplay.step(state, false), down = HeatDisplay.step(state, true);
+        Set<BlockPos> seen = new LinkedHashSet<>(Set.of(pos));
+        Deque<BlockPos> open = new ArrayDeque<>(seen);
         while (!open.isEmpty()) {
             BlockPos at = open.poll();
-            if (level.getBlockEntity(at) instanceof PanelBlockEntity be) found.add(be);
             for (BlockPos next : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
-                if (seen.size() < MOST_BLOCKS && !seen.contains(next) && level.isLoaded(next) && level.getBlockState(next) == state) {
+                if (seen.size() < MOST_BLOCKS && !seen.contains(next) && level.isLoaded(next) && same.test(level.getBlockState(next))) {
                     seen.add(next);
                     open.add(next);
                 }
         }
-        found.sort(Comparator.comparingLong(be -> be.getBlockPos().asLong()));
-        return found;
+        return seen;
     }
 
     /** Joined panels, worked by a click on them or by the Annunciator Controls. */

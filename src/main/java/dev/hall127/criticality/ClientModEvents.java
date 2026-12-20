@@ -101,6 +101,8 @@ public class ClientModEvents {
             registerTooltip(Criticality.ANNUNCIATOR_CONTROLS_ITEM.get());
             registerTooltip(Criticality.COMPUTER_TERMINAL_ITEM.get());
             registerTooltip(Criticality.PLOTTER_ITEM.get());
+            registerTooltip(Criticality.CHART_RECORDER_ITEM.get());
+            registerTooltip(Criticality.DRUM_GAUGE_ITEM.get());
             registerTooltip(Criticality.REACTOR_ALARM_ITEM.get());
             registerTooltip(Criticality.BLACK_BOX_ITEM.get());
             registerTooltip(Criticality.BLACK_BOX_LOCATOR.get());
@@ -194,6 +196,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(Criticality.SOURCE_RANGE_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(Criticality.SWITCH_PANEL_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PLOTTER_BE.get(), Plotter.Renderer::new);
+        event.registerBlockEntityRenderer(Criticality.RECORDER_BE.get(), Recorder.Renderer::new);
         event.registerBlockEntityRenderer(Criticality.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PUMP_MOTOR_DRIVE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.TURBINE_BEARING_BE.get(), TurbineRenderer::new);

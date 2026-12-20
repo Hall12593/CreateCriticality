@@ -44,7 +44,9 @@ public class CustomAnnunciatorScreen extends Screen {
     }
 
     static void open(CustomAnnunciatorPacket.Open from) {
-        Minecraft.getInstance().setScreen(new CustomAnnunciatorScreen(from));
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.getBlockEntity(from.pos()) instanceof Recorder.PanelBlockEntity recorder) RecorderScreen.open(from, recorder);
+        else mc.setScreen(new CustomAnnunciatorScreen(from));
     }
 
     private int x0() {

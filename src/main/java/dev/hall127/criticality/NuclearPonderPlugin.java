@@ -73,6 +73,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
                         new Scene("control_room/controls", NuclearPonderScenes::controlRoom, SCRAM_BUTTON_ITEM, ANNUNCIATOR_PANEL_ITEM,
                                 ANNUNCIATOR_CONTROLS_ITEM, MODE_PANEL_ITEM, SWITCH_PANEL_ITEM, COMPUTER_TERMINAL_ITEM, PLOTTER_ITEM),
                         new Scene("control_room/custom_annunciator", NuclearPonderScenes::customAnnunciator, CUSTOM_ANNUNCIATOR_ITEM, ANNUNCIATOR_CONTROLS_ITEM),
+                        new Scene("control_room/recorders", NuclearPonderScenes::recorders, CHART_RECORDER_ITEM, DRUM_GAUGE_ITEM),
                         new Scene("control_room/rod_select", NuclearPonderScenes::rodSelect, ROD_SELECT_PANEL_ITEM, ROD_MOTION_CONTROLS_ITEM, ROD_LEVER_ITEM),
                         new Scene("control_room/mimic_board", NuclearPonderScenes::mimicBoard, MIMIC_BOARD_ITEM, TRACE_PEN),
                         new Scene("control_room/control_desk", NuclearPonderScenes::controlDesk, CONTROL_DESK_ITEM),
