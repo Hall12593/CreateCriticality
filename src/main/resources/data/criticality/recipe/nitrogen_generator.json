@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SFS",
+    "CPC",
+    "SIS"
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "F": {
+      "item": "create:encased_fan"
+    },
+    "C": {
+      "item": "minecraft:charcoal"
+    },
+    "P": {
+      "item": "create:mechanical_pump"
+    },
+    "I": {
+      "item": "criticality:industrial_pipe"
+    }
+  },
+  "result": {
+    "id": "criticality:nitrogen_generator",
+    "count": 1
+  }
+}

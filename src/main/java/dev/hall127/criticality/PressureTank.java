@@ -53,10 +53,13 @@ import java.util.Set;
  * A tank that holds its fluid under pressure, as the accumulators of a real plant's emergency core
  * cooling do, and so pushes it out by itself, with no pump and no power.
  *
- * <p>Over a liquid lies a cushion of nitrogen: pumping the tank full squeezes it into less room,
- * and its pressure climbs the faster the fuller the tank. A gas has no cushion: its own amount is its
- * pressure. What flows between the tank and a reactor, or another tank, goes by the difference in
- * pressure, either way, down to nothing when they are equal.
+ * <p>On its own it is only a tank: water fills it to the top and stands there without pressure.
+ * Nitrogen pumped in over the water makes the pressure: so much gas in the room the water leaves it,
+ * after Boyle. Pumping in water squeezes it into less room; where hardly any is left, what keeps
+ * it from going up for ever is that water under pressure takes nitrogen in ({@link #SOAKS}). Steam
+ * presses as nitrogen does. What flows between the tank and a reactor, or another tank, goes by the
+ * difference in pressure, either way, down to nothing when they are equal. The water lies at the
+ * pipes, so nitrogen only leaves by them once the water is gone.
  *
  * <p>Tanks touching each other are one, like Condensers, and the fluid is shared out evenly over
  * their blocks: a block broken takes its share with it.
@@ -67,8 +70,8 @@ final class PressureTank {
 
     /** Room for liquid in one block, in mB; and the gas it holds at a full reactor's pressure. */
     static final int ROOM = 8000;
-    /** Pressure of the nitrogen in an empty tank, as a share of a reactor's full pressure. */
-    static final float CUSHION = 0.25f;
+    /** Nitrogen that water takes in, in volumes of the gas as it is, for one of water: about what it is for cold water. */
+    static final float SOAKS = 0.016f;
     /** Pressure at which it bursts, at which it starts to hiss, and at which Relief Valves open and shut. */
     static final float BURST = 2f, WARN = 1.8f, RELIEF = 1.7f, RESEAT = 1.6f;
     private static final int MOST_BLOCKS = 216;
@@ -85,8 +88,24 @@ final class PressureTank {
         version++;
     }
 
+    private static boolean gasIn(FluidStack stack) {
+        return gas(stack.getFluid());
+    }
+
     static boolean gas(Fluid fluid) {
         return fluid.getFluidType().isLighterThanAir();
+    }
+
+    private static final net.minecraft.tags.TagKey<Fluid> NITROGEN =
+            net.minecraft.tags.FluidTags.create(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "nitrogen"));
+
+    /** Ours, or another mod's. */
+    static boolean nitrogen(Fluid fluid) {
+        return fluid == Criticality.NITROGEN_STILL.get() || fluid.is(NITROGEN);
+    }
+
+    private static FluidStack nitrogen(long amount) {
+        return amount <= 0 ? FluidStack.EMPTY : new FluidStack(Criticality.NITROGEN_STILL.get(), (int) Math.min(Integer.MAX_VALUE, amount));
     }
 
     private static boolean water(Fluid fluid) {
@@ -134,7 +153,7 @@ final class PressureTank {
         @Override
         protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
             if (!newState.is(this)) {
-                if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TankBlockEntity tank && tank.pressure() > 0.3f && !tank.fluid.isEmpty())
+                if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TankBlockEntity tank && tank.pressure() > 0.1f)
                     level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1f, 0.6f);
                 version++;
             }
@@ -160,8 +179,8 @@ final class PressureTank {
         final List<BlockPos> at;
         List<TankBlockEntity> blocks = List.of();
         long tick = Long.MIN_VALUE;
-        /** What it holds, over all its blocks. */
-        long total;
+        /** What it holds over all its blocks, and the nitrogen with it: in mB at a full reactor's pressure. */
+        long total, nitrogen;
         // Where its pipes lead, as of this version of the pipes
         int pipes = -1, joints;
         List<IndustrialPipes.Outlet> outlets = List.of();
@@ -179,33 +198,44 @@ final class PressureTank {
             return blocks.size() * (float) ROOM;
         }
 
+        private boolean gas() {
+            return !fluid().isEmpty() && gasIn(fluid());
+        }
+
+        /** The room nitrogen has: what the water leaves, and the little that the water takes in. */
+        private double left() {
+            return Math.max(1.0, gas() ? room() : room() - total * (1.0 - SOAKS));
+        }
+
         float pressure() {
-            FluidStack in = fluid();
-            if (!in.isEmpty() && gas(in.getFluid())) return total / room();
-            return CUSHION * room() / Math.max(1f, room() - total);
+            return (float) (((gas() ? total : 0) + nitrogen) / left());
         }
 
-        /** How much one mB more changes the pressure. */
-        float stiff() {
-            FluidStack in = fluid();
-            if (!in.isEmpty() && gas(in.getFluid())) return 1f / room();
-            float left = Math.max(1f, room() - total);
-            return CUSHION * room() / (left * left);
+        /** How much one mB more changes the pressure: of nitrogen, or of what else it holds. */
+        float stiff(boolean ofNitrogen) {
+            double left = left();
+            return (float) (ofNitrogen || gas() ? 1.0 / left : nitrogen * (1.0 - SOAKS) / (left * left));
         }
 
-        /** How much of a fluid it holds at a pressure. */
-        private double at(float pressure, boolean gas) {
-            return gas ? pressure * room() : room() * Math.max(0f, 1f - CUSHION / pressure);
+        /** How much more of a fluid brings it up to a pressure; of a liquid never more than there is room for. */
+        int upTo(float pressure, FluidStack fluid) {
+            double most;
+            if (nitrogen(fluid.getFluid())) most = pressure * left() - (gas() ? total : 0) - nitrogen;
+            else if (gasIn(fluid)) most = pressure * room() - total - nitrogen;
+            else most = Math.min(room(), nitrogen == 0 ? room() : (room() - nitrogen / pressure) / (1.0 - SOAKS)) - total;
+            return (int) Math.max(0, Math.min(Integer.MAX_VALUE, most));
         }
 
-        /** How much more of a fluid brings it up to a pressure. */
-        int upTo(float pressure, boolean gas) {
-            return (int) Math.max(0, Math.min(Integer.MAX_VALUE, at(pressure, gas) - total));
+        /** How much gas has to leave to bring it down to a pressure. */
+        long downTo(float pressure) {
+            return Math.max(0, (long) Math.ceil(nitrogen + (gas() ? total : 0) - pressure * left()));
         }
 
-        /** How much has to leave to bring it down to a pressure. */
-        int downTo(float pressure) {
-            return (int) Math.ceil(Math.max(0, Math.min(Integer.MAX_VALUE, total - at(pressure, gas(fluid().getFluid())))));
+        /** Shares the nitrogen out evenly over its blocks. */
+        void charge(long amount) {
+            nitrogen = amount;
+            int n = blocks.size();
+            for (int i = 0; i < n; i++) blocks.get(i).keepNitrogen((int) (amount / n + (i < amount % n ? 1 : 0)));
         }
 
         /** Shares an amount of a fluid out evenly over its blocks. */
@@ -222,14 +252,15 @@ final class PressureTank {
     static class TankBlockEntity extends BlockEntity implements Metered, IHaveGoggleInformation {
         /** This block's share. */
         FluidStack fluid = FluidStack.EMPTY;
+        int nitrogen;
         private Group group;
         private long savedAt = Long.MIN_VALUE;
         private final Pressure.Gate gate = new Pressure.Gate();
         private int givenThisSecond, takenThisSecond;
         /** The leader's: given and taken per tick over the last second; and on the client what it shows of the whole. */
         private int given, taken, shownSize = 1;
-        private long shownTotal;
-        private float shownPressure = CUSHION;
+        private long shownTotal, shownNitrogen;
+        private float shownPressure;
 
         TankBlockEntity(BlockPos pos, BlockState state) {
             super(Criticality.PRESSURE_TANK_BE.get(), pos, state);
@@ -237,6 +268,15 @@ final class PressureTank {
 
         private void keep(FluidStack share) {
             fluid = share;
+            changed();
+        }
+
+        private void keepNitrogen(int share) {
+            nitrogen = share;
+            changed();
+        }
+
+        private void changed() {
             if (level == null || savedAt == level.getGameTime()) return;
             savedAt = level.getGameTime();
             level.blockEntityChanged(worldPosition);
@@ -270,14 +310,16 @@ final class PressureTank {
             FluidStack most = FluidStack.EMPTY;
             for (TankBlockEntity tank : g.blocks) if (tank.fluid.getAmount() > most.getAmount()) most = tank.fluid;
             FluidStack all = most;
-            long total = 0;
+            long total = 0, nitrogen = 0;
             for (TankBlockEntity tank : g.blocks) {
+                nitrogen += tank.nitrogen;
                 FluidStack both = tank.fluid.isEmpty() ? FluidStack.EMPTY : mixed(all, tank.fluid);
                 if (both.isEmpty()) continue;
                 all = both;
                 total += tank.fluid.getAmount();
             }
             g.hold(all, total);
+            g.charge(nitrogen);
         }
 
         private List<BlockPos> search() {
@@ -298,7 +340,7 @@ final class PressureTank {
         }
 
         float pressure() {
-            return level == null ? CUSHION : level.isClientSide() ? leader().shownPressure : group().pressure();
+            return level == null ? 0f : level.isClientSide() ? leader().shownPressure : group().pressure();
         }
 
         private TankBlockEntity leader() {
@@ -316,10 +358,10 @@ final class PressureTank {
             }
             if (g.pipes != IndustrialPipes.version()) findPipes(g);
             if (!g.outlets.isEmpty()) {
-                if (g.total > 0) {
+                if (g.total + g.nitrogen > 0) {
                     float now = g.pressure();
                     int most = Math.round(Pressure.flow(now) * g.joints);
-                    givenThisSecond += Pressure.byVessel(now, g.stiff(), () -> IndustrialPipes.push(level, g.outlets, handler, most));
+                    givenThisSecond += Pressure.byVessel(now, g.stiff(g.total == 0), () -> IndustrialPipes.push(level, g.outlets, handler, most));
                 }
                 takeBack(g, g.outlets, 1f, List.of(), 0);
             }
@@ -351,10 +393,12 @@ final class PressureTank {
                 if (be instanceof ReactorPortBlockEntity port) {
                     float more = port.pressure() - g.pressure();
                     if (more <= 0f) continue;
-                    boolean gas = g.total > 0 ? gas(g.fluid().getFluid()) : !port.underWater();
+                    // Steam that comes in over nitrogen condenses in the cold tank
+                    boolean gas = g.total > 0 ? g.gas() : g.nitrogen == 0 && !port.underWater();
                     FluidStack comes = new FluidStack(gas ? Criticality.STEAM_STILL.get() : Criticality.CONTAMINATED_WATER_STILL.get(), 1);
                     FluidStack both = mixed(g.total > 0 ? g.fluid() : FluidStack.EMPTY, comes);
-                    int most = (int) Math.min(Pressure.flow(more) * open, Pressure.settle(more, g.stiff()));
+                    int most = (int) Math.min(Pressure.flow(more) * open, Pressure.settle(more, g.stiff(false)));
+                    if (!gas) most = (int) Math.min(most, (long) g.room() - g.total);
                     if (both.isEmpty() || most <= 0) continue;
                     for (IndustrialValve.ValveBlockEntity valve : valves) most = Math.min(most, valve.back(most));
                     int came = port.giveBack(most, gas);
@@ -372,13 +416,17 @@ final class PressureTank {
             }
         }
 
-        /** Lets fluid out into the open until the pressure is down, as a Relief Valve does; returns how much this tick. */
+        /** Lets gas out into the open until the pressure is down, as a Relief Valve does, the steam first; returns how much this tick. */
         int release(int most, float down) {
             Group g = group();
-            int out = (int) Math.min(Math.min(most, g.downTo(down)), g.total);
-            g.hold(g.fluid(), g.total - out);
-            g.blocks.getFirst().givenThisSecond += out;
-            return out;
+            long out = Math.min(most, g.downTo(down)), steam = g.gas() ? Math.min(out, g.total) : 0, rest = Math.min(out - steam, g.nitrogen);
+            if (steam > 0) g.hold(g.fluid(), g.total - steam);
+            if (rest > 0) g.charge(g.nitrogen - rest);
+            return (int) (steam + rest);
+        }
+
+        boolean steams() {
+            return group().gas();
         }
 
         private void hiss(Group g) {
@@ -386,7 +434,7 @@ final class PressureTank {
             TankBlockEntity at = g.blocks.get(level.random.nextInt(g.blocks.size()));
             Vec3 c = Vec3.atCenterOf(at.worldPosition);
             float strength = Mth.clamp((g.pressure() - WARN) / (BURST - WARN), 0f, 1f);
-            server.sendParticles(Criticality.STEAM_JET_PARTICLE.get(), c.x, c.y + 0.5, c.z, 4, 0.4, 0.1, 0.4, 0.05);
+            server.sendParticles(g.gas() ? Criticality.STEAM_JET_PARTICLE.get() : net.minecraft.core.particles.ParticleTypes.CLOUD, c.x, c.y + 0.5, c.z, 4, 0.4, 0.1, 0.4, 0.05);
             level.playSound(null, at.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.8f + strength, 0.6f + 0.3f * strength);
         }
 
@@ -398,6 +446,7 @@ final class PressureTank {
             boolean hot = g.fluid().getFluid() == Criticality.CONTAMINATED_WATER_STILL.get() || CondenserBlockEntity.isSteam(g.fluid().getFluid());
             float force = Mth.clamp(2f + 1.2f * (float) Math.cbrt(g.at.size()), 3f, 9f);
             g.hold(FluidStack.EMPTY, 0);
+            g.charge(0);
             for (BlockPos p : List.copyOf(g.at)) if (level.isLoaded(p)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             level.explode(null, middle.x, middle.y, middle.z, force, Config.MELTDOWN_EXPLOSIONS.get() ? Level.ExplosionInteraction.BLOCK : Level.ExplosionInteraction.NONE);
             if (level instanceof ServerLevel server) {
@@ -410,67 +459,78 @@ final class PressureTank {
             int out = Math.round(givenThisSecond / 20f), in = Math.round(takenThisSecond / 20f);
             givenThisSecond = takenThisSecond = 0;
             float pressure = Math.round(g.pressure() * 100) / 100f;
-            if (out == given && in == taken && g.blocks.size() == shownSize && g.total == shownTotal && pressure == shownPressure) return;
+            if (out == given && in == taken && g.blocks.size() == shownSize && g.total == shownTotal && g.nitrogen == shownNitrogen && pressure == shownPressure) return;
             given = out;
             taken = in;
             shownSize = g.blocks.size();
             shownTotal = g.total;
+            shownNitrogen = g.nitrogen;
             shownPressure = pressure;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
 
         private final IFluidHandler handler = new IFluidHandler() {
-            @Override public int getTanks() { return 1; }
+            /** The second is its nitrogen. */
+            @Override public int getTanks() { return 2; }
 
             @Override
             public FluidStack getFluidInTank(int tank) {
                 Group g = group();
-                long held = level.isClientSide() ? leader().shownTotal : g.total;
+                boolean client = level.isClientSide();
+                if (tank == 1) return nitrogen(client ? leader().shownNitrogen : g.nitrogen);
+                long held = client ? leader().shownTotal : g.total;
                 return held == 0 || g.fluid().isEmpty() ? FluidStack.EMPTY : g.fluid().copyWithAmount((int) Math.min(Integer.MAX_VALUE, held));
             }
 
             @Override
             public int getTankCapacity(int tank) {
                 Group g = group();
-                boolean gas = !g.fluid().isEmpty() && gas(g.fluid().getFluid());
-                return Math.round(g.room() * (gas ? BURST : 1f));
+                return Math.round(g.room() * (tank == 1 || g.gas() ? BURST : 1f));
             }
 
             @Override
             public boolean isFluidValid(int tank, FluidStack stack) {
-                return !mixed(group().fluid(), stack).isEmpty();
+                return nitrogen(stack.getFluid()) ? tank == 1 : tank == 0 && !mixed(group().fluid(), stack).isEmpty();
             }
 
             @Override
             public int fill(FluidStack resource, FluidAction action) {
                 if (level == null || level.isClientSide() || resource.isEmpty()) return 0;
                 Group g = group();
-                FluidStack both = mixed(g.total > 0 ? g.fluid() : FluidStack.EMPTY, resource);
-                if (both.isEmpty()) return 0;
-                boolean gas = gas(resource.getFluid());
-                // An empty tank lets its nitrogen go when gas is let in
-                float against = g.total == 0 && gas ? 0f : g.pressure(), stiff = g.total == 0 && gas ? 1f / g.room() : g.stiff();
+                boolean nitrogen = nitrogen(resource.getFluid());
+                FluidStack both = nitrogen ? FluidStack.EMPTY : mixed(g.total > 0 ? g.fluid() : FluidStack.EMPTY, resource);
+                if (both.isEmpty() && !nitrogen) return 0;
                 long now = level.getGameTime();
-                int in = Math.min(Pressure.against(against, stiff, gate, now, resource.getAmount()), g.upTo(Pressure.head(), gas));
+                float stiff = g.stiff(nitrogen || gasIn(resource));
+                int in = Math.min(Pressure.against(g.pressure(), stiff, gate, now, resource.getAmount()), g.upTo(Pressure.head(), resource));
                 if (in > 0 && action.execute()) {
-                    g.hold(both, g.total + in);
+                    if (nitrogen) g.charge(g.nitrogen + in);
+                    else g.hold(both, g.total + in);
                     g.blocks.getFirst().takenThisSecond += in;
                     gate.pass(now, in);
                 }
                 return in;
             }
 
+            /** Nitrogen only when nothing else is left: the pipes are under the water. */
             @Override
             public FluidStack drain(FluidStack resource, FluidAction action) {
-                return FluidStack.isSameFluidSameComponents(resource, group().fluid()) ? drain(resource.getAmount(), action) : FluidStack.EMPTY;
+                if (level == null || level.isClientSide() || resource.isEmpty()) return FluidStack.EMPTY;
+                Group g = group();
+                boolean ours = g.total > 0 ? FluidStack.isSameFluidSameComponents(resource, g.fluid()) : resource.getFluid() == Criticality.NITROGEN_STILL.get();
+                return ours ? drain(resource.getAmount(), action) : FluidStack.EMPTY;
             }
 
             @Override
             public FluidStack drain(int maxDrain, FluidAction action) {
                 if (level == null || level.isClientSide() || maxDrain <= 0) return FluidStack.EMPTY;
                 Group g = group();
+                if (g.total == 0) {
+                    int out = (int) Math.min(maxDrain, g.nitrogen);
+                    if (out > 0 && action.execute()) g.charge(g.nitrogen - out);
+                    return nitrogen(out);
+                }
                 int out = (int) Math.min(maxDrain, g.total);
-                if (out == 0) return FluidStack.EMPTY;
                 FluidStack given = g.fluid().copyWithAmount(out);
                 if (action.execute()) g.hold(g.fluid(), g.total - out);
                 return given;
@@ -485,7 +545,7 @@ final class PressureTank {
 
         @Override
         public boolean running() {
-            return group().total > 0;
+            return group().total + group().nitrogen > 0;
         }
 
         @Override
@@ -493,11 +553,11 @@ final class PressureTank {
             Group g = group();
             TankBlockEntity first = g.blocks.getFirst();
             FluidStack in = g.fluid();
-            boolean gas = !in.isEmpty() && gas(in.getFluid());
-            float full = gas ? g.pressure() / BURST : g.total / g.room();
+            float full = g.gas() ? g.pressure() / BURST : g.total / g.room();
             return List.of(Metered.percent("tank_level", "LEVEL", full * 100f, Scale.SUPPLY),
                     new Meter("tank_pressure", "PRESS", Math.round(g.pressure() * 100) + "%", Mth.clamp(g.pressure() / BURST, 0f, 1f), Scale.BUILDUP),
                     new Meter("tank_amount", "HOLDS", g.total + " mB", Mth.clamp(full, 0f, 1f), Scale.SUPPLY),
+                    new Meter("tank_nitrogen", "N2", g.nitrogen + " mB", Mth.clamp(g.nitrogen / g.room(), 0f, 1f), Scale.SUPPLY),
                     Metered.rate("tank_out", "OUT", first.given, Pressure.FULL_FLOW, Scale.LOAD),
                     Metered.rate("tank_in", "IN", first.taken, Pressure.FULL_FLOW, Scale.LOAD),
                     new Meter("tank_fluid", "FLUID", in.isEmpty() ? "EMPTY" : in.getHoverName().getString(), -1f, Scale.PLAIN));
@@ -521,8 +581,12 @@ final class PressureTank {
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.pressure_tank.title", first.shownSize)));
             ChatFormatting colour = first.shownPressure >= WARN ? ChatFormatting.RED : first.shownPressure >= 1.5f ? ChatFormatting.GOLD : ChatFormatting.AQUA;
             tooltip.add(line("pressure", colour, Math.round(first.shownPressure * 100), Math.round(BURST * 100)));
-            if (first.shownTotal == 0) tooltip.add(line("empty", ChatFormatting.GRAY));
-            else tooltip.add(line("holds", ChatFormatting.GRAY, in.getHoverName(), first.shownTotal, Math.round(first.shownSize * ROOM * (gas ? BURST : 1f))));
+            if (first.shownTotal > 0) tooltip.add(line("holds", ChatFormatting.GRAY, in.getHoverName(), first.shownTotal, Math.round(first.shownSize * ROOM * (gas ? BURST : 1f))));
+            if (first.shownNitrogen > 0) {
+                tooltip.add(line("nitrogen", ChatFormatting.GRAY, first.shownNitrogen));
+                double soaked = gas ? 0 : first.shownTotal * (double) SOAKS * first.shownPressure / first.shownNitrogen;
+                if (soaked >= 0.2) tooltip.add(line("soaked", ChatFormatting.GOLD, (int) Math.min(100, Math.round(soaked * 100))));
+            } else if (!gas) tooltip.add(line("no_nitrogen", ChatFormatting.GOLD));
             if (first.given > 0) tooltip.add(line("out", ChatFormatting.GREEN, first.given));
             if (first.taken > 0) tooltip.add(line("in", ChatFormatting.YELLOW, first.taken));
             if (first.shownPressure >= WARN) tooltip.add(line("warn", ChatFormatting.RED));
@@ -539,13 +603,16 @@ final class PressureTank {
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
             if (!fluid.isEmpty()) tag.put("Fluid", fluid.save(registries));
+            if (nitrogen > 0) tag.putInt("Nitrogen", nitrogen);
         }
 
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
             fluid = FluidStack.parseOptional(registries, tag.getCompound("Fluid"));
+            nitrogen = tag.getInt("Nitrogen");
             if (!tag.contains("Pressure")) return;
+            shownNitrogen = tag.getLong("AllNitrogen");
             shownPressure = tag.getFloat("Pressure");
             shownTotal = tag.getLong("Total");
             shownSize = tag.getInt("Size");
@@ -557,8 +624,10 @@ final class PressureTank {
         public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             CompoundTag tag = super.getUpdateTag(registries);
             if (!fluid.isEmpty()) tag.put("Fluid", fluid.save(registries));
+            if (nitrogen > 0) tag.putInt("Nitrogen", nitrogen);
             tag.putFloat("Pressure", shownPressure);
             tag.putLong("Total", shownTotal);
+            tag.putLong("AllNitrogen", shownNitrogen);
             tag.putInt("Size", shownSize);
             tag.putInt("Out", given);
             tag.putInt("In", taken);
@@ -673,7 +742,7 @@ final class PressureTank {
             if (out == 0 || !(level instanceof ServerLevel server)) return;
             Vec3 mouth = Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(way.getNormal()).scale(0.35));
             for (int i = 0; i < 2; i++)
-                server.sendParticles(Criticality.STEAM_JET_PARTICLE.get(), mouth.x, mouth.y, mouth.z, 0,
+                server.sendParticles(tank.steams() ? Criticality.STEAM_JET_PARTICLE.get() : net.minecraft.core.particles.ParticleTypes.CLOUD, mouth.x, mouth.y, mouth.z, 0,
                         way.getStepX() + (level.random.nextFloat() - 0.5) * 0.2, way.getStepY() + (level.random.nextFloat() - 0.5) * 0.2, way.getStepZ() + (level.random.nextFloat() - 0.5) * 0.2, 0.7);
             if (level.getGameTime() % 8 == 0) level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.2f, 0.8f);
         }

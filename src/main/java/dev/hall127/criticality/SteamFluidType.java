@@ -8,8 +8,18 @@ import java.util.function.Consumer;
 
 public class SteamFluidType extends FluidType {
 
+    /** Very light cyan, mostly see-through: like swirling steam. */
+    private static final int STEAM = 0xAAE8F8FF;
+
+    private final int tint;
+
     public SteamFluidType(Properties properties) {
+        this(properties, STEAM);
+    }
+
+    SteamFluidType(Properties properties, int tint) {
         super(properties);
+        this.tint = tint;
     }
 
     @Override
@@ -27,8 +37,7 @@ public class SteamFluidType extends FluidType {
             @Override public ResourceLocation getFlowingTexture() { return FLOW;    }
             @Override public ResourceLocation getOverlayTexture() { return OVERLAY; }
 
-            /** Very light cyan, mostly translucent — looks like swirling steam. */
-            @Override public int getTintColor() { return 0xAAE8F8FF; }
+            @Override public int getTintColor() { return tint; }
         });
     }
 }

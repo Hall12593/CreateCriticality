@@ -109,6 +109,8 @@ public class CommonModEvents {
                 (be, side) -> be.handler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.CHECK_VALVE_BE.get(),
                 (be, side) -> be.handler(side));
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.NITROGEN_GENERATOR_BE.get(),
+                (be, side) -> be.handler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.PRESSURE_TANK_BE.get(),
                 (be, side) -> be.getFluidHandler());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.STEAM_VENT_BE.get(),
@@ -152,6 +154,7 @@ public class CommonModEvents {
             BlockStressValues.IMPACTS.register(Criticality.PUMP_MOTOR_DRIVE.get(), () -> LargePump.STRESS);
             // Holding chunks is heavy: 4096 SU at 256 RPM, 512 at 32
             BlockStressValues.IMPACTS.register(Criticality.PLANT_ANCHOR.get(), () -> 16.0);
+            BlockStressValues.IMPACTS.register(Criticality.NITROGEN_GENERATOR.get(), () -> NitrogenGenerator.STRESS);
             BlockStressValues.IMPACTS.register(Criticality.RADIO_BASE.get(), () -> 8.0);
         });
     }

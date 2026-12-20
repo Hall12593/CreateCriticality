@@ -97,6 +97,16 @@ public class Criticality {
                     () -> new BucketItem(STEAM_STILL.get(),
                             new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
 
+    // ── Nitrogen: only ever in tanks and pipes, so without a block or a bucket ─
+
+    public static final DeferredHolder<FluidType, SteamFluidType> NITROGEN_FLUID_TYPE =
+            FLUID_TYPES.register("nitrogen", () -> new SteamFluidType(
+                    FluidType.Properties.create().density(-50).viscosity(200).temperature(293), 0x88C8D4DC));
+    public static final DeferredHolder<Fluid, SteamFluid.Still> NITROGEN_STILL =
+            FLUIDS.register("nitrogen", () -> new SteamFluid.Still(SteamFluid.NITROGEN_PROPERTIES));
+    public static final DeferredHolder<Fluid, SteamFluid.Flowing> NITROGEN_FLOWING =
+            FLUIDS.register("flowing_nitrogen", () -> new SteamFluid.Flowing(SteamFluid.NITROGEN_PROPERTIES));
+
     // ── Exhaust steam (turbine output) ────────────────────────────────────────
 
     public static final DeferredHolder<FluidType, SteamFluidType> EXHAUST_STEAM_FLUID_TYPE =
@@ -348,6 +358,13 @@ public class Criticality {
     public static final DeferredItem<BlockItem> CHECK_VALVE_ITEM = ITEMS.registerSimpleBlockItem("check_valve", CHECK_VALVE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CheckValve.CheckBlockEntity>> CHECK_VALVE_BE =
             BLOCK_ENTITY_TYPES.register("check_valve", () -> BlockEntityType.Builder.of(CheckValve.CheckBlockEntity::new, CHECK_VALVE.get()).build(null));
+    public static final DeferredBlock<NitrogenGenerator.GeneratorBlock> NITROGEN_GENERATOR = BLOCKS.registerBlock("nitrogen_generator",
+            NitrogenGenerator.GeneratorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> NITROGEN_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem("nitrogen_generator", NITROGEN_GENERATOR);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NitrogenGenerator.GeneratorBlockEntity>> NITROGEN_GENERATOR_BE =
+            BLOCK_ENTITY_TYPES.register("nitrogen_generator", () -> BlockEntityType.Builder.of(
+                    NitrogenGenerator.GeneratorBlockEntity::new, NITROGEN_GENERATOR.get()).build(null));
     public static final DeferredBlock<SteamVent.VentBlock> STEAM_VENT = BLOCKS.registerBlock("steam_vent",
             SteamVent.VentBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f)
                     .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
@@ -1109,6 +1126,7 @@ public class Criticality {
                 output.accept(CHECK_VALVE_ITEM.get());
                 output.accept(PRESSURE_TANK_ITEM.get());
                 output.accept(RELIEF_VALVE_ITEM.get());
+                output.accept(NITROGEN_GENERATOR_ITEM.get());
                 output.accept(STEAM_VENT_ITEM.get());
                 output.accept(REACTOR_INTERNAL_PUMP_ITEM.get());
                 output.accept(PLANT_ANCHOR_ITEM.get());

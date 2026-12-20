@@ -72,6 +72,7 @@ public class ClientModEvents {
             registerTooltip(Criticality.CHECK_VALVE_ITEM.get());
             registerTooltip(Criticality.PRESSURE_TANK_ITEM.get());
             registerTooltip(Criticality.RELIEF_VALVE_ITEM.get());
+            registerTooltip(Criticality.NITROGEN_GENERATOR_ITEM.get());
             registerTooltip(Criticality.STEAM_VENT_ITEM.get());
             registerTooltip(Criticality.HEAT_DISPLAY_ITEM.get());
             registerTooltip(Criticality.MIMIC_BOARD_ITEM.get());
@@ -174,6 +175,7 @@ public class ClientModEvents {
                 Criticality.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
+        event.registerBlockEntityRenderer(Criticality.NITROGEN_GENERATOR_BE.get(), com.simibubi.create.content.kinetics.base.ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.RADIO_BASE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_SELECT_PANEL_BE.get(), RodSelect.PanelRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_MOTION_CONTROLS_BE.get(), RodSelect.MotionRenderer::new);

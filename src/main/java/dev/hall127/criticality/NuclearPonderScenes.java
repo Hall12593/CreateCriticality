@@ -2380,28 +2380,37 @@ public final class NuclearPonderScenes {
 
         BlockPos valve = util.grid().at(3, 1, 4), check = util.grid().at(2, 1, 4), port = util.grid().at(0, 1, 4), relief = util.grid().at(6, 4, 4);
         Vec3 side = util.vector().blockSurface(util.grid().at(6, 2, 3), Direction.NORTH), wall = util.vector().blockSurface(port, Direction.EAST);
-        Selection pump = util.select().fromTo(6, 1, 0, 6, 1, 2), cog = util.select().position(5, 1, 1);
+        Selection pump = util.select().fromTo(6, 1, 0, 6, 1, 2), cog = util.select().position(5, 1, 1), nitrogen = util.select().fromTo(7, 1, 2, 8, 1, 2);
         scene.world().showSection(util.select().fromTo(5, 1, 3, 7, 3, 5), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(110)
-                .text("A Pressure Tank pushes its fluid out by itself, with no pump and no power. Tanks placed together join into one, and Industrial Pipes go on any side.")
+                .text("A Pressure Tank is a tank like any other at first: water fills it to the top, without any pressure. Tanks placed together join into one, and Industrial Pipes go on any side.")
                 .pointAt(side).placeNearTarget().attachKeyFrame();
         scene.idle(120);
 
         scene.world().setKineticSpeed(util.select().fromTo(5, 1, 1, 6, 1, 1), 128);
         scene.world().showSection(pump.add(cog), Direction.SOUTH);
         scene.idle(15);
-        scene.overlay().showText(120)
-                .text("Nitrogen fills the room over the water. An Industrial Pump squeezes it: the fuller the tank, the higher the pressure. Mechanical Pumps only get it half full.")
-                .pointAt(util.vector().topOf(6, 1, 1)).placeNearTarget().attachKeyFrame();
-        scene.idle(130);
+        scene.idle(30);
+        scene.world().setKineticSpeed(nitrogen, 128);
+        scene.world().showSection(nitrogen, Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(130)
+                .text("So leave some room, and pump nitrogen in over the water. A Nitrogen Generator makes it out of the air. The more nitrogen in the less room, the higher the pressure.")
+                .pointAt(util.vector().topOf(7, 1, 2)).placeNearTarget().attachKeyFrame();
+        scene.idle(140);
+
+        scene.overlay().showText(130)
+                .text("Half water and half nitrogen works well. With hardly any room left, most of the nitrogen goes into the water, and the first bit of water let out takes the pressure with it.")
+                .pointAt(side).placeNearTarget();
+        scene.idle(140);
 
         scene.world().showSection(util.select().fromTo(0, 1, 2, 0, 3, 6), Direction.EAST);
         scene.idle(10);
         scene.world().showSection(util.select().fromTo(1, 1, 4, 4, 1, 4), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(100)
-                .text("That makes an emergency cooling system. Fill the tank, shut the valve, and open it when the reactor needs water.")
+                .text("Now the tank pushes by itself, with no pump and no power. Shut the valve, and open it when the reactor needs water.")
                 .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
 
@@ -2426,7 +2435,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().position(relief), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(100)
-                .text("At 200 percent the tank bursts. A Relief Valve on it opens at 170 percent and shuts again at 160.")
+                .text("At 200 percent the tank bursts: pumping in more water squeezes the nitrogen. A Relief Valve lets gas out at 170 percent and shuts again at 160.")
                 .pointAt(util.vector().centerOf(relief)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
 

@@ -40,6 +40,9 @@ final class Pressure {
     /** Industrial Pumps and Circulating Water Pumps: past any reactor, and past what a tank can bear. */
     private static final Drive PUMP = new Drive(2.2f, 0.7f, 0f);
 
+    /** A Nitrogen Generator: each bit more pressure slows it, down to nothing below where a Relief Valve opens. */
+    private static final Drive COMPRESSOR = new Drive(1.6f, 1.6f, 0f);
+
     private static Drive now = COPPER;
 
     private static int with(Drive drive, IntSupplier push) {
@@ -54,6 +57,10 @@ final class Pressure {
 
     static int byPump(IntSupplier push) {
         return with(PUMP, push);
+    }
+
+    static int byCompressor(IntSupplier push) {
+        return with(COMPRESSOR, push);
     }
 
     static int byVessel(float pressure, float stiff, IntSupplier push) {

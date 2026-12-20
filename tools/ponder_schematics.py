@@ -419,7 +419,7 @@ def plant_gauges():
 
 
 def pressure_tank():
-    """A Pressure Tank of 27 blocks with a Relief Valve, the Industrial Pump that fills it, and the
+    """A Pressure Tank of 27 blocks with a Relief Valve, the Industrial Pump and the Nitrogen Generator that fill it, and the
     line through a valve and a Check Valve to a port in a piece of reactor wall."""
     b = {}
     plate(b, 9, 9)
@@ -440,6 +440,8 @@ def pressure_tank():
     b[(6, 1, 2)] = pipe(['north', 'south'])
     b[(6, 1, 1)] = M + 'industrial_pump[facing=south,axis_along_first=true]'
     b[(5, 1, 1)] = 'create:shaft[axis=x,waterlogged=false]'
+    b[(7, 1, 2)] = M + 'nitrogen_generator[facing=south]'
+    b[(8, 1, 2)] = 'create:shaft[axis=x,waterlogged=false]'
     write('pipes/pressure_tank', b)
 
 

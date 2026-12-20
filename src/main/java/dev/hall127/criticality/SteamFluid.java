@@ -41,6 +41,12 @@ public abstract class SteamFluid extends BaseFlowingFluid {
             .slopeFindDistance(2)
             .tickRate(4);
 
+    /** Not steam, but a gas like it: only in tanks and pipes. */
+    static final BaseFlowingFluid.Properties NITROGEN_PROPERTIES = new BaseFlowingFluid.Properties(
+            () -> Criticality.NITROGEN_FLUID_TYPE.get(),
+            () -> Criticality.NITROGEN_STILL.get(),
+            () -> Criticality.NITROGEN_FLOWING.get());
+
     protected SteamFluid(BaseFlowingFluid.Properties properties) {
         super(properties);
     }

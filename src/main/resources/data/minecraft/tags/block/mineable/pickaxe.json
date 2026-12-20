@@ -40,6 +40,7 @@
     "criticality:cable_hub",
     "criticality:level_transmitter",
     "criticality:pressure_tank",
+    "criticality:nitrogen_generator",
     "criticality:check_valve",
     "criticality:relief_valve",
     "criticality:reactor_data_port",

@@ -124,6 +124,8 @@ public class IndustrialPipeBlock extends PipeBlock {
         // A big pump's nozzle takes a pipe on its open face only
         if (state.getBlock() instanceof LargePump.NozzleBlock)
             return state.getValue(LargePump.NozzleBlock.FACING) == direction.getOpposite();
+        if (state.getBlock() instanceof NitrogenGenerator.GeneratorBlock)
+            return state.getValue(NitrogenGenerator.GeneratorBlock.HORIZONTAL_FACING) == direction.getOpposite();
         // A valve takes pipes at its two ends only
         if (state.getBlock() instanceof IndustrialValve.ValveBlock)
             return state.getValue(IndustrialValve.AXIS) == direction.getAxis();

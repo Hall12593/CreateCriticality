@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "criticality:block/nitrogen_generator"
+    },
+    "facing=east": {
+      "model": "criticality:block/nitrogen_generator",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "criticality:block/nitrogen_generator",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "criticality:block/nitrogen_generator",
+      "y": 270
+    }
+  }
+}
