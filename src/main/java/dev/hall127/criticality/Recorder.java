@@ -388,16 +388,14 @@ public final class Recorder {
             return dirty;
         }
 
-        /** The blocks of this and the recorders beside it that have a cable; this block if none has. Looked up every two seconds. */
+        /** Where this and the recorders beside it are on a cable (see {@link CustomAnnunciator#wired}). Looked up every two seconds. */
         List<BlockPos> points() {
             if (!SignalNetwork.required()) return List.of(worldPosition);
             if (pointsAt != Long.MIN_VALUE && level.getGameTime() >= pointsAt && level.getGameTime() - pointsAt < 40) return points;
             pointsAt = level.getGameTime();
             BlockState mine = getBlockState();
-            List<BlockPos> found = CustomAnnunciator.surface(level, worldPosition, mine, s -> s.getBlock() instanceof PanelBlock
-                    && s.getValue(PanelBlock.FACE) == mine.getValue(PanelBlock.FACE) && s.getValue(PanelBlock.FACING) == mine.getValue(PanelBlock.FACING))
-                    .stream().filter(p -> SignalNetwork.cabled(level, p)).toList();
-            return points = found.isEmpty() ? List.of(worldPosition) : found;
+            return points = CustomAnnunciator.wired(level, worldPosition, mine, CustomAnnunciator.surface(level, worldPosition, mine, s -> s.getBlock() instanceof PanelBlock
+                    && s.getValue(PanelBlock.FACE) == mine.getValue(PanelBlock.FACE) && s.getValue(PanelBlock.FACING) == mine.getValue(PanelBlock.FACING)));
         }
 
         /** Saves, and tells the players near by. */

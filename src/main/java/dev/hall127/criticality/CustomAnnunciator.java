@@ -308,6 +308,25 @@ public final class CustomAnnunciator {
         return seen;
     }
 
+    /**
+     * Where panels side by side are on a cable: their own blocks that have one; with none of their own,
+     * those of the Mimic Boards and desks they touch, as when one is set into a gap in a board. This block if there are none at all.
+     */
+    static List<BlockPos> wired(Level level, BlockPos pos, BlockState state, Collection<BlockPos> panels) {
+        List<BlockPos> own = panels.stream().filter(p -> SignalNetwork.cabled(level, p)).toList();
+        if (!own.isEmpty()) return own;
+        // Touching a board as another board would
+        BlockState as = Criticality.MIMIC_BOARD.get().defaultBlockState().setValue(PanelBlock.FACE, state.getValue(PanelBlock.FACE)).setValue(PanelBlock.FACING, state.getValue(PanelBlock.FACING));
+        BlockPos right = HeatDisplay.step(state, false), down = HeatDisplay.step(state, true);
+        Set<BlockPos> found = new LinkedHashSet<>();
+        for (BlockPos at : panels)
+            for (BlockPos next : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
+                if (level.isLoaded(next) && !found.contains(next) && level.getBlockEntity(next) instanceof MimicBoard.BoardBlockEntity board && MimicBoard.joins(as, at, board.getBlockState(), next))
+                    found.addAll(board.points());
+        found.removeIf(p -> !SignalNetwork.cabled(level, p));
+        return found.isEmpty() ? List.of(pos) : List.copyOf(found);
+    }
+
     /** Joined panels, worked by a click on them or by the Annunciator Controls. */
     private record Group(List<PanelBlockEntity> panels) implements Annunciator.Working {
         @Override
@@ -367,7 +386,7 @@ public final class CustomAnnunciator {
             if (panel.isRemoved() || panel.getLevel() != level || done.contains(panel)) continue;
             List<PanelBlockEntity> joined = joined(level, panel.getBlockPos(), panel.getBlockState());
             done.addAll(joined);
-            if (SignalNetwork.required() ? joined.stream().anyMatch(p -> SignalNetwork.connected(level, pos, p.getBlockPos()))
+            if (SignalNetwork.required() ? SignalNetwork.connected(level, joined.getFirst().points(), pos)
                     : panel.getBlockPos().closerThan(pos, 32)) found.add(new Group(joined));
         }
         return found;
@@ -561,14 +580,12 @@ public final class CustomAnnunciator {
             if (dirty) changed();
         }
 
-        /** The blocks of the joined panels with a cable; this block if there are none. Looked up every two seconds. */
+        /** Where the joined panels are on a cable (see {@link #wired}). Looked up every two seconds. */
         List<BlockPos> points() {
             if (!SignalNetwork.required()) return List.of(worldPosition);
             if (pointsAt != Long.MIN_VALUE && level.getGameTime() >= pointsAt && level.getGameTime() - pointsAt < 40) return points;
             pointsAt = level.getGameTime();
-            List<BlockPos> found = new ArrayList<>();
-            for (PanelBlockEntity panel : joined(level, worldPosition, getBlockState())) if (SignalNetwork.cabled(level, panel.getBlockPos())) found.add(panel.getBlockPos());
-            return points = found.isEmpty() ? List.of(worldPosition) : found;
+            return points = wired(level, worldPosition, getBlockState(), surface(level, worldPosition, getBlockState(), s -> s == getBlockState()));
         }
 
         /** Server: looks at every window's machines; true if any window shows differently. */

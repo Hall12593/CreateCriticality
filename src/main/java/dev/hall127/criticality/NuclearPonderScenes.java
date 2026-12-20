@@ -2032,7 +2032,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().position(hub), Direction.DOWN);
         scene.idle(10);
         scene.overlay().showText(100)
-                .text("Run a Signal Cable from it to a Cable Hub of your plant. Then right-click a blank window to set it up.")
+                .text("Run a Signal Cable from it to a Cable Hub of your plant, or put it beside a Mimic Board that has one. Then right-click a blank window to set it up.")
                 .pointAt(util.vector().centerOf(hub)).placeNearTarget().attachKeyFrame();
         scene.idle(40);
         scene.overlay().showControls(util.vector().blockSurface(left, Direction.NORTH), Pointing.DOWN, 50).rightClick();
@@ -2104,7 +2104,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().position(hub), Direction.DOWN);
         scene.idle(10);
         scene.overlay().showText(90)
-                .text("String a Signal Cable from one of them to a Cable Hub of your plant. Those side by side share it.")
+                .text("String a Signal Cable from one of them to a Cable Hub of your plant. Those side by side share it, and beside a Mimic Board they use the cable of the board.")
                 .pointAt(util.vector().centerOf(hub)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showControls(util.vector().blockSurface(chart, Direction.NORTH), Pointing.DOWN, 50).rightClick();
