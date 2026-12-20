@@ -29,6 +29,7 @@ final class NuclearConnectedTextures {
     private static final CTSpriteShiftEntry REACTOR_GLASS = omni("reactor_glass");
     private static final CTSpriteShiftEntry TURBINE_CASING = omni("turbine_casing");
     private static final CTSpriteShiftEntry CONDENSER = omni("condenser");
+    private static final CTSpriteShiftEntry PRESSURE_TANK = omni("pressure_tank");
     private static final CTSpriteShiftEntry MIMIC_BOARD = omni("mimic_board");
 
     private static final CTSpriteShiftEntry CONTROL_DESK = CTSpriteShifter.getCT(AllCTTypes.HORIZONTAL,
@@ -49,6 +50,7 @@ final class NuclearConnectedTextures {
         wrap(models, Criticality.REACTOR_GLASS, REACTOR_GLASS);
         wrap(models, Criticality.TURBINE_CASING, TURBINE_CASING);
         wrap(models, Criticality.CONDENSER, CONDENSER);
+        wrap(models, Criticality.PRESSURE_TANK, PRESSURE_TANK);
         // Boards join only those facing the same way: a trace runs on from one to the next
         wrap(models, Criticality.MIMIC_BOARD, new SimpleCTBehaviour(MIMIC_BOARD) {
             @Override

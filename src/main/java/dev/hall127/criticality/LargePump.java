@@ -402,7 +402,7 @@ public final class LargePump {
             if (out.isEmpty()) return 0;
             List<IndustrialPipes.Outlet> in = new java.util.ArrayList<>();
             for (BlockPos n : suction) in.addAll(IndustrialPipes.outlets(level, n, level.getBlockState(n).getValue(NozzleBlock.FACING)));
-            return IndustrialPipes.pump(level, in, List.copyOf(out), budget);
+            return Pressure.byPump(() -> IndustrialPipes.pump(level, in, List.copyOf(out), budget));
         }
 
         // ── Panel target ──

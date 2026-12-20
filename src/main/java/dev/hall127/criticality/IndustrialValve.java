@@ -284,24 +284,27 @@ public final class IndustrialValve {
             List<IndustrialPipes.Outlet> out = IndustrialPipes.outlets(level, worldPosition, in.getOpposite());
             forwarding = true;
             try {
-                if (action.simulate()) {
-                    int took = 0;
-                    for (IndustrialPipes.Outlet o : out) {
-                        if (took >= amount) break;
-                        if (!level.isLoaded(o.pos())) continue;
-                        IFluidHandler h = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, o.pos(), o.side());
-                        if (h != null) took += h.fill(resource.copyWithAmount(amount - took), IFluidHandler.FluidAction.SIMULATE);
-                    }
-                    return Math.min(took, amount);
-                }
-                Held held = new Held(resource.copyWithAmount(amount));
-                int moved = IndustrialPipes.push(level, out, held, amount);
+                int moved = IndustrialPipes.through(level, out, resource.copyWithAmount(amount), action);
+                if (action.simulate()) return moved;
                 passed += moved;
                 movedThisSecond += moved;
                 return moved;
             } finally {
                 forwarding = false;
             }
+        }
+
+        /** Fluid pushed back through it by what stands at its other end: counted as flow, and held to what the opening lets by. */
+        int back(int amount) {
+            long now = level.getGameTime();
+            if (now != tick) {
+                tick = now;
+                passed = 0;
+            }
+            int through = Math.max(0, Math.min(amount, Math.round(FULL_FLOW * opening / 100f) - passed));
+            passed += through;
+            movedThisSecond += through;
+            return through;
         }
 
         @Override

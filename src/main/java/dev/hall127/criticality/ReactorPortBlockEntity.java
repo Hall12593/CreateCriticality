@@ -74,7 +74,12 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         public int fill(FluidStack resource, FluidAction action) {
             ReactorControllerBlockEntity be = reactor();
             if (be == null || !isFeedWater(resource)) return 0;
-            return be.fillWater(resource.getAmount(), action.simulate());
+            long now = level.getGameTime();
+            int in = Pressure.against(be.pressure(), 0f, gate, now, resource.getAmount());
+            if (action.execute()) weak(in == 0 && Pressure.tooWeak(be.pressure()));
+            int added = in == 0 ? 0 : be.fillWater(in, action.simulate());
+            if (action.execute()) gate.pass(now, added);
+            return added;
         }
 
         @Override
@@ -92,6 +97,44 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         }
     };
 
+    private final Pressure.Gate gate = new Pressure.Gate();
+    /** The last pump that fed it was too weak for the pressure inside. */
+    private boolean weak;
+
+    private void weak(boolean now) {
+        if (now == weak) return;
+        weak = now;
+        setChanged();
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /**
+     * What the vessel pushes back out through this port into something with less pressure: water where
+     * the port lies under the surface, else steam, which a tank of water turns into a tenth as much
+     * water. Returns how much arrives.
+     */
+    int giveBack(int most, boolean asSteam) {
+        ReactorControllerBlockEntity be = reactor();
+        if (be == null || !be.ready() || most <= 0) return 0;
+        boolean under = be.underWater(worldPosition);
+        if (asSteam) return under ? 0 : be.drainSteam(most, false);
+        if (!under) return be.drainSteam((int) Math.min(most * (long) SteamFluid.STEAM_PER_WATER, be.steam) / SteamFluid.STEAM_PER_WATER * SteamFluid.STEAM_PER_WATER, false) / SteamFluid.STEAM_PER_WATER;
+        int out = Math.min(most, (int) be.water);
+        be.water -= out;
+        return out;
+    }
+
+    /** The pressure behind it; none without a reactor. */
+    float pressure() {
+        ReactorControllerBlockEntity be = reactor();
+        return be == null ? 0f : be.pressure();
+    }
+
+    boolean underWater() {
+        ReactorControllerBlockEntity be = reactor();
+        return be != null && be.underWater(worldPosition);
+    }
+
     /** Clean water, or the water the condensers give back. */
     static boolean isFeedWater(FluidStack stack) {
         return stack.getFluid() == Fluids.WATER || stack.getFluid() == Criticality.CONTAMINATED_WATER_STILL.get();
@@ -106,7 +149,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         if (level == null) return;
         ReactorControllerBlockEntity reactor = reactor();
         if (reactor != null && IndustrialPipes.attached(level, worldPosition))
-            movedThisSecond += IndustrialPipes.push(level, worldPosition, handler, pushRate(reactor));
+            movedThisSecond += Pressure.byVessel(reactor.pressure(), 1f / reactor.steamCapacity(), () -> IndustrialPipes.push(level, worldPosition, handler, pushRate(reactor)));
         if (level.getGameTime() % REPORT_TICKS == 0) {
             int nowFlow = Math.round(movedThisSecond / (float) REPORT_TICKS);
             int nowOutlets = IndustrialPipes.attached(level, worldPosition)
@@ -135,7 +178,11 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
 
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
-        if (!highFlow()) return false;
+        if (weak) {
+            tooltip.add(Component.literal("    ").append(getBlockState().getBlock().getName()));
+            tooltip.add(Component.literal("    ").append(Component.translatable("criticality.reactor_port.weak_pump").withStyle(ChatFormatting.RED)));
+        }
+        if (!highFlow()) return weak && GoggleText.wrap(tooltip);
         tooltip.add(Component.literal("    ").append(Component.translatable("criticality.high_flow_port.title")));
         tooltip.add(Component.literal("    ").append(outlets == 0
                 ? Component.translatable("criticality.high_flow_port.no_pipes").withStyle(ChatFormatting.RED)
@@ -154,6 +201,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         tag.putInt("Outlets", outlets);
         tag.putInt("Rate", rate);
         tag.putInt("Asleep", asleep);
+        tag.putBoolean("Weak", weak);
         return tag;
     }
 
@@ -163,6 +211,7 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         outlets = tag.getInt("Outlets");
         rate = tag.getInt("Rate");
         asleep = tag.getInt("Asleep");
+        weak = tag.getBoolean("Weak");
     }
 
     @Override

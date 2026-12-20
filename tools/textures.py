@@ -110,6 +110,16 @@ def casings():
     return base
 
 
+TANK = ['#9a9d94', '#a9aca2', '#b6b9ae', '#c3c5ba', '#cfd1c6']
+
+
+def pressure_tank():
+    """The reactor casing's template again, in the pale paint of a plant's big tanks."""
+    base, sheet = recolour([template('railway_casing'), template('railway_casing_connected')], BLUED, TANK)
+    save(base, 'pressure_tank')
+    save(sheet, 'pressure_tank_connected')
+
+
 PAINT = ['#46544d', '#4b5a53', '#4f5f57', '#526259']
 
 
@@ -1016,6 +1026,7 @@ def main():
     mimic_board()
     control_desk()
     trace_pen()
+    pressure_tank()
 
 
 if __name__ == '__main__':

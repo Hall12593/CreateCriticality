@@ -58,6 +58,7 @@ public final class IndustrialPipes {
         if (event.getLevel().isClientSide()) return;
         chunkLoaded();
         CondenserBlockEntity.chunkLoaded();
+        PressureTank.chunkLoaded();
     }
 
     /** A chunk loaded: a network that ended at the edge of the loaded world may go on further now. */
@@ -228,6 +229,19 @@ public final class IndustrialPipes {
             }
             return got == 0 ? FluidStack.EMPTY : new FluidStack(net.minecraft.world.level.material.Fluids.WATER, got);
         }
+    }
+
+    /** What a valve does with fluid pushed into it: hands it on to the outlets behind it and keeps none. Returns how much they took, or would take. */
+    static int through(Level level, List<Outlet> outlets, FluidStack fluid, IFluidHandler.FluidAction action) {
+        if (action.execute()) return push(level, outlets, new IndustrialValve.Held(fluid), fluid.getAmount());
+        int took = 0;
+        for (Outlet o : outlets) {
+            if (took >= fluid.getAmount()) break;
+            if (!level.isLoaded(o.pos())) continue;
+            IFluidHandler h = level.getCapability(Capabilities.FluidHandler.BLOCK, o.pos(), o.side());
+            if (h != null) took += h.fill(fluid.copyWithAmount(fluid.getAmount() - took), IFluidHandler.FluidAction.SIMULATE);
+        }
+        return Math.min(took, fluid.getAmount());
     }
 
     private static int pushOne(Level level, List<Outlet> outlets, IFluidHandler from, FluidStack offer) {

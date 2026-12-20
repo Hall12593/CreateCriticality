@@ -2,6 +2,7 @@
   "values": [
     "criticality:cable_hub",
     "criticality:level_transmitter",
+    "criticality:pressure_tank",
     "criticality:rod_lever",
     "criticality:control_rod_drive",
     "criticality:reactor_computer",

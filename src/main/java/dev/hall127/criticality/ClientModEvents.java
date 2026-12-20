@@ -69,6 +69,9 @@ public class ClientModEvents {
             registerTooltip(Criticality.PUSH_BUTTON_ITEM.get());
             registerTooltip(Criticality.PANEL_RELAY_ITEM.get());
             registerTooltip(Criticality.INDUSTRIAL_VALVE_ITEM.get());
+            registerTooltip(Criticality.CHECK_VALVE_ITEM.get());
+            registerTooltip(Criticality.PRESSURE_TANK_ITEM.get());
+            registerTooltip(Criticality.RELIEF_VALVE_ITEM.get());
             registerTooltip(Criticality.STEAM_VENT_ITEM.get());
             registerTooltip(Criticality.HEAT_DISPLAY_ITEM.get());
             registerTooltip(Criticality.MIMIC_BOARD_ITEM.get());

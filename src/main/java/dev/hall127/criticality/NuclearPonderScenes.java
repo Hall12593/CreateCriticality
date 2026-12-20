@@ -271,7 +271,7 @@ public final class NuclearPonderScenes {
 
         scene.overlay().showBigLine(PonderPalette.BLUE, util.vector().topOf(condenser), util.vector().topOf(1, 3, 2), 100);
         scene.overlay().showText(90)
-                .text("The condensed water comes out of a green Condenser Port as Contaminated Water. Pump it back into a Reactor Port to close the loop.")
+                .text("The condensed water comes out of a green Condenser Port as Contaminated Water. Pump it back into a Reactor Port to close the loop. Above half pressure only an Industrial Pump is strong enough.")
                 .pointAt(util.vector().topOf(1, 3, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(110)
@@ -2359,6 +2359,77 @@ public final class NuclearPonderScenes {
                 .text("Speed Lever: right-click up a notch, sneak down; 0 to 100 percent. Switch: on or off. Knob: a step up or down, springing back. Button: one pulse. A dye paints a plate, or a button's cap.")
                 .pointAt(face).placeNearTarget().attachKeyFrame();
         scene.idle(130);
+    }
+
+    public static void pressureTank(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("pressure_tank", "Pressure Tanks and Emergency Cooling");
+        scene.scaleSceneView(0.85f);
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos valve = util.grid().at(3, 1, 4), check = util.grid().at(2, 1, 4), port = util.grid().at(0, 1, 4), relief = util.grid().at(6, 4, 4);
+        Vec3 side = util.vector().blockSurface(util.grid().at(6, 2, 3), Direction.NORTH), wall = util.vector().blockSurface(port, Direction.EAST);
+        Selection pump = util.select().fromTo(6, 1, 0, 6, 1, 2), cog = util.select().position(5, 1, 1);
+        scene.world().showSection(util.select().fromTo(5, 1, 3, 7, 3, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("A Pressure Tank pushes its fluid out by itself, with no pump and no power. Tanks placed together join into one, and Industrial Pipes go on any side.")
+                .pointAt(side).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().setKineticSpeed(util.select().fromTo(5, 1, 1, 6, 1, 1), 128);
+        scene.world().showSection(pump.add(cog), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(120)
+                .text("Nitrogen fills the room over the water. An Industrial Pump squeezes it: the fuller the tank, the higher the pressure. Mechanical Pumps only get it half full.")
+                .pointAt(util.vector().topOf(6, 1, 1)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 2, 0, 3, 6), Direction.EAST);
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(1, 1, 4, 4, 1, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("That makes an emergency cooling system. Fill the tank, shut the valve, and open it when the reactor needs water.")
+                .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().modifyBlock(valve, s -> s.setValue(IndustrialValve.OPEN, true), false);
+        scene.effects().indicateSuccess(valve);
+        scene.overlay().showText(110)
+                .text("Water goes in while the tank has more pressure than the reactor: fast at first, then slower and slower, until both are equal.")
+                .pointAt(wall).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.overlay().showOutline(PonderPalette.BLUE, check, util.select().position(check), 100);
+        scene.overlay().showText(110)
+                .text("If the reactor has more, it pushes its own water back into the tank. A Check Valve lets fluid through one way only.")
+                .pointAt(util.vector().topOf(check)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.overlay().showText(100)
+                .text("So let the reactor's steam out first, through a Steam Vent: its pressure falls, and the tank can give it all its water.")
+                .pointAt(wall).placeNearTarget();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().position(relief), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("At 200 percent the tank bursts. A Relief Valve on it opens at 170 percent and shuts again at 160.")
+                .pointAt(util.vector().centerOf(relief)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.overlay().showText(80)
+                .text("Steam can be stored too. It needs no nitrogen: the more steam, the higher the pressure.")
+                .pointAt(side).placeNearTarget();
+        scene.idle(90);
+
+        scene.overlay().showText(100)
+                .text("Reactor pressure pushes back on pumps as well: above half of full pressure, only Industrial Pumps can feed it.")
+                .pointAt(wall).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
     }
 
     public static void valveAndVent(SceneBuilder builder, SceneBuildingUtil util) {

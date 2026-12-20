@@ -127,6 +127,8 @@ public class IndustrialPipeBlock extends PipeBlock {
         // A valve takes pipes at its two ends only
         if (state.getBlock() instanceof IndustrialValve.ValveBlock)
             return state.getValue(IndustrialValve.AXIS) == direction.getAxis();
+        if (state.getBlock() instanceof CheckValve.CheckBlock)
+            return state.getValue(CheckValve.CheckBlock.FACING).getAxis() == direction.getAxis();
         return level instanceof Level l && l.getCapability(Capabilities.FluidHandler.BLOCK, other, direction.getOpposite()) != null;
     }
 
@@ -186,7 +188,7 @@ public class IndustrialPipeBlock extends PipeBlock {
     /** A block a valve or pump lines up with: a pipe, a valve or a pump. */
     static boolean pipeLike(BlockState state) {
         return state.getBlock() instanceof IndustrialPipeBlock || state.getBlock() instanceof IndustrialValve.ValveBlock
-                || state.getBlock() instanceof IndustrialPumpBlock;
+                || state.getBlock() instanceof IndustrialPumpBlock || state.getBlock() instanceof CheckValve.CheckBlock;
     }
 
     /**

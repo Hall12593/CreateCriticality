@@ -64,6 +64,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
                         new Scene("pipes/industrial", NuclearPonderScenes::industrialPiping, HIGH_FLOW_REACTOR_PORT_ITEM, INDUSTRIAL_PIPE_ITEM, INDUSTRIAL_PUMP_ITEM),
                         new Scene("pipes/painting", NuclearPonderScenes::painting, INDUSTRIAL_PIPE_ITEM, PIPE_JOINER_ITEM, PAINT_ROLLER),
                         new Scene("signal_cable/network", NuclearPonderScenes::valveAndVent, INDUSTRIAL_VALVE_ITEM, STEAM_VENT_ITEM, INDUSTRIAL_PUMP_ITEM),
+                        new Scene("pipes/pressure_tank", NuclearPonderScenes::pressureTank, PRESSURE_TANK_ITEM, CHECK_VALVE_ITEM, RELIEF_VALVE_ITEM),
                         new Scene("condenser/group", NuclearPonderScenes::condensers, CONDENSER_ITEM, CONDENSER_PORT_ITEM, WARM_WATER_BUCKET, CONTAMINATED_WATER_BUCKET),
                         new Scene("cooling_tower/tower", NuclearPonderScenes::coolingTower, COOLING_TOWER_SPRAYER_ITEM, COOLING_TOWER_FILL_ITEM,
                                 COOLING_TOWER_BASIN_ITEM, WARM_WATER_BUCKET)),

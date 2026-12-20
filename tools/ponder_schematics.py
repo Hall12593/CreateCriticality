@@ -418,6 +418,31 @@ def plant_gauges():
     write('control_room/plant_gauges', b)
 
 
+def pressure_tank():
+    """A Pressure Tank of 27 blocks with a Relief Valve, the Industrial Pump that fills it, and the
+    line through a valve and a Check Valve to a port in a piece of reactor wall."""
+    b = {}
+    plate(b, 9, 9)
+    for x in range(5, 8):
+        for y in range(1, 4):
+            for z in range(3, 6):
+                b[(x, y, z)] = M + 'pressure_tank'
+    b[(6, 4, 4)] = M + 'relief_valve[facing=up]'
+    for y in range(1, 4):
+        for z in range(2, 7):
+            b[(0, y, z)] = M + 'reactor_casing'
+    b[(0, 1, 4)] = M + 'reactor_port'
+    b[(1, 1, 4)] = pipe(['east', 'west'])
+    b[(2, 1, 4)] = M + 'check_valve[facing=west]'
+    b[(3, 1, 4)] = M + 'industrial_valve[axis=x,open=false,wheel=north]'
+    b[(4, 1, 4)] = pipe(['east', 'west'])
+    b[(6, 1, 0)] = pipe(['north', 'south'])
+    b[(6, 1, 2)] = pipe(['north', 'south'])
+    b[(6, 1, 1)] = M + 'industrial_pump[facing=south,axis_along_first=true]'
+    b[(5, 1, 1)] = 'create:shaft[axis=x,waterlogged=false]'
+    write('pipes/pressure_tank', b)
+
+
 def tank_level():
     """A tank three high with a Level Transmitter on it, a copper pump turned from behind, a Cable
     Hub and a Mimic Board on a wall."""
@@ -601,4 +626,4 @@ def custom_annunciator():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator()
+    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator()

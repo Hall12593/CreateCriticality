@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B",
+    "V",
+    "S"
+  ],
+  "key": {
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "V": {
+      "item": "create:fluid_valve"
+    },
+    "S": {
+      "item": "create:iron_sheet"
+    }
+  },
+  "result": {
+    "id": "criticality:relief_valve",
+    "count": 1
+  }
+}

@@ -330,6 +330,24 @@ public class Criticality {
             BLOCK_ENTITY_TYPES.register("industrial_valve", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new IndustrialValve.ValveBlockEntity(Criticality.INDUSTRIAL_VALVE_BE.get(), pos, state),
                     INDUSTRIAL_VALVE.get()).build(null));
+    public static final DeferredBlock<PressureTank.TankBlock> PRESSURE_TANK = BLOCKS.registerBlock("pressure_tank",
+            PressureTank.TankBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> PRESSURE_TANK_ITEM = ITEMS.registerSimpleBlockItem("pressure_tank", PRESSURE_TANK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PressureTank.TankBlockEntity>> PRESSURE_TANK_BE =
+            BLOCK_ENTITY_TYPES.register("pressure_tank", () -> BlockEntityType.Builder.of(PressureTank.TankBlockEntity::new, PRESSURE_TANK.get()).build(null));
+    public static final DeferredBlock<PressureTank.ReliefBlock> RELIEF_VALVE = BLOCKS.registerBlock("relief_valve",
+            PressureTank.ReliefBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 8.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> RELIEF_VALVE_ITEM = ITEMS.registerSimpleBlockItem("relief_valve", RELIEF_VALVE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PressureTank.ReliefBlockEntity>> RELIEF_VALVE_BE =
+            BLOCK_ENTITY_TYPES.register("relief_valve", () -> BlockEntityType.Builder.of(PressureTank.ReliefBlockEntity::new, RELIEF_VALVE.get()).build(null));
+    public static final DeferredBlock<CheckValve.CheckBlock> CHECK_VALVE = BLOCKS.registerBlock("check_valve",
+            CheckValve.CheckBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 8.0f).requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> CHECK_VALVE_ITEM = ITEMS.registerSimpleBlockItem("check_valve", CHECK_VALVE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CheckValve.CheckBlockEntity>> CHECK_VALVE_BE =
+            BLOCK_ENTITY_TYPES.register("check_valve", () -> BlockEntityType.Builder.of(CheckValve.CheckBlockEntity::new, CHECK_VALVE.get()).build(null));
     public static final DeferredBlock<SteamVent.VentBlock> STEAM_VENT = BLOCKS.registerBlock("steam_vent",
             SteamVent.VentBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f)
                     .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
@@ -1088,6 +1106,9 @@ public class Criticality {
                 output.accept(PUMP_MOTOR_CASING_ITEM.get());
                 output.accept(PUMP_MOTOR_DRIVE_ITEM.get());
                 output.accept(INDUSTRIAL_VALVE_ITEM.get());
+                output.accept(CHECK_VALVE_ITEM.get());
+                output.accept(PRESSURE_TANK_ITEM.get());
+                output.accept(RELIEF_VALVE_ITEM.get());
                 output.accept(STEAM_VENT_ITEM.get());
                 output.accept(REACTOR_INTERNAL_PUMP_ITEM.get());
                 output.accept(PLANT_ANCHOR_ITEM.get());

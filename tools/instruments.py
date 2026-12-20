@@ -796,6 +796,27 @@ def valve_textures():
     return body, bonnet, stem, wheel
 
 
+def small_valve_textures():
+    """The Check Valve's blued body, an arrow cast on it the way the fluid goes; the Relief Valve's
+    brass body and its coiled spring."""
+    check = Image.new('RGBA', (16, 16)); px = check.load()
+    bevel(px, 1, 1, 15, 15, BLUED_D[5], BLUED_D[3], BLUED_D[1], BLUED_D[0])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        px[x, y] = rgba(BLUED_D[6])
+    for k in range(5):
+        rect(px, 7 - k, 3 + k, 9 + k, 4 + k, '#e8e4d6')
+    rect(px, 6, 8, 10, 13, '#e8e4d6'); rect(px, 6, 12, 10, 13, '#a8a496')
+    relief = Image.new('RGBA', (16, 16)); px = relief.load()
+    bevel(px, 1, 1, 15, 15, BRASS[0], BRASS[2], BRASS[4], BRASS[5])
+    rect(px, 5, 5, 11, 11, BRASS[2]); rect(px, 5, 5, 11, 6, BRASS[1]); rect(px, 5, 10, 11, 11, BRASS[4])
+    rect(px, 2, 7, 14, 8, RED)
+    spring = Image.new('RGBA', (16, 16)); px = spring.load()
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = rgba([STEEL[0], STEEL[2], STEEL[4]][(x + y) % 3])
+    return check, relief, spring
+
+
 def vent_textures():
     """The Steam Vent: a squat bolted base plate and a short riveted stack, sooty inside."""
     side = Image.new('RGBA', (16, 16)); px = side.load()
@@ -1054,4 +1075,6 @@ if __name__ == '__main__':
     machine_gauge_item().save(OUT + 'machine_gauge.png')
     keypad_item().save(OUT + 'setpoint_keypad.png')
     for name, img in zip(['level_transmitter_side', 'level_transmitter_front'], level_transmitter_textures()):
+        img.save(BLOCK_OUT + name + '.png')
+    for name, img in zip(['check_valve', 'relief_valve', 'relief_valve_spring'], small_valve_textures()):
         img.save(BLOCK_OUT + name + '.png')

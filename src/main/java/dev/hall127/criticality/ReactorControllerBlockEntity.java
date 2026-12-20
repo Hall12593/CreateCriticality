@@ -922,6 +922,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             if (be instanceof IndustrialValve.ValveBlockEntity valve && depth < 4 && valve.opening > 0
                     && o.side().getAxis() == valve.getBlockState().getValue(IndustrialValve.AXIS)
                     && vents(IndustrialPipes.outlets(level, o.pos(), o.side().getOpposite()), depth + 1)) return true;
+            if (be instanceof CheckValve.CheckBlockEntity check && depth < 4 && check.takes(o.side())
+                    && vents(IndustrialPipes.outlets(level, o.pos(), o.side().getOpposite()), depth + 1)) return true;
             // A running Industrial Pump drawing from this side carries it on out of its front
             if (be instanceof IndustrialPumpBlockEntity pump && depth < 4 && pump.capacity() > 0) {
                 Direction out = pump.getBlockState().getValue(com.simibubi.create.content.kinetics.base.DirectionalKineticBlock.FACING);
@@ -1213,6 +1215,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** Fission power as a share of full power, 0 with no fuel. What the neutron detectors see. */
     float powerShare() {
         return fuel.isEmpty() ? 0f : power / (FULL_POWER_PER_FUEL * fuel.size());
+    }
+
+    /** Whether the middle of a block of its wall lies under the water's surface. */
+    boolean underWater(BlockPos wall) {
+        return waterHeight > wall.getY() - min.getY() + 0.5f;
     }
 
     float steamCapacity() {

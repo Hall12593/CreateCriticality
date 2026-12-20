@@ -128,7 +128,7 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
         if (budget <= 0) return 0;
         Direction out = getBlockState().getValue(DirectionalKineticBlock.FACING);
         List<IndustrialPipes.Outlet> front = IndustrialPipes.outlets(level, worldPosition, out);
-        return IndustrialPipes.pump(level, IndustrialPipes.outlets(level, worldPosition, out.getOpposite()), front, budget);
+        return Pressure.byPump(() -> IndustrialPipes.pump(level, IndustrialPipes.outlets(level, worldPosition, out.getOpposite()), front, budget));
     }
 
     @Override
