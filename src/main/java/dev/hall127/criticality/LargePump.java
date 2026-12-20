@@ -430,6 +430,11 @@ public final class LargePump {
         }
 
         @Override
+        public boolean working() {
+            return running();
+        }
+
+        @Override
         public boolean on() {
             return throttle > 0;
         }

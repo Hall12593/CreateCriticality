@@ -76,6 +76,11 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     }
 
     @Override
+    public boolean working() {
+        return running();
+    }
+
+    @Override
     public boolean on() {
         return throttle > 0;
     }

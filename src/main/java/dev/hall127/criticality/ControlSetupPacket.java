@@ -27,16 +27,16 @@ public final class ControlSetupPacket {
     /** Longest name of a control, and the most things listed. */
     static final int MAX = 32, MOST_LISTED = 256;
 
-    public record Open(BlockPos pos, int slot, String name, List<BlockPos> links, List<CustomAnnunciator.Machine> machines) implements CustomPacketPayload {
+    public record Open(BlockPos pos, int slot, String name, boolean emergency, boolean swapped, List<BlockPos> links, List<CustomAnnunciator.Machine> machines) implements CustomPacketPayload {
         public static final Type<Open> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "control_setup_open"));
         public static final StreamCodec<FriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.of(
                 (buf, p) -> {
                     buf.writeBlockPos(p.pos).writeByte(p.slot);
-                    buf.writeUtf(p.name, MAX * 4);
+                    buf.writeUtf(p.name, MAX * 4).writeBoolean(p.emergency).writeBoolean(p.swapped);
                     buf.writeCollection(p.links, (b, at) -> b.writeBlockPos(at));
                     buf.writeCollection(p.machines, CustomAnnunciatorPacket::write);
                 },
-                buf -> new Open(buf.readBlockPos(), buf.readByte(), buf.readUtf(MAX * 4), buf.readList(b -> b.readBlockPos()), buf.readList(CustomAnnunciatorPacket::read)));
+                buf -> new Open(buf.readBlockPos(), buf.readByte(), buf.readUtf(MAX * 4), buf.readBoolean(), buf.readBoolean(), buf.readList(b -> b.readBlockPos()), buf.readList(CustomAnnunciatorPacket::read)));
 
         @Override
         public Type<Open> type() {
@@ -44,15 +44,15 @@ public final class ControlSetupPacket {
         }
     }
 
-    public record Set(BlockPos pos, int slot, String name, List<BlockPos> links) implements CustomPacketPayload {
+    public record Set(BlockPos pos, int slot, String name, boolean emergency, boolean swapped, List<BlockPos> links) implements CustomPacketPayload {
         public static final Type<Set> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "control_setup_set"));
         public static final StreamCodec<FriendlyByteBuf, Set> STREAM_CODEC = StreamCodec.of(
                 (buf, p) -> {
                     buf.writeBlockPos(p.pos).writeByte(p.slot);
-                    buf.writeUtf(p.name, MAX * 4);
+                    buf.writeUtf(p.name, MAX * 4).writeBoolean(p.emergency).writeBoolean(p.swapped);
                     buf.writeCollection(p.links, (b, at) -> b.writeBlockPos(at));
                 },
-                buf -> new Set(buf.readBlockPos(), buf.readByte(), buf.readUtf(MAX * 4),
+                buf -> new Set(buf.readBlockPos(), buf.readByte(), buf.readUtf(MAX * 4), buf.readBoolean(), buf.readBoolean(),
                         buf.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, PanelControls.MOST), b -> b.readBlockPos())));
 
         @Override
@@ -71,7 +71,7 @@ public final class ControlSetupPacket {
     static void open(ServerPlayer player, PanelControls.PanelBlockEntity panel, int index) {
         if (!player.mayBuild() || !(panel.getLevel() instanceof ServerLevel level)) return;
         PanelControls.Slot slot = panel.slots[index];
-        PacketDistributor.sendToPlayer(player, new Open(panel.getBlockPos(), index, slot.name, slot.at(), machines(level, panel.points(), panel.getBlockPos(), slot.at())));
+        PacketDistributor.sendToPlayer(player, new Open(panel.getBlockPos(), index, slot.name, slot.emergency, slot.swapped, slot.at(), machines(level, panel.points(), panel.getBlockPos(), slot.at())));
     }
 
     /** Everything a control at these blocks can work, with what it works already. */
@@ -109,6 +109,7 @@ public final class ControlSetupPacket {
     static void set(ServerLevel level, Set p) {
         if (!(PanelControls.panel(level, p.pos) instanceof PanelControls.PanelBlockEntity panel) || panel.slots[p.slot] == null) return;
         panel.name(p.slot, p.name);
+        panel.options(p.slot, p.emergency, p.swapped);
         List<BlockPos> had = panel.slots[p.slot].at();
         // One out of reach now stays if it was there before
         panel.link(p.slot, p.links.stream().map(BlockPos::immutable).distinct()

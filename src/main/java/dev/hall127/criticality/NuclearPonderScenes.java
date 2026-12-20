@@ -2368,6 +2368,16 @@ public final class NuclearPonderScenes {
                 .text("Speed Lever: right-click up a notch, sneak down; 0 to 100 percent. Switch: on or off. Knob: a step up or down, springing back. Button: one pulse. A wrench names a control and ticks what it works.")
                 .pointAt(face).placeNearTarget().attachKeyFrame();
         scene.idle(130);
+
+        scene.overlay().showText(130)
+                .text("The lamp of a Switch Lever blinks while a machine does not do what it says, like a pump without power. A Breaker Control has a button each way, and its lamps show how the machines stand.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(140);
+
+        scene.overlay().showText(120)
+                .text("They also work the high voltage breakers of Create: Power Grid. With a wrench you can set a control as Emergency only: it turns red, under a cover that you lift by sneak-right-clicking.")
+                .pointAt(face).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
     }
 
     public static void pressureTank(SceneBuilder builder, SceneBuildingUtil util) {

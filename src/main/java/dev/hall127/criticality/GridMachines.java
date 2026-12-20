@@ -250,6 +250,43 @@ final class GridMachines {
         return true;
     }
 
+    /** A breaker as the panel controls work it, or null if there is none here. */
+    static PanelControls.Target target(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof HvBreakerBlockEntity be && isBreaker(be) ? new Breaker(be) : null;
+    }
+
+    private record Breaker(HvBreakerBlockEntity be) implements PanelControls.Target {
+        @Override
+        public void set(int percent) {
+            if (percent > 0 != on()) work(be);
+        }
+
+        @Override
+        public void step(int direction) {
+            set(direction > 0 ? 100 : 0);
+        }
+
+        @Override
+        public void press() {
+            work(be);
+        }
+
+        @Override
+        public Component targetName() {
+            return be.getBlockState().getBlock().getName();
+        }
+
+        @Override
+        public boolean on() {
+            return be.getSignal() == 15;
+        }
+
+        @Override
+        public boolean follows() {
+            return false;
+        }
+    }
+
     /** A high voltage breaker, whether or not it can be worked from here. */
     static boolean breaker(BlockEntity be) {
         return be instanceof HvBreakerBlockEntity;

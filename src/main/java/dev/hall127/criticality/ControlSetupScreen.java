@@ -2,8 +2,11 @@ package dev.hall127.criticality;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
@@ -14,11 +17,12 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /** Names one control on a panel, and ticks everything it works. */
 public class ControlSetupScreen extends Screen {
 
-    private static final int WIDTH = 220, HEIGHT = 204, ROWS = 9, LIST = 40;
+    private static final int WIDTH = 220, HEIGHT = 232, ROWS = 9, LIST = 40;
     private static final int FRAME = 0xFF8A6A28, FRAME_LIGHT = 0xFFC8A040, PLATE = 0xFF4E5A54, WELL = 0xFF2B322F, INK = 0xFFF0ECDC;
 
     private final ControlSetupPacket.Open from;
@@ -26,10 +30,16 @@ public class ControlSetupScreen extends Screen {
     /** What can be ticked, what it works already first. */
     private final List<CustomAnnunciator.Machine> machines;
     private String name;
+    private boolean emergency, swapped;
+    /** Whether the control has lamps to swap. */
+    private final boolean lamps;
     private int scroll;
 
-    private ControlSetupScreen(ControlSetupPacket.Open from, Component title) {
-        super(title);
+    private ControlSetupScreen(ControlSetupPacket.Open from, PanelControls.Kind kind) {
+        super(Component.translatable(kind.item().getDescriptionId()));
+        lamps = kind.lamps();
+        emergency = from.emergency();
+        swapped = from.swapped();
         this.from = from;
         name = from.name();
         links = new ArrayList<>(from.links());
@@ -40,7 +50,7 @@ public class ControlSetupScreen extends Screen {
     static void open(ControlSetupPacket.Open from) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !(PanelControls.panel(mc.level, from.pos()) instanceof PanelControls.PanelBlockEntity panel) || panel.slots[from.slot()] == null) return;
-        mc.setScreen(new ControlSetupScreen(from, Component.translatable(panel.slots[from.slot()].kind.item().getDescriptionId())));
+        mc.setScreen(new ControlSetupScreen(from, panel.slots[from.slot()].kind));
     }
 
     private int x0() {
@@ -59,13 +69,15 @@ public class ControlSetupScreen extends Screen {
         box.setValue(name);
         box.setResponder(s -> name = s);
         for (int i = 0; i < Math.min(ROWS, machines.size()); i++) addRenderableWidget(new Row(x, y + LIST + 1 + i * MachineRow.HIGH, i));
+        addRenderableWidget(new Tick(x, y + HEIGHT - 53, "criticality.control.option.emergency", () -> emergency, () -> emergency = !emergency));
+        if (lamps) addRenderableWidget(new Tick(x, y + HEIGHT - 40, "criticality.control.option.swapped", () -> swapped, () -> swapped = !swapped));
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> done()).bounds(x, y + HEIGHT - 24, 100, 18).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(x + WIDTH - 116, y + HEIGHT - 24, 100, 18).build());
         setInitialFocus(box);
     }
 
     private void done() {
-        PacketDistributor.sendToServer(new ControlSetupPacket.Set(from.pos(), from.slot(), name.trim(), links));
+        PacketDistributor.sendToServer(new ControlSetupPacket.Set(from.pos(), from.slot(), name.trim(), emergency, swapped, links));
         onClose();
     }
 
@@ -107,6 +119,39 @@ public class ControlSetupScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /** An option to tick, with more about it on hover. */
+    private static final class Tick extends AbstractButton {
+        private final BooleanSupplier on;
+        private final Runnable flip;
+
+        Tick(int x, int y, String key, BooleanSupplier on, Runnable flip) {
+            super(x, y, WIDTH - 16, MachineRow.HIGH, Component.translatable(key));
+            this.on = on;
+            this.flip = flip;
+            setTooltip(Tooltip.create(Component.translatable(key + ".what")));
+        }
+
+        @Override
+        public void onPress() {
+            flip.run();
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            int x = getX(), y = getY();
+            if (isHoveredOrFocused()) graphics.fill(x, y, x + width, y + height, 0xFF44504A);
+            graphics.fill(x + 2, y + 2, x + 11, y + 11, FRAME_LIGHT);
+            graphics.fill(x + 3, y + 3, x + 10, y + 10, WELL);
+            if (on.getAsBoolean()) graphics.fill(x + 4, y + 4, x + 9, y + 9, 0xFF62E05A);
+            graphics.drawString(Minecraft.getInstance().font, getMessage(), x + 14, y + 3, INK, false);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
     }
 
     private final class Row extends MachineRow {

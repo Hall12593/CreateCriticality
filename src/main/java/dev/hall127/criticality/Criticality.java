@@ -321,6 +321,8 @@ public class Criticality {
             () -> new PanelControls.ControlItem(PanelControls.Kind.SWITCH, new Item.Properties()));
     public static final DeferredItem<PanelControls.ControlItem> CONTROL_KNOB_ITEM = ITEMS.register("control_knob",
             () -> new PanelControls.ControlItem(PanelControls.Kind.KNOB, new Item.Properties()));
+    public static final DeferredItem<PanelControls.ControlItem> BREAKER_CONTROL_ITEM = ITEMS.register("breaker_control",
+            () -> new PanelControls.ControlItem(PanelControls.Kind.BREAKER, new Item.Properties()));
     public static final DeferredItem<PanelControls.ControlItem> PUSH_BUTTON_ITEM = ITEMS.register("push_button",
             () -> new PanelControls.ControlItem(PanelControls.Kind.BUTTON, new Item.Properties()));
     public static final DeferredBlock<PanelRelay.RelayBlock> PANEL_RELAY = BLOCKS.registerBlock("panel_relay",
@@ -1179,6 +1181,7 @@ public class Criticality {
                 output.accept(SWITCH_LEVER_ITEM.get());
                 output.accept(CONTROL_KNOB_ITEM.get());
                 output.accept(PUSH_BUTTON_ITEM.get());
+                output.accept(BREAKER_CONTROL_ITEM.get());
                 output.accept(PANEL_RELAY_ITEM.get());
                 output.accept(HEAT_DISPLAY_ITEM.get());
                 output.accept(MIMIC_BOARD_ITEM.get());

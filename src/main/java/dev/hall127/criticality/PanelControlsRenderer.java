@@ -44,11 +44,17 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
             if (slot == null) continue;
             key = PanelMesh.mix(key, (long) slot.kind.ordinal() << 32 | slot.reached << 8 | slot.state);
             key = PanelMesh.mix(key, (long) slot.paint << 32 | slot.position & 0xFFFFFFFFL);
+            key = PanelMesh.mix(key, (long) slot.working << 32 | (slot.emergency ? 1 : 0) | (slot.open ? 2 : 0) | (slot.swapped ? 4 : 0) | (dark(slot, time) ? 8 : 0));
             // A knob or button springs back for half a second after it was used
             float since = time - slot.movedAt;
             if (since >= 0 && since < 10) key = PanelMesh.mix(key, Float.floatToIntBits(time));
         }
         meshes.draw(panel, key, pose, buffers, (p, b) -> lay(panel, time, p, b, light));
+    }
+
+    /** Whether the lamp of a lever that its machines are out of step with is dark just now: it blinks. */
+    private static boolean dark(PanelControls.Slot slot, float time) {
+        return slot.astray > 0 && (long) time / 10 % 2 == 1;
     }
 
     private void lay(PanelControls.PanelBlockEntity panel, float time, PoseStack pose, MultiBufferSource buffers, int light) {
@@ -69,20 +75,25 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
             float cx = (i & 1) == 0 ? -4f : 4f, cy = (i & 2) == 0 ? -4f : 4f;
             plate(pose, vc, cx, cy, slot, light);
             switch (slot.kind) {
-                case SPEED_LEVER -> speedLever(pose, vc, slot, cx, cy, light);
-                case SWITCH -> switchLever(pose, vc, slot, cx, cy, light);
+                case SPEED_LEVER -> speedLever(pose, vc, slot, cx, cy, time, light);
+                case SWITCH -> switchLever(pose, vc, slot, cx, cy, time, light);
                 case KNOB -> knob(pose, vc, slot, cx, cy, time, light);
                 case BUTTON -> button(pose, vc, slot, cx, cy, time, light);
+                case BREAKER -> breaker(pose, vc, slot, cx, cy, time, light);
             }
-            if (slot.state == PanelControls.OK) continue;
-            String wrong = slot.state == PanelControls.NO_SIGNAL ? "NO SIGNAL" : slot.state == PanelControls.PARTLY ? slot.reached + " OF " + slot.links.size() : "NOT LINKED";
-            // On the dark part of a knob or a button's guard, which would hide it on the plate
-            switch (slot.kind) {
-                case KNOB -> text(pose, buffers, wrong, cx, cy + 1.1f, 0.06f, 3.0f, 2.85f, 0xFFE8402A, light);
-                case BUTTON -> text(pose, buffers, wrong, cx, cy + 2.2f, 0.06f, 4.6f, 2.85f, 0xFFE8402A, light);
-                default -> text(pose, buffers, wrong, cx, cy + 2.9f, 0.045f, 6.4f, 1.2f, 0xFFE8402A, light);
+            if (slot.state != PanelControls.OK) {
+                String wrong = slot.state == PanelControls.NO_SIGNAL ? "NO SIGNAL" : slot.state == PanelControls.PARTLY ? slot.reached + " OF " + slot.links.size() : "NOT LINKED";
+                // On the dark part of a knob or a button's guard, which would hide it on the plate
+                switch (slot.kind) {
+                    case KNOB -> text(pose, buffers, wrong, cx, cy + 1.1f, 0.06f, 3.0f, 2.85f, 0xFFE8402A, light);
+                    case BUTTON -> text(pose, buffers, wrong, cx, cy + 2.2f, 0.06f, 4.6f, 2.85f, 0xFFE8402A, light);
+                    default -> text(pose, buffers, wrong, cx, cy + 2.9f, 0.045f, 6.4f, 1.2f, 0xFFE8402A, light);
+                }
             }
         }
+        // Glass last, over everything it covers
+        for (int i = 0; i < 4; i++)
+            if (panel.slots[i] != null && panel.slots[i].emergency) cover(pose, vc, (i & 1) == 0 ? -4f : 4f, (i & 2) == 0 ? -4f : 4f, panel.slots[i].open, light);
         pose.popPose();
     }
 
@@ -99,6 +110,7 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
     }
 
     private static int face(PanelControls.Slot slot) {
+        if (slot.emergency) return 0xFF7E1F1A;
         return slot.paint >= 0 && slot.kind != PanelControls.Kind.BUTTON ? mix(PLATE, DyeColor.byId(slot.paint).getTextureDiffuseColor(), 0.75f) : PLATE;
     }
 
@@ -132,27 +144,69 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
     }
 
     /** A handle over a curved scale of five notches, 0 at the left; the one it stands at is lit. */
-    private void speedLever(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, int light) {
+    private void speedLever(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, float time, int light) {
         Matrix4f m = pose.last().pose();
         float py = cy + 1.5f;
         arc(m, vc, cx, py, 2.2f, 64f, ink(slot), light);
         for (int n = 0; n <= PanelControls.NOTCHES; n++) {
             double a = Math.toRadians(-60 + 30 * n);
             float x = cx + Math.round(Math.sin(a) * 3.2 * 2) / 2f, y = py - Math.round(Math.cos(a) * 3.6 * 2) / 2f;
-            boolean at = n == slot.position;
+            boolean at = n == slot.position && !dark(slot, time);
             box(m, vc, x - 0.35f, y - 0.35f, x + 0.35f, y + 0.35f, 1.0f, 1.15f, at ? 0xFFFFD060 : ink(slot), at ? FULL : light);
         }
         handle(pose, vc, cx, py, 2.95f, -60 + 30 * slot.position, light);
     }
 
-    /** A green lamp (on) and a red lamp (off) over a handle that points to the one that is lit. */
-    private void switchLever(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, int light) {
+    /** A green lamp (on) and a red lamp (off) over a handle that points to the one that is lit. It blinks while a machine does otherwise. */
+    private void switchLever(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, float time, int light) {
         Matrix4f m = pose.last().pose();
         boolean on = slot.position > 0;
-        lamp(m, vc, cx - 1.8f, cy - 2.0f, on ? GREEN : GREEN_OFF, on, light);
-        lamp(m, vc, cx + 1.8f, cy - 2.0f, on ? RED_OFF : RED, !on, light);
+        boolean dark = dark(slot, time);
+        lamps(m, vc, slot, cx, cy, on && !dark, !on && !dark, light);
         arc(m, vc, cx, cy + 1.75f, 2.5f, 46f, ink(slot), light);
         handle(pose, vc, cx, cy + 1.75f, 2.7f, on ? -45f : 45f, light);
+    }
+
+    /** A clear cover hinged along its top edge, swung up and back when open. */
+    private static void cover(PoseStack pose, VertexConsumer vc, float cx, float cy, boolean open, int light) {
+        pose.pushPose();
+        pose.translate(cx, cy - 3.6f, 1.0f);
+        // Lifted, only the lid is drawn: its sides would hide the control above
+        if (open) pose.mulPose(Axis.XP.rotationDegrees(110f));
+        Matrix4f m = pose.last().pose();
+        int glass = 0x50C8E6FF, rim = 0xFFC8A040;
+        float front = open ? 0.3f : 3.0f;
+        box(m, vc, -3.6f, 0f, 3.6f, 7.2f, front - 0.2f, front, glass, light);
+        if (!open) {
+            box(m, vc, -3.6f, 0f, -3.4f, 7.2f, 0f, 2.8f, glass, light);
+            box(m, vc, 3.4f, 0f, 3.6f, 7.2f, 0f, 2.8f, glass, light);
+        }
+        box(m, vc, -3.6f, -0.2f, 3.6f, 0.3f, front - 0.4f, front + 0.1f, rim, light);
+        box(m, vc, -3.6f, 6.8f, 3.6f, 7.3f, front - 0.4f, front + 0.1f, rim, light);
+        pose.popPose();
+    }
+
+    /** Two lamps for how the machines stand, both lit if they differ, over a button to close or start (I) and one to open or stop (O). */
+    private void breaker(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, float time, int light) {
+        Matrix4f m = pose.last().pose();
+        lamps(m, vc, slot, cx, cy, slot.working > 0, slot.working < slot.reached, light);
+        float since = time - slot.movedAt;
+        for (int s = -1; s <= 1; s += 2) {
+            float x = cx + s * 1.6f, y = cy + 1.2f, top = since >= 0 && since < 6 && slot.moved == -s ? 1.4f : 2.2f;
+            box(m, vc, x - 1.45f, y - 1.6f, x + 1.45f, y + 1.6f, 1.0f, 1.2f, GUARD, light);
+            box(m, vc, x - 1.15f, y - 1.3f, x + 1.15f, y + 1.3f, 1.2f, top, s < 0 != slot.swapped ? 0xFF2F7040 : 0xFF9A2C24, light);
+            if (s < 0) box(m, vc, x - 0.2f, y - 0.7f, x + 0.2f, y + 0.7f, top, top + 0.06f, WHITE, light);
+            else for (int k = -1; k <= 1; k += 2) {
+                box(m, vc, x + k * 0.5f - 0.15f, y - 0.65f, x + k * 0.5f + 0.15f, y + 0.65f, top, top + 0.06f, WHITE, light);
+                box(m, vc, x - 0.35f, y + k * 0.5f - 0.15f, x + 0.35f, y + k * 0.5f + 0.15f, top, top + 0.06f, WHITE, light);
+            }
+        }
+    }
+
+    /** The lamp for closed or running at the left, the one for open or stopped at the right. */
+    private static void lamps(Matrix4f m, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, boolean on, boolean off, int light) {
+        lamp(m, vc, cx - 1.8f, cy - 2.0f, slot.swapped ? on ? RED : RED_OFF : on ? GREEN : GREEN_OFF, on, light);
+        lamp(m, vc, cx + 1.8f, cy - 2.0f, slot.swapped ? off ? GREEN : GREEN_OFF : off ? RED : RED_OFF, off, light);
     }
 
     private static void lamp(Matrix4f m, VertexConsumer vc, float x, float y, int c, boolean lit, int light) {

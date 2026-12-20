@@ -411,6 +411,13 @@ def controls():
     a.rect(6, 9, 10, 13, '#5a6068')
     handle(a, [(7, 10), (8, 10), (7, 11), (8, 11), (7, 9), (6, 9), (6, 10), (5, 8), (6, 8), (5, 9)], (5, 8))
     out.append(a)
+    a = plate('breaker_control')
+    for x, c, on in ((4, LIME, True), (10, RED, False)):
+        a.rect(x, 4, x + 2, 6, c[1] if on else c[0]); a.set(x, 4, c[2] if on else '#7a2a22')
+    for x, c in ((3, ['#1f4d2b', '#2f7040', '#4f9a62']), (9, ['#6a1c17', '#9a2c24', '#c8503f'])):
+        a.rect(x, 7, x + 4, 12, '#1b1c1f'); a.rect(x, 7, x + 4, 11, c[1]); a.rect(x, 7, x + 4, 8, c[2]); a.rect(x, 10, x + 4, 11, c[0])
+    a.set(4, 8, '#e8e4d6'); a.set(4, 9, '#e8e4d6'); a.rect(10, 8, 12, 10, '#e8e4d6')
+    out.append(a)
     for a in out: a.im.save(ITEMS + a.name + '.png')
 
 

@@ -68,6 +68,8 @@ import java.util.stream.Collectors;
  * <li>Control Knob: springs back to the middle; right-click turns it up a step, sneak-right-click
  * down a step.</li>
  * <li>Push Button: a press. A dye paints its cap.</li>
+ * <li>Breaker Control: a button to close or start and one to open or stop, under two lamps that
+ * show how the machines stand.</li>
  * </ul>
  */
 public final class PanelControls {
@@ -91,6 +93,16 @@ public final class PanelControls {
         /** Whether it is set to anything above nothing, which a button turns it off from. */
         boolean on();
 
+        /** Whether it does what it was set to do: a pump set to run may have nothing to turn it. */
+        default boolean working() {
+            return on();
+        }
+
+        /** Whether it is set to match a lever that gets to it again. A breaker never moves unless somebody works it. */
+        default boolean follows() {
+            return true;
+        }
+
         /** Whether a button turns it on and off, not only sends a pulse. */
         default boolean toggles() {
             return true;
@@ -98,7 +110,7 @@ public final class PanelControls {
     }
 
     enum Kind {
-        SPEED_LEVER, SWITCH, KNOB, BUTTON;
+        SPEED_LEVER, SWITCH, KNOB, BUTTON, BREAKER;
 
         String id() {
             return switch (this) {
@@ -106,6 +118,7 @@ public final class PanelControls {
                 case SWITCH -> "switch_lever";
                 case KNOB -> "control_knob";
                 case BUTTON -> "push_button";
+                case BREAKER -> "breaker_control";
             };
         }
 
@@ -115,7 +128,18 @@ public final class PanelControls {
                 case SWITCH -> Criticality.SWITCH_LEVER_ITEM.get();
                 case KNOB -> Criticality.CONTROL_KNOB_ITEM.get();
                 case BUTTON -> Criticality.PUSH_BUTTON_ITEM.get();
+                case BREAKER -> Criticality.BREAKER_CONTROL_ITEM.get();
             };
+        }
+
+        /** Whether it stays where it was put, so that a machine can be out of step with it. */
+        boolean stays() {
+            return this == SPEED_LEVER || this == SWITCH;
+        }
+
+        /** Whether it has a green and a red lamp. */
+        boolean lamps() {
+            return this == SWITCH || this == BREAKER;
         }
 
         static Kind of(int i) {
@@ -152,13 +176,16 @@ public final class PanelControls {
     /** The target at pos, if it is loaded and is one. */
     static Target target(Level level, BlockPos pos) {
         if (level == null || pos == null || !level.isLoaded(pos)) return null;
-        return level.getBlockEntity(pos) instanceof Target t ? t : null;
+        BlockEntity be = level.getBlockEntity(pos);
+        return be instanceof Target t ? t : MotorSupply.AVAILABLE && be != null ? GridMachines.target(level, pos) : null;
     }
 
     // ── One control ───────────────────────────────────────────────────────────
 
     /** Looks (two a second) without a signal before a lever counts its target as cut off. */
     private static final int CUT_OFF_LOOKS = 10;
+    /** Ticks a lifted cover stays up after it was lifted or the control used. */
+    private static final int COVER_TICKS = 200;
 
     /** One of the things a control works. */
     static final class Link {
@@ -182,6 +209,15 @@ public final class PanelControls {
         final List<Link> links = new ArrayList<>();
         /** How many of them the signal gets to. */
         int reached;
+        /** How many of those run, or let something through; and how many do not do what a lever says. */
+        int working, astray;
+        /** Only for emergencies: red, under a cover to lift first. */
+        boolean emergency;
+        /** Lamps the other way round, red for closed or running, as many real plants have them. */
+        boolean swapped;
+        /** Whether the cover is up, and for how long still. Down again after loading. */
+        boolean open;
+        private long openUntil;
         /** Lever notch (0 to 4), or switch 0 off / 1 on. */
         int position;
         int paint = -1;
@@ -209,6 +245,10 @@ public final class PanelControls {
             ItemStack stack = new ItemStack(kind.item());
             if (!links.isEmpty()) ControlItem.setLinks(stack, at());
             if (paint >= 0) ControlItem.setPaint(stack, paint);
+            if (emergency || swapped) CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                if (emergency) tag.putBoolean("Emergency", true);
+                if (swapped) tag.putBoolean("Swapped", true);
+            });
             if (!name.isEmpty()) stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
             return stack;
         }
@@ -227,7 +267,12 @@ public final class PanelControls {
             tag.putInt("Position", position);
             tag.putInt("Paint", paint);
             if (!name.isEmpty()) tag.putString("Name", name);
+            if (emergency) tag.putBoolean("Emergency", true);
+            if (swapped) tag.putBoolean("Swapped", true);
             if (client) {
+                tag.putInt("Working", working);
+                tag.putInt("Astray", astray);
+                tag.putBoolean("Open", open);
                 tag.putInt("State", state);
                 tag.putInt("Reached", reached);
                 tag.putLong("MovedAt", movedAt);
@@ -255,6 +300,11 @@ public final class PanelControls {
             slot.name = tag.getString("Name");
             slot.state = tag.contains("State") ? tag.getInt("State") : UNLINKED;
             slot.reached = tag.getInt("Reached");
+            slot.working = tag.getInt("Working");
+            slot.astray = tag.getInt("Astray");
+            slot.emergency = tag.getBoolean("Emergency");
+            slot.swapped = tag.getBoolean("Swapped");
+            slot.open = tag.getBoolean("Open");
             slot.movedAt = tag.contains("MovedAt") ? tag.getLong("MovedAt") : -1000;
             slot.moved = tag.getInt("Moved");
             return slot;
@@ -269,7 +319,14 @@ public final class PanelControls {
         private List<Target> look(Level level, List<BlockPos> from) {
             List<Target> found = new ArrayList<>(links.size());
             for (Link link : links) found.add(target(level, from, link));
-            reached = (int) found.stream().filter(Objects::nonNull).count();
+            reached = working = astray = 0;
+            for (Target target : found) {
+                if (target == null) continue;
+                reached++;
+                boolean works = target.working();
+                if (works) working++;
+                if (kind.stays() && works != position > 0) astray++;
+            }
             state = links.isEmpty() ? UNLINKED : reached == 0 ? NO_SIGNAL : reached < links.size() ? PARTLY : OK;
             return found;
         }
@@ -349,7 +406,11 @@ public final class PanelControls {
             if (!(panel(level, pos) instanceof PanelBlockEntity panel)) return InteractionResult.PASS;
             int index = aimed(state, pos, hit);
             if (panel.slots[index] == null) return InteractionResult.PASS;
-            if (!level.isClientSide()) panel.use(index, player.isShiftKeyDown(), player);
+            if (!level.isClientSide()) {
+                // Of a Breaker Control's two buttons the right one opens
+                boolean right = MimicBoard.pixels(state, pos, hit.getLocation())[0] % 8 >= 4;
+                if (!panel.covered(index, player)) panel.use(index, panel.slots[index].kind == Kind.BREAKER ? right : player.isShiftKeyDown(), player);
+            }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
 
@@ -438,7 +499,38 @@ public final class PanelControls {
             return n;
         }
 
-        /** Works the control in slot index: up, or down when sneaking. */
+        /** Whether an emergency control's cover took the click: it has to be lifted first, sneaking. */
+        boolean covered(int index, Player player) {
+            Slot slot = slots[index];
+            if (slot == null || level == null || !slot.emergency) return false;
+            if (!slot.open && !player.isShiftKeyDown()) {
+                player.displayClientMessage(Component.translatable("criticality.scram_button.covered").withStyle(ChatFormatting.GOLD), true);
+                return true;
+            }
+            slot.openUntil = level.getGameTime() + COVER_TICKS;
+            if (slot.open) return false;
+            cover(slot, true);
+            player.displayClientMessage(Component.translatable("criticality.control.uncovered").withStyle(ChatFormatting.GOLD), true);
+            sync();
+            return true;
+        }
+
+        private void cover(Slot slot, boolean open) {
+            slot.open = open;
+            level.playSound(null, worldPosition, open ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.4f, 1.6f);
+        }
+
+        /** Sets whether the control in slot index is for emergencies only, and which way round its lamps are. */
+        void options(int index, boolean emergency, boolean swapped) {
+            Slot slot = slots[index];
+            if (slot == null || level == null || slot.emergency == emergency && slot.swapped == swapped) return;
+            slot.emergency = emergency;
+            slot.swapped = swapped && slot.kind.lamps();
+            slot.open = false;
+            sync();
+        }
+
+        /** Works the control in slot index: up, or down when sneaking. Down on a Breaker Control is its button to open. */
         void use(int index, boolean down, Player player) {
             Slot slot = slots[index];
             if (slot == null || level == null) return;
@@ -470,11 +562,19 @@ public final class PanelControls {
                     boolean on = targets.stream().anyMatch(target -> target.toggles() && target.on());
                     for (Target target : targets) if (!target.toggles() || target.on() == on) target.press();
                 }
+                case BREAKER -> {
+                    slot.moved = down ? -1 : 1;
+                    slot.movedAt = now;
+                    sound(Criticality.CONTROL_BUTTON_SOUND.get(), down ? 0.9f : 1.05f);
+                    for (Target target : targets) target.set(down ? 0 : 100);
+                }
             }
             for (int i = 0; i < all.size(); i++) slot.links.get(i).behind = all.get(i) == null;
             if (slot.state != OK && player != null)
                 player.displayClientMessage((slot.state == PARTLY ? Component.translatable("criticality.control.partly", slot.links.size() - slot.reached, slot.links.size())
                         : Component.translatable(slot.state == UNLINKED ? "criticality.control.unlinked" : "criticality.control.cut_off")).withStyle(ChatFormatting.RED), true);
+            else if (player != null && (slot.kind == Kind.BREAKER ? !down : slot.kind.stays() && slot.position > 0) && targets.stream().anyMatch(target -> !target.follows() && !target.on()))
+                player.displayClientMessage(Component.translatable("criticality.mimic.not_charged").withStyle(ChatFormatting.RED), true);
             setChanged();
             sync();
         }
@@ -511,7 +611,11 @@ public final class PanelControls {
             List<BlockPos> from = count() == 0 ? List.of() : points();
             for (Slot slot : slots) {
                 if (slot == null) continue;
-                int state = slot.state, reached = slot.reached;
+                int state = slot.state, reached = slot.reached, working = slot.working, astray = slot.astray;
+                if (slot.open && level.getGameTime() >= slot.openUntil) {
+                    cover(slot, false);
+                    changed = true;
+                }
                 List<Target> targets = slot.look(level, from);
                 for (int i = 0; i < targets.size(); i++) {
                     Link link = slot.links.get(i);
@@ -519,7 +623,7 @@ public final class PanelControls {
                         link.cutOff = 0;
                         if (!link.behind) continue;
                         // Back in reach: a lever sets it to where it stands
-                        if (slot.kind == Kind.SPEED_LEVER || slot.kind == Kind.SWITCH) target.set(percent(slot.kind, slot.position));
+                        if (slot.kind.stays() && target.follows()) target.set(percent(slot.kind, slot.position));
                         link.behind = false;
                         setChanged();
                     } else if (!link.behind && level.isLoaded(link.at) && ++link.cutOff >= CUT_OFF_LOOKS) {
@@ -528,7 +632,7 @@ public final class PanelControls {
                         setChanged();
                     }
                 }
-                changed |= state != slot.state || reached != slot.reached;
+                changed |= state != slot.state || reached != slot.reached || working != slot.working || astray != slot.astray;
             }
             if (changed) sync();
         }
@@ -662,7 +766,7 @@ public final class PanelControls {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
             Player player = context.getPlayer();
-            if (player != null && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof Target target) {
+            if (player != null && player.isShiftKeyDown() && target(level, pos) instanceof Target target) {
                 if (!level.isClientSide()) select(context.getItemInHand(), target, pos.immutable(), player);
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
@@ -712,6 +816,9 @@ public final class PanelControls {
             slot.kind = kind;
             slot.link(links(stack));
             slot.paint = paint(stack);
+            CompoundTag options = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+            slot.emergency = options.getBoolean("Emergency");
+            slot.swapped = options.getBoolean("Swapped");
             Component custom = stack.get(DataComponents.CUSTOM_NAME);
             if (custom != null) slot.name = custom.getString().strip();
             if (slot.name.length() > ControlSetupPacket.MAX) slot.name = slot.name.substring(0, ControlSetupPacket.MAX);
@@ -749,6 +856,7 @@ public final class PanelControls {
                     : "criticality.switch_panel.off").withStyle(slot.position > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY));
             default -> {}
         }
+        if (slot.emergency) lines.add(Component.translatable(slot.open ? "criticality.control.emergency_open" : "criticality.control.emergency").withStyle(ChatFormatting.GOLD));
         if (slot.state == UNLINKED) {
             lines.add(Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.DARK_RED));
             return lines;
@@ -760,6 +868,10 @@ public final class PanelControls {
         if (!kinds.isEmpty()) lines.add(Component.translatable("criticality.control.works", kinds.entrySet().stream()
                 .map(e -> e.getValue() == 1 ? e.getKey() : e.getKey() + " x" + e.getValue()).collect(Collectors.joining(", "))).withStyle(ChatFormatting.GRAY));
         if (away > 0 && slot.links.size() > 1) lines.add(Component.translatable("criticality.control.away", away).withStyle(ChatFormatting.GRAY));
+        if (slot.kind == Kind.BREAKER && slot.reached > 0)
+            lines.add(Component.translatable("criticality.control.stand", slot.working, slot.reached).withStyle(slot.working > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        if (slot.astray > 0)
+            lines.add(Component.translatable(slot.position > 0 ? "criticality.control.not_on" : "criticality.control.not_off", slot.astray, slot.reached).withStyle(ChatFormatting.RED));
         if (slot.state == NO_SIGNAL)
             lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
         if (slot.state == PARTLY)

@@ -250,6 +250,11 @@ public final class IndustrialValve {
         }
 
         @Override
+        public boolean working() {
+            return running();
+        }
+
+        @Override
         public boolean on() {
             return setting > 0;
         }
