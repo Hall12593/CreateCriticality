@@ -80,24 +80,32 @@ public final class PlantAnchor {
         }
     }
 
-    public static class AnchorBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation {
+    public static class AnchorBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation, MotorSupply.Wired {
         /** The radius the chunks are held at, or -1 while none are. */
         private int held = -1;
         private int still;
         /** Whether the chunks are known to be held from here: not yet after loading, or after being moved. */
         private boolean claimed;
 
+        final MotorSupply supply = MotorSupply.of(16f, 32f);
+
+        @Override
+        public MotorSupply supply() {
+            return supply;
+        }
+
         public AnchorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
         }
 
         private boolean turning() {
-            return getSpeed() != 0f && !isOverStressed();
+            return motorRpm() > 0f;
         }
 
         @Override
         public void tick() {
             super.tick();
+            if (supply != null && level != null && level.isClientSide()) supply.spin();
             if (!(level instanceof ServerLevel server) || level.getGameTime() % 20 != 0) return;
             boolean on = Config.PLANT_ANCHOR_ENABLED.get() && turning();
             still = on ? 0 : still + 20;
@@ -143,12 +151,14 @@ public final class PlantAnchor {
                             : "criticality.plant_anchor.disabled").withStyle(ChatFormatting.GOLD);
             tooltip.add(Component.literal("    ").append(line));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+            if (supply != null) supply.addToGoggles(tooltip, shaftRpm() > 0f);
             return GoggleText.wrap(tooltip);
         }
 
         @Override
         protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.write(tag, registries, clientPacket);
+            if (supply != null) supply.write(tag, clientPacket);
             tag.putInt("Held", held);
             tag.putInt("Still", still);
         }
@@ -156,6 +166,7 @@ public final class PlantAnchor {
         @Override
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
+            if (supply != null) supply.read(tag, clientPacket);
             held = tag.contains("Held") ? tag.getInt("Held") : -1;
             still = tag.getInt("Still");
         }

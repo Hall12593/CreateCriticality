@@ -1,4 +1,7 @@
-"""Draws the Geiger counter (13 front frames, one per needle position, plus the side) and the
+"""The block textures of most machines here have newer drawings in machine_textures.py: run that
+after any of these.
+
+Draws the Geiger counter (13 front frames, one per needle position, plus the side) and the
 dosimeter item textures. Run from the repository root: python3 tools/instruments.py"""
 import math
 from PIL import Image
@@ -817,33 +820,6 @@ def small_valve_textures():
     return check, relief, spring
 
 
-def nitrogen_generator_textures():
-    """The compressor's blued casing, a tower with the black shoulder of a nitrogen bottle over pale
-    paint, its domed top, and the grille its air goes in by."""
-    pale = ['#e0e1d8', '#c3c5ba', '#a9aca2', '#7f8279']
-    side = Image.new('RGBA', (16, 16)); px = side.load()
-    bevel(px, 1, 1, 15, 15, BLUED_D[5], BLUED_D[3], BLUED_D[1], BLUED_D[1])
-    for x, y in ((3, 5), (12, 5), (3, 11), (12, 11)):
-        px[x, y] = rgba(BLUED_D[6])
-    rect(px, 5, 6, 11, 10, BLUED_D[2]); rect(px, 5, 6, 11, 7, BLUED_D[1])
-    tower = Image.new('RGBA', (16, 16)); px = tower.load()
-    for x in range(16):
-        c = pale[0] if x in (4, 5, 6) else pale[3] if x < 1 or x > 13 else pale[2] if x < 2 or x > 10 else pale[1]
-        rect(px, x, 0, x + 1, 16, c)
-        rect(px, x, 1, x + 1, 5, '#4a4d50' if x in (4, 5, 6) else '#17191b' if x > 10 or x < 2 else '#26292c')
-    rect(px, 0, 0, 16, 1, STEEL[2]); rect(px, 0, 15, 16, 16, STEEL[3]); rect(px, 0, 5, 16, 6, pale[3])
-    for x, y in ((4, 8), (4, 9), (4, 10), (4, 11), (5, 9), (6, 10), (7, 8), (7, 9), (7, 10), (7, 11), (9, 10), (10, 10), (10, 11), (9, 12), (10, 12)):
-        px[x, y] = rgba('#26292c')
-    cap = Image.new('RGBA', (16, 16)); px = cap.load()
-    bevel(px, 1, 1, 15, 15, '#4a4d50', '#26292c', '#17191b', '#17191b')
-    rect(px, 5, 5, 11, 11, BRASS[3]); rect(px, 5, 5, 11, 7, BRASS[1]); rect(px, 5, 10, 11, 11, BRASS[4])
-    grille = Image.new('RGBA', (16, 16)); px = grille.load()
-    bevel(px, 1, 1, 15, 15, STEEL[1], STEEL[2], STEEL[3], STEEL[3])
-    for y in range(3, 13, 2):
-        rect(px, 2, y, 14, y + 1, '#121314'); rect(px, 2, y + 1, 14, y + 2, STEEL[2])
-    return side, tower, cap, grille
-
-
 def vent_textures():
     """The Steam Vent: a squat bolted base plate and a short riveted stack, sooty inside."""
     side = Image.new('RGBA', (16, 16)); px = side.load()
@@ -1105,5 +1081,3 @@ if __name__ == '__main__':
         img.save(BLOCK_OUT + name + '.png')
     for name, img in zip(['check_valve', 'relief_valve', 'relief_valve_spring'], small_valve_textures()):
         img.save(BLOCK_OUT + name + '.png')
-    for name, img in zip(['side', 'tower', 'cap', 'grille'], nitrogen_generator_textures()):
-        img.save(BLOCK_OUT + 'nitrogen_generator_' + name + '.png')

@@ -165,7 +165,7 @@ public final class PoolCrane {
 
     // ── Crane block entity ───────────────────────────────────────────────────
 
-    public static class CraneBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation, RadiationSources.Shielded {
+    public static class CraneBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation, RadiationSources.Shielded, MotorSupply.Wired {
         /** Slots 0..8 rods to put away, 9..24 cooled fuel taken out. */
         final ItemStackHandler inventory = new ItemStackHandler(INPUT + OUTPUT) {
             @Override
@@ -219,6 +219,13 @@ public final class PoolCrane {
         /** Where the bridge and trolley rest between jobs: beside the crane, over the near rail. */
         static final float restS = 1f, restT = 0f;
 
+        final MotorSupply supply = MotorSupply.of(8f, 64f);
+
+        @Override
+        public MotorSupply supply() {
+            return supply;
+        }
+
         public CraneBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
         }
@@ -230,6 +237,7 @@ public final class PoolCrane {
         @Override
         public void tick() {
             super.tick();
+            if (supply != null && level != null && level.isClientSide()) supply.spin();
             if (level == null || level.isClientSide()) return;
             String was = status;
             long now = level.getGameTime();
@@ -309,7 +317,7 @@ public final class PoolCrane {
         }
 
         private float speedTicks() {
-            float rpm = Math.abs(getSpeed());
+            float rpm = motorRpm();
             return rpm <= 0f ? 0f : Math.max(1f, 4f * 64f / rpm);
         }
 
@@ -323,7 +331,7 @@ public final class PoolCrane {
                 status = "no_racks";
                 return;
             }
-            if (speedTicks() <= 0f || isOverStressed()) {
+            if (speedTicks() <= 0f) {
                 status = "no_power";
                 return;
             }
@@ -509,6 +517,7 @@ public final class PoolCrane {
                         .withStyle(ChatFormatting.GRAY)));
             tooltip.add(Component.literal("    ").append(Component.translatable(p + "contents", clientIn, clientOut).withStyle(ChatFormatting.GRAY)));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+            if (supply != null) supply.addToGoggles(tooltip, shaftRpm() > 0f);
             return GoggleText.wrap(tooltip);
         }
 
@@ -520,6 +529,7 @@ public final class PoolCrane {
         @Override
         protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.write(tag, registries, clientPacket);
+            if (supply != null) supply.write(tag, clientPacket);
             tag.putString("Status", status);
             if (along != null) {
                 tag.putInt("Along", along.get3DDataValue());
@@ -551,6 +561,7 @@ public final class PoolCrane {
         @Override
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
+            if (supply != null) supply.read(tag, clientPacket);
             status = tag.contains("Status") ? tag.getString("Status") : "idle";
             if (tag.contains("Along")) {
                 along = Direction.from3DDataValue(tag.getInt("Along"));

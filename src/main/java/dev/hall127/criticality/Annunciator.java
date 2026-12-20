@@ -171,7 +171,7 @@ public final class Annunciator {
 
     /**
      * The electricity of the plant, from what is cabled to the panel's network or the reactor's: a
-     * pump motor with wires that gets too little voltage, and the essential high voltage breakers
+     * motor with wires that gets too little voltage, and the essential high voltage breakers
      * standing open, by name.
      */
     record Grid(boolean undervoltage, List<String> open) {
@@ -187,8 +187,7 @@ public final class Annunciator {
                 for (BlockPos p : network) {
                     if (!level.isLoaded(p)) continue;
                     BlockEntity be = level.getBlockEntity(p);
-                    MotorSupply supply = be instanceof LargePump.DriveBlockEntity drive ? drive.supply
-                            : be instanceof IndustrialPumpBlockEntity pump ? pump.supply : null;
+                    MotorSupply supply = be instanceof MotorSupply.Wired machine ? machine.supply() : null;
                     low |= supply != null && supply.undervoltage();
                     if (net.quiet(p)) {
                         if (GridMachines.breaker(be)) continue;

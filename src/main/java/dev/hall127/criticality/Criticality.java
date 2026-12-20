@@ -364,7 +364,7 @@ public class Criticality {
     public static final DeferredItem<BlockItem> NITROGEN_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem("nitrogen_generator", NITROGEN_GENERATOR);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NitrogenGenerator.GeneratorBlockEntity>> NITROGEN_GENERATOR_BE =
             BLOCK_ENTITY_TYPES.register("nitrogen_generator", () -> BlockEntityType.Builder.of(
-                    NitrogenGenerator.GeneratorBlockEntity::new, NITROGEN_GENERATOR.get()).build(null));
+                    MotorSupply::nitrogen, NITROGEN_GENERATOR.get()).build(null));
     public static final DeferredBlock<SteamVent.VentBlock> STEAM_VENT = BLOCKS.registerBlock("steam_vent",
             SteamVent.VentBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f)
                     .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
@@ -424,7 +424,7 @@ public class Criticality {
                     .noOcclusion().noLootTable().sound(net.minecraft.world.level.block.SoundType.METAL));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControlRodDriveBlockEntity>> CONTROL_ROD_DRIVE_BE =
             BLOCK_ENTITY_TYPES.register("control_rod_drive", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new ControlRodDriveBlockEntity(Criticality.CONTROL_ROD_DRIVE_BE.get(), pos, state),
+                    MotorSupply::rodDrive,
                     CONTROL_ROD_DRIVE.get()).build(null));
 
     public static final DeferredBlock<RodLeverBlock> ROD_LEVER = BLOCKS.registerBlock("rod_lever",
@@ -639,7 +639,7 @@ public class Criticality {
     public static final DeferredItem<BlockItem> RADIO_BASE_ITEM = ITEMS.registerSimpleBlockItem("radio_base", RADIO_BASE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Radio.BaseBlockEntity>> RADIO_BASE_BE =
             BLOCK_ENTITY_TYPES.register("radio_base", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new Radio.BaseBlockEntity(Criticality.RADIO_BASE_BE.get(), pos, state),
+                    MotorSupply::radio,
                     RADIO_BASE.get()).build(null));
     public static final DeferredBlock<Radio.MastBlock> RADIO_MAST = BLOCKS.registerBlock("radio_mast",
             Radio.MastBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
@@ -658,7 +658,7 @@ public class Criticality {
     public static final DeferredItem<BlockItem> PLANT_ANCHOR_ITEM = ITEMS.registerSimpleBlockItem("plant_anchor", PLANT_ANCHOR);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PlantAnchor.AnchorBlockEntity>> PLANT_ANCHOR_BE =
             BLOCK_ENTITY_TYPES.register("plant_anchor", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new PlantAnchor.AnchorBlockEntity(Criticality.PLANT_ANCHOR_BE.get(), pos, state),
+                    MotorSupply::anchor,
                     PLANT_ANCHOR.get()).build(null));
 
     // The big pumps: a motor of Pump Motor Casing round a Pump Motor Drive, on a Pump Casing or a Reactor Internal Pump
@@ -762,7 +762,7 @@ public class Criticality {
     public static final DeferredItem<BlockItem> FUEL_HANDLING_MACHINE_ITEM = ITEMS.registerSimpleBlockItem("fuel_handling_machine", FUEL_HANDLING_MACHINE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FuelHandling.MachineBlockEntity>> FUEL_MACHINE_BE =
             BLOCK_ENTITY_TYPES.register("fuel_handling_machine", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new FuelHandling.MachineBlockEntity(Criticality.FUEL_MACHINE_BE.get(), pos, state),
+                    MotorSupply::fuelMachine,
                     FUEL_HANDLING_MACHINE.get()).build(null));
 
     public static final DeferredBlock<FuelTransfer.TubeBlock> FUEL_TRANSFER_TUBE = BLOCKS.registerBlock("fuel_transfer_tube",
@@ -830,7 +830,7 @@ public class Criticality {
     public static final DeferredItem<BlockItem> POOL_CRANE_ITEM = ITEMS.registerSimpleBlockItem("pool_crane", POOL_CRANE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PoolCrane.CraneBlockEntity>> POOL_CRANE_BE =
             BLOCK_ENTITY_TYPES.register("pool_crane", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new PoolCrane.CraneBlockEntity(Criticality.POOL_CRANE_BE.get(), pos, state),
+                    MotorSupply::crane,
                     POOL_CRANE.get()).build(null));
 
     public static final DeferredBlock<SpentFuelRack.RackBlock> SPENT_FUEL_RACK = BLOCKS.registerBlock("spent_fuel_rack",

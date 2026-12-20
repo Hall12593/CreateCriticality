@@ -28,8 +28,10 @@ public class ControlRodDriveRenderer extends KineticBlockEntityRenderer<ControlR
                               MultiBufferSource buffer, int light, int overlay) {
         VertexConsumer solid = buffer.getBuffer(RenderType.solid());
         // Lit from above: the drive's own position is inside a wall
-        renderRotatingBuffer(be, CachedBuffers.partialFacing(AllPartialModels.SHAFT_HALF, be.getBlockState(), Direction.UP),
-                ms, solid, LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos().above()));
+        int above = LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos().above());
+        MotorTerminalRenderer.shaft(be, be.supply, CachedBuffers.partialFacing(AllPartialModels.SHAFT_HALF, be.getBlockState(), Direction.UP),
+                partialTicks, ms, buffer, above);
+        MotorTerminalRenderer.terminals(be, be.supply, ms, buffer, above);
 
         float offset = PulleyRenderer.getBlockEntityOffset(partialTicks, be);
         if (offset <= 0.25f) return;

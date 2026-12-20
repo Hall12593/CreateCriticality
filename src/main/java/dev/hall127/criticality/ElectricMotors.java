@@ -20,7 +20,7 @@ import org.patryk3211.powergrid.electricity.sim.ElectricWire;
 import java.util.List;
 
 /**
- * Pump motors with terminals for Create: Power Grid's wires. The only class here that names Power
+ * Motors with terminals for Create: Power Grid's wires. The only class here that names Power
  * Grid's own: load it through {@link MotorSupply}, which checks that the mod is there.
  */
 final class ElectricMotors {
@@ -45,6 +45,30 @@ final class ElectricMotors {
 
     static IndustrialPumpBlockEntity pump(BlockPos pos, BlockState state) {
         return new Pump(pos, state);
+    }
+
+    static ControlRodDriveBlockEntity rodDrive(BlockPos pos, BlockState state) {
+        return new RodDrive(pos, state);
+    }
+
+    static FuelHandling.MachineBlockEntity fuelMachine(BlockPos pos, BlockState state) {
+        return new FuelMachine(pos, state);
+    }
+
+    static PoolCrane.CraneBlockEntity crane(BlockPos pos, BlockState state) {
+        return new Crane(pos, state);
+    }
+
+    static PlantAnchor.AnchorBlockEntity anchor(BlockPos pos, BlockState state) {
+        return new Anchor(pos, state);
+    }
+
+    static Radio.BaseBlockEntity radio(BlockPos pos, BlockState state) {
+        return new RadioBase(pos, state);
+    }
+
+    static NitrogenGenerator.GeneratorBlockEntity nitrogen(BlockPos pos, BlockState state) {
+        return new Nitrogen(pos, state);
     }
 
     private static ElectricWire coil(IElectricEntity.CircuitBuilder builder) {
@@ -72,6 +96,48 @@ final class ElectricMotors {
         Vec3 tip = foot.add(out.scale((MotorSupply.terminalDepth(state) + 0.5) / 16.0)).scale(16);
         return new TerminalBoundingBox(index == 0 ? IDecoratedTerminal.POSITIVE : IDecoratedTerminal.NEGATIVE, box)
                 .withOrigin(tip).withColor(index == 0 ? IDecoratedTerminal.RED : IDecoratedTerminal.BLUE);
+    }
+
+    /** What one machine's terminals are joined to. */
+    private static final class Wiring {
+        private ElectricBehaviour electric;
+        private ElectricWire coil;
+
+        private static <T extends SmartBlockEntity & IElectricEntity> void of(T be, java.util.function.Consumer<Wiring> keep, List<BlockEntityBehaviour> behaviours) {
+            Wiring wiring = new Wiring();
+            keep.accept(wiring);
+            behaviours.add(wiring.electric = new ElectricBehaviour(be));
+        }
+    }
+
+    /** A wired machine: all that goes the same way for each of them. */
+    private interface Motor extends IElectricEntity, IElectric, MotorSupply.Wired {
+        Wiring wiring();
+
+        @Override
+        default void buildCircuit(CircuitBuilder builder) {
+            wiring().coil = coil(builder);
+        }
+
+        default void turn() {
+            SmartBlockEntity be = (SmartBlockEntity) this;
+            if (be.getLevel() != null && !be.getLevel().isClientSide()) run(be, wiring().coil, supply(), shaftRpm() == 0f, 1f);
+        }
+
+        default void turned() {
+            SmartBlockEntity be = (SmartBlockEntity) this;
+            if (be.getLevel() != null && !be.getLevel().isClientSide()) wiring().electric.refreshConnectionEntities();
+        }
+
+        @Override
+        default int terminalCount() {
+            return 2;
+        }
+
+        @Override
+        default ITerminalPlacement terminal(BlockState state, int index) {
+            return ElectricMotors.terminal(state, index);
+        }
     }
 
     // Fields the parent's constructor fills, through addBehaviours, must not be set again here: no initialisers
@@ -179,6 +245,234 @@ final class ElectricMotors {
         @Override
         public ITerminalPlacement terminal(BlockState state, int index) {
             return ElectricMotors.terminal(state, index);
+        }
+    }
+
+    private static final class RodDrive extends ControlRodDriveBlockEntity implements Motor {
+        private Wiring wiring;
+
+        RodDrive(BlockPos pos, BlockState state) {
+            super(Criticality.CONTROL_ROD_DRIVE_BE.get(), pos, state);
+        }
+
+        @Override
+        public Wiring wiring() {
+            return wiring;
+        }
+
+        @Override
+        public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+            super.addBehaviours(behaviours);
+            Wiring.of(this, w -> wiring = w, behaviours);
+        }
+
+        @Override
+        public void tick() {
+            turn();
+            super.tick();
+        }
+
+        @Override
+        public void remove() {
+            super.remove();
+            wiring.electric.remove();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setBlockState(BlockState state) {
+            super.setBlockState(state);
+            turned();
+        }
+    }
+
+    private static final class FuelMachine extends FuelHandling.MachineBlockEntity implements Motor {
+        private Wiring wiring;
+
+        FuelMachine(BlockPos pos, BlockState state) {
+            super(Criticality.FUEL_MACHINE_BE.get(), pos, state);
+        }
+
+        @Override
+        public Wiring wiring() {
+            return wiring;
+        }
+
+        @Override
+        public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+            super.addBehaviours(behaviours);
+            Wiring.of(this, w -> wiring = w, behaviours);
+        }
+
+        @Override
+        public void tick() {
+            turn();
+            super.tick();
+        }
+
+        @Override
+        public void remove() {
+            super.remove();
+            wiring.electric.remove();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setBlockState(BlockState state) {
+            super.setBlockState(state);
+            turned();
+        }
+    }
+
+    private static final class Crane extends PoolCrane.CraneBlockEntity implements Motor {
+        private Wiring wiring;
+
+        Crane(BlockPos pos, BlockState state) {
+            super(Criticality.POOL_CRANE_BE.get(), pos, state);
+        }
+
+        @Override
+        public Wiring wiring() {
+            return wiring;
+        }
+
+        @Override
+        public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+            super.addBehaviours(behaviours);
+            Wiring.of(this, w -> wiring = w, behaviours);
+        }
+
+        @Override
+        public void tick() {
+            turn();
+            super.tick();
+        }
+
+        @Override
+        public void remove() {
+            super.remove();
+            wiring.electric.remove();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setBlockState(BlockState state) {
+            super.setBlockState(state);
+            turned();
+        }
+    }
+
+    private static final class Anchor extends PlantAnchor.AnchorBlockEntity implements Motor {
+        private Wiring wiring;
+
+        Anchor(BlockPos pos, BlockState state) {
+            super(Criticality.PLANT_ANCHOR_BE.get(), pos, state);
+        }
+
+        @Override
+        public Wiring wiring() {
+            return wiring;
+        }
+
+        @Override
+        public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+            super.addBehaviours(behaviours);
+            Wiring.of(this, w -> wiring = w, behaviours);
+        }
+
+        @Override
+        public void tick() {
+            turn();
+            super.tick();
+        }
+
+        @Override
+        public void remove() {
+            super.remove();
+            wiring.electric.remove();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setBlockState(BlockState state) {
+            super.setBlockState(state);
+            turned();
+        }
+    }
+
+    private static final class RadioBase extends Radio.BaseBlockEntity implements Motor {
+        private Wiring wiring;
+
+        RadioBase(BlockPos pos, BlockState state) {
+            super(Criticality.RADIO_BASE_BE.get(), pos, state);
+        }
+
+        @Override
+        public Wiring wiring() {
+            return wiring;
+        }
+
+        @Override
+        public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+            super.addBehaviours(behaviours);
+            Wiring.of(this, w -> wiring = w, behaviours);
+        }
+
+        @Override
+        public void tick() {
+            turn();
+            super.tick();
+        }
+
+        @Override
+        public void remove() {
+            super.remove();
+            wiring.electric.remove();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setBlockState(BlockState state) {
+            super.setBlockState(state);
+            turned();
+        }
+    }
+
+    private static final class Nitrogen extends NitrogenGenerator.GeneratorBlockEntity implements Motor {
+        private Wiring wiring;
+
+        Nitrogen(BlockPos pos, BlockState state) {
+            super(pos, state);
+        }
+
+        @Override
+        public Wiring wiring() {
+            return wiring;
+        }
+
+        @Override
+        public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+            super.addBehaviours(behaviours);
+            Wiring.of(this, w -> wiring = w, behaviours);
+        }
+
+        @Override
+        public void tick() {
+            turn();
+            super.tick();
+        }
+
+        @Override
+        public void remove() {
+            super.remove();
+            wiring.electric.remove();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setBlockState(BlockState state) {
+            super.setBlockState(state);
+            turned();
         }
     }
 }

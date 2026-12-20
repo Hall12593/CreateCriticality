@@ -28,11 +28,14 @@ import java.util.List;
  * shaft. To hold them it needs redstone power or its hold frequency: lose both and they
  * fall (SCRAM).
  */
-public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
+public class ControlRodDriveBlockEntity extends PulleyBlockEntity implements MotorSupply.Wired {
 
     private static final float DROP_SPEED = 256f;
     private static final int RETRY_TICKS = 5;
     private static final int SCRAM_LATCH_TICKS = 600;
+
+    /** Its terminals, with Create: Power Grid installed; null without. */
+    final MotorSupply supply = MotorSupply.of(4f, 64f);
 
     final RodLinks links = new RodLinks(this, null, null, null);
 
@@ -118,6 +121,11 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     }
 
     @Override
+    public MotorSupply supply() {
+        return supply;
+    }
+
+    @Override
     public void initialize() {
         super.initialize();
         links.join();
@@ -132,6 +140,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
     @Override
     public void tick() {
         if (level == null) return;
+        if (supply != null && level.isClientSide()) supply.spin();
         if (!level.isClientSide()) {
             if (pendingLatch > 0) {
                 scramLatchUntil = level.getGameTime() + pendingLatch;
@@ -211,7 +220,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         }
 
         // The pulley moves at a speed of our choosing (see getSpeed), not the shaft's
-        drive = powered ? command * Math.abs(super.getSpeed()) : DROP_SPEED;
+        drive = powered ? command * motorRpm() : DROP_SPEED;
 
         // Start moving. Told to stop, the rods stay where they are, between blocks if need be;
         // they only become blocks again at the end of their travel. A load that cannot move is
@@ -438,9 +447,9 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
         return level != null && level.getGameTime() - lastMoved < 20;
     }
 
-    /** Whether the shaft turns: without it the rods can be held and dropped, but not driven. */
+    /** Whether its motor turns, by shaft or by wire: without it the rods can be held and dropped, but not driven. */
     boolean shaftTurning() {
-        return super.getSpeed() != 0f;
+        return motorRpm() > 0f;
     }
 
     @Override
@@ -466,6 +475,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
                     .withStyle(ChatFormatting.GOLD)));
         tooltip.add(Component.literal("    ").append(Component.translatable(
                 "criticality.drive.depth", String.format("%.2f", offset)).withStyle(ChatFormatting.GRAY)));
+        if (supply != null) supply.addToGoggles(tooltip, shaftRpm() > 0f);
         return GoggleText.wrap(tooltip);
     }
 
@@ -482,6 +492,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
             tag.putBoolean("BreakerHold", breakerHold);
         }
         links.save(tag, registries);
+        if (supply != null) supply.write(tag, clientPacket);
         super.write(tag, registries, clientPacket);
     }
 
@@ -499,6 +510,7 @@ public class ControlRodDriveBlockEntity extends PulleyBlockEntity {
             breakerHold = tag.getBoolean("BreakerHold");
         }
         links.load(tag, registries);
+        if (supply != null) supply.read(tag, clientPacket);
         super.read(tag, registries, clientPacket);
     }
 }

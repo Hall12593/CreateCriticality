@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 /** Pulls from whatever the pipes behind it reach and pushes into whatever the pipes in front reach. */
-public class IndustrialPumpBlockEntity extends KineticBlockEntity implements PanelControls.Target, Metered {
+public class IndustrialPumpBlockEntity extends KineticBlockEntity implements PanelControls.Target, Metered, MotorSupply.Wired {
 
     /** Flow at full speed; less in proportion below it. */
     static final int FULL_FLOW = 4000;
@@ -37,6 +37,11 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
 
     /** Its terminals, with Create: Power Grid installed; null without. */
     final MotorSupply supply = MotorSupply.of(STRESS);
+
+    @Override
+    public MotorSupply supply() {
+        return supply;
+    }
 
     /** What the shaft gives, as a share of full speed. */
     float shaftShare() {

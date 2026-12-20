@@ -36,7 +36,8 @@ final class NitrogenGenerator {
     static final float STRESS = 8f, FULL_SPEED = 256f;
 
     public static class GeneratorBlock extends HorizontalKineticBlock implements IBE<GeneratorBlockEntity> {
-        private static final VoxelShape SHAPE = Shapes.or(box(0, 0, 0, 16, 3, 16), box(1, 3, 0, 15, 14, 16));
+        private static final VoxelShape SHAPE = Shapes.or(box(0, 0, 0, 16, 3, 16), box(3, 3, 0, 13, 13, 4),
+                box(2, 3, 4, 14, 12, 11), box(0, 4, 4, 16, 12, 12), box(1, 3, 11, 15, 16, 16));
 
         public GeneratorBlock(Properties properties) {
             super(properties);
@@ -88,12 +89,19 @@ final class NitrogenGenerator {
         }
     }
 
-    public static class GeneratorBlockEntity extends KineticBlockEntity implements Metered {
+    public static class GeneratorBlockEntity extends KineticBlockEntity implements Metered, MotorSupply.Wired {
         private int madeThisSecond;
         /** Made per tick over the last second. */
         int flow;
         private long tick = Long.MIN_VALUE;
         private int given;
+
+        final MotorSupply supply = MotorSupply.of(STRESS);
+
+        @Override
+        public MotorSupply supply() {
+            return supply;
+        }
 
         public GeneratorBlockEntity(BlockPos pos, BlockState state) {
             super(Criticality.NITROGEN_GENERATOR_BE.get(), pos, state);
@@ -104,7 +112,7 @@ final class NitrogenGenerator {
         }
 
         int capacity() {
-            return isOverStressed() ? 0 : Math.round(FULL_FLOW * Math.min(1f, Math.abs(getSpeed()) / FULL_SPEED));
+            return Math.round(FULL_FLOW * Math.min(1f, motorRpm() / FULL_SPEED));
         }
 
         /** What it can still make this tick. */
@@ -121,6 +129,7 @@ final class NitrogenGenerator {
         @Override
         public void tick() {
             super.tick();
+            if (supply != null && level != null && level.isClientSide()) supply.spin();
             if (level == null || level.isClientSide()) return;
             int now = left();
             if (now > 0) give(Pressure.byCompressor(() -> IndustrialPipes.push(level, IndustrialPipes.outlets(level, worldPosition, front()),
@@ -175,7 +184,9 @@ final class NitrogenGenerator {
 
         @Override
         public List<Meter> meters() {
-            return List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Scale.LOAD), Metered.rpm(isOverStressed() ? 0f : Math.abs(getSpeed()), FULL_SPEED));
+            List<Meter> all = new java.util.ArrayList<>(List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Scale.LOAD), Metered.rpm(motorRpm(), FULL_SPEED)));
+            if (supply != null) all.addAll(supply.meters());
+            return all;
         }
 
         @Override
@@ -186,6 +197,7 @@ final class NitrogenGenerator {
         @Override
         public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+            if (supply != null) supply.addToGoggles(tooltip, shaftRpm() > 0f);
             tooltip.add(Component.literal("    ").append(Component.translatable("criticality.nitrogen_generator.flow", flow, capacity()).withStyle(ChatFormatting.GRAY)));
             return GoggleText.wrap(tooltip);
         }
@@ -193,12 +205,14 @@ final class NitrogenGenerator {
         @Override
         protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.write(tag, registries, clientPacket);
+            if (supply != null) supply.write(tag, clientPacket);
             if (clientPacket) tag.putInt("Flow", flow);
         }
 
         @Override
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
+            if (supply != null) supply.read(tag, clientPacket);
             if (clientPacket) flow = tag.getInt("Flow");
         }
     }

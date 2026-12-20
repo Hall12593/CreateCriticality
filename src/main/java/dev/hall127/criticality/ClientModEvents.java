@@ -2,11 +2,12 @@ package dev.hall127.criticality;
 
 import java.util.List;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import com.simibubi.create.AllPartialModels;
 import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.TooltipModifier;
 import net.createmod.catnip.lang.FontHelper;
-import net.createmod.catnip.render.CachedBuffers;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -133,17 +134,22 @@ public class ClientModEvents {
         TooltipModifier.REGISTRY.register(item, MotorSupply.AVAILABLE ? description.andThen(motorRating(item)) : description);
     }
 
-    /** What a pump's motor needs from the grid, under the item's own description; nothing for other items. */
+    /** What a machine's motor needs from the grid, under the item's own description; nothing for other items. */
     private static TooltipModifier motorRating(Item item) {
-        boolean pump = item == Criticality.INDUSTRIAL_PUMP_ITEM.get(), drive = item == Criticality.PUMP_MOTOR_DRIVE_ITEM.get();
-        if (!pump && !drive && item != Criticality.PUMP_MOTOR_CASING_ITEM.get() && item != Criticality.PUMP_CASING_ITEM.get()
-                && item != Criticality.REACTOR_INTERNAL_PUMP_ITEM.get()) return TooltipModifier.EMPTY;
-        float stressPerRpm = pump ? IndustrialPumpBlockEntity.STRESS : LargePump.STRESS;
-        return event -> {
-            event.getToolTip().add(MotorSupply.rating(MotorSupply.ratedWatts(stressPerRpm)).withStyle(ChatFormatting.AQUA));
-            event.getToolTip().add(Component.translatable("criticality.motor.item." + (pump || drive ? "wire" : "driven"))
-                    .withStyle(ChatFormatting.DARK_GRAY));
-        };
+        boolean casing = item == Criticality.PUMP_MOTOR_CASING_ITEM.get() || item == Criticality.PUMP_CASING_ITEM.get()
+                || item == Criticality.REACTOR_INTERNAL_PUMP_ITEM.get();
+        if (casing || item == Criticality.PUMP_MOTOR_DRIVE_ITEM.get())
+            return event -> addRating(event.getToolTip(), MotorSupply.ratedWatts(LargePump.STRESS, LargePump.FULL_SPEED), casing ? "driven" : "wire");
+        if (item instanceof BlockItem block && block.getBlock() instanceof EntityBlock machine
+                && machine.newBlockEntity(BlockPos.ZERO, block.getBlock().defaultBlockState()) instanceof MotorSupply.Wired wired) {
+            return event -> addRating(event.getToolTip(), wired.supply().ratedWatts(), "wire");
+        }
+        return TooltipModifier.EMPTY;
+    }
+
+    private static void addRating(List<Component> tooltip, float watts, String how) {
+        tooltip.add(MotorSupply.rating(watts).withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("criticality.motor.item." + how).withStyle(ChatFormatting.DARK_GRAY));
     }
 
     /** The Trace Pen's nib shows the colour it draws in. */
@@ -175,7 +181,7 @@ public class ClientModEvents {
                 Criticality.STEAM_TURBINE_BLOCK_ENTITY.get(),
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
-        event.registerBlockEntityRenderer(Criticality.NITROGEN_GENERATOR_BE.get(), com.simibubi.create.content.kinetics.base.ShaftRenderer::new);
+        event.registerBlockEntityRenderer(Criticality.NITROGEN_GENERATOR_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(Criticality.RADIO_BASE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_SELECT_PANEL_BE.get(), RodSelect.PanelRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_MOTION_CONTROLS_BE.get(), RodSelect.MotionRenderer::new);
@@ -188,11 +194,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(Criticality.SWITCH_PANEL_BE.get(), ControlRoomRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PLOTTER_BE.get(), Plotter.Renderer::new);
         event.registerBlockEntityRenderer(Criticality.INDUSTRIAL_PUMP_BE.get(), IndustrialPumpRenderer::new);
-        event.registerBlockEntityRenderer(Criticality.PUMP_MOTOR_DRIVE_BE.get(), context -> (be, partialTick, ms, buffer, light, overlay) -> {
-            MotorTerminalRenderer.shaft(be, be.supply, CachedBuffers.partialFacing(AllPartialModels.SHAFT_HALF, be.getBlockState()),
-                    partialTick, ms, buffer, light);
-            MotorTerminalRenderer.terminals(be, be.supply, ms, buffer, light);
-        });
+        event.registerBlockEntityRenderer(Criticality.PUMP_MOTOR_DRIVE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.TURBINE_BEARING_BE.get(), TurbineRenderer::new);
         event.registerBlockEntityRenderer(Criticality.SPENT_FUEL_RACK_BE.get(), SpentFuelRackRenderer::new);
         event.registerBlockEntityRenderer(Criticality.FUEL_MACHINE_BE.get(), FuelMachineRenderer::new);

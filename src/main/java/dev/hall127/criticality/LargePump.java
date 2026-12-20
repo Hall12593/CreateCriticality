@@ -219,7 +219,7 @@ public final class LargePump {
         }
     }
 
-    public static class DriveBlockEntity extends KineticBlockEntity implements PanelControls.Target, Metered {
+    public static class DriveBlockEntity extends KineticBlockEntity implements PanelControls.Target, Metered, MotorSupply.Wired {
         Kind kind = Kind.NONE;
         /** What is wrong with the build, as a lang key and its arguments; empty when it works. */
         String problem = "criticality.large_pump.problem.unchecked";
@@ -232,6 +232,11 @@ public final class LargePump {
         private long checkedAt = -CHECK_TICKS;
         /** Its terminals, with Create: Power Grid installed; null without. */
         final MotorSupply supply = MotorSupply.of(STRESS);
+
+        @Override
+        public MotorSupply supply() {
+            return supply;
+        }
 
         public DriveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);

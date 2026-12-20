@@ -169,11 +169,18 @@ public final class Radio {
         }
     }
 
-    public static class BaseBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation {
+    public static class BaseBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation, MotorSupply.Wired {
         int channel = DyeColor.WHITE.getId();
         private int range, sections, drives = -1;
         private boolean antenna, storm, powered, roofed;
         private int links;
+
+        final MotorSupply supply = MotorSupply.of(impact(0), 32f);
+
+        @Override
+        public MotorSupply supply() {
+            return supply;
+        }
 
         public BaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -182,6 +189,7 @@ public final class Radio {
         @Override
         public void tick() {
             super.tick();
+            if (supply != null && level != null && level.isClientSide()) supply.spin();
             if (level instanceof ServerLevel && level.getGameTime() % 20 == Math.floorMod(worldPosition.hashCode(), 20)) update();
         }
 
@@ -195,8 +203,10 @@ public final class Radio {
                 at = at.above();
             }
             boolean head = level.getBlockState(at).getBlock() instanceof AntennaBlock;
-            int nowDrives = driven(getSpeed(), n);
-            boolean nowPowered = nowDrives >= 0 && !isOverStressed();
+            // Wired, its motor is geared for the mast it stands under
+            if (supply != null) supply.load(impact(n), speedFor(n));
+            int nowDrives = driven(motorRpm(), n);
+            boolean nowPowered = nowDrives >= 0;
             boolean sky = openSky(level, at);
             boolean nowStorm = level.isThundering() && sky;
             int nowRange = head && nowPowered ? Config.RADIO_BASE_RANGE.get() + nowDrives * Config.RADIO_RANGE_PER_SECTION.get() : 0;
@@ -262,12 +272,14 @@ public final class Radio {
             if (storm) tooltip.add(Component.literal("    ").append(Component.translatable("criticality.radio.storm")
                     .withStyle(ChatFormatting.YELLOW)));
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+            if (supply != null) supply.addToGoggles(tooltip, shaftRpm() > 0f);
             return GoggleText.wrap(tooltip);
         }
 
         @Override
         protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.write(tag, registries, clientPacket);
+            if (supply != null) supply.write(tag, clientPacket);
             tag.putInt("Channel", channel);
             if (clientPacket) {
                 tag.putInt("Range", range);
@@ -284,6 +296,7 @@ public final class Radio {
         @Override
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
+            if (supply != null) supply.read(tag, clientPacket);
             channel = tag.contains("Channel") ? tag.getInt("Channel") : DyeColor.WHITE.getId();
             if (clientPacket) {
                 range = tag.getInt("Range");
@@ -294,6 +307,7 @@ public final class Radio {
                 storm = tag.getBoolean("Storm");
                 powered = tag.getBoolean("Powered");
                 links = tag.getInt("Links");
+                if (supply != null) supply.load(impact(sections), speedFor(sections));
             }
         }
     }

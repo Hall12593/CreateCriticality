@@ -124,8 +124,9 @@ public class Config {
             .defineInRange("fuelLifeDays", 365, 1, 100000);
 
     public static final ModConfigSpec.BooleanValue ELECTRICITY_REQUIRED = BUILDER
-            .comment("With Create: Power Grid installed, whether Pump Motor Drives and Industrial Pumps run only from electricity",
-                    "on their terminals. Off, a shaft turns them as well, as it does without that mod.")
+            .comment("With Create: Power Grid installed, whether the machines with terminals (pumps, rod drives, cranes, the",
+                    "Plant Anchor, the Radio Base and the Nitrogen Generator) run only from electricity. Off, a shaft",
+                    "turns them as well, as it does without that mod.")
             .define("electricityRequired", false);
 
     static final ModConfigSpec SPEC = BUILDER.build();

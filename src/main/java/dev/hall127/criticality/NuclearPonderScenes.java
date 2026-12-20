@@ -1015,18 +1015,18 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().fromTo(0, 2, 4, 2, 2, 4).add(util.select().fromTo(6, 2, 4, 8, 2, 4)), Direction.DOWN);
         scene.idle(20);
         scene.overlay().showText(110)
-                .text("With Create: Power Grid installed, a Pump Motor Drive has two terminals beside its shaft. Industrial Pumps have them too.")
+                .text("With Create: Power Grid installed, a Pump Motor Drive has two terminals beside its shaft. So have Industrial Pumps, cranes, Control Rod Drives and the other machines that take a shaft.")
                 .pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.world().modifyBlockEntity(drive, LargePump.DriveBlockEntity.class, be -> {
             if (be.supply != null) be.supply.share = 1f;
         });
         scene.overlay().showText(110)
-                .text("Wire both to a supply of 240 volts or more and the motor runs up to 256 RPM by itself, with no shaft.")
+                .text("Wire both to a supply of 240 volts or more and the motor runs up to full speed by itself, with no shaft.")
                 .colored(PonderPalette.GREEN).pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(120)
-                .text("Goggles show the voltage, current and power. Under 240 volts it runs slower; over 480 volts its protection trips until the voltage falls.")
+                .text("Goggles show the voltage, current and power. When the voltage is low it runs slower; over 480 volts its protection trips until the voltage falls.")
                 .colored(PonderPalette.RED).pointAt(util.vector().topOf(drive)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.overlay().showText(110)
