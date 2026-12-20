@@ -48,13 +48,18 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Panel controls: small square plates, four to a block face like the gauges, each working one
- * thing out in the plant over the Signal Cables. Sneak-right-click the thing with the control in
- * hand to link it (a valve, a pump, a Panel Relay), then place the control anywhere its cables
- * reach that thing.
+ * thing or several out in the plant over the Signal Cables. Sneak-right-click them with the control
+ * in hand to link it (valves, pumps, Panel Relays, in any mix), then place the control anywhere its
+ * cables reach them. A wrench opens its name and a list to tick more.
  *
  * <ul>
  * <li>Speed Lever: a T-handle over a scale of five notches, 0 to 100 percent; right-click moves
@@ -82,6 +87,14 @@ public final class PanelControls {
 
         /** What a player sees linked, as in "Linked to {name}". */
         Component targetName();
+
+        /** Whether it is set to anything above nothing, which a button turns it off from. */
+        boolean on();
+
+        /** Whether a button turns it on and off, not only sends a pulse. */
+        default boolean toggles() {
+            return true;
+        }
     }
 
     enum Kind {
@@ -112,7 +125,10 @@ public final class PanelControls {
 
     /** Notches of the speed lever: 0, 25, 50, 75 and 100 percent. */
     static final int NOTCHES = 4;
-    static final int OK = 0, UNLINKED = 1, NO_SIGNAL = 2;
+    /** PARTLY: the signal gets to some of what it works, not all. */
+    static final int OK = 0, UNLINKED = 1, NO_SIGNAL = 2, PARTLY = 3;
+    /** Things one control can work. */
+    static final int MOST = 32;
 
     /** What a lever in this position sets, 0 to 100 percent. */
     static int percent(Kind kind, int position) {
@@ -135,7 +151,7 @@ public final class PanelControls {
 
     /** The target at pos, if it is loaded and is one. */
     static Target target(Level level, BlockPos pos) {
-        if (pos == null || !level.isLoaded(pos)) return null;
+        if (level == null || pos == null || !level.isLoaded(pos)) return null;
         return level.getBlockEntity(pos) instanceof Target t ? t : null;
     }
 
@@ -144,19 +160,30 @@ public final class PanelControls {
     /** Looks (two a second) without a signal before a lever counts its target as cut off. */
     private static final int CUT_OFF_LOOKS = 10;
 
-    static class Slot {
-        Kind kind = Kind.BUTTON;
-        BlockPos link;
-        /** Lever notch (0 to 4), or switch 0 off / 1 on. */
-        int position;
+    /** One of the things a control works. */
+    static final class Link {
+        final BlockPos at;
         /**
-         * Its target has not heard where it stands: newly placed, moved while cut off, or out of signal a
-         * while. Once the target answers it is set to match. Not so after merely loading the world, when
-         * something else may have set the target since.
+         * It has not heard where the control stands: newly linked, moved while cut off, or out of signal
+         * a while. Once it answers it is set to match. Not so after merely loading the world, when
+         * something else may have set it since.
          */
         boolean behind = true;
         /** Looks in a row with no signal. */
         private int cutOff;
+
+        Link(BlockPos at) {
+            this.at = at.immutable();
+        }
+    }
+
+    static class Slot {
+        Kind kind = Kind.BUTTON;
+        final List<Link> links = new ArrayList<>();
+        /** How many of them the signal gets to. */
+        int reached;
+        /** Lever notch (0 to 4), or switch 0 off / 1 on. */
+        int position;
         int paint = -1;
         /** What a player named it with a wrench; empty for none. */
         String name = "";
@@ -166,9 +193,21 @@ public final class PanelControls {
         long movedAt = -1000;
         int moved;
 
+        /** Where the things it works are. */
+        List<BlockPos> at() {
+            return links.stream().map(link -> link.at).toList();
+        }
+
+        /** Links it to these. Those it worked before are left as they are. */
+        void link(List<BlockPos> to) {
+            Map<BlockPos, Link> old = links.stream().collect(Collectors.toMap(link -> link.at, link -> link, (a, b) -> a));
+            links.clear();
+            for (BlockPos at : to.stream().distinct().limit(MOST).toList()) links.add(old.getOrDefault(at, new Link(at)));
+        }
+
         ItemStack toStack() {
             ItemStack stack = new ItemStack(kind.item());
-            if (link != null) ControlItem.setLink(stack, link);
+            if (!links.isEmpty()) ControlItem.setLinks(stack, at());
             if (paint >= 0) ControlItem.setPaint(stack, paint);
             if (!name.isEmpty()) stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
             return stack;
@@ -177,13 +216,20 @@ public final class PanelControls {
         CompoundTag save(boolean client) {
             CompoundTag tag = new CompoundTag();
             tag.putInt("Kind", kind.ordinal());
-            if (link != null) tag.putLong("Link", link.asLong());
+            ListTag all = new ListTag();
+            for (Link link : links) {
+                CompoundTag one = new CompoundTag();
+                one.putLong("At", link.at.asLong());
+                one.putBoolean("Behind", link.behind);
+                all.add(one);
+            }
+            if (!all.isEmpty()) tag.put("Links", all);
             tag.putInt("Position", position);
             tag.putInt("Paint", paint);
             if (!name.isEmpty()) tag.putString("Name", name);
-            tag.putBoolean("Behind", behind);
             if (client) {
                 tag.putInt("State", state);
+                tag.putInt("Reached", reached);
                 tag.putLong("MovedAt", movedAt);
                 tag.putInt("Moved", moved);
             }
@@ -193,21 +239,39 @@ public final class PanelControls {
         static Slot load(CompoundTag tag) {
             Slot slot = new Slot();
             slot.kind = Kind.of(tag.getInt("Kind"));
-            slot.link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
+            for (Tag t : tag.getList("Links", Tag.TAG_COMPOUND)) {
+                Link link = new Link(BlockPos.of(((CompoundTag) t).getLong("At")));
+                link.behind = ((CompoundTag) t).getBoolean("Behind");
+                slot.links.add(link);
+            }
+            // Saved when a control had one link only
+            if (tag.contains("Link")) {
+                Link link = new Link(BlockPos.of(tag.getLong("Link")));
+                link.behind = tag.getBoolean("Behind");
+                slot.links.add(link);
+            }
             slot.position = tag.getInt("Position");
-            slot.behind = tag.getBoolean("Behind");
             slot.paint = tag.contains("Paint") ? tag.getInt("Paint") : -1;
             slot.name = tag.getString("Name");
             slot.state = tag.contains("State") ? tag.getInt("State") : UNLINKED;
+            slot.reached = tag.getInt("Reached");
             slot.movedAt = tag.contains("MovedAt") ? tag.getLong("MovedAt") : -1000;
             slot.moved = tag.getInt("Moved");
             return slot;
         }
 
-        /** Whether its target is there and its cables reach it. */
-        int check(Level level, List<BlockPos> at) {
-            if (link == null) return UNLINKED;
-            return target(level, link) != null && SignalNetwork.reaches(level, at, link) ? OK : NO_SIGNAL;
+        /** The thing linked, if it is there and the cables from these blocks reach it; else null. */
+        static Target target(Level level, List<BlockPos> from, Link link) {
+            return PanelControls.target(level, link.at) instanceof Target target && SignalNetwork.reaches(level, from, link.at) ? target : null;
+        }
+
+        /** Everything linked in turn, null for what is out of reach; notes how it stands. */
+        private List<Target> look(Level level, List<BlockPos> from) {
+            List<Target> found = new ArrayList<>(links.size());
+            for (Link link : links) found.add(target(level, from, link));
+            reached = (int) found.stream().filter(Objects::nonNull).count();
+            state = links.isEmpty() ? UNLINKED : reached == 0 ? NO_SIGNAL : reached < links.size() ? PARTLY : OK;
+            return found;
         }
     }
 
@@ -262,7 +326,7 @@ public final class PanelControls {
             if (ControlRoom.isWrench(stack) && !player.isShiftKeyDown() && panel(level, pos) instanceof PanelBlockEntity named) {
                 int index = aimed(state, pos, hit);
                 if (named.slots[index] == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                if (level.isClientSide()) ControlNameScreen.open(pos, index, named.slots[index].name);
+                if (player instanceof net.minecraft.server.level.ServerPlayer server) ControlSetupPacket.open(server, named, index);
                 return ItemInteractionResult.sidedSuccess(level.isClientSide());
             }
             boolean dye = stack.getItem() instanceof DyeItem, sponge = stack.is(Items.SPONGE);
@@ -379,38 +443,49 @@ public final class PanelControls {
             Slot slot = slots[index];
             if (slot == null || level == null) return;
             long now = level.getGameTime();
-            Target target = slot.check(level, points()) == OK ? target(level, slot.link) : null;
+            List<Target> all = slot.look(level, points()), targets = all.stream().filter(Objects::nonNull).toList();
             switch (slot.kind) {
                 case SPEED_LEVER -> {
                     int next = Math.max(0, Math.min(NOTCHES, slot.position + (down ? -1 : 1)));
                     if (next == slot.position) return;
                     slot.position = next;
                     sound(Criticality.CONTROL_LEVER_SOUND.get(), 0.9f + 0.05f * next);
-                    if (target != null) target.set(percent(slot.kind, slot.position));
+                    for (Target target : targets) target.set(percent(slot.kind, slot.position));
                 }
                 case SWITCH -> {
                     slot.position = slot.position > 0 ? 0 : 1;
                     sound(Criticality.CONTROL_SWITCH_SOUND.get(), slot.position > 0 ? 1f : 0.85f);
-                    if (target != null) target.set(percent(slot.kind, slot.position));
+                    for (Target target : targets) target.set(percent(slot.kind, slot.position));
                 }
                 case KNOB -> {
                     slot.moved = down ? -1 : 1;
                     slot.movedAt = now;
                     sound(Criticality.CONTROL_KNOB_SOUND.get(), down ? 0.9f : 1.05f);
-                    if (target != null) target.step(slot.moved);
+                    for (Target target : targets) target.step(slot.moved);
                 }
                 case BUTTON -> {
                     slot.movedAt = now;
                     sound(Criticality.CONTROL_BUTTON_SOUND.get(), 1f);
-                    if (target != null) target.press();
+                    // Some on and some off would only swap: with any on, they all go off first
+                    boolean on = targets.stream().anyMatch(target -> target.toggles() && target.on());
+                    for (Target target : targets) if (!target.toggles() || target.on() == on) target.press();
                 }
             }
-            slot.behind = target == null;
-            if (target == null && player != null)
-                player.displayClientMessage(Component.translatable(slot.link == null ? "criticality.control.unlinked"
-                        : "criticality.control.cut_off").withStyle(ChatFormatting.RED), true);
+            for (int i = 0; i < all.size(); i++) slot.links.get(i).behind = all.get(i) == null;
+            if (slot.state != OK && player != null)
+                player.displayClientMessage((slot.state == PARTLY ? Component.translatable("criticality.control.partly", slot.links.size() - slot.reached, slot.links.size())
+                        : Component.translatable(slot.state == UNLINKED ? "criticality.control.unlinked" : "criticality.control.cut_off")).withStyle(ChatFormatting.RED), true);
             setChanged();
             sync();
+        }
+
+        /** Links the control in slot index to these and no others. */
+        void link(int index, List<BlockPos> to) {
+            Slot slot = slots[index];
+            if (slot == null || level == null || to.equals(slot.at())) return;
+            slot.link(to);
+            sync();
+            level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, 1.6f);
         }
 
         /** Names the control in slot index; empty clears it. */
@@ -418,7 +493,7 @@ public final class PanelControls {
             Slot slot = slots[index];
             if (slot == null || level == null) return;
             name = name.strip();
-            if (name.length() > ControlNamePacket.MAX) name = name.substring(0, ControlNamePacket.MAX);
+            if (name.length() > ControlSetupPacket.MAX) name = name.substring(0, ControlSetupPacket.MAX);
             if (name.equals(slot.name)) return;
             slot.name = name;
             setChanged();
@@ -436,32 +511,31 @@ public final class PanelControls {
             List<BlockPos> from = count() == 0 ? List.of() : points();
             for (Slot slot : slots) {
                 if (slot == null) continue;
-                int state = slot.check(level, from);
-                if (state == OK) {
-                    slot.cutOff = 0;
-                    if (slot.behind) {
-                        // Back in reach: a lever sets its target to where it stands
-                        if (slot.kind == Kind.SPEED_LEVER || slot.kind == Kind.SWITCH)
-                            target(level, slot.link).set(percent(slot.kind, slot.position));
-                        slot.behind = false;
+                int state = slot.state, reached = slot.reached;
+                List<Target> targets = slot.look(level, from);
+                for (int i = 0; i < targets.size(); i++) {
+                    Link link = slot.links.get(i);
+                    if (targets.get(i) instanceof Target target) {
+                        link.cutOff = 0;
+                        if (!link.behind) continue;
+                        // Back in reach: a lever sets it to where it stands
+                        if (slot.kind == Kind.SPEED_LEVER || slot.kind == Kind.SWITCH) target.set(percent(slot.kind, slot.position));
+                        link.behind = false;
+                        setChanged();
+                    } else if (!link.behind && level.isLoaded(link.at) && ++link.cutOff >= CUT_OFF_LOOKS) {
+                        // Radio masts and reactors take a few seconds to come up after loading, hence the wait
+                        link.behind = true;
                         setChanged();
                     }
-                } else if (!slot.behind && slot.link != null && level.isLoaded(slot.link) && ++slot.cutOff >= CUT_OFF_LOOKS) {
-                    // Radio masts and reactors take a few seconds to come up after loading, hence the wait
-                    slot.behind = true;
-                    setChanged();
                 }
-                if (state != slot.state) {
-                    slot.state = state;
-                    changed = true;
-                }
+                changed |= state != slot.state || reached != slot.reached;
             }
             if (changed) sync();
         }
 
         void sync() {
             if (level == null || level.isClientSide()) return;
-            for (Slot slot : slots) if (slot != null) slot.state = slot.check(level, points());
+            for (Slot slot : slots) if (slot != null) slot.look(level, points());
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }
@@ -526,13 +600,23 @@ public final class PanelControls {
             this.kind = kind;
         }
 
-        static BlockPos link(ItemStack stack) {
+        /** Where the things it will work are. */
+        static List<BlockPos> links(ItemStack stack) {
             CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-            return tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
+            if (tag.contains("Link")) return List.of(BlockPos.of(tag.getLong("Link")));
+            return java.util.Arrays.stream(tag.getLongArray("Links")).mapToObj(BlockPos::of).toList();
+        }
+
+        static void setLinks(ItemStack stack, List<BlockPos> links) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                tag.remove("Link");
+                if (links.isEmpty()) tag.remove("Links");
+                else tag.putLongArray("Links", links.stream().mapToLong(BlockPos::asLong).toArray());
+            });
         }
 
         static void setLink(ItemStack stack, BlockPos link) {
-            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putLong("Link", link.asLong()));
+            setLinks(stack, List.of(link));
         }
 
         static int paint(ItemStack stack) {
@@ -544,18 +628,42 @@ public final class PanelControls {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt("Paint", paint));
         }
 
+        /** Adds one thing to those it will work, or takes it off if it is one already. */
+        private static void select(ItemStack stack, Target target, BlockPos pos, Player player) {
+            List<BlockPos> links = new ArrayList<>(links(stack));
+            boolean off = links.remove(pos);
+            if (!off && links.size() >= MOST) {
+                player.displayClientMessage(Component.translatable("criticality.control.full", MOST).withStyle(ChatFormatting.RED), true);
+                return;
+            }
+            if (!off) links.add(pos);
+            setLinks(stack, links);
+            player.displayClientMessage(links.isEmpty() ? Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.GRAY)
+                    : off ? Component.translatable("criticality.control.taken_off", target.targetName(), links.size()).withStyle(ChatFormatting.GRAY)
+                    : links.size() == 1 ? Component.translatable("criticality.control.linked", target.targetName()).withStyle(ChatFormatting.GREEN)
+                    : Component.translatable("criticality.control.linked_more", target.targetName(), links.size()).withStyle(ChatFormatting.GREEN), true);
+            player.level().playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, off ? 0.9f : 1.6f);
+        }
+
+        /** Sneaking in the air lets go of everything linked. */
+        @Override
+        public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (!player.isShiftKeyDown() || links(stack).isEmpty()) return super.use(level, player, hand);
+            if (!level.isClientSide()) {
+                setLinks(stack, List.of());
+                player.displayClientMessage(Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.GRAY), true);
+            }
+            return net.minecraft.world.InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
+
         @Override
         public InteractionResult useOn(UseOnContext context) {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
             Player player = context.getPlayer();
             if (player != null && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof Target target) {
-                if (!level.isClientSide()) {
-                    setLink(context.getItemInHand(), pos);
-                    player.displayClientMessage(Component.translatable("criticality.control.linked", target.targetName())
-                            .withStyle(ChatFormatting.GREEN), true);
-                    level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, 1.6f);
-                }
+                if (!level.isClientSide()) select(context.getItemInHand(), target, pos.immutable(), player);
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
 
@@ -602,11 +710,11 @@ public final class PanelControls {
         private void insert(PanelBlockEntity panel, int index, ItemStack stack, Player player) {
             Slot slot = new Slot();
             slot.kind = kind;
-            slot.link = link(stack);
+            slot.link(links(stack));
             slot.paint = paint(stack);
             Component custom = stack.get(DataComponents.CUSTOM_NAME);
             if (custom != null) slot.name = custom.getString().strip();
-            if (slot.name.length() > ControlNamePacket.MAX) slot.name = slot.name.substring(0, ControlNamePacket.MAX);
+            if (slot.name.length() > ControlSetupPacket.MAX) slot.name = slot.name.substring(0, ControlSetupPacket.MAX);
             panel.slots[index] = slot;
             panel.sync();
             if (player == null || !player.isCreative()) stack.shrink(1);
@@ -616,11 +724,11 @@ public final class PanelControls {
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
             super.appendHoverText(stack, context, tooltip, flag);
-            BlockPos link = link(stack);
-            tooltip.add(link == null
-                    ? Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.GOLD)
-                    : Component.translatable("criticality.gauge.linked_at", link.getX(), link.getY(), link.getZ())
-                            .withStyle(ChatFormatting.GREEN));
+            List<BlockPos> links = links(stack);
+            if (links.isEmpty()) tooltip.add(Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.GOLD));
+            else if (links.size() > 1) tooltip.add(Component.translatable("criticality.control.item_linked", links.size()).withStyle(ChatFormatting.GREEN));
+            else tooltip.add(Component.translatable("criticality.gauge.linked_at", links.getFirst().getX(), links.getFirst().getY(), links.getFirst().getZ())
+                    .withStyle(ChatFormatting.GREEN));
         }
     }
 
@@ -645,11 +753,17 @@ public final class PanelControls {
             lines.add(Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.DARK_RED));
             return lines;
         }
-        Target target = panel.getLevel() == null ? null : target(panel.getLevel(), slot.link);
-        if (target != null) lines.add(Component.translatable("criticality.control.works", target.targetName())
-                .withStyle(ChatFormatting.GRAY));
+        // Each kind once, with how many of it; those too far away for the client to see are not named
+        Map<String, Integer> kinds = new LinkedHashMap<>();
+        for (Link link : slot.links) if (target(panel.getLevel(), link.at) instanceof Target target) kinds.merge(target.targetName().getString(), 1, Integer::sum);
+        int away = slot.links.size() - kinds.values().stream().mapToInt(n -> n).sum();
+        if (!kinds.isEmpty()) lines.add(Component.translatable("criticality.control.works", kinds.entrySet().stream()
+                .map(e -> e.getValue() == 1 ? e.getKey() : e.getKey() + " x" + e.getValue()).collect(Collectors.joining(", "))).withStyle(ChatFormatting.GRAY));
+        if (away > 0 && slot.links.size() > 1) lines.add(Component.translatable("criticality.control.away", away).withStyle(ChatFormatting.GRAY));
         if (slot.state == NO_SIGNAL)
             lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+        if (slot.state == PARTLY)
+            lines.add(Component.translatable("criticality.control.partly", slot.links.size() - slot.reached, slot.links.size()).withStyle(ChatFormatting.DARK_RED));
         return lines;
     }
 }

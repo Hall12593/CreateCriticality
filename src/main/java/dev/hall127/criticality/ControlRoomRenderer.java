@@ -68,7 +68,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
     private void button(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, ControlRoom.LinkedBlockEntity be,
                         BlockState state, int light) {
         Matrix4f m = pose.last().pose();
-        box(m, vc, -3.5f, -4f, 3.5f, 4f, 0, 0.6f, 0xFFB01E1A, light);
+        plate(m, vc, -3.5f, -4f, 3.5f, 4f, 0, 0.6f, 0xFFB01E1A, light);
         text(pose, buffers, "SCRAM", 0, -3.6f, 0.1f, 5.5f, 0.62f, 0xFFFFFFFF, light);
         box(m, vc, -2.6f, -2.2f, 2.6f, 3.4f, 0.6f, 1.1f, 0xFF1C1C1C, light);
         boolean pressed = state.getValue(ControlRoom.PRESSED);
@@ -99,7 +99,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
                          float partialTick, int light) {
         Matrix4f m = pose.last().pose();
         box(m, vc, -6f, -7f, 6f, 7f, 0, 2.2f, 0xFF5C665A, light);
-        box(m, vc, -5.4f, -6.4f, 5.4f, 6.4f, 2.2f, 2.4f, 0xFF6A7468, light);
+        plate(m, vc, -5.4f, -6.4f, 5.4f, 6.4f, 2.2f, 2.4f, 0xFF6A7468, light);
         // Rivets at the corners, a little rust round them
         for (float x : new float[]{-5f, 5f}) for (float y : new float[]{-6f, 6f})
             box(m, vc, x - 0.4f, y - 0.4f, x + 0.4f, y + 0.4f, 2.4f, 2.7f, 0xFF8A6A4A, light);
@@ -140,7 +140,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
     private void sourceRange(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, SourceRange.MonitorBlockEntity be, int light) {
         Matrix4f m = pose.last().pose();
         box(m, vc, -7f, -7f, 7f, 7f, 0, 2.2f, 0xFF4E5648, light);
-        box(m, vc, -6.5f, -6.5f, 6.5f, 6.5f, 2.2f, 2.35f, 0xFF5D6656, light);
+        plate(m, vc, -6.5f, -6.5f, 6.5f, 6.5f, 2.2f, 2.35f, 0xFF5D6656, light);
         for (float x : new float[]{-6f, 6f}) for (float y : new float[]{-6f, 6f})
             box(m, vc, x - 0.35f, y - 0.35f, x + 0.35f, y + 0.35f, 2.35f, 2.6f, 0xFF8A6A4A, light);
         box(m, vc, -4.8f, -6.4f, 4.8f, -5.1f, 2.35f, 2.5f, 0xFFE8E2CC, light);
@@ -199,7 +199,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
     /** Three push buttons between guard rails, a round lamp above each; the selected one stays pushed in. */
     private void modes(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, ControlRoom.LinkedBlockEntity be, int light) {
         Matrix4f m = pose.last().pose();
-        box(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF6E7268, light);
+        plate(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF6E7268, light);
         for (int i = 0; i <= 3; i++) {
             float x = -8f + i * ControlRoom.Switch.CELL;
             x = Math.max(-7.7f, Math.min(7.7f, x));
@@ -220,7 +220,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
     /** Three toggles in a row, each with its lamp above. */
     private void toggles(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, ControlRoom.LinkedBlockEntity be, int light) {
         Matrix4f m = pose.last().pose();
-        box(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF2E3236, light);
+        plate(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF2E3236, light);
         boolean blink = (System.currentTimeMillis() / 400) % 2 == 0;
         String[] names = {"AUTO", "SCRAM", "RESET"};
         for (ControlRoom.Switch sw : new ControlRoom.Switch[]{ControlRoom.Switch.AUTO_RODS, ControlRoom.Switch.AUTO_SCRAM, ControlRoom.Switch.RESET}) {
@@ -251,8 +251,43 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
 
     /** A box with its six faces, each a little darker or lighter so it reads as solid. */
     static void box(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z0, float z1, int c, int light) {
-        int front = c, side = shade(c, 0.8f), edge = shade(c, 0.65f);
-        quad(m, vc, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, front, light);
+        flat(m, vc, x0, y0, x1, y1, z1, c, light);
+        sides(m, vc, x0, y0, x1, y1, z0, z1, c, light);
+    }
+
+    /**
+     * A sheet of metal as Create draws one, pixel by pixel: a frame a pixel wide, light at the top
+     * and left and dark at the bottom and right, round a brushed surface that lies in its shadow.
+     */
+    static void plate(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z0, float z1, int c, int light) {
+        sides(m, vc, x0, y0, x1, y1, z0, z1, c, light);
+        int columns = Math.round(x1 - x0), rows = Math.round(y1 - y0);
+        float w = (x1 - x0) / columns, h = (y1 - y0) / rows;
+        for (int j = 0; j < rows; j++)
+            for (int i = 0, n; i < columns; i += n) {
+                float tone = tone(i, j, columns, rows);
+                n = 1;
+                while (i + n < columns && tone(i + n, j, columns, rows) == tone) n++;
+                flat(m, vc, x0 + i * w, y0 + j * h, x0 + (i + n) * w, y0 + (j + 1) * h, z1, shade(c, tone), light);
+            }
+    }
+
+    private static final float[] FRAME = {0f, 0.06f, -0.05f, 0.03f, -0.03f}, GRAIN = {0f, 0.07f, -0.06f, 0f, 0.04f, -0.08f, 0.02f};
+
+    /** How light a pixel of such a sheet is. */
+    private static float tone(int i, int j, int columns, int rows) {
+        if (j == 0 || i == 0 && j < rows - 1) return 1.34f + FRAME[(i / 2 + j / 2) % FRAME.length];
+        if (j == rows - 1 || i == columns - 1) return 0.68f + FRAME[(i / 3 + j / 2) % FRAME.length];
+        if (j == 1 || i == 1) return 0.84f;
+        return 1f + GRAIN[((i + j % 3) / 3 + j * 3) % GRAIN.length];
+    }
+
+    private static void flat(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int c, int light) {
+        quad(m, vc, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z, c, light);
+    }
+
+    private static void sides(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float z0, float z1, int c, int light) {
+        int side = shade(c, 0.8f), edge = shade(c, 0.65f);
         quad(m, vc, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, edge, light);
         quad(m, vc, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, side, light);
         quad(m, vc, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, edge, light);
@@ -260,8 +295,8 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         quad(m, vc, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, edge, light);
     }
 
-    private static int shade(int c, float f) {
-        return (c & 0xFF000000) | ((int) ((c >> 16 & 0xFF) * f) << 16) | ((int) ((c >> 8 & 0xFF) * f) << 8) | (int) ((c & 0xFF) * f);
+    static int shade(int c, float f) {
+        return c & 0xFF000000 | Math.min(255, (int) ((c >> 16 & 0xFF) * f)) << 16 | Math.min(255, (int) ((c >> 8 & 0xFF) * f)) << 8 | Math.min(255, (int) ((c & 0xFF) * f));
     }
 
     /** One quad, its corners clockwise as seen from the side it shows on; the other side is not drawn. */

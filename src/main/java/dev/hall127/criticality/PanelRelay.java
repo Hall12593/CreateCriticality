@@ -166,6 +166,16 @@ public final class PanelRelay {
         }
 
         @Override
+        public boolean on() {
+            return output() > 0;
+        }
+
+        @Override
+        public boolean toggles() {
+            return false;
+        }
+
+        @Override
         public Component targetName() {
             return Component.translatable("block.criticality.panel_relay");
         }

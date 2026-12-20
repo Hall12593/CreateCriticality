@@ -30,6 +30,14 @@ def rgba(c):
     return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 
 
+def tone(m, s):
+    """A shade between two steps of a material: Create's surfaces stay within about two steps."""
+    s = max(0, min(6, s))
+    i = min(5, int(s)); k = s - i
+    a, b = rgba(m[i]), rgba(m[i + 1])
+    return '#%02x%02x%02x' % tuple(round(p + (q - p) * k) for p, q in zip(a[:3], b[:3]))
+
+
 class Tile:
     def __init__(self, name, base=None):
         self.name, self.rnd = name, random.Random(name)
@@ -47,42 +55,49 @@ class Tile:
 
     def fill(self, x0, y0, x1, y1, m, grain='v', lo=2, hi=4):
         """A material's surface: v and h are boards or brushed plate, d is light running across polished metal."""
-        r = self.rnd
-        lines = {i: r.randint(lo, hi) for i in range(-16, 33)}
-        for i in range(-15, 33):
-            if lines[i] == lines[i - 1] and r.random() < .6:
-                lines[i] = lo + (lines[i] - lo + 1) % (hi - lo + 1)
-        breaks = {(i, j): r.random() for i in range(-16, 33) for j in range(6)}
-        for y in range(y0, y1):
-            for x in range(x0, x1):
-                if grain == 'd':
-                    s = lo + round((hi - lo) * (.5 + .5 * math.sin((x + y) * .62 + lines[0])))
-                    s += (r.random() < .12) - (r.random() < .12)
-                else:
-                    i, j = (x, y) if grain == 'v' else (y, x)
-                    b = breaks[i, j // 3]
-                    s = lines[i] + (b > .8) - (b < .2)
-                self.set(x, y, m[max(lo - 1, min(hi + 1, max(0, min(6, s))))])
+        r, mid, wide = self.rnd, (lo + hi) / 2, (hi - lo) * .32 + .12
+        if grain == 'd':
+            start = r.random() * 4
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    self.set(x, y, tone(m, mid + wide * math.sin((x + y) * .42 + start) + (.22 if (x + y) % 11 == 0 else 0)))
+            return self
+        # Boards two or three pixels wide: a light edge, its own shade, a dark seam; a worn patch here and there
+        i, hi_, last = (x0, x1, None) if grain == 'v' else (y0, y1, None)
+        span = (y0, y1) if grain == 'v' else (x0, x1)
+        while i < hi_:
+            n = min(r.choice((2, 3, 3)), hi_ - i)
+            own = r.choice([k for k in (-1, -.4, .3, .9) if k != last]); last = own
+            worn, at = r.randint(2, 4), r.randint(span[0], max(span[0], span[1] - 3))
+            for k in range(n):
+                for j in range(*span):
+                    s = mid + wide * own + (.28 if k == 0 else 0) - (.75 if k == n - 1 and i + n < hi_ else 0)
+                    if at <= j < at + worn and k < n - 1 + (n == 1): s += .4 if own < 0 else -.35
+                    x, y = (i + k, j) if grain == 'v' else (j, i + k)
+                    self.set(x, y, tone(m, s))
+            i += n
         return self
 
     def panel(self, rim, m, box=(0, 0, 16, 16), grain='v', lo=2, hi=4, round_=False):
+        """A framed plate: a dark edge, a lit rim in runs of one shade, and the surface set in with the rim's shadow on it."""
         x0, y0, x1, y1 = box
         r = self.rnd
+        run = [r.choice((-.45, -.15, .15, .4)) for _ in range(64)]
         for y in range(y0, y1):
             for x in range(x0, x1):
                 e = min(x - x0, y - y0, x1 - 1 - x, y1 - 1 - y)
-                if e == 0:
-                    dark = x == x1 - 1 or y == y1 - 1
-                    self.set(x, y, rim[0 if dark and r.random() < .6 else 1 if r.random() < .75 else 2])
-                elif e == 1:
-                    lit = (x == x0 + 1 or y == y0 + 1) and not (x == x1 - 2 or y == y1 - 2)
-                    self.set(x, y, rim[r.choice((5, 5, 6, 4)) if lit else r.choice((3, 3, 4, 2))])
-        self.rect(x0 + 2, y0 + 2, x1 - 2, y1 - 2, m[max(0, lo - 2)])
-        self.fill(x0 + 3, y0 + 3, x1 - 3, y1 - 3, m, grain, lo, hi)
-        for i in range(y0 + 3, y1 - 2):
-            self.set(x1 - 3, i, m[max(0, lo - 1)])
-        for i in range(x0 + 3, x1 - 2):
-            self.set(i, y1 - 3, m[max(0, lo - 1)])
+                if e > 1: continue
+                low = y == y1 - 1 - e or x == x1 - 1 - e
+                along = (x if y in (y0 + e, y1 - 1 - e) else y + 9) // 3 + e * 16 + (32 if low else 0)
+                self.set(x, y, tone(rim, ((1.1 if low else 2.3) if e == 0 else (3.3 if low else 5)) + run[along]))
+        for x, y in ((x0 + 1, y0 + 1),):
+            self.set(x, y, rim[6])
+        self.fill(x0 + 2, y0 + 2, x1 - 2, y1 - 2, m, grain, lo, hi)
+        base = (lo + hi) / 2
+        for i in range(y0 + 2, y1 - 2):
+            self.set(x0 + 2, i, tone(m, base - 1.5)); self.set(x1 - 3, i, tone(m, base - 1.1))
+        for i in range(x0 + 2, x1 - 2):
+            self.set(i, y0 + 2, tone(m, base - 1.7)); self.set(i, y1 - 3, tone(m, base - .9))
         if round_:
             for x, y in ((x0 + 2, y0 + 2), (x1 - 3, y0 + 2), (x0 + 2, y1 - 3), (x1 - 3, y1 - 3)):
                 self.set(x, y, rim[2])
@@ -107,9 +122,7 @@ class Tile:
                 d = math.hypot(x - cx, y - cy)
                 if r0 <= d < r1:
                     lit = -(x - cx + y - cy) / (d * 1.415)
-                    if d > r1 - 1: s = 2 + round(lit * 1.4)
-                    else: s = 4 + round(lit * 2)
-                    self.set(x, y, m[max(0, min(6, s))])
+                    self.set(x, y, tone(m, 2.1 + lit * 1.2 if d > r1 - 1 else 3.9 + lit * 1.8))
                 elif d < r0 and inside:
                     s = 2 if d > r0 - 1 else 1 if d > r0 - 2 else 0
                     self.set(x, y, inside[s])
@@ -132,7 +145,7 @@ class Tile:
         for y in range(y0, y1):
             for x in range(x0 + 1, x1 - 1):
                 if (y - y0) % 2:
-                    self.set(x, y, m[4 if x < (x0 + x1) // 2 and self.rnd.random() < .8 else 3])
+                    self.set(x, y, tone(m, 4.4 - (x - x0) * 1.2 / (x1 - x0)))
         return self
 
     def hazard(self, x0, y0, x1, y1):
@@ -205,13 +218,12 @@ def machines():
     # ── Steam Vent: blued foot, a copper-banded stack, an iron grating ──
     tile('steam_vent_base').panel(BLUED, BLUED, grain='h', lo=2, hi=4)
     for p in ((2, 2), (12, 2), (2, 12), (12, 12)): t[-1].bolts(ANDESITE, p)
-    a = tile('steam_vent_side').fill(3, 0, 13, 10, ANDESITE, 'v', 2, 5)
-    for y in (1, 7):
-        for x in range(3, 13): a.set(x, y, COPPER[5 if 4 < x < 8 else 3]); a.set(x, y + 1, COPPER[2 if x < 11 else 1])
-    for x in (4, 8, 11): a.rivets(COPPER, (x, 1), (x, 7))
-    for y in range(3, 7):
-        for x in (5, 9): a.set(x, y, '#7a4a30')
-    for y in range(10): a.set(3, y, ANDESITE[1]); a.set(12, y, ANDESITE[1])
+    a = tile('steam_vent_side')
+    for x in range(3, 13):
+        s = [.9, 2.4, 4.2, 5.2, 4.6, 3.8, 3.2, 2.6, 1.8, .8][x - 3]
+        for y in range(10): a.set(x, y, tone(ANDESITE, s - (.9 if y in (3, 9) else 0) - (.5 if y == 5 and x % 3 else 0)))
+        for y in (1, 2, 7, 8): a.set(x, y, tone(COPPER, s + (.5 if y in (1, 7) else -.7)))
+    a.rivets(COPPER, (5, 1), (10, 1), (5, 7), (10, 7))
     a = tile('steam_vent_top').panel(ANDESITE, IRON, (3, 3, 13, 13)); a.rect(5, 5, 11, 11, '#0b0c0e')
     for x in (6, 8, 10): a.rect(x, 5, x + 1, 11, IRON[4]); a.set(x, 5, IRON[6])
 
@@ -237,10 +249,10 @@ def machines():
     # ── Industrial Pump (its model shows 2 to 14) and the valves ──
     a = tile('industrial_pump_side').panel(BLUED, BLUED, (2, 2, 14, 14), grain='v', lo=1, hi=3)
     a.hazard(5, 12, 11, 13).word(ARROW, 4, 5, BRASS[1]).word(ARROW, 4, 4, BRASS[4]); a.set(7, 4, BRASS[6]); a.set(6, 5, BRASS[6])
-    tile('industrial_pump_end').panel(BLUED, IRON, (2, 2, 14, 14), grain='d', lo=2, hi=4).ring(BLUED, 3.2, 4.6, IRON)
+    tile('industrial_pump_end').panel(BLUED, BLUED, (2, 2, 14, 14), grain='h', lo=1, hi=3).ring(ANDESITE, 3, 4.4, IRON).rivets(BLUED, (5, 5), (10, 5), (5, 10), (10, 10))
     a = tile('valve_body').panel(BLUED, BLUED, (1, 2, 15, 14), grain='h', lo=2, hi=4)
-    a.hazard(4, 4, 12, 6).rivets(COPPER, (4, 8), (7, 8), (11, 8))
-    for x in (4, 7, 11): a.set(x, 10, '#7a4a30')
+    a.hazard(3, 10, 13, 12).rivets(ANDESITE, (3, 4), (12, 4), (3, 8), (12, 8))
+    a.rect(5, 5, 11, 9, BRASS[1]); a.rect(5, 5, 11, 8, BRASS[3]); a.rect(5, 5, 10, 6, BRASS[5]); a.rect(6, 6, 10, 7, BRASS[0]); a.rect(6, 8, 9, 9, BRASS[0])
     tile('check_valve').panel(BLUED, BLUED, (3, 3, 13, 13), grain='h', lo=2, hi=3)
     t[-1].word(ARROW, 4, 6, BLUED[0]).word(ARROW, 4, 5, PALE[6])
     a = tile('valve_bonnet'); a.fill(0, 0, 16, 16, ANDESITE, 'h', 2, 4); a.panel(ANDESITE, ANDESITE, (5, 5, 11, 11), lo=3, hi=4)
@@ -260,7 +272,7 @@ def machines():
         a = tile(name)
         for x in range(16):
             for y in range(16):
-                a.set(x, y, GREEN[max(0, side[x % 4] - (y == 15) - (x % 4 in (1, 2) and self_noise(a, .18)))])
+                a.set(x, y, tone(GREEN, [.6, 4.6, 3.5, 1.4][x % 4] + .5 * math.sin(y * .5 + x // 4) - (y == 15)))
     a.panel(BRASS, BRASS, (3, 4, 13, 12), grain='d', lo=2, hi=4); a.rect(5, 6, 11, 7, BRASS[0]); a.rect(5, 8, 9, 9, BRASS[0]); a.set(10, 8, RED[1])
 
     # ── Cabinets, frames and small things ──
@@ -336,6 +348,73 @@ def rod_drive_top():
     Tile('control_rod_drive_top', Image.open(OUT + 'reactor_casing.png').convert('RGBA')).shaft().save()
 
 
+ITEMS = 'src/main/resources/assets/criticality/textures/item/'
+# Item icons drawn in flat colours: the suit, and the instruments
+FLAT_ITEMS = ['hazmat_helmet', 'hazmat_chestplate', 'hazmat_leggings', 'hazmat_boots', 'geiger_side', 'annunciator_controls', 'mode_panel',
+              'switch_panel', 'scram_button', 'rod_select_panel', 'incomplete_rod_select_panel', 'rod_motion_controls', 'setpoint_keypad', 'trip_breaker',
+              'source_range_monitor', 'radio_detector', 'black_box_locator', 'machine_gauge', 'reactor_gauge', 'rod_gauge', 'annunciator_panel',
+              'custom_annunciator', 'paint_roller']
+
+
+def model(names):
+    """Gives each flat area of an icon a lit top left edge, a shaded bottom right one and a fall-off in
+    between; a suit gets a dark outline too. Once for each drawing, like `finish`."""
+    for name in names:
+        im = Image.open(ITEMS + name + '.png').convert('RGBA')
+        src, px, (w, h), seen = im.copy().load(), im.load(), im.size, set()
+        for sy in range(h):
+            for sx in range(w):
+                if (sx, sy) in seen or src[sx, sy][3] < 255: continue
+                area, c = [(sx, sy)], src[sx, sy]; seen.add((sx, sy))
+                for x, y in area:
+                    for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                        if 0 <= p[0] < w and 0 <= p[1] < h and p not in seen and src[p] == c: seen.add(p); area.append(p)
+                if len(area) < 4: continue
+                inside, top = set(area), min(y for _, y in area)
+                tall = max(1, max(y for _, y in area) - top)
+                for x, y in area:
+                    k = .07 - .14 * (y - top) / tall
+                    if (x, y - 1) not in inside or (x - 1, y) not in inside: k += .13
+                    if (x, y + 1) not in inside or (x + 1, y) not in inside: k -= .17
+                    if name.startswith('hazmat') and any(not (0 <= a < w and 0 <= b < h) or src[a, b][3] == 0 for a, b in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))):
+                        k = -.42 if (x, y + 1) not in inside or (x + 1, y) not in inside else -.24
+                    px[x, y] = tuple(max(0, min(255, round(v + (255 - v) * k * .9 if k > 0 else v * (1 + k * t)))) for v, t in zip(c[:3], (.9, 1.05, 1.15))) + (255,)
+        im.save(ITEMS + name + '.png')
+
+
+def controls():
+    """Icons of the two levers, as they sit on a panel. The knob's and the button's are older and kept."""
+    def plate(name):
+        a = Tile(name)
+        for y in range(1, 15):
+            for x in range(1, 15):
+                e = min(x - 1, y - 1, 14 - x, 14 - y)
+                low = x == 14 - e or y == 14 - e
+                a.set(x, y, tone(IRON, (.6 if low else 2) if e == 0 else (2 if low else 4.4) if e == 1 else 2.7 + .25 * ((y * 5) % 3 - 1)))
+        return a
+    def handle(a, cells, tip):
+        for x, y in cells: a.set(x, y, '#1e1f22')
+        for x, y in cells:
+            if (x, y - 1) not in cells: a.set(x, y, '#45474c')
+        a.set(*tip, '#e8e4d6')
+
+    a = plate('speed_lever')
+    for x, y in ((3, 8), (4, 5), (7, 3), (8, 3), (12, 8)): a.set(x, y, '#e8e4d6')
+    a.set(11, 5, '#ffd060')
+    a.rect(6, 9, 10, 13, '#5a6068')
+    handle(a, [(x, y) for x, y in ((7, 10), (8, 10), (7, 11), (8, 11), (8, 9), (9, 9), (9, 10), (9, 8), (10, 8), (10, 9), (10, 7), (11, 7))], (10, 7))
+    out = [a]
+    a = plate('switch_lever')
+    for x, c, on in ((4, LIME, True), (10, RED, False)):
+        a.rect(x, 4, x + 2, 6, c[1] if on else c[0]); a.set(x, 4, c[2] if on else '#7a2a22')
+    for x, y in ((5, 8), (6, 7), (7, 7), (8, 7), (9, 7), (10, 8)): a.set(x, y, '#e8e4d6')
+    a.rect(6, 9, 10, 13, '#5a6068')
+    handle(a, [(7, 10), (8, 10), (7, 11), (8, 11), (7, 9), (6, 9), (6, 10), (5, 8), (6, 8), (5, 9)], (5, 8))
+    out.append(a)
+    for a in out: a.im.save(ITEMS + a.name + '.png')
+
+
 if __name__ == '__main__':
     machines()
     rod_drive_top()
+    controls()

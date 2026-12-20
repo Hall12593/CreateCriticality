@@ -119,6 +119,11 @@ public final class SourceRange {
         }
 
         @Override
+        public boolean on() {
+            return speaker;
+        }
+
+        @Override
         public Component targetName() {
             return Component.translatable("criticality.source_range.speaker");
         }

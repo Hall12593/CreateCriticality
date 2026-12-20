@@ -76,6 +76,11 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
     }
 
     @Override
+    public boolean on() {
+        return throttle > 0;
+    }
+
+    @Override
     public Component targetName() {
         return Component.translatable("block.criticality.industrial_pump");
     }

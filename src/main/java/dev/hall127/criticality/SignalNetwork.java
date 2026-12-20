@@ -221,7 +221,7 @@ public final class SignalNetwork extends SavedData {
     static boolean reaches(Level level, Collection<BlockPos> from, BlockPos target) {
         if (!required()) return true;
         if (target == null) return false;
-        if (connected(level, from, target)) return true;
+        if (reachesAny(level, target, from)) return true;
         if (!level.isLoaded(target)) return false;
         ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, target);
         return reactor != null && reactors(level, from).contains(reactor);

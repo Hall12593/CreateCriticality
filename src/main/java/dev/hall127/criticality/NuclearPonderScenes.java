@@ -2349,7 +2349,7 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().fromTo(relay, lamp), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(110)
-                .text("Sneak-right-click what it should work with the control in hand: an Industrial Valve, an Industrial Pump, a Steam Vent, or a Panel Relay. Then place it anywhere a Signal Cable network joins the two.")
+                .text("Sneak-right-click what it should work with the control in hand: Industrial Valves, pumps, Steam Vents or Panel Relays, as many as you like up to 32. Then place it anywhere a Signal Cable network joins them.")
                 .pointAt(util.vector().topOf(relay)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
 
@@ -2365,7 +2365,7 @@ public final class NuclearPonderScenes {
         scene.idle(120);
 
         scene.overlay().showText(120)
-                .text("Speed Lever: right-click up a notch, sneak down; 0 to 100 percent. Switch: on or off. Knob: a step up or down, springing back. Button: one pulse. A dye paints a plate, or a button's cap.")
+                .text("Speed Lever: right-click up a notch, sneak down; 0 to 100 percent. Switch: on or off. Knob: a step up or down, springing back. Button: one pulse. A wrench names a control and ticks what it works.")
                 .pointAt(face).placeNearTarget().attachKeyFrame();
         scene.idle(130);
     }

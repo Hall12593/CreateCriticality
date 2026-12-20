@@ -757,7 +757,7 @@ public final class Annunciator {
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
             VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             Matrix4f m = pose.last().pose();
-            ControlRoomRenderer.box(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF3A3D40, light);
+            ControlRoomRenderer.plate(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF3A3D40, light);
             for (int i = 0; i <= 3; i++) {
                 float x = Math.max(-7.7f, Math.min(7.7f, -8f + i * 16f / 3f));
                 ControlRoomRenderer.box(m, vc, x - 0.3f, -4.2f, x + 0.3f, 4.2f, 0.8f, 3.2f, 0xFFC4C8CC, light);

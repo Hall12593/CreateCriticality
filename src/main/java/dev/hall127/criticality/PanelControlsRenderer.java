@@ -23,8 +23,8 @@ import static dev.hall127.criticality.ControlRoomRenderer.box;
 public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.PanelBlockEntity> {
 
     private static final int FULL = LightTexture.FULL_BRIGHT;
-    private static final int PLATE = 0xFF3E4246, RIM = 0xFF2A2D30, WHITE = 0xFFE8E4D6, BLACK = 0xFF151515,
-            HANDLE = 0xFF1E1E1E, BRASS = 0xFFC8A040, BRASS_DARK = 0xFF8A6A28, GREEN = 0xFF5CFF4A, GREEN_OFF = 0xFF1E3A1C,
+    private static final int PLATE = 0xFF3E4246, WHITE = 0xFFE8E4D6, BLACK = 0xFF151515,
+            HANDLE = 0xFF26272A, BRASS = 0xFFC8A040, BRASS_DARK = 0xFF8A6A28, GREEN = 0xFF5CFF4A, GREEN_OFF = 0xFF1E3A1C,
             RED = 0xFFFF3A2A, RED_OFF = 0xFF441A16, CAP = 0xFF9EA39A, GUARD = 0xFF1C1C1C;
 
     private final Font font;
@@ -42,7 +42,7 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
         for (PanelControls.Slot slot : panel.slots) {
             key = PanelMesh.mix(key, slot == null ? 0 : 1);
             if (slot == null) continue;
-            key = PanelMesh.mix(key, (long) slot.kind.ordinal() << 32 | slot.state);
+            key = PanelMesh.mix(key, (long) slot.kind.ordinal() << 32 | slot.reached << 8 | slot.state);
             key = PanelMesh.mix(key, (long) slot.paint << 32 | slot.position & 0xFFFFFFFFL);
             // A knob or button springs back for half a second after it was used
             float since = time - slot.movedAt;
@@ -74,9 +74,14 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
                 case KNOB -> knob(pose, vc, slot, cx, cy, time, light);
                 case BUTTON -> button(pose, vc, slot, cx, cy, time, light);
             }
-            if (slot.state != PanelControls.OK)
-                text(pose, buffers, slot.state == PanelControls.NO_SIGNAL ? "NO SIGNAL" : "NOT LINKED", cx, cy + 2.9f, 0.045f, 6.4f,
-                        1.05f, 0xFFE8402A, light);
+            if (slot.state == PanelControls.OK) continue;
+            String wrong = slot.state == PanelControls.NO_SIGNAL ? "NO SIGNAL" : slot.state == PanelControls.PARTLY ? slot.reached + " OF " + slot.links.size() : "NOT LINKED";
+            // On the dark part of a knob or a button's guard, which would hide it on the plate
+            switch (slot.kind) {
+                case KNOB -> text(pose, buffers, wrong, cx, cy + 1.1f, 0.06f, 3.0f, 2.85f, 0xFFE8402A, light);
+                case BUTTON -> text(pose, buffers, wrong, cx, cy + 2.2f, 0.06f, 4.6f, 2.85f, 0xFFE8402A, light);
+                default -> text(pose, buffers, wrong, cx, cy + 2.9f, 0.045f, 6.4f, 1.2f, 0xFFE8402A, light);
+            }
         }
         pose.popPose();
     }
@@ -90,48 +95,70 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
 
     /** The steel plate, painted with the dye if it has one (a button keeps its plate dark: the dye goes on its cap). */
     private void plate(PoseStack pose, VertexConsumer vc, float cx, float cy, PanelControls.Slot slot, int light) {
-        Matrix4f m = pose.last().pose();
-        boolean painted = slot.paint >= 0 && slot.kind != PanelControls.Kind.BUTTON;
-        int face = painted ? mix(PLATE, DyeColor.byId(slot.paint).getTextureDiffuseColor(), 0.75f) : PLATE;
-        box(m, vc, cx - 3.85f, cy - 3.85f, cx + 3.85f, cy + 3.85f, 0, 0.8f, RIM, light);
-        box(m, vc, cx - 3.5f, cy - 3.5f, cx + 3.5f, cy + 3.5f, 0.8f, 1.0f, face, light);
+        ControlRoomRenderer.plate(pose.last().pose(), vc, cx - 3.9f, cy - 3.9f, cx + 3.9f, cy + 3.9f, 0, 1.0f, face(slot), light);
     }
 
-    /** A black T-handle swinging over a white scale of five notches, 0 at the left. */
-    private void speedLever(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, int light) {
-        Matrix4f m = pose.last().pose();
-        float px = cx, py = cy + 1.4f;
-        for (int n = 0; n <= PanelControls.NOTCHES; n++) {
-            double a = Math.toRadians(-60 + 30 * n);
-            float x = px + (float) Math.sin(a) * 3.0f, y = py - (float) Math.cos(a) * 3.0f;
-            boolean at = n == slot.position;
-            box(m, vc, x - 0.3f, y - 0.3f, x + 0.3f, y + 0.3f, 1.0f, 1.15f, at ? 0xFFFFD060 : WHITE, at ? FULL : light);
-        }
-        box(m, vc, px - 1.0f, py - 1.0f, px + 1.0f, py + 1.0f, 1.0f, 1.6f, 0xFF2E3034, light);
+    private static int face(PanelControls.Slot slot) {
+        return slot.paint >= 0 && slot.kind != PanelControls.Kind.BUTTON ? mix(PLATE, DyeColor.byId(slot.paint).getTextureDiffuseColor(), 0.75f) : PLATE;
+    }
+
+    /** White for the scale of a lever, or near black on a light plate. */
+    private static int ink(PanelControls.Slot slot) {
+        int c = face(slot);
+        return (c >> 16 & 0xFF) * 3 + (c >> 8 & 0xFF) * 6 + (c & 0xFF) > 1500 ? 0xFF222326 : WHITE;
+    }
+
+    /** A painted arc round a lever's hub, in half pixels, so many degrees to either side of straight up. */
+    private static void arc(Matrix4f m, VertexConsumer vc, float px, float py, float radius, float to, int c, int light) {
+        for (int i = -8; i <= 8; i++)
+            for (int j = -8; j <= 0; j++) {
+                float x = i * 0.5f, y = j * 0.5f, d = Mth.sqrt(x * x + y * y);
+                if (Math.abs(d - radius) >= 0.26f || Math.abs(Math.toDegrees(Math.atan2(x, -y))) > to) continue;
+                box(m, vc, px + x - 0.25f, py + y - 0.25f, px + x + 0.25f, py + y + 0.25f, 1.0f, 1.06f, c, light);
+            }
+    }
+
+    /** A lever's square hub and its thick black handle with a white mark at the tip, turned so far from straight up. */
+    private static void handle(PoseStack pose, VertexConsumer vc, float px, float py, float length, float degrees, int light) {
         pose.pushPose();
         pose.translate(px, py, 0);
-        pose.mulPose(Axis.ZP.rotationDegrees(-60 + 30 * slot.position));
+        box(pose.last().pose(), vc, -1.2f, -1.2f, 1.2f, 1.2f, 1.0f, 1.5f, 0xFF5A6068, light);
+        pose.mulPose(Axis.ZP.rotationDegrees(degrees));
         Matrix4f h = pose.last().pose();
-        box(h, vc, -0.35f, -2.6f, 0.35f, 0f, 1.6f, 2.3f, HANDLE, light);
-        box(h, vc, -1.3f, -3.1f, 1.3f, -2.4f, 1.6f, 2.6f, HANDLE, light);
+        box(h, vc, -0.75f, -length, 0.75f, 0.75f, 1.5f, 2.4f, HANDLE, light);
+        box(h, vc, -0.75f, -length, 0.75f, -0.1f, 2.4f, 3.0f, 0xFF34353A, light);
+        box(h, vc, -0.2f, -length + 0.25f, 0.2f, -length + 1.25f, 3.0f, 3.06f, WHITE, light);
         pose.popPose();
     }
 
-    /** A green lamp (on) and a red lamp (off) over a toggle that tips up for on. */
+    /** A handle over a curved scale of five notches, 0 at the left; the one it stands at is lit. */
+    private void speedLever(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, int light) {
+        Matrix4f m = pose.last().pose();
+        float py = cy + 1.5f;
+        arc(m, vc, cx, py, 2.2f, 64f, ink(slot), light);
+        for (int n = 0; n <= PanelControls.NOTCHES; n++) {
+            double a = Math.toRadians(-60 + 30 * n);
+            float x = cx + Math.round(Math.sin(a) * 3.2 * 2) / 2f, y = py - Math.round(Math.cos(a) * 3.6 * 2) / 2f;
+            boolean at = n == slot.position;
+            box(m, vc, x - 0.35f, y - 0.35f, x + 0.35f, y + 0.35f, 1.0f, 1.15f, at ? 0xFFFFD060 : ink(slot), at ? FULL : light);
+        }
+        handle(pose, vc, cx, py, 2.95f, -60 + 30 * slot.position, light);
+    }
+
+    /** A green lamp (on) and a red lamp (off) over a handle that points to the one that is lit. */
     private void switchLever(PoseStack pose, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy, int light) {
         Matrix4f m = pose.last().pose();
         boolean on = slot.position > 0;
-        box(m, vc, cx - 2.6f, cy - 3.0f, cx - 1.0f, cy - 1.4f, 1.0f, 1.5f, on ? GREEN : GREEN_OFF, on ? FULL : light);
-        box(m, vc, cx + 1.0f, cy - 3.0f, cx + 2.6f, cy - 1.4f, 1.0f, 1.5f, on ? RED_OFF : RED, on ? light : FULL);
-        box(m, vc, cx - 1.6f, cy - 0.4f, cx + 1.6f, cy + 2.8f, 1.0f, 1.5f, 0xFF9DA3AA, light);
-        box(m, vc, cx - 1.0f, cy + 0.2f, cx + 1.0f, cy + 2.2f, 1.5f, 1.8f, 0xFF5A6068, light);
-        pose.pushPose();
-        pose.translate(cx, cy + 1.2f, 1.8f);
-        pose.mulPose(Axis.XP.rotationDegrees(on ? -35f : 35f));
-        Matrix4f h = pose.last().pose();
-        box(h, vc, -0.4f, -0.4f, 0.4f, 0.4f, 0f, 2.6f, HANDLE, light);
-        box(h, vc, -0.7f, -0.7f, 0.7f, 0.7f, 2.6f, 3.3f, 0xFFB01E1A, light);
-        pose.popPose();
+        lamp(m, vc, cx - 1.8f, cy - 2.0f, on ? GREEN : GREEN_OFF, on, light);
+        lamp(m, vc, cx + 1.8f, cy - 2.0f, on ? RED_OFF : RED, !on, light);
+        arc(m, vc, cx, cy + 1.75f, 2.5f, 46f, ink(slot), light);
+        handle(pose, vc, cx, cy + 1.75f, 2.7f, on ? -45f : 45f, light);
+    }
+
+    private static void lamp(Matrix4f m, VertexConsumer vc, float x, float y, int c, boolean lit, int light) {
+        box(m, vc, x - 1.0f, y - 1.0f, x + 1.0f, y + 1.0f, 1.0f, 1.25f, 0xFF1C1C1C, light);
+        box(m, vc, x - 0.75f, y - 0.75f, x + 0.75f, y + 0.75f, 1.25f, 1.6f, c, lit ? FULL : light);
+        box(m, vc, x - 0.75f, y - 0.75f, x - 0.25f, y - 0.25f, 1.6f, 1.64f, mix(c, 0xFFFFFFFF, lit ? 0.7f : 0.2f), lit ? FULL : light);
     }
 
     /** A black pointer knob in a brass ring, turning a little one way or the other and springing back. */

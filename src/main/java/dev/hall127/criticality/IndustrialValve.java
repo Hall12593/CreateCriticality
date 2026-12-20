@@ -250,6 +250,11 @@ public final class IndustrialValve {
         }
 
         @Override
+        public boolean on() {
+            return setting > 0;
+        }
+
+        @Override
         public Component targetName() {
             return Component.translatable("block.criticality.industrial_valve");
         }

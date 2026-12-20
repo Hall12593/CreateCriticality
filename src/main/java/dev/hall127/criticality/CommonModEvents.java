@@ -38,10 +38,14 @@ public class CommonModEvents {
                 SignalNetwork.WiresPacket.TYPE,
                 SignalNetwork.WiresPacket.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> SignalWireRenderer.handle(pkt)));
+        event.registrar("2").playToClient(
+                ControlSetupPacket.Open.TYPE,
+                ControlSetupPacket.Open.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> ControlSetupScreen.open(pkt)));
         event.registrar("2").playToServer(
-                ControlNamePacket.TYPE,
-                ControlNamePacket.STREAM_CODEC,
-                (pkt, ctx) -> ctx.enqueueWork(() -> ControlNamePacket.handle(pkt, ctx)));
+                ControlSetupPacket.Set.TYPE,
+                ControlSetupPacket.Set.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> ControlSetupPacket.Set.handle(pkt, ctx)));
         event.registrar("2").playToServer(
                 MimicPacket.Pen.TYPE,
                 MimicPacket.Pen.STREAM_CODEC,

@@ -191,7 +191,7 @@ public final class CustomAnnunciator {
         }
     }
 
-    private static Machine read(ServerLevel level, List<BlockPos> from, BlockPos at, boolean lines) {
+    static Machine read(ServerLevel level, List<BlockPos> from, BlockPos at, boolean lines) {
         MimicBoard.Mark probe = new MimicBoard.Mark(0, 0, MimicBoard.Symbol.PUMP, 0);
         probe.link = at;
         MimicLive.read(probe, level, from, lines);

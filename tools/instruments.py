@@ -676,49 +676,7 @@ def trip_breaker_texture():
     return img
 
 
-def control_items():
-    """Item icons of the four panel controls, each on its dark plate as it sits on the panel."""
-    out = {}
-    def plate():
-        img = Image.new('RGBA', (16, 16)); px = img.load()
-        bevel(px, 2, 2, 14, 14, '#55595e', '#3e4246', '#2c2f32', '#1c1e20')
-        return img, px
-    # Speed lever: notches on an arc and a black T-handle pointing up-right
-    img, px = plate()
-    for x, y in ((4, 9), (5, 6), (8, 4), (11, 6), (12, 9)):
-        px[x, y] = rgba('#e8e4d6')
-    px[11, 6] = rgba('#ffd060')
-    rect(px, 7, 9, 10, 12, '#2e3034')
-    for t in range(5):
-        px[8 + (t + 1) // 2, 10 - t] = rgba('#1a1a1a')
-    rect(px, 9, 4, 13, 6, '#1a1a1a'); px[9, 4] = rgba('#3a3a3a')
-    out['speed_lever'] = img
-    # Switch lever: green and red lamp over a toggle with a red tip
-    img, px = plate()
-    rect(px, 4, 4, 6, 6, '#5cff4a'); rect(px, 10, 4, 12, 6, '#5a1e16')
-    rect(px, 5, 8, 11, 13, '#9da3aa'); rect(px, 6, 9, 10, 12, '#5a6068')
-    rect(px, 7, 7, 9, 11, '#1a1a1a'); rect(px, 7, 6, 9, 8, '#b01e1a'); px[7, 6] = rgba('#e05040')
-    out['switch_lever'] = img
-    # Control knob: brass ring, black pointer knob turned a little
-    img, px = plate()
-    for y in range(16):
-        for x in range(16):
-            d = math.hypot(x - 7.5, y - 8.0)
-            if 3.6 <= d <= 4.8: px[x, y] = rgba(BRASS[2] if (x + y) % 3 else BRASS[3])
-            if d < 3.0: px[x, y] = rgba('#151515')
-    rect(px, 7, 3, 9, 8, '#151515'); px[7, 4] = px[7, 5] = rgba('#e8e4d6')
-    px[4, 3] = px[11, 3] = rgba('#e8e4d6')
-    out['control_knob'] = img
-    # Push button: grey cap in a black guard
-    img, px = plate()
-    for y in range(16):
-        for x in range(16):
-            d = math.hypot(x - 7.5, y - 7.5)
-            if d <= 4.8: px[x, y] = rgba('#1c1c1c')
-            if d <= 3.6: px[x, y] = rgba('#9ea39a')
-            if d <= 3.6 and x + y < 13: px[x, y] = rgba('#c3c8bf')
-    out['push_button'] = img
-    return out
+# The icons of the panel controls: see controls() in machine_textures.py
 
 
 COPPER = ['#ffb88a', '#e08a5c', '#c06a44', '#964c34', '#6a3226', '#3c1c18']
@@ -1058,8 +1016,6 @@ if __name__ == '__main__':
 
     trip_breaker_texture().save(OUT + 'trip_breaker.png')
 
-    for name, img in control_items().items():
-        img.save(OUT + name + '.png')
     relay_side, relay_on, relay_top = panel_relay_textures()
     relay_side.save(BLOCK_OUT + 'panel_relay.png')
     relay_on.save(BLOCK_OUT + 'panel_relay_on.png')

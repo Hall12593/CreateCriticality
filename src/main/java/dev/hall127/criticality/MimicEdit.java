@@ -23,7 +23,8 @@ import java.util.UUID;
  * <p>A piece runs on to where its trace turns, ends or comes to a symbol, past the branches that
  * leave it. Those get longer or shorter with it. From a symbol the trace sets out as before and
  * steps aside just past the drawing. Where the piece would lie on another trace, hit a symbol, cut
- * one off or leave the board, it is blocked. Worked out the same way for the preview and the server.
+ * one off or leave the board, it is blocked. Slid past the symbol a branch ends at, it comes to that
+ * symbol from the other side, if nothing of its trace is there yet. Worked out the same way for the preview and the server.
  */
 final class MimicEdit {
 
@@ -194,11 +195,24 @@ final class MimicEdit {
             k++;
             boolean branch = ours(along(i - 1, side * k)) || ours(along(i, side * k)), ends = !ours(across(i, side * k, side));
             if (!middle(i, side * k) && !branch && !ends) continue;
+            // What else meets a symbol at its middle is joined to it all the same
+            if (ends && (!branch || middle(i, side * k)) && round(i, side * k, side)) return;
             // The trace has to come to its symbol as it did, with a step left at least
             if (over(at(i, side * k)) instanceof Near near && (near.far == 0 || near.covers() || !branch)) blocked = true;
             fill(i, k, side);
             return;
         }
+    }
+
+    /** Where the piece goes past the symbol a branch ends at: draws the branch anew from the symbol's other side. */
+    private boolean round(int i, int j, int side) {
+        if (!(over(at(i, j)) instanceof Near near)) return false;
+        int[] way = MimicBoard.between(state, at(i, j), near.middle);
+        int ahead = way == null ? -1 : side * (down ? way[0] : way[1]), out = side * j + ahead + MimicLive.reach(near.symbol);
+        if (ahead < 0 || out >= Math.abs(by)) return false;
+        for (int k = side * j + ahead + 1; k < Math.abs(by); k++) if (had(at(i, side * k))) blocked = true;
+        fill(i, out, side);
+        return true;
     }
 
     private void draw(MimicBoard.Stretch s) {

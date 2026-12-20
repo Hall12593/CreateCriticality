@@ -430,6 +430,11 @@ public final class LargePump {
         }
 
         @Override
+        public boolean on() {
+            return throttle > 0;
+        }
+
+        @Override
         public Component targetName() {
             return Component.translatable(kind == Kind.REACTOR ? "criticality.large_pump.internal"
                     : kind == Kind.WATER ? "criticality.large_pump.water" : "block.criticality.pump_motor_drive");
