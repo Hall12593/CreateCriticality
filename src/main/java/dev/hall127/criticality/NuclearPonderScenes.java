@@ -2135,6 +2135,15 @@ public final class NuclearPonderScenes {
                 .text("One Signal Cable to any desk of the row serves everything on it.")
                 .pointAt(mimicSpot(left, desk, 21, 4).at(desk)).placeNearTarget().attachKeyFrame();
         scene.idle(90);
+        scene.world().showSection(util.select().fromTo(2, 2, 3, 4, 3, 3), Direction.DOWN);
+        scene.idle(20);
+        BlockPos top = left.above(2);
+        mimicTrace(scene, top, net.minecraft.world.item.DyeColor.CYAN, 4, 6, 12, 6, 12, 19);
+        mimicSymbol(scene, top, 4, 6, MimicBoard.Symbol.PUMP, net.minecraft.world.item.DyeColor.CYAN, "");
+        scene.overlay().showText(110)
+                .text("Right under a wall of Mimic Boards facing the same way, desks join it: traces run on from the board down onto the desk.")
+                .pointAt(mimicPoint(top, 12, 13)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
     }
 
     /** A point of the scene's boards, counted right and down from the top left one. */

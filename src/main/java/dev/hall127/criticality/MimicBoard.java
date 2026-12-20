@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -62,6 +63,7 @@ import java.util.Set;
  * The Mimic Board: a wall or desk of plates on which a player draws the plant, as control rooms do:
  * coloured traces for its steam, water and electricity, with symbols for its machines and labels.
  * Boards side by side facing the same way are one surface, and a trace runs on from one to the next.
+ * A row of Control Desks right under a wall of them belongs to it: the surface bends forward there.
  *
  * <p>Each block is a grid of {@link #N} by {@link #N} points, two pixels apart. A block keeps the
  * stretch of trace from each of its points to the next one right and the next one down, so every
@@ -411,8 +413,6 @@ public final class MimicBoard {
         int c = d.getX() * right.getX() + d.getY() * right.getY() + d.getZ() * right.getZ();
         int r = d.getX() * down.getX() + d.getY() * down.getY() + d.getZ() * down.getZ();
         if (!right.multiply(c).offset(down.multiply(r)).equals(d)) return null;
-        // A desk in front of another is a surface of its own
-        if (r != 0 && state.getBlock() instanceof ControlDesk.DeskBlock) return null;
         return new int[]{c * N + b.x() - a.x(), r * N + b.y() - a.y()};
     }
 
@@ -440,21 +440,44 @@ public final class MimicBoard {
         for (int i = 0; i < Math.abs(length); i++) {
             Stretch s = new Stretch(from, down);
             from = s.to(state);
-            if (board(level, state, s.from().pos()) == null || board(level, state, from.pos()) == null) return false;
+            if (!joins(board(level, state, s.from().pos()), board(level, state, from.pos()))) return false;
             into.add(s);
         }
         return true;
     }
 
-    /** The board at pos, if it is on the same surface as one in this state. */
+    static boolean desk(BlockState state) {
+        return state.getBlock() instanceof ControlDesk.DeskBlock;
+    }
+
+    /** Whether blocks in these states can be on one surface: alike, or a wall board and a desk that face the same way. */
+    static boolean kin(BlockState a, BlockState b) {
+        if (a == b) return true;
+        BlockState wall = desk(a) ? b : a;
+        return desk(a) != desk(b) && wall.getBlock() instanceof BoardBlock && wall.getValue(BoardBlock.FACE) == AttachFace.WALL
+                && a.getValue(BoardBlock.FACING) == b.getValue(BoardBlock.FACING);
+    }
+
+    /** Whether the surface runs on between two blocks next to each other. A desk is the lowest row of it, with nothing but boards above. */
+    static boolean joins(BlockState a, BlockPos at, BlockState b, BlockPos to) {
+        if (!kin(a, b)) return false;
+        return a == b ? !desk(a) || at.getY() == to.getY() : (desk(a) ? to.getY() > at.getY() : at.getY() > to.getY());
+    }
+
+    static boolean joins(BoardBlockEntity a, BoardBlockEntity b) {
+        return a != null && b != null && joins(a.getBlockState(), a.getBlockPos(), b.getBlockState(), b.getBlockPos());
+    }
+
+    /** The board at pos, if it can be on the same surface as one in this state. */
     static BoardBlockEntity board(BlockGetter level, BlockState state, BlockPos pos) {
-        return level.getBlockState(pos) == state && level.getBlockEntity(pos) instanceof BoardBlockEntity be ? be : null;
+        BlockState there = level.getBlockState(pos);
+        return there.getBlock() instanceof BoardBlock && kin(state, there) && level.getBlockEntity(pos) instanceof BoardBlockEntity be ? be : null;
     }
 
     /** The colour of a stretch: a dye's id plus one, or 0 for no trace. */
     static int trace(BlockGetter level, BlockState state, Stretch s) {
         BoardBlockEntity be = board(level, state, s.from().pos());
-        return be == null || board(level, state, s.to(state).pos()) == null ? 0 : be.traces[index(s)];
+        return !joins(be, board(level, state, s.to(state).pos())) ? 0 : be.traces[index(s)];
     }
 
     static int index(Stretch s) {
@@ -651,7 +674,8 @@ public final class MimicBoard {
         for (int r = -1; r <= 1; r++)
             for (int c = -1; c <= 1; c++) {
                 BoardBlockEntity be = board(level, state, pos.offset(HeatDisplay.step(state, false).multiply(c)).offset(HeatDisplay.step(state, true).multiply(r)));
-                if (be == null) continue;
+                // Past the bend it is drawn into the desk, out of sight
+                if (be == null || be.getBlockState() != state || !joins(state, pos, state, be.getBlockPos())) continue;
                 for (Mark mark : be.marks) {
                     float dx = Math.abs(c * 16 + 2 * mark.x + 1 - p[0]), dy = Math.abs(r * 16 + 2 * mark.y + 1 - p[1]);
                     float wide = mark.symbol == Symbol.LABEL ? Math.max(1f, mark.text.length() * 0.45f) : mark.symbol.half;
@@ -729,7 +753,7 @@ public final class MimicBoard {
                 BlockPos at = open.poll();
                 if (SignalNetwork.cabled(level, at)) found.add(at);
                 for (BlockPos next : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
-                    if (seen.size() < MOST_BLOCKS && !seen.contains(next) && level.isLoaded(next) && level.getBlockState(next) == getBlockState()) {
+                    if (seen.size() < MOST_BLOCKS && !seen.contains(next) && level.isLoaded(next) && joins(level.getBlockState(at), at, level.getBlockState(next), next)) {
                         seen.add(next);
                         open.add(next);
                     }

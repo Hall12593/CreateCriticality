@@ -601,11 +601,13 @@ def mimic_board():
 
 
 def control_desk():
-    """Three desks in a row; the scene sets controls into them."""
+    """Three desks in a row, and the boards that come down over them; the scene sets controls into them."""
     b = {}
     plate(b, 7, 7)
     for x in range(2, 5):
         b[(x, 1, 3)] = M + 'control_desk[facing=north]'
+        for y in (2, 3):
+            b[(x, y, 3)] = M + 'mimic_board[face=wall,facing=north]'
     write('control_room/control_desk', b)
 
 

@@ -161,7 +161,8 @@ final class MimicLive {
             MimicBoard.Spot at = from.move(state, 0, y);
             MimicBoard.BoardBlockEntity be = MimicBoard.board(level, state, at.pos());
             MimicBoard.Mark mark = be == null ? null : be.at(at.x(), at.y());
-            if (be == null || mark != null && mark.symbol == symbol) return null;
+            // What stands on the desk under a board is named for itself
+            if (be == null || be.getBlockState() != state || mark != null && mark.symbol == symbol) return null;
             if (mark != null && mark.symbol == MimicBoard.Symbol.LABEL && !mark.text.isEmpty()) return mark.text;
         }
         return null;
@@ -235,7 +236,8 @@ final class MimicLive {
             while (!next.isEmpty()) {
                 BlockPos at = next.poll();
                 for (BlockPos p : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
-                    if (boards.size() < MOST_BOARDS && !boards.containsKey(p) && MimicBoard.board(level, state, p) instanceof MimicBoard.BoardBlockEntity be) {
+                    if (boards.size() < MOST_BOARDS && !boards.containsKey(p) && MimicBoard.board(level, state, p) instanceof MimicBoard.BoardBlockEntity be
+                            && MimicBoard.joins(boards.get(at), be)) {
                         boards.put(p, be);
                         next.add(p);
                     }
@@ -293,7 +295,7 @@ final class MimicLive {
                     for (int y = -reach; y <= reach; y++) {
                         MimicBoard.Spot end = at.move(state, x, y);
                         MimicBoard.BoardBlockEntity under = boards.get(end.pos());
-                        if (under == null || x == 0 && y == 0 || under.at(end.x(), end.y()) instanceof MimicBoard.Mark other && other.symbol != MimicBoard.Symbol.LABEL
+                        if (!MimicBoard.joins(board, under) || x == 0 && y == 0 || under.at(end.x(), end.y()) instanceof MimicBoard.Mark other && other.symbol != MimicBoard.Symbol.LABEL
                                 || switchedOff(under, end)) continue;
                         for (int c : colours(end)) if ((colour == 0 || colour == c) && at.equals(met(end, c))) light(end, c);
                     }
@@ -306,7 +308,7 @@ final class MimicLive {
             for (MimicBoard.Stretch s : MimicBoard.around(state, at)) {
                 MimicBoard.BoardBlockEntity on = boards.get(s.from().pos());
                 MimicBoard.Spot to = s.to(state);
-                if (on == null || !boards.containsKey(to.pos())) continue;
+                if (!MimicBoard.joins(on, boards.get(to.pos()))) continue;
                 int i = MimicBoard.index(s);
                 if (on.traces[i] == 0 || on.lit[i] || colour != 0 && on.traces[i] != colour) continue;
                 on.lit[i] = true;
@@ -322,7 +324,7 @@ final class MimicLive {
 
         private int trace(MimicBoard.Stretch s) {
             MimicBoard.BoardBlockEntity on = boards.get(s.from().pos());
-            return on == null || !boards.containsKey(s.to(state).pos()) ? 0 : on.traces[MimicBoard.index(s)];
+            return !MimicBoard.joins(on, boards.get(s.to(state).pos())) ? 0 : on.traces[MimicBoard.index(s)];
         }
 
         /** The middle of the symbol that a trace of this colour meets at a point, or null. */
@@ -340,7 +342,7 @@ final class MimicLive {
                     MimicBoard.Spot middle = at.move(state, x, y);
                     MimicBoard.BoardBlockEntity board = boards.get(middle.pos());
                     MimicBoard.Mark mark = board == null ? null : board.at(middle.x(), middle.y());
-                    if (mark == null || mark.symbol == MimicBoard.Symbol.LABEL || Math.max(Math.abs(x), Math.abs(y)) > reach(mark.symbol) || x * x + y * y >= nearest) continue;
+                    if (mark == null || mark.symbol == MimicBoard.Symbol.LABEL || !MimicBoard.joins(boards.get(at.pos()), board) || Math.max(Math.abs(x), Math.abs(y)) > reach(mark.symbol) || x * x + y * y >= nearest) continue;
                     nearest = x * x + y * y;
                     best = middle;
                     half = mark.symbol.half;

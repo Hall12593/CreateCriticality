@@ -142,9 +142,7 @@ def mimic_board():
 
 
 def control_desk():
-    """The Mimic Board's plate on a desk cased in the same brass. The plate's sheet joins desks in a
-    row: each tile loses the frame on the sides where another desk follows."""
-    plate = Image.open(os.path.join(OUT, 'mimic_board.png')).convert('RGBA')
+    """The case of a desk, in the Mimic Board's brass. Its top is the board's own plate and sheet."""
     case = Image.open(os.path.join(OUT, 'mimic_board_side.png')).convert('RGBA')
 
     def open_sides(im, left, right):
@@ -153,11 +151,6 @@ def control_desk():
             out.paste(im.crop((x % 4 + 6, 0, x % 4 + 7, 16)), (x, 0))
         return out
 
-    sheet = Image.new('RGBA', (32, 32))
-    for i in range(4):
-        sheet.paste(open_sides(plate, i & 2, i & 1), (i % 2 * 16, i // 2 * 16))
-    save(plate, 'control_desk_top')
-    save(sheet, 'control_desk_top_connected')
     save(open_sides(case, True, True), 'control_desk_back')
 
     # The front is seven pixels high, with a dark plinth to stand against; the top edge is its trim

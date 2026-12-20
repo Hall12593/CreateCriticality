@@ -102,8 +102,6 @@ final class MimicMove {
     }
 
     private MimicBoard.BoardBlockEntity block(int right, int down) {
-        // Desks are one row: the next one in front is a surface of its own
-        if (down != 0 && state.getBlock() instanceof ControlDesk.DeskBlock) return null;
         long key = (long) right << 32 | down & 0xFFFFFFFFL;
         MimicBoard.BoardBlockEntity board = boards.get(key);
         if (board == null && !boards.containsKey(key)) {
@@ -121,7 +119,7 @@ final class MimicMove {
     /** What a line was before the move. */
     private int before(Line line) {
         MimicBoard.BoardBlockEntity board = board(line.from);
-        if (board == null || board(line.to()) == null) return 0;
+        if (!MimicBoard.joins(board, board(line.to()))) return 0;
         return board.traces[(Math.floorMod(origin.y() + line.from.y, MimicBoard.N) * MimicBoard.N + Math.floorMod(origin.x() + line.from.x, MimicBoard.N)) * 2
                 + (line.down ? 1 : 0)];
     }
@@ -158,7 +156,7 @@ final class MimicMove {
         for (int r = Math.floorDiv(x - far, MimicBoard.N); r <= Math.floorDiv(x + far, MimicBoard.N); r++)
             for (int d = Math.floorDiv(y - far, MimicBoard.N); d <= Math.floorDiv(y + far, MimicBoard.N); d++) {
                 MimicBoard.BoardBlockEntity board = block(r, d);
-                if (board == null) continue;
+                if (board == null || board(p) != null && !MimicBoard.joins(board(p), board)) continue;
                 for (MimicBoard.Mark mark : board.marks) {
                     if (mark.symbol == MimicBoard.Symbol.LABEL) continue;
                     Point at = new Point(r * MimicBoard.N + mark.x - origin.x(), d * MimicBoard.N + mark.y - origin.y());
@@ -478,7 +476,7 @@ final class MimicMove {
 
     private boolean free(Line line, int colour) {
         int now = get(line);
-        return (now == 0 || now == colour) && board(line.from) != null && board(line.to()) != null;
+        return (now == 0 || now == colour) && MimicBoard.joins(board(line.from), board(line.to()));
     }
 
     private boolean draw(Line line, int colour) {

@@ -32,10 +32,6 @@ final class NuclearConnectedTextures {
     private static final CTSpriteShiftEntry PRESSURE_TANK = omni("pressure_tank");
     private static final CTSpriteShiftEntry MIMIC_BOARD = omni("mimic_board");
 
-    private static final CTSpriteShiftEntry CONTROL_DESK = CTSpriteShifter.getCT(AllCTTypes.HORIZONTAL,
-            ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "block/control_desk_top"),
-            ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "block/control_desk_top_connected"));
-
     private NuclearConnectedTextures() {}
 
     private static CTSpriteShiftEntry omni(String name) {
@@ -51,15 +47,15 @@ final class NuclearConnectedTextures {
         wrap(models, Criticality.TURBINE_CASING, TURBINE_CASING);
         wrap(models, Criticality.CONDENSER, CONDENSER);
         wrap(models, Criticality.PRESSURE_TANK, PRESSURE_TANK);
-        // Boards join only those facing the same way: a trace runs on from one to the next
+        // Boards join only those facing the same way, and the desks under them: a trace runs on from one to the next
         wrap(models, Criticality.MIMIC_BOARD, new SimpleCTBehaviour(MIMIC_BOARD) {
             @Override
             public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter reader, BlockPos pos, BlockPos otherPos, Direction face) {
-                return state == other && super.connectsTo(state, other, reader, pos, otherPos, face);
+                return state == other ? super.connectsTo(state, other, reader, pos, otherPos, face) : MimicBoard.joins(state, pos, other, otherPos);
             }
         });
-        // Only the top of a desk joins, to those beside it in its row; its picture turns with the desk
-        wrap(models, Criticality.CONTROL_DESK, new SimpleCTBehaviour(CONTROL_DESK) {
+        // Only the top of a desk joins, to those beside it in its row and the boards over it; its picture turns with the desk
+        wrap(models, Criticality.CONTROL_DESK, new SimpleCTBehaviour(MIMIC_BOARD) {
             @Override
             public boolean buildContextForOccludedDirections() {
                 return true;
@@ -69,9 +65,16 @@ final class NuclearConnectedTextures {
             public CTContext buildContext(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face, ContextRequirement requirement) {
                 CTContext context = new CTContext();
                 BlockPos right = HeatDisplay.step(state, false);
-                context.right = reader.getBlockState(pos.offset(right)) == state;
-                context.left = reader.getBlockState(pos.subtract(right)) == state;
+                context.right = joins(reader, pos, state, pos.offset(right));
+                context.left = joins(reader, pos, state, pos.subtract(right));
+                context.up = joins(reader, pos, state, pos.above());
+                context.topRight = joins(reader, pos, state, pos.offset(right).above());
+                context.topLeft = joins(reader, pos, state, pos.subtract(right).above());
                 return context;
+            }
+
+            private boolean joins(BlockAndTintGetter reader, BlockPos pos, BlockState state, BlockPos other) {
+                return MimicBoard.joins(state, pos, reader.getBlockState(other), other);
             }
         });
     }

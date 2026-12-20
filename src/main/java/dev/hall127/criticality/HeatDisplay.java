@@ -55,6 +55,8 @@ public final class HeatDisplay {
 
     /** The way to the next block of a screen: to the right or down, as the screen is read. */
     static BlockPos step(BlockState state, boolean down) {
+        // A desk is the foot of the wall of boards above it
+        if (down && state.getBlock() instanceof ControlDesk.DeskBlock) return new BlockPos(0, -1, 0);
         Vector3f v = down ? ReactorGauge.Frame.of(state).down() : ReactorGauge.Frame.of(state).right();
         return new BlockPos(Math.round(v.x), Math.round(v.y), Math.round(v.z));
     }

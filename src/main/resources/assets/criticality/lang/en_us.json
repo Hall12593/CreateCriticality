@@ -1588,6 +1588,7 @@
   "criticality.ponder.control_desk.text_2": "Set levers, switches, knobs, buttons and gauges into the top, four to a desk.",
   "criticality.ponder.control_desk.text_3": "A Trace Pen draws on desks as it does on Mimic Boards: a switch can sit in the line it belongs to.",
   "criticality.ponder.control_desk.text_4": "One Signal Cable to any desk of the row serves everything on it.",
+  "criticality.ponder.control_desk.text_5": "Right under a wall of Mimic Boards facing the same way, desks join it: traces run on from the board down onto the desk.",
   "criticality.ponder.mimic_board.header": "Drawing the Plant on Mimic Boards",
   "criticality.ponder.mimic_board.text_1": "Place Mimic Boards side by side, all facing the same way: together they are one surface to draw your plant on.",
   "criticality.ponder.mimic_board.text_2": "Right-click the air with a Trace Pen to choose what it draws and in which colour.",

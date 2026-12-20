@@ -94,7 +94,7 @@ final class MimicEdit {
     }
 
     private boolean on(MimicBoard.Stretch s) {
-        return board(s.from().pos()) != null && board(s.to(state).pos()) != null;
+        return MimicBoard.joins(board(s.from().pos()), board(s.to(state).pos()));
     }
 
     private int get(MimicBoard.Stretch s) {
@@ -117,7 +117,7 @@ final class MimicEdit {
         for (int r = -1; r <= 1; r++)
             for (int c = -1; c <= 1; c++) {
                 MimicBoard.BoardBlockEntity board = board(p.move(state, c * MimicBoard.N, r * MimicBoard.N).pos());
-                if (board == null) continue;
+                if (!MimicBoard.joins(board(p.pos()), board)) continue;
                 for (MimicBoard.Mark mark : board.marks) {
                     if (mark.symbol == MimicBoard.Symbol.LABEL) continue;
                     int x = c * MimicBoard.N + mark.x - p.x(), y = r * MimicBoard.N + mark.y - p.y(), far = Math.max(Math.abs(x), Math.abs(y));
@@ -265,7 +265,7 @@ final class MimicEdit {
         float[] p = MimicBoard.pixels(state, pos, clicked);
         long time = level.getGameTime();
         Stroke from = STROKES.get(player.getUUID());
-        int[] way = from == null || from.level != level.dimension() || from.state != state || time < from.time || time - from.time > HELD ? null
+        int[] way = from == null || from.level != level.dimension() || !MimicBoard.kin(from.state, state) || time < from.time || time - from.time > HELD ? null
                 : MimicBoard.between(state, new MimicBoard.Spot(from.pos, 0, 0), new MimicBoard.Spot(pos, 0, 0));
         boolean goesOn = way != null && Math.max(Math.abs(way[0]), Math.abs(way[1])) <= SWEEP;
         MimicUndo.stroke(goesOn);

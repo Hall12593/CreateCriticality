@@ -57,7 +57,9 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         MimicLive.follow(board);
         long key = PanelMesh.mix(PanelMesh.mix(light, board.revision), (right ? 1 : 0) + (down ? 2 : 0) + (board.live ? 4 : 0));
         key = PanelMesh.mix(key, java.util.Arrays.hashCode(board.lit));
-        meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, p, b, light));
+        int[] entering = entering(board);
+        if (entering != null) key = PanelMesh.mix(key, java.util.Arrays.hashCode(entering));
+        meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, entering, p, b, light));
         // Gauges and controls stand on its face, as they would on a wall
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(state);
         org.joml.Vector3f off = frame.normal().mul(MimicBoard.THICKNESS).add(frame.shift());
@@ -71,7 +73,17 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     }
 
     private static boolean joined(MimicBoard.BoardBlockEntity board, boolean down) {
-        return MimicBoard.board(board.getLevel(), board.getBlockState(), board.getBlockPos().offset(HeatDisplay.step(board.getBlockState(), down))) != null;
+        return MimicBoard.joins(board, MimicBoard.board(board.getLevel(), board.getBlockState(), board.getBlockPos().offset(HeatDisplay.step(board.getBlockState(), down))));
+    }
+
+    /** The traces that come down onto a desk from the board over it, by column; null for none. That board draws them only as far as the bend. */
+    private static int[] entering(MimicBoard.BoardBlockEntity desk) {
+        if (!MimicBoard.desk(desk.getBlockState())) return null;
+        MimicBoard.BoardBlockEntity over = MimicBoard.board(desk.getLevel(), desk.getBlockState(), desk.getBlockPos().above());
+        if (!MimicBoard.joins(over, desk)) return null;
+        int[] all = new int[N];
+        for (int x = 0; x < N; x++) all[x] = stretch(over, x, N - 1, true, true);
+        return all;
     }
 
     /** Words and big symbols reach over the edge of their block. */
@@ -95,7 +107,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         pose.translate(-8f, -8f, 0f);
     }
 
-    private void lay(MimicBoard.BoardBlockEntity board, boolean right, boolean down, PoseStack pose, MultiBufferSource buffers, int light) {
+    private void lay(MimicBoard.BoardBlockEntity board, boolean right, boolean down, int[] entering, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
         toFace(board.getBlockState(), pose);
         VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
@@ -103,6 +115,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         for (int line = 0; line < N; line++) {
             runs(board, line, false, right, m, vc, light);
             runs(board, line, true, down, m, vc, light);
+            if (entering != null && entering[line] != 0) bar(board, entering[line], line, -0.2f, 1 + WIDE, true, m, vc, light);
         }
         for (MimicBoard.Mark mark : board.marks) {
             float cx = 2 * mark.x + 1, cy = 2 * mark.y + 1;
@@ -162,14 +175,21 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             int colour = stretch(board, line, i, down, joined), from = i++;
             if (colour == 0) continue;
             while (i < N && stretch(board, line, i, down, joined) == colour) i++;
-            float a = 2 * from + 1 - WIDE, b = 2 * i + 1 + WIDE, c = 2 * line + 1;
-            // Level traces a hair over upright ones, so colours that cross do not flicker
-            boolean lit = colour > 16;
-            int shown = colour((colour - 1) % 16), lamp = lit ? LightTexture.FULL_BRIGHT : light;
-            if (board.live) shown = lit ? glow(shown) : dead(shown);
-            if (down) box(m, vc, c - WIDE, a, c + WIDE, b, 0f, 0.3f, shown, lamp);
-            else box(m, vc, a, c - WIDE, b, c + WIDE, 0f, 0.34f, shown, lamp);
+            // Where it goes on in another colour, each stops at the point they share
+            boolean before = from > 0 && stretch(board, line, from - 1, down, joined) != 0, after = i < N && stretch(board, line, i, down, joined) != 0;
+            bar(board, colour, line, 2 * from + 1 - (before ? 0 : WIDE), 2 * i + 1 + (after ? 0 : WIDE), down, m, vc, light);
         }
+    }
+
+    /** One bar of a trace, from pixel to pixel along its row or column. */
+    private static void bar(MimicBoard.BoardBlockEntity board, int colour, int line, float a, float b, boolean down, Matrix4f m, VertexConsumer vc, int light) {
+        boolean lit = colour > 16;
+        int shown = colour((colour - 1) % 16), lamp = lit ? LightTexture.FULL_BRIGHT : light, c = 2 * line + 1;
+        if (board.live) shown = lit ? glow(shown) : dead(shown);
+        // Level traces a hair over upright ones, and each colour at a height of its own, so those that cross or meet do not flicker
+        float high = (down ? 0.3f : 0.34f) + colour * 0.001f;
+        if (down) box(m, vc, c - WIDE, a, c + WIDE, b, 0f, high, shown, lamp);
+        else box(m, vc, a, c - WIDE, b, c + WIDE, 0f, high, shown, lamp);
     }
 
     /** A stretch's colour, 16 more if it is live; 0 for none. */
@@ -566,16 +586,59 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
 
     /** Draws a line from point to point, over the symbols and what is shown half seen through. */
     private static void line(String key, BlockState state, MimicBoard.Spot a, MimicBoard.Spot b, int colour) {
-        Vec3 off = new Vec3(ReactorGauge.Frame.of(state).normal()).scale(0.07);
-        Outliner.getInstance().showLine(key, a.at(state).add(off), b.at(state).add(off)).colored(colour).lineWidth(1 / 32f);
+        int[] way = MimicBoard.between(state, a, b);
+        if (way != null) bent(key, state, a, 0, 0, 2 * way[0], 2 * way[1], 0.07f, colour, 1 / 32f);
+    }
+
+    /** A place on a surface: which block's face it is on, and the pixel there. */
+    record Place(BlockState state, BlockPos pos, double x, double y) {
+        Vec3 at(float lift) {
+            ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
+            return pos.getCenter().add(new Vec3(f.shift())).add(new Vec3(f.normal()).scale(MimicBoard.THICKNESS - 0.49 + lift))
+                    .add(new Vec3(f.right()).scale(x / 16 - 0.5)).add(new Vec3(f.down()).scale(y / 16 - 0.5));
+        }
+    }
+
+    /** The place so many pixels right and down of a point, on the desk where the surface has bent forward by then. */
+    static Place place(BlockState state, MimicBoard.Spot from, double dx, double dy) {
+        var level = Minecraft.getInstance().level;
+        // The state given may be that of the other face: the point lies on its own
+        BlockState own = level.getBlockState(from.pos());
+        if (own.getBlock() instanceof MimicBoard.BoardBlock && MimicBoard.kin(state, own)) state = own;
+        double x = 2 * from.x() + 1 + dx, y = 2 * from.y() + 1 + dy;
+        int c = net.minecraft.util.Mth.floor(x / 16), r = net.minecraft.util.Mth.floor(y / 16);
+        BlockPos column = from.pos().offset(HeatDisplay.step(state, false).multiply(c)), down = HeatDisplay.step(state, true);
+        if (!MimicBoard.desk(state) && state.getValue(MimicBoard.BoardBlock.FACE) != net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+            return new Place(state, column.offset(down.multiply(r)), x - 16 * c, y - 16 * r);
+        // A place just past the end of a row bends where the row does
+        for (BlockPos side : new BlockPos[]{column, from.pos()})
+            for (int k = Math.min(0, r); k <= Math.max(0, r); k++) {
+                BlockState there = level.getBlockState(side.below(k));
+                if (!MimicBoard.desk(there) || !MimicBoard.kin(state, there)) continue;
+                BlockState over = level.getBlockState(side.below(k - 1));
+                if (r < k && MimicBoard.joins(there, side.below(k), over, side.below(k - 1))) return new Place(over, column.below(r), x - 16 * c, y - 16 * r);
+                return new Place(there, column.below(k), x - 16 * c, y - 16 * k);
+            }
+        return new Place(state, column.below(r), x - 16 * c, y - 16 * r);
+    }
+
+    /** Draws a straight line between two places, in pixels from a point, in two parts where the surface bends between them. */
+    private static void bent(String key, BlockState state, MimicBoard.Spot from, double x0, double y0, double x1, double y1, float lift, int colour, float width) {
+        Place a = place(state, from, x0, y0), b = place(state, from, x1, y1);
+        Vec3 start = a.at(lift), end = b.at(lift);
+        if (a.state != b.state) {
+            Place desk = MimicBoard.desk(a.state) ? a : b;
+            Vec3 bend = new Place(desk.state, desk.pos, desk.x, 0).at(lift);
+            Outliner.getInstance().showLine(key + "_bend", start, bend).colored(colour).lineWidth(width);
+            start = bend;
+        }
+        Outliner.getInstance().showLine(key, start, end).colored(colour).lineWidth(width);
     }
 
     /** Outlines what lies between two corners, moved by so many points. */
     private static void rectangle(BlockState state, String key, MimicBoard.Spot a, MimicBoard.Spot b, int dx, int dy, int colour) {
         int[] way = MimicBoard.between(state, a, b);
         if (way == null) return;
-        ReactorGauge.Frame f = ReactorGauge.Frame.of(state);
-        Vec3 right = new Vec3(f.right()).scale(1 / 16.0), down = new Vec3(f.down()).scale(1 / 16.0), from = a.at(state);
         // A single symbol is outlined whole
         MimicBoard.BoardBlockEntity board = way[0] == 0 && way[1] == 0 ? MimicBoard.board(Minecraft.getInstance().level, state, a.pos()) : null;
         MimicBoard.Mark only = board == null ? null : board.at(a.x(), a.y());
@@ -584,8 +647,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         double[][] corners = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
         for (int i = 0; i < 4; i++) {
             double[] p = corners[i], q = corners[(i + 1) % 4];
-            Outliner.getInstance().showLine(key + i, from.add(right.scale(p[0])).add(down.scale(p[1])), from.add(right.scale(q[0])).add(down.scale(q[1])))
-                    .colored(colour).lineWidth(1 / 48f);
+            bent(key + i, state, a, p[0], p[1], q[0], q[1], 0f, colour, 1 / 48f);
         }
     }
 
@@ -634,8 +696,9 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         int[] way = MimicBoard.between(state, start, at);
         if (way == null || MimicBoard.board(mc.level, state, start.pos()) == null) return;
         int shown = MimicBoard.route(mc.level, state, start, at) == null ? 0xE03020 : colour;
-        Vec3 corner = MimicBoard.corner(state, start, way).at(state);
-        Outliner.getInstance().showLine("mimic_a", start.at(state), corner).colored(shown).lineWidth(1 / 24f);
-        Outliner.getInstance().showLine("mimic_b", corner, here).colored(shown).lineWidth(1 / 24f);
+        boolean across = Math.abs(way[0]) >= Math.abs(way[1]);
+        int x = across ? 2 * way[0] : 0, y = across ? 0 : 2 * way[1];
+        bent("mimic_a", state, start, 0, 0, x, y, 0f, shown, 1 / 24f);
+        bent("mimic_b", state, start, x, y, 2 * way[0], 2 * way[1], 0f, shown, 1 / 24f);
     }
 }

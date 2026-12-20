@@ -39,7 +39,7 @@ def across(texture, outward, a, b, v0, v1):
 across('top', (0, 1, -1), (BACK, TOP), (EDGE, LOW), 0, 16)
 across('front', (0, 0, -1), (0, LOW), (0, 0), 16 - LOW, 16)
 across('front', (0, 1, 0), (EDGE, LOW), (0, LOW), 9.2, 9.8)
-across('back', (0, 0, -1), (BACK, 16), (BACK, TOP), 0, 1)
+across('top', (0, 0, -1), (BACK, 16), (BACK, TOP), 0, 1.1)  # the upright strip behind the slope, flush with a board over it
 across('back', (0, 1, 0), (16, 16), (BACK, 16), 0, 1)
 across('back', (0, 0, 1), (16, 16), (16, 0), 0, 16)
 across('back', (0, -1, 0), (0, 0), (16, 0), 0, 16)
