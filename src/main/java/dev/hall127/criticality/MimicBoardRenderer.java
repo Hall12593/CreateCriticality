@@ -40,6 +40,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     private final Font font;
     private final PanelMesh.Cache panels = new PanelMesh.Cache();
     private final SetpointKeypadRenderer keypads;
+    private final ControlRoomRenderer linkedControls;
     private final ReactorGaugeRenderer gauges;
     private final PanelControlsRenderer controls;
     private final PanelMesh.Cache meshes = new PanelMesh.Cache();
@@ -49,6 +50,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         gauges = new ReactorGaugeRenderer(context);
         controls = new PanelControlsRenderer(context);
         keypads = new SetpointKeypadRenderer(font);
+        linkedControls = new ControlRoomRenderer(context);
     }
 
     @Override
@@ -83,6 +85,17 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             shown = PanelMesh.mix(shown, (long) pad.actual << 32 | pad.target & 0xFFFFFFFFL);
             shown = PanelMesh.mix(shown, (long) pad.entry.hashCode() << 8 | (now - pad.pressedAt < 4 ? pad.pressed + 2 : 0));
             panels.draw(board, shown, pose, buffers, (p, b) -> onPanel(frame, p, b, (q, vc) -> keypads.drawPad(q, vc, b, pad, now, light)));
+        }
+        for (FacePanel over : board.panels()) if (over instanceof FacePanel.Linked linked) {
+            ControlRoom.LinkedBlockEntity look = linked.look(board);
+            float middle = linked.kind().half() ? linked.row * 8f + 4f : 8f, scale = linked.scale();
+            panels.drawMoving(pose, buffers, (p, b) -> onPanel(frame, p, b, (q, vc) -> {
+                q.pushPose();
+                q.translate(8f, middle, 0f);
+                q.scale(scale, scale, scale);
+                linkedControls.drawCentered(q, b, vc, look, partialTick, light);
+                q.popPose();
+            }));
         }
         if (board.panel instanceof FacePanel.Select select) {
             // The top left face draws the keys over every face of the panel

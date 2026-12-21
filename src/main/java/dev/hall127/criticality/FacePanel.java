@@ -29,14 +29,30 @@ import java.util.List;
 abstract class FacePanel {
 
     enum Kind {
-        MOTION, SELECT, KEYPAD;
+        MOTION, SELECT, KEYPAD, MODES, SWITCHES;
 
         Item item() {
             return switch (this) {
                 case MOTION -> Criticality.ROD_MOTION_CONTROLS_ITEM.get();
                 case SELECT -> Criticality.ROD_SELECT_PANEL_ITEM.get();
                 case KEYPAD -> Criticality.SETPOINT_KEYPAD_ITEM.get();
+                case MODES -> Criticality.MODE_PANEL_ITEM.get();
+                case SWITCHES -> Criticality.SWITCH_PANEL_ITEM.get();
             };
+        }
+
+        /** The block whose entity a control lying here works through, for those that have one. */
+        Block block() {
+            return switch (this) {
+                case MODES -> Criticality.MODE_PANEL.get();
+                case SWITCHES -> Criticality.SWITCH_PANEL.get();
+                default -> null;
+            };
+        }
+
+        /** Whether it takes half the face, the top or the bottom two quarters, rather than all of it. */
+        boolean half() {
+            return this == MODES || this == SWITCHES;
         }
 
         FacePanel create() {
@@ -44,6 +60,7 @@ abstract class FacePanel {
                 case MOTION -> new Motion();
                 case SELECT -> new Select();
                 case KEYPAD -> new Keypad();
+                case MODES, SWITCHES -> new Linked(this);
             };
         }
 
@@ -54,6 +71,9 @@ abstract class FacePanel {
     }
 
     abstract Kind kind();
+
+    /** For one over half the face: 0 on the top half, 1 on the bottom. */
+    int row;
 
     /** How far the tops of its controls stand out of the face, in pixels. */
     abstract float top();
@@ -145,15 +165,22 @@ abstract class FacePanel {
             // Not into the second face of a corner, nor onto a corner desk
             if (MimicBoard.secondFace(level, pos, context.getClickedFace()) || MimicBoard.second(state) != null) return InteractionResult.FAIL;
             if (board.panel != null) return InteractionResult.FAIL;
-            for (int i = 0; i < 4; i++) if (board.taken(i)) {
+            // Half a face: the half clicked, its two quarters free
+            int row = kind.half() ? MimicBoard.pixels(state, pos, context.getClickLocation())[1] < 8 ? 0 : 1 : -1;
+            for (int i = 0; i < 4; i++) if (board.taken(i) && (row < 0 || i / 2 == row)) {
                 if (context.getPlayer() != null && !level.isClientSide())
                     context.getPlayer().displayClientMessage(Component.translatable("criticality.face_panel.taken")
                             .withStyle(net.minecraft.ChatFormatting.GOLD), true);
                 return InteractionResult.FAIL;
             }
             if (!level.isClientSide()) {
-                board.panel = kind.create();
-                board.panel.placed(context.getItemInHand());
+                FacePanel panel = kind.create();
+                panel.placed(context.getItemInHand());
+                if (row < 0) board.panel = panel;
+                else {
+                    panel.row = row;
+                    board.halves[row] = panel;
+                }
                 board.sync();
                 level.updateNeighborsAt(pos, state.getBlock());
                 if (context.getPlayer() == null || !context.getPlayer().isCreative()) context.getItemInHand().shrink(1);
@@ -384,6 +411,105 @@ abstract class FacePanel {
         @Override
         void load(CompoundTag tag) {
             pad.load(tag);
+        }
+    }
+
+    // ── Controls with a block entity of their own ─────────────────────────────
+
+    /**
+     * A control that as a block keeps what it shows in a {@link ControlRoom.LinkedBlockEntity}: lying
+     * here it keeps one of its own, made for the desk or board, that reaches the reactor over the
+     * cables of the desk or board and works and is drawn as the block's. The Mode Panel and Switch
+     * Panel take half the face, drawn a little smaller to fit.
+     */
+    static final class Linked extends FacePanel {
+        /** How much smaller one is drawn over half a face: it is nine pixels high as a block. */
+        static final float HALF_SCALE = 8f / 9f;
+        private final Kind kind;
+        private ControlRoom.LinkedBlockEntity look;
+        private CompoundTag kept = new CompoundTag();
+        /** Set when what it shows changed in a tick. */
+        private boolean dirty;
+
+        Linked(Kind kind) {
+            this.kind = kind;
+        }
+
+        @Override
+        Kind kind() {
+            return kind;
+        }
+
+        float scale() {
+            return kind.half() ? HALF_SCALE : 1f;
+        }
+
+        @Override
+        float top() {
+            return 4f * scale();
+        }
+
+        /** Its block entity, made for the desk or board the first time it is asked. */
+        ControlRoom.LinkedBlockEntity look(MimicBoard.BoardBlockEntity host) {
+            if (look == null || !look.getBlockPos().equals(host.getBlockPos())) {
+                Block block = kind.block();
+                look = (ControlRoom.LinkedBlockEntity) ((net.minecraft.world.level.block.EntityBlock) block)
+                        .newBlockEntity(host.getBlockPos(), block.defaultBlockState());
+                look.handleUpdateTag(kept, null);
+                look.onChanged = () -> dirty = true;
+            }
+            Level level = host.getLevel();
+            if (level != null && look.getLevel() != level) look.setLevel(level);
+            if (level != null && !level.isClientSide()) look.from = host.points();
+            return look;
+        }
+
+        /** A point of the face, in pixels from its top left, as pixels of the control from its middle. */
+        float[] local(float x, float y) {
+            float middle = kind.half() ? row * 8f + 4f : 8f;
+            return new float[]{(x - 8f) / scale(), (y - middle) / scale()};
+        }
+
+        @Override
+        boolean tick(MimicBoard.BoardBlockEntity host) {
+            look(host).tick();
+            boolean was = dirty;
+            dirty = false;
+            return was;
+        }
+
+        @Override
+        void use(MimicBoard.BoardBlockEntity host, Player player, float x, float y) {
+            ControlRoom.LinkedBlockEntity be = look(host);
+            float[] at = local(x, y);
+            switch (kind) {
+                case MODES, SWITCHES -> {
+                    ControlRoom.Switch sw = ControlRoom.Switch.at(at[0], at[1], kind == Kind.MODES);
+                    if (sw != null) ControlRoom.SwitchPanelBlock.press(be, host.getBlockPos(), player, sw);
+                }
+                default -> {}
+            }
+            dirty = false;
+            host.sync();
+        }
+
+        @Override
+        List<Component> label(MimicBoard.BoardBlockEntity host, float x, float y) {
+            ControlRoom.LinkedBlockEntity be = look(host);
+            return ControlRoom.label(be, be.getBlockState(), local(x, y));
+        }
+
+        @Override
+        void save(CompoundTag tag, boolean client) {
+            tag.merge(look != null ? look.getUpdateTag(look.getLevel() == null ? null : look.getLevel().registryAccess()) : kept);
+            tag.putInt("Row", row);
+        }
+
+        @Override
+        void load(CompoundTag tag) {
+            kept = tag.copy();
+            row = tag.getInt("Row");
+            if (look != null) look.handleUpdateTag(tag, null);
         }
     }
 }

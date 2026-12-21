@@ -52,13 +52,18 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
                 frame.normal().x, frame.normal().y, frame.normal().z, 0,
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        drawCentered(pose, buffers, buffers.getBuffer(RenderType.textBackground()), be, partialTick, light);
+        pose.popPose();
+    }
+
+    /** The control on its face, in pixels from the face's middle: x right, y down, z out of it. On its own block or over a desk's face alike. */
+    void drawCentered(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, ControlRoom.LinkedBlockEntity be, float partialTick, int light) {
+        BlockState state = be.getBlockState();
         if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) breaker(pose, buffers, vc, breaker, partialTick, light);
         else if (be instanceof SourceRange.MonitorBlockEntity monitor) sourceRange(pose, buffers, vc, monitor, light);
         else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) button(pose, buffers, vc, be, state, light);
         else if (state.getBlock() instanceof ControlRoom.SwitchPanelBlock panel && panel.modes()) modes(pose, buffers, vc, be, light);
         else toggles(pose, buffers, vc, be, light);
-        pose.popPose();
     }
 
     /**
@@ -324,9 +329,10 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.MotionBlockEntity controls) return RodSelect.label(controls, state, mc.player.getEyePosition(), hit);
         if (PanelControls.panel(mc.level, hit.getBlockPos()) instanceof PanelControls.PanelBlockEntity panel) {
             if (state.getBlock() instanceof MimicBoard.BoardBlock && !MimicBoard.onFace(state, hit.getBlockPos(), hit.getLocation())) return null;
-            if (panel.board != null && panel.board.panel != null) {
-                float[] at = panel.board.panel.seen(panel.board, mc.player.getEyePosition(), hit.getLocation());
-                return at == null ? null : panel.board.panel.label(panel.board, at[0], at[1]);
+            int quarter = panel.board == null ? -1 : MimicBoard.aimed(panel.board, hit);
+            if (quarter >= 0 && panel.board.panelAt(quarter) instanceof FacePanel over) {
+                float[] at = over.seen(panel.board, mc.player.getEyePosition(), hit.getLocation());
+                return at == null ? null : over.label(panel.board, at[0], at[1]);
             }
             List<Component> control = PanelControls.label(panel, state, hit);
             return control == null && state.getBlock() instanceof MimicBoard.BoardBlock ? MimicBoard.label(mc.level, state, hit) : control;
@@ -336,37 +342,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
                     state.getValue(ControlRoom.OPEN) ? "criticality.terminal.open" : "criticality.terminal.closed"));
             return null;
         }
-        List<Component> lines = new ArrayList<>();
-        if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) {
-            lines.add(Component.translatable("block.criticality.trip_breaker").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-            String key = breaker.charge > 0 ? "charging" : breaker.closed() ? "closed" : be.scram ? "open_scram" : "open";
-            lines.add(Component.translatable("criticality.trip_breaker.state." + key)
-                    .withStyle(breaker.closed() ? ChatFormatting.GREEN : ChatFormatting.RED));
-        } else if (be instanceof SourceRange.MonitorBlockEntity monitor) {
-            lines.add(Component.translatable("block.criticality.source_range_monitor").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-            if (!monitor.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
-            else if (monitor.aboveRange()) lines.add(Component.translatable("criticality.source_range.above").withStyle(ChatFormatting.GOLD));
-            else lines.add(Component.translatable("criticality.source_range.reading",
-                    monitor.cps < 10 ? String.format(java.util.Locale.ROOT, "%.1f", monitor.cps) : String.valueOf(Math.round(monitor.cps)),
-                    String.format(java.util.Locale.ROOT, "%+.2f", monitor.dpm)).withStyle(ChatFormatting.GRAY));
-        } else if (state.getBlock() instanceof ControlRoom.ScramButtonBlock) {
-            lines.add(Component.translatable("block.criticality.scram_button").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
-            lines.add(Component.translatable(state.getValue(ControlRoom.COVER_OPEN) ? "criticality.scram_button.armed"
-                    : "criticality.scram_button.cover").withStyle(ChatFormatting.GRAY));
-        } else {
-            float[] at = ControlRoom.local(state, hit.getBlockPos(), hit.getLocation());
-            ControlRoom.Switch sw = ControlRoom.Switch.at(at[0], at[1],
-                    state.getBlock() instanceof ControlRoom.SwitchPanelBlock panel && panel.modes());
-            if (sw == null) return null;
-            lines.add(Component.translatable(sw.key()));
-            if (sw == ControlRoom.Switch.RESET)
-                lines.add(Component.translatable(be.scram ? "criticality.switch_panel.scram_standing"
-                        : "criticality.switch_panel.no_scram").withStyle(be.scram ? ChatFormatting.RED : ChatFormatting.GRAY));
-            else lines.add(Component.translatable(sw.on(be) ? "criticality.switch_panel.on" : "criticality.switch_panel.off")
-                    .withStyle(sw.on(be) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-        }
-        if (!be.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
-        return lines;
+        return ControlRoom.label(be, state, ControlRoom.local(state, hit.getBlockPos(), hit.getLocation()));
     }
 
     /** Draws the label beside the crosshair, in a small box like Create's. */

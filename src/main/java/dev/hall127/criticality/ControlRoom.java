@@ -33,6 +33,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -115,13 +116,31 @@ public final class ControlRoom {
         boolean reached, computer, scram, autoControl, autoScram;
         int mode;
 
+        /**
+         * Set when it lies over the face of a desk or board instead of standing as a block: the blocks
+         * whose cables it reaches its reactor by, and what to do when what it shows changed.
+         */
+        List<BlockPos> from;
+        Runnable onChanged;
+
         public LinkedBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
         }
 
+        /** The blocks whose cables it reaches its reactor by. */
+        List<BlockPos> from() {
+            return from != null ? from : List.of(worldPosition);
+        }
+
         void tick() {
             if (level == null || level.isClientSide() || level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
-            ReactorControllerBlockEntity r = reactor(level, worldPosition);
+            tickNow();
+        }
+
+        /** Reads the reactor now, as every half second. */
+        void tickNow() {
+            if (level == null || level.isClientSide()) return;
+            ReactorControllerBlockEntity r = reactor(level, from());
             boolean nReached = r != null, nComputer = r != null && r.computers > 0, nScram = r != null && !r.scram.isEmpty();
             boolean nAuto = r != null && r.autoControl, nAutoScram = r != null && r.autoScram;
             int nMode = r == null ? 0 : r.mode;
@@ -139,6 +158,10 @@ public final class ControlRoom {
 
         /** Called after the shown state changed, on the server. */
         void changed() {
+            if (onChanged != null) {
+                onChanged.run();
+                return;
+            }
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
@@ -402,26 +425,32 @@ public final class ControlRoom {
             float[] at = local(state, pos, hit.getLocation());
             Switch sw = Switch.at(at[0], at[1], modes());
             if (sw == null) return InteractionResult.PASS;
-            if (level.isClientSide()) return InteractionResult.SUCCESS;
-            ReactorControllerBlockEntity reactor = reactor(level, pos);
-            level.playSound(null, pos, modes() ? SoundEvents.STONE_BUTTON_CLICK_ON : SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5f, 1.6f);
+            if (!level.isClientSide() && level.getBlockEntity(pos) instanceof LinkedBlockEntity be) press(be, pos, player, sw);
+            return InteractionResult.SUCCESS;
+        }
+
+        /** Server: a player worked a switch of the panel be, at pos, as a block or over a desk's face. */
+        static void press(LinkedBlockEntity be, BlockPos pos, Player player, Switch sw) {
+            Level level = be.getLevel();
+            ReactorControllerBlockEntity reactor = reactor(level, be.from());
+            level.playSound(null, pos, sw.ordinal() <= Switch.RUNNING.ordinal() ? SoundEvents.STONE_BUTTON_CLICK_ON : SoundEvents.LEVER_CLICK,
+                    SoundSource.BLOCKS, 0.5f, 1.6f);
             if (reactor == null) {
-                player.displayClientMessage(noReactor(level, pos), true);
-                return InteractionResult.SUCCESS;
+                player.displayClientMessage(noReactor(level, be.from()), true);
+                return;
             }
             if (sw != Switch.RESET && reactor.computers == 0) {
                 player.displayClientMessage(Component.translatable("criticality.switch_panel.no_computer")
                         .withStyle(ChatFormatting.RED), true);
-                return InteractionResult.SUCCESS;
+                return;
             }
             if (sw.ordinal() <= Switch.RUNNING.ordinal() && !reactor.scram.isEmpty() && sw != Switch.SHUTDOWN) {
                 player.displayClientMessage(Component.translatable("criticality.switch_panel.scram_first")
                         .withStyle(ChatFormatting.RED), true);
-                return InteractionResult.SUCCESS;
+                return;
             }
             reactor.computerAction(sw.action());
-            if (level.getBlockEntity(pos) instanceof LinkedBlockEntity be) be.tick();
-            return InteractionResult.SUCCESS;
+            be.tickNow();
         }
     }
 
@@ -474,5 +503,41 @@ public final class ControlRoom {
             else ReactorMenu.openComputer(player, reactor.getBlockPos(), pos);
             return InteractionResult.SUCCESS;
         }
+    }
+
+    // ── What the crosshair label says ─────────────────────────────────────────
+
+    /** The label of a control at a point of its face, in pixels from the face's middle. */
+    static List<Component> label(LinkedBlockEntity be, BlockState state, float[] at) {
+        List<Component> lines = new ArrayList<>();
+        if (be instanceof TripBreaker.TripBreakerBlockEntity breaker) {
+            lines.add(Component.translatable("block.criticality.trip_breaker").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            String key = breaker.charge > 0 ? "charging" : breaker.closed() ? "closed" : be.scram ? "open_scram" : "open";
+            lines.add(Component.translatable("criticality.trip_breaker.state." + key)
+                    .withStyle(breaker.closed() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        } else if (be instanceof SourceRange.MonitorBlockEntity monitor) {
+            lines.add(Component.translatable("block.criticality.source_range_monitor").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            if (!monitor.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+            else if (monitor.aboveRange()) lines.add(Component.translatable("criticality.source_range.above").withStyle(ChatFormatting.GOLD));
+            else lines.add(Component.translatable("criticality.source_range.reading",
+                    monitor.cps < 10 ? String.format(java.util.Locale.ROOT, "%.1f", monitor.cps) : String.valueOf(Math.round(monitor.cps)),
+                    String.format(java.util.Locale.ROOT, "%+.2f", monitor.dpm)).withStyle(ChatFormatting.GRAY));
+        } else if (state.getBlock() instanceof ScramButtonBlock) {
+            lines.add(Component.translatable("block.criticality.scram_button").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            lines.add(Component.translatable(state.getValue(COVER_OPEN) ? "criticality.scram_button.armed"
+                    : "criticality.scram_button.cover").withStyle(ChatFormatting.GRAY));
+        } else {
+            Switch sw = Switch.at(at[0], at[1],
+                    state.getBlock() instanceof SwitchPanelBlock panel && panel.modes());
+            if (sw == null) return null;
+            lines.add(Component.translatable(sw.key()));
+            if (sw == Switch.RESET)
+                lines.add(Component.translatable(be.scram ? "criticality.switch_panel.scram_standing"
+                        : "criticality.switch_panel.no_scram").withStyle(be.scram ? ChatFormatting.RED : ChatFormatting.GRAY));
+            else lines.add(Component.translatable(sw.on(be) ? "criticality.switch_panel.on" : "criticality.switch_panel.off")
+                    .withStyle(sw.on(be) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        }
+        if (!be.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+        return lines;
     }
 }

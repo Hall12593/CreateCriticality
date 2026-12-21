@@ -558,7 +558,8 @@ public class Criticality {
     public static final DeferredBlock<ControlRoom.SwitchPanelBlock> SWITCH_PANEL = BLOCKS.registerBlock("switch_panel",
             ControlRoom.SwitchPanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
-    public static final DeferredItem<BlockItem> SWITCH_PANEL_ITEM = ITEMS.registerSimpleBlockItem("switch_panel", SWITCH_PANEL);
+    public static final DeferredItem<BlockItem> SWITCH_PANEL_ITEM = ITEMS.register("switch_panel",
+            () -> new FacePanel.PanelItem(SWITCH_PANEL.get(), new Item.Properties()));
     public static final DeferredBlock<Annunciator.PanelBlock> ANNUNCIATOR_PANEL = BLOCKS.registerBlock("annunciator_panel",
             Annunciator.PanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().lightLevel(s -> 4).sound(net.minecraft.world.level.block.SoundType.METAL));
@@ -604,7 +605,8 @@ public class Criticality {
     public static final DeferredBlock<ControlRoom.ModePanelBlock> MODE_PANEL = BLOCKS.registerBlock("mode_panel",
             ControlRoom.ModePanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
-    public static final DeferredItem<BlockItem> MODE_PANEL_ITEM = ITEMS.registerSimpleBlockItem("mode_panel", MODE_PANEL);
+    public static final DeferredItem<BlockItem> MODE_PANEL_ITEM = ITEMS.register("mode_panel",
+            () -> new FacePanel.PanelItem(MODE_PANEL.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControlRoom.LinkedBlockEntity>> SWITCH_PANEL_BE =
             BLOCK_ENTITY_TYPES.register("switch_panel", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new ControlRoom.LinkedBlockEntity(Criticality.SWITCH_PANEL_BE.get(), pos, state),

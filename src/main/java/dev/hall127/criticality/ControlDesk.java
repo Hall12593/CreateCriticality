@@ -104,7 +104,7 @@ final class ControlDesk {
             if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board) {
                 // A panel over the whole face is one box, past the keys of the four quarters
                 if (board.panel != null) key = PANEL + board.panel.kind().ordinal();
-                else for (int i = 0; i < 4; i++) key = key * 3 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null ? 2 : 0);
+                else for (int i = 0; i < 4; i++) key = key * 4 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null ? 2 : board.halves[i / 2] != null ? 3 : 0);
             }
             return SHAPES.computeIfAbsent((key * 4 + state.getValue(FACING).get2DDataValue()) * 3 + state.getValue(CORNER).ordinal(), k -> new Shape(state, k / 12));
         }
@@ -137,7 +137,7 @@ final class ControlDesk {
      * hit on its true slope; only what asks for boxes gets steps.
      */
     /** The first shape key of a panel over the whole face: the quarters take those below it. */
-    private static final int PANEL = 81;
+    private static final int PANEL = 256;
 
     private static final class Shape extends VoxelShape {
         private static final DoubleList POINTS = new CubePointRange(16);
@@ -190,22 +190,26 @@ final class ControlDesk {
                 edge(ends[0], ends[1]);
             }
             if (set >= PANEL) {
-                box(f, out, face, -0.5f, -0.5f, 1f, FacePanel.Kind.values()[set - PANEL].create().top() / 16f);
+                box(f, out, face, -0.5f, -0.5f, 1f, 1f, FacePanel.Kind.values()[set - PANEL].create().top() / 16f);
                 return;
             }
-            for (int i = 3; i >= 0; i--, set /= 3) {
-                if (set % 3 == 0) continue;
-                box(f, out, face, (i & 1) == 0 ? -0.5f : 0f, (i & 2) == 0 ? -0.5f : 0f, 0.5f, set % 3 == 1 ? ReactorGauge.THICKNESS : 5f / 16f);
+            for (int i = 3; i >= 0; i--, set /= 4) {
+                int in = set % 4;
+                // A panel over half the face is one box along its row, from its left quarter
+                if (in == 0 || in == 3 && (i & 1) == 1) continue;
+                float u = (i & 1) == 0 ? -0.5f : 0f, v = (i & 2) == 0 ? -0.5f : 0f;
+                if (in == 3) box(f, out, face, -0.5f, v, 1f, 0.5f, 5f / 16f);
+                else box(f, out, face, u, v, 0.5f, 0.5f, in == 1 ? ReactorGauge.THICKNESS : 5f / 16f);
             }
         }
 
-        /** A box standing height out of the face, size wide, from (u, v) along it from the middle. */
-        private void box(ReactorGauge.Frame f, float out, float face, float u, float v, float size, float height) {
+        /** A box standing height out of the face, wide by long along it, from (u, v) from the middle. */
+        private void box(ReactorGauge.Frame f, float out, float face, float u, float v, float wide, float tall, float height) {
             float du = f.shift().dot(f.right()), dv = f.shift().dot(f.down());
-            solids.add(new Solid().between(f.normal(), out, out + height).between(f.right(), u + du, u + du + size).between(f.down(), v + dv, v + dv + size));
+            solids.add(new Solid().between(f.normal(), out, out + height).between(f.right(), u + du, u + du + wide).between(f.down(), v + dv, v + dv + tall));
             Vector3f[] corners = new Vector3f[8];
-            for (int k = 0; k < 8; k++) corners[k] = new Vector3f(f.shift()).add(new Vector3f(f.right()).mul(u + (k & 1) * size))
-                    .add(new Vector3f(f.down()).mul(v + (k >> 1 & 1) * size)).add(new Vector3f(f.normal()).mul(face + (k >> 2) * height));
+            for (int k = 0; k < 8; k++) corners[k] = new Vector3f(f.shift()).add(new Vector3f(f.right()).mul(u + (k & 1) * wide))
+                    .add(new Vector3f(f.down()).mul(v + (k >> 1 & 1) * tall)).add(new Vector3f(f.normal()).mul(face + (k >> 2) * height));
             for (int k = 0; k < 8; k++) for (int bit = 1; bit < 8; bit <<= 1) if ((k & bit) == 0) edge(corners[k], corners[k | bit]);
         }
 
