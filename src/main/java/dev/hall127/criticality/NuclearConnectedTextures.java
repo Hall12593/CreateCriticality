@@ -66,7 +66,7 @@ final class NuclearConnectedTextures {
                     // Corner to corner: only where the board above or below turns the same way
                     BlockPos up = step.subtract(across);
                     if (up.equals(BlockPos.ZERO)) return true;
-                    BlockState next = reader.getBlockState(pos.offset(up)), nextOwn = MimicBoard.faceOf(next, face);
+                    BlockState next = reader.getBlockState(pos.offset(up)), nextOwn = MimicBoard.desk(next) ? MimicBoard.facing(next, own) : MimicBoard.faceOf(next, face);
                     return nextOwn != null && across.equals(seam(next, nextOwn)) && MimicBoard.joins(own, pos, nextOwn, pos.offset(up));
                 }
                 BlockState theirs = MimicBoard.desk(other) ? MimicBoard.facing(other, own) : MimicBoard.faceOf(other, face);
@@ -78,7 +78,8 @@ final class NuclearConnectedTextures {
                 BlockState second = MimicBoard.second(state);
                 if (second == null) return null;
                 BlockState other = own == second ? MimicBoard.plain(state) : second;
-                Direction back = MimicBoard.front(other).getOpposite();
+                // By the way it faces: a desk's sloping front would not match a wall's
+                Direction back = other.getValue(MimicBoard.BoardBlock.FACING).getOpposite();
                 return new BlockPos(back.getStepX(), back.getStepY(), back.getStepZ());
             }
         });
