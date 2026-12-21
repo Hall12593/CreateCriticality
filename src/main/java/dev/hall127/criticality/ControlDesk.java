@@ -66,12 +66,31 @@ final class ControlDesk {
         /** It stands on the floor only. */
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            builder.add(FACING);
+            builder.add(FACING, CORNER);
         }
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+            BlockState corner = corner(context.getLevel(), context.getClickedPos(), context.getHorizontalDirection().getOpposite());
+            return corner != null ? corner : defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        }
+
+        /**
+         * A desk put where two rows meet at right angles, one ending on each side of it, turns the
+         * corner with them: one face for each row. Null if no two rows meet there. Those that face the
+         * way the player looks come first.
+         */
+        BlockState corner(net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction looking) {
+            List<Direction> ways = new ArrayList<>(List.of(looking, looking.getClockWise(), looking.getCounterClockWise(), looking.getOpposite()));
+            for (Direction way : ways)
+                for (MimicBoard.Corner corner : new MimicBoard.Corner[]{MimicBoard.Corner.RIGHT, MimicBoard.Corner.LEFT}) {
+                    BlockState first = defaultBlockState().setValue(FACING, way), state = first.setValue(CORNER, corner), second = MimicBoard.second(state);
+                    BlockPos right = HeatDisplay.step(first, false), across = HeatDisplay.step(second, false);
+                    boolean toRight = corner == MimicBoard.Corner.RIGHT;
+                    if (MimicBoard.board(level, first, toRight ? pos.subtract(right) : pos.offset(right)) != null
+                            && MimicBoard.board(level, second, toRight ? pos.offset(across) : pos.subtract(across)) != null) return state;
+                }
+            return null;
         }
 
         @Override
@@ -84,12 +103,14 @@ final class ControlDesk {
             int key = 0;
             if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board)
                 for (int i = 0; i < 4; i++) key = key * 3 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null ? 2 : 0);
-            return SHAPES.computeIfAbsent(key * 4 + state.getValue(FACING).get2DDataValue(), k -> new Shape(state, k / 4));
+            return SHAPES.computeIfAbsent((key * 4 + state.getValue(FACING).get2DDataValue()) * 3 + state.getValue(CORNER).ordinal(), k -> new Shape(state, k / 12));
         }
 
         /** Two steps, the front one too high to walk up by accident. */
         @Override
         protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            BlockState second = MimicBoard.second(state);
+            if (second != null) return Shapes.or(getCollisionShape(MimicBoard.plain(state), level, pos, context), getCollisionShape(second, level, pos, context));
             return switch (state.getValue(FACING)) {
                 case SOUTH -> Shapes.or(Block.box(0, 0, 0, 16, 16, 8), Block.box(0, 0, 8, 16, 11, 16));
                 case WEST -> Shapes.or(Block.box(8, 0, 0, 16, 16, 16), Block.box(0, 0, 0, 8, 11, 16));
@@ -101,7 +122,7 @@ final class ControlDesk {
         /** Only the ends of a row are hidden by the next desk: its back stands higher than the front of one behind it. */
         @Override
         protected boolean skipRendering(BlockState state, BlockState other, Direction side) {
-            return state == other && side.getAxis() != state.getValue(FACING).getAxis();
+            return state == other && MimicBoard.second(state) == null && side.getAxis() != state.getValue(FACING).getAxis();
         }
     }
 
@@ -139,12 +160,20 @@ final class ControlDesk {
 
         Shape(BlockState state, int set) {
             super(steps(state));
+            // A corner desk is both desks at once: what lies under either face
+            BlockState second = MimicBoard.second(state);
+            boolean corner = second != null;
+            if (corner) {
+                solids.addAll(new Shape(second, 0).solids);
+                corner(state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING).step(), second.getValue(FaceAttachedHorizontalDirectionalBlock.FACING).step());
+                state = MimicBoard.plain(state);
+            }
             ReactorGauge.Frame f = frame(state);
             Vector3f front = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING).step(), up = new Vector3f(0, 1, 0);
             float face = MimicBoard.THICKNESS - 0.5f, out = f.shift().dot(f.normal()) + face;
             solids.add(new Solid().behind(f.normal(), out).between(f.right(), -0.5f, 0.5f).between(front, -0.5f, 0.5f).between(up, -0.5f, 0.5f));
             solids.add(new Solid().between(f.right(), -0.5f, 0.5f).between(front, -0.5f, -0.5f + 1.5f / 16f).between(up, 0f, 0.5f));
-            for (int i = 0; i < SIDE.length; i++) {
+            for (int i = 0; i < SIDE.length && !corner; i++) {
                 Vector3f[] ends = new Vector3f[4];
                 for (int k = 0; k < 4; k++) {
                     float[] p = SIDE[(i + k / 2) % SIDE.length];
@@ -167,6 +196,34 @@ final class ControlDesk {
             }
         }
 
+        /** The outline of a corner desk: the ends of both rows, where the slopes meet, and its back. */
+        private void corner(Vector3f a, Vector3f b) {
+            for (int i = 0; i < SIDE.length; i++) {
+                float[] p = SIDE[i], q = SIDE[(i + 1) % SIDE.length];
+                edge(at(a, b, p[0], 0, p[1]), at(a, b, q[0], 0, q[1]));
+                edge(at(a, b, 0, p[0], p[1]), at(a, b, 0, q[0], q[1]));
+            }
+            float back = SIDE[3][0], top = SIDE[3][1], low = SIDE[2][1], ledge = SIDE[2][0];
+            edge(at(a, b, ledge, ledge, low), at(a, b, back, back, top));
+            edge(at(a, b, ledge, 0, low), at(a, b, ledge, ledge, low));
+            edge(at(a, b, 0, ledge, low), at(a, b, ledge, ledge, low));
+            for (float y : new float[]{top, 16}) {
+                edge(at(a, b, back, 0, y), at(a, b, back, back, y));
+                edge(at(a, b, 0, back, y), at(a, b, back, back, y));
+            }
+            edge(at(a, b, back, back, top), at(a, b, back, back, 16));
+            for (float y : new float[]{0, 16}) {
+                edge(at(a, b, 16, 0, y), at(a, b, 16, 16, y));
+                edge(at(a, b, 0, 16, y), at(a, b, 16, 16, y));
+            }
+            edge(at(a, b, 16, 16, 0), at(a, b, 16, 16, 16));
+        }
+
+        /** A point of a corner desk, from the middle of the block: so many pixels behind the front of each row, and so high. */
+        private static Vector3f at(Vector3f a, Vector3f b, float behindA, float behindB, float high) {
+            return new Vector3f(a).mul(0.5f - behindA / 16f).add(new Vector3f(b).mul(0.5f - behindB / 16f)).add(0, high / 16f - 0.5f, 0);
+        }
+
         private void edge(Vector3f a, Vector3f b) {
             edges.add(new Vector3f(a).add(0.5f, 0.5f, 0.5f));
             edges.add(new Vector3f(b).add(0.5f, 0.5f, 0.5f));
@@ -174,17 +231,24 @@ final class ControlDesk {
 
         private static DiscreteVoxelShape steps(BlockState state) {
             BitSetDiscreteVoxelShape steps = new BitSetDiscreteVoxelShape(16, 16, 16);
+            BlockState second = MimicBoard.second(state);
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
-                float behind = switch (state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING)) {
-                    case SOUTH -> 15.5f - z;
-                    case WEST -> x + 0.5f;
-                    case EAST -> 15.5f - x;
-                    default -> z + 0.5f;
-                };
+                float behind = behind(state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING), x, z);
+                if (second != null) behind = Math.max(behind, behind(second.getValue(FaceAttachedHorizontalDirectionalBlock.FACING), x, z));
                 float height = behind > 14.5f ? 16 : 6.9f + (behind - 0.644f) * SIN / COS;
                 for (int y = 0; y < Math.round(height); y++) steps.fill(x, y, z);
             }
             return steps;
+        }
+
+        /** How far behind the front of a desk facing this way a column of the block is, in pixels. */
+        private static float behind(Direction facing, int x, int z) {
+            return switch (facing) {
+                case SOUTH -> 15.5f - z;
+                case WEST -> x + 0.5f;
+                case EAST -> 15.5f - x;
+                default -> z + 0.5f;
+            };
         }
 
         @Override

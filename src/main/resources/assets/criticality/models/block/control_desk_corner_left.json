@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "criticality:models/block/control_desk_corner_left.obj",
+  "flip_v": true,
+  "automatic_culling": true,
+  "textures": {
+    "top": "criticality:block/mimic_board",
+    "front": "criticality:block/control_desk_front",
+    "back": "criticality:block/control_desk_back",
+    "side": "criticality:block/control_desk_side",
+    "particle": "criticality:block/mimic_board"
+  }
+}

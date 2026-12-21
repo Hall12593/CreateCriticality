@@ -391,7 +391,8 @@ public final class MimicBoard {
     static int aimed(BoardBlockEntity board, HitResult hit) {
         BlockState state = board.getBlockState();
         if (!onFace(state, board.getBlockPos(), hit.getLocation())) return -1;
-        // Nothing is set into the second face of a corner
+        // Nothing is set into the second face of a corner, nor into a corner desk
+        if (desk(state) && board.twin() != null) return -1;
         if (second(state) != null && hit instanceof BlockHitResult b && faceAt(state, board.getBlockPos(), b.getLocation(), b.getDirection()) != plain(state)) return -1;
         int index = PanelControls.aimed(state, board.getBlockPos(), hit);
         return board.taken(index) ? index : -1;
@@ -442,7 +443,8 @@ public final class MimicBoard {
         for (int i = 0; i < Math.abs(length); i++) {
             Stretch s = new Stretch(from, down);
             from = s.to(state);
-            if (!joins(board(level, state, s.from().pos()), board(level, state, from.pos()))) return false;
+            BoardBlockEntity one = board(level, state, s.from().pos()), two = board(level, state, from.pos());
+            if (!joins(one, two) || outside(one, s.from().x(), s.from().y()) || outside(two, from.x(), from.y())) return false;
             into.add(s);
         }
         return true;
@@ -490,10 +492,24 @@ public final class MimicBoard {
         return second != null && front(second) == way ? second : null;
     }
 
+    /** The face of a board or desk that is turned as this one is, as a block of its own; the block itself if it is no board. Null for none. */
+    static BlockState facing(BlockState state, BlockState like) {
+        if (!(state.getBlock() instanceof BoardBlock)) return state;
+        Direction way = like.getValue(BoardBlock.FACING);
+        if (state.getValue(BoardBlock.FACING) == way) return plain(state);
+        BlockState second = second(state);
+        return second != null && second.getValue(BoardBlock.FACING) == way ? second : null;
+    }
+
     /** The face of a block that a point of the world is on: for a corner board, the face it is nearer. */
     static BlockState faceAt(BlockState state, BlockPos pos, Vec3 at, Direction side) {
         BlockState second = second(state);
         if (second == null) return state;
+        // On a corner desk, the face whose row the point is further into
+        if (desk(state)) {
+            Vector3f v = at.subtract(pos.getCenter()).toVector3f();
+            return v.dot(state.getValue(BoardBlock.FACING).step()) <= v.dot(second.getValue(BoardBlock.FACING).step()) ? plain(state) : second;
+        }
         if (side == front(second)) return second;
         if (side == front(state)) return plain(state);
         float off = at.subtract(pos.getCenter()).toVector3f().dot(ReactorGauge.Frame.of(second).normal()) + 0.5f;
@@ -502,8 +518,8 @@ public final class MimicBoard {
 
     /** Whether a side of the block at pos is the second face of a corner board, where nothing can be set in. */
     static boolean secondFace(BlockGetter level, BlockPos pos, Direction side) {
-        BlockState second = second(level.getBlockState(pos));
-        return second != null && front(second) == side;
+        BlockState state = level.getBlockState(pos), second = second(state);
+        return second != null && (desk(state) || front(second) == side);
     }
 
     /** The face of the board at pos that looks this way (a direction's 3D data value); its first face if it has no such one. Null for no board. */
@@ -519,14 +535,51 @@ public final class MimicBoard {
 
     /** The column of a corner board's face that meets its other face: the last where that lies to its right, the first to its left; -1 for a board with one face. */
     static int seam(BoardBlockEntity face) {
+        return seam(face, 0);
+    }
+
+    /**
+     * The same, in a row: on a corner desk the two slopes meet on a slant, so the column of each row
+     * that meets it is nearer the front corner the nearer the row is to the front.
+     */
+    static int seam(BoardBlockEntity face, int row) {
         BoardBlockEntity twin = face.twin();
         if (twin == null) return -1;
-        return ReactorGauge.Frame.of(face.getBlockState()).right().dot(ReactorGauge.Frame.of(twin.getBlockState()).normal()) < 0 ? N - 1 : 0;
+        int last = desk(face.getBlockState()) ? DESK_SEAM[Mth.clamp(row, 0, N - 1)] : N - 1;
+        return toRight(face) ? last : N - 1 - last;
+    }
+
+    /** On a corner desk: the last column of each row on the face, before the slant where the faces meet. */
+    private static final int[] DESK_SEAM = {6, 5, 4, 3, 2, 1, 1, 0};
+
+    /** Where on a corner desk's face the slant crosses a row, in pixels from the edge of the face nearer the other face. */
+    static float slant(int row) {
+        return 16f - (0.644f + 0.8660254f * (15 - 2 * row));
+    }
+
+    /** Whether the other face of a corner lies to this face's right. */
+    static boolean toRight(BoardBlockEntity face) {
+        BoardBlockEntity twin = face.twin();
+        return twin != null && ReactorGauge.Frame.of(face.getBlockState()).right().dot(twin.getBlockState().getValue(BoardBlock.FACING).step()) < 0;
+    }
+
+    /** Whether a point lies past the seam of a corner desk's face, where the other face is. */
+    static boolean outside(BoardBlockEntity face, int x, int y) {
+        if (face == null || face.twin() == null || !desk(face.getBlockState())) return false;
+        int seam = seam(face, y);
+        return toRight(face) ? x > seam : x < seam;
+    }
+
+    /** The point itself, or on a corner desk the nearest one this side of the seam. */
+    static Spot inside(BlockGetter level, BlockState state, Spot at) {
+        BoardBlockEntity face = board(level, state, at.pos());
+        if (!outside(face, at.x(), at.y())) return at;
+        return new Spot(at.pos(), seam(face, at.y()), at.y());
     }
 
     /** The same point seen on the other face of a corner board, if it lies on the seam; null otherwise. */
     static Spot across(BoardBlockEntity face, Spot at) {
-        int seam = seam(face);
+        int seam = seam(face, at.y());
         return seam < 0 || at.x() != seam ? null : new Spot(at.pos(), N - 1 - seam, at.y());
     }
 
@@ -570,12 +623,13 @@ public final class MimicBoard {
      * they meet, at the row of the point it starts from; null if there is no corner board there or it is too far.
      */
     static Round round(BlockGetter level, BlockState from, Spot a, BlockState to, Spot b) {
-        Vector3f n = ReactorGauge.Frame.of(to).normal();
-        if (Math.abs(n.y) > 0.5f || Math.abs(ReactorGauge.Frame.of(from).normal().y) > 0.5f || front(from).getAxis() == front(to).getAxis()) return null;
-        BlockPos corner = Math.abs(n.x) > 0.5f ? new BlockPos(b.pos().getX(), a.pos().getY(), a.pos().getZ()) : new BlockPos(a.pos().getX(), a.pos().getY(), b.pos().getZ());
+        Direction one0 = from.getValue(BoardBlock.FACING), other0 = to.getValue(BoardBlock.FACING);
+        if (one0.getAxis() == other0.getAxis()) return null;
+        // Where the row of the one meets that of the other
+        BlockPos corner = other0.getAxis() == Direction.Axis.X ? new BlockPos(b.pos().getX(), a.pos().getY(), a.pos().getZ()) : new BlockPos(a.pos().getX(), a.pos().getY(), b.pos().getZ());
         BoardBlockEntity one = board(level, from, corner), other = board(level, to, corner);
         if (one == null || other == null || one.twin() != other) return null;
-        Spot seam = new Spot(corner, seam(one), a.y()), on = across(one, seam);
+        Spot seam = new Spot(corner, seam(one, a.y()), a.y()), on = across(one, seam);
         List<Stretch> first = route(level, from, a, seam), then = on.equals(b) ? List.of() : route(level, to, on, b);
         return first == null || then == null ? null : new Round(from, first, on, to, then);
     }
@@ -615,7 +669,9 @@ public final class MimicBoard {
     /** The colour of a stretch: a dye's id plus one, or 0 for no trace. */
     static int trace(BlockGetter level, BlockState state, Stretch s) {
         BoardBlockEntity be = board(level, state, s.from().pos());
-        return !joins(be, board(level, state, s.to(state).pos())) ? 0 : be.traces[index(s)];
+        Spot to = s.to(state);
+        BoardBlockEntity end = board(level, state, to.pos());
+        return !joins(be, end) || outside(be, s.from().x(), s.from().y()) || outside(end, to.x(), to.y()) ? 0 : be.traces[index(s)];
     }
 
     static int index(Stretch s) {
@@ -1166,7 +1222,11 @@ public final class MimicBoard {
         @Override
         protected BlockState getPlacementState(BlockPlaceContext context) {
             if (!(context instanceof Beside beside)) return super.getPlacementState(context);
-            return canPlace(context, beside.like) ? beside.like : null;
+            // A desk put where its row meets another turns the corner
+            BlockState like = beside.like;
+            if (getBlock() instanceof ControlDesk.DeskBlock desk && desk.corner(context.getLevel(), context.getClickedPos(), like.getValue(BoardBlock.FACING)) instanceof BlockState corner)
+                like = corner;
+            return canPlace(context, like) ? like : null;
         }
     }
 
@@ -1192,7 +1252,7 @@ public final class MimicBoard {
     /** Puts a symbol on a board that stands for these machines, or with none given for those of the symbol that was there. */
     static void placeAll(Level level, BlockState state, Spot at, Symbol symbol, int colour, String text, List<BlockPos> links) {
         BoardBlockEntity be = board(level, state, at.pos());
-        if (be == null) return;
+        if (be == null || outside(be, at.x(), at.y())) return;
         MimicUndo.touch(be);
         Mark old = be.at(at.x(), at.y());
         be.marks.remove(old);
@@ -1574,7 +1634,7 @@ public final class MimicBoard {
                     || !onFace(state, pos, context.getClickLocation())) return InteractionResult.PASS;
             if (!player.mayUseItemAt(pos, context.getClickedFace(), context.getItemInHand())) return InteractionResult.FAIL;
             ItemStack stack = context.getItemInHand();
-            Spot at = spot(state, pos, context.getClickLocation());
+            Spot at = inside(level, state, spot(state, pos, context.getClickLocation()));
             int mode = mode(stack);
             if (mode == Symbol.LABEL.ordinal() + 1 && !player.isShiftKeyDown()) {
                 if (level.isClientSide()) {

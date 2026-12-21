@@ -119,9 +119,14 @@ final class MimicMove {
     /** What a line was before the move. */
     private int before(Line line) {
         MimicBoard.BoardBlockEntity board = board(line.from);
-        if (!MimicBoard.joins(board, board(line.to()))) return 0;
+        if (!MimicBoard.joins(board, board(line.to())) || outside(line.from) || outside(line.to())) return 0;
         return board.traces[(Math.floorMod(origin.y() + line.from.y, MimicBoard.N) * MimicBoard.N + Math.floorMod(origin.x() + line.from.x, MimicBoard.N)) * 2
                 + (line.down ? 1 : 0)];
+    }
+
+    /** Whether a point is past the slant of a corner desk, off its face. */
+    private boolean outside(Point p) {
+        return MimicBoard.outside(board(p), Math.floorMod(origin.x() + p.x, MimicBoard.N), Math.floorMod(origin.y() + p.y, MimicBoard.N));
     }
 
     private MimicBoard.Mark mark(Point p) {
@@ -240,7 +245,7 @@ final class MimicMove {
         for (Line line : whole) lines.put(line, 0);
         for (Line line : led) lines.put(line, 0);
 
-        for (Point p : marks.keySet()) if (board(p) == null || mark(p) != null && !from.contains(p)) blocked = true;
+        for (Point p : marks.keySet()) if (board(p) == null || outside(p) || mark(p) != null && !from.contains(p)) blocked = true;
         for (Map.Entry<Line, Integer> e : moved.entrySet()) if (!draw(e.getKey(), e.getValue())) blocked = true;
         for (Lead lead : leads) if (!lead(lead)) blocked = true;
         if (!blocked) tidy();
@@ -476,7 +481,7 @@ final class MimicMove {
 
     private boolean free(Line line, int colour) {
         int now = get(line);
-        return (now == 0 || now == colour) && MimicBoard.joins(board(line.from), board(line.to()));
+        return (now == 0 || now == colour) && MimicBoard.joins(board(line.from), board(line.to())) && !outside(line.from) && !outside(line.to());
     }
 
     private boolean draw(Line line, int colour) {

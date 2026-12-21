@@ -2238,6 +2238,30 @@ public final class NuclearPonderScenes {
                 .text("Right under a wall of Mimic Boards facing the same way, desks join it: traces run on from the board down onto the desk.")
                 .pointAt(mimicPoint(top, 12, 13)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
+        // A second row along the west side, and a desk in the corner where the rows meet
+        BlockState side = desk.setValue(ControlDesk.DeskBlock.FACING, Direction.EAST);
+        for (int z = 2; z >= 0; z--) {
+            scene.world().setBlock(util.grid().at(1, 1, z), side, false);
+            scene.world().showSection(util.select().position(1, 1, z), Direction.DOWN);
+            scene.idle(4);
+        }
+        BlockPos turn = util.grid().at(1, 1, 3);
+        BlockState corner = desk.setValue(MimicBoard.BoardBlock.CORNER, MimicBoard.Corner.RIGHT);
+        scene.world().setBlock(turn, corner, false);
+        scene.world().showSection(util.select().position(turn), Direction.DOWN);
+        scene.idle(15);
+        scene.addInstruction(s -> {
+            BlockState first = MimicBoard.plain(s.getWorld().getBlockState(turn)), second = MimicBoard.second(s.getWorld().getBlockState(turn));
+            MimicBoard.Round round = MimicBoard.round(s.getWorld(), first, new MimicBoard.Spot(left, 4, 2), second, new MimicBoard.Spot(turn.north(2), 3, 2));
+            if (round == null) return;
+            MimicBoard.draw(s.getWorld(), round.from(), round.first(), net.minecraft.world.item.DyeColor.ORANGE.getId() + 1);
+            MimicBoard.draw(s.getWorld(), round.to(), round.then(), net.minecraft.world.item.DyeColor.ORANGE.getId() + 1);
+        });
+        scene.idle(10);
+        scene.overlay().showText(110)
+                .text("A desk put where two rows meet turns the corner: traces run round it, from one row on to the other.")
+                .pointAt(Vec3.atCenterOf(turn).add(0, 0.1, 0)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
     }
 
     /** A point of the scene's boards, counted right and down from the top left one. */

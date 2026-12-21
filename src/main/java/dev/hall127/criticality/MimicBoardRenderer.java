@@ -139,6 +139,16 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             runs(board, line, true, down, m, vc, light);
             if (entering != null && entering[line] != 0) bar(board, entering[line], line, -0.2f, 1 + WIDE, true, m, vc, light);
         }
+        // On a corner desk, a trace that reaches the seam of its row runs on to the slant, where the other face takes it up
+        if (MimicBoard.desk(board.getBlockState()) && board.twin() != null) {
+            boolean toRight = MimicBoard.toRight(board);
+            for (int row = 0; row < N; row++) {
+                int c = MimicBoard.seam(board, row), colour = atSeam(board, c, row, toRight);
+                if (colour == 0 || atSeam(board.twin(), N - 1 - c, row, !toRight) == 0) continue;
+                float from = 2 * c + 1, to = toRight ? 16 - MimicBoard.slant(row) : MimicBoard.slant(row);
+                bar(board, colour, row, Math.min(from, to), Math.max(from, to), false, m, vc, light);
+            }
+        }
         for (MimicBoard.Mark mark : board.marks) {
             float cx = 2 * mark.x + 1, cy = 2 * mark.y + 1;
             if (mark.symbol == MimicBoard.Symbol.LABEL) {
@@ -212,6 +222,15 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         float high = (down ? 0.3f : 0.34f) + colour * 0.001f;
         if (down) box(m, vc, c - WIDE, a, c + WIDE, b, 0f, high, shown, lamp);
         else box(m, vc, a, c - WIDE, b, c + WIDE, 0f, high, shown, lamp);
+    }
+
+    /** The colour of the trace that reaches a point of the seam on a corner desk's face: along its row first, else up or down; 16 more if live, 0 for none. */
+    private static int atSeam(MimicBoard.BoardBlockEntity board, int x, int y, boolean toRight) {
+        int[] tries = {toRight ? x - 1 : x, -1, -1};
+        int[] at = {((y * N) + tries[0]) * 2, (y * N + x) * 2 + 1, ((y - 1) * N + x) * 2 + 1};
+        boolean[] ok = {tries[0] >= 0 && tries[0] < N - (toRight ? 0 : 1), y < N - 1, y > 0};
+        for (int i = 0; i < 3; i++) if (ok[i] && board.traces[at[i]] != 0) return board.traces[at[i]] + (board.lit[at[i]] ? 16 : 0);
+        return 0;
     }
 
     /** A stretch's colour, 16 more if it is live; 0 for none. */

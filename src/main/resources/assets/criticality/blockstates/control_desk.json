@@ -1,18 +1,48 @@
 {
   "variants": {
-    "facing=north": {
+    "corner=none,facing=north": {
       "model": "criticality:block/control_desk"
     },
-    "facing=east": {
+    "corner=none,facing=east": {
       "model": "criticality:block/control_desk",
       "y": 90
     },
-    "facing=south": {
+    "corner=none,facing=south": {
       "model": "criticality:block/control_desk",
       "y": 180
     },
-    "facing=west": {
+    "corner=none,facing=west": {
       "model": "criticality:block/control_desk",
+      "y": 270
+    },
+    "corner=left,facing=north": {
+      "model": "criticality:block/control_desk_corner_left"
+    },
+    "corner=left,facing=east": {
+      "model": "criticality:block/control_desk_corner_left",
+      "y": 90
+    },
+    "corner=left,facing=south": {
+      "model": "criticality:block/control_desk_corner_left",
+      "y": 180
+    },
+    "corner=left,facing=west": {
+      "model": "criticality:block/control_desk_corner_left",
+      "y": 270
+    },
+    "corner=right,facing=north": {
+      "model": "criticality:block/control_desk_corner_right"
+    },
+    "corner=right,facing=east": {
+      "model": "criticality:block/control_desk_corner_right",
+      "y": 90
+    },
+    "corner=right,facing=south": {
+      "model": "criticality:block/control_desk_corner_right",
+      "y": 180
+    },
+    "corner=right,facing=west": {
+      "model": "criticality:block/control_desk_corner_right",
       "y": 270
     }
   }

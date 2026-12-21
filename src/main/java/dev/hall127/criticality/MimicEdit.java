@@ -95,7 +95,9 @@ final class MimicEdit {
     }
 
     private boolean on(MimicBoard.Stretch s) {
-        return MimicBoard.joins(board(s.from().pos()), board(s.to(state).pos()));
+        MimicBoard.Spot to = s.to(state);
+        MimicBoard.BoardBlockEntity one = board(s.from().pos()), two = board(to.pos());
+        return MimicBoard.joins(one, two) && !MimicBoard.outside(one, s.from().x(), s.from().y()) && !MimicBoard.outside(two, to.x(), to.y());
     }
 
     private int get(MimicBoard.Stretch s) {

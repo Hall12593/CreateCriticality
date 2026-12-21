@@ -69,7 +69,7 @@ final class NuclearConnectedTextures {
                     BlockState next = reader.getBlockState(pos.offset(up)), nextOwn = MimicBoard.faceOf(next, face);
                     return nextOwn != null && across.equals(seam(next, nextOwn)) && MimicBoard.joins(own, pos, nextOwn, pos.offset(up));
                 }
-                BlockState theirs = MimicBoard.faceOf(other, face);
+                BlockState theirs = MimicBoard.desk(other) ? MimicBoard.facing(other, own) : MimicBoard.faceOf(other, face);
                 return theirs != null && MimicBoard.joins(own, pos, theirs, otherPos);
             }
 
@@ -92,6 +92,21 @@ final class NuclearConnectedTextures {
             @Override
             public CTContext buildContext(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face, ContextRequirement requirement) {
                 CTContext context = new CTContext();
+                BlockState second = MimicBoard.second(state);
+                if (second != null) {
+                    // A corner desk: both slopes take the one picture. The edges toward the slant are under
+                    // the other face, so each slope shows only the end away from it, that of its own row
+                    BlockState first = MimicBoard.plain(state);
+                    boolean right = MimicBoard.cornerOf(state) == MimicBoard.Corner.RIGHT;
+                    BlockPos a = HeatDisplay.step(first, false), b = HeatDisplay.step(second, false);
+                    boolean firstOn = joins(reader, pos, first, right ? pos.subtract(a) : pos.offset(a)), secondOn = joins(reader, pos, second, right ? pos.offset(b) : pos.subtract(b));
+                    context.left = right ? firstOn : secondOn;
+                    context.right = right ? secondOn : firstOn;
+                    context.up = joins(reader, pos, first, pos.above()) && joins(reader, pos, second, pos.above());
+                    context.topLeft = context.up && context.left;
+                    context.topRight = context.up && context.right;
+                    return context;
+                }
                 BlockPos right = HeatDisplay.step(state, false);
                 context.right = joins(reader, pos, state, pos.offset(right));
                 context.left = joins(reader, pos, state, pos.subtract(right));
@@ -102,7 +117,8 @@ final class NuclearConnectedTextures {
             }
 
             private boolean joins(BlockAndTintGetter reader, BlockPos pos, BlockState state, BlockPos other) {
-                return MimicBoard.joins(state, pos, reader.getBlockState(other), other);
+                BlockState there = MimicBoard.facing(reader.getBlockState(other), state);
+                return there != null && MimicBoard.joins(state, pos, there, other);
             }
         });
     }
