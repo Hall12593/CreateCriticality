@@ -38,6 +38,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     private static final float WIDE = 0.45f;
 
     private final Font font;
+    private final PanelMesh.Cache panels = new PanelMesh.Cache();
     private final ReactorGaugeRenderer gauges;
     private final PanelControlsRenderer controls;
     private final PanelMesh.Cache meshes = new PanelMesh.Cache();
@@ -71,6 +72,25 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         pose.translate(off.x, off.y, off.z);
         if (board.gauges.count() > 0) gauges.render(board.gauges, partialTick, pose, buffers, light, overlay);
         if (board.controls.count() > 0) controls.render(board.controls, partialTick, pose, buffers, light, overlay);
+        if (board.panel instanceof FacePanel.Motion motion)
+            panels.draw(board, PanelMesh.mix(light, motion.motion.pressed), pose, buffers, (p, b) -> facePanel(board, frame, p, b, light));
+        pose.popPose();
+    }
+
+    /** A panel lying over the whole face: in pixels from the face's top left, x right, y down, z out of it. */
+    private void facePanel(MimicBoard.BoardBlockEntity board, ReactorGauge.Frame frame, PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.pushPose();
+        pose.translate(0.5f, 0.5f, 0.5f);
+        pose.translate(frame.normal().x * -0.5f, frame.normal().y * -0.5f, frame.normal().z * -0.5f);
+        pose.last().pose().mul(new org.joml.Matrix4f(
+                frame.right().x, frame.right().y, frame.right().z, 0,
+                frame.down().x, frame.down().y, frame.down().z, 0,
+                frame.normal().x, frame.normal().y, frame.normal().z, 0,
+                0, 0, 0, 1));
+        pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+        pose.translate(-8f, -8f, 0f);
+        VertexConsumer vc = buffers.getBuffer(net.minecraft.client.renderer.RenderType.textBackground());
+        if (board.panel instanceof FacePanel.Motion motion) RodSelect.MotionRenderer.drawMotion(font, pose, vc, buffers, motion.motion, 16f, light);
         pose.popPose();
     }
 

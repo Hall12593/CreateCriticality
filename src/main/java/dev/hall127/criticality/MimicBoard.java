@@ -751,6 +751,7 @@ public final class MimicBoard {
             return (BlockEntityTicker<T>) (BlockEntityTicker<BoardBlockEntity>) (l, p, s, be) -> {
                 be.gauges.tick();
                 be.controls.tick();
+                if (be.panel != null && be.panel.tick(be)) be.sync();
                 be.readMachines();
                 if (be.side() != null) be.side().readMachines();
             };
@@ -763,6 +764,12 @@ public final class MimicBoard {
             if (!(board(level, state, pos) instanceof BoardBlockEntity board)) return InteractionResult.PASS;
             if (!onFace(state, pos, hit.getLocation())) return InteractionResult.PASS;
             int index = aimed(board, hit);
+            // A panel over the face works where the player sees it, not where its box was struck
+            if (index >= 0 && board.panel != null) {
+                if (!level.isClientSide() && board.panel.seen(board, player.getEyePosition(), hit.getLocation()) instanceof float[] at)
+                    board.panel.use(board, player, at[0], at[1]);
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
             if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useWithoutItem(block, level, pos, player, hit)
                     : Criticality.GAUGE_PANEL.get().useWithoutItem(block, level, pos, player, hit);
             // A breaker's symbol works the breaker; sneaking, sets whether it raises an alarm
@@ -806,8 +813,11 @@ public final class MimicBoard {
                 if (index >= 0) {
                     if (!level.isClientSide()) {
                         if (!player.isCreative()) Block.popResource(level, pos, board.stack(index));
-                        board.gauges.slots[index] = null;
-                        board.controls.slots[index] = null;
+                        if (board.panel != null) board.panel = null;
+                        else {
+                            board.gauges.slots[index] = null;
+                            board.controls.slots[index] = null;
+                        }
                         board.sync();
                     }
                     level.playSound(player, pos, getSoundType(state, level, pos, player).getBreakSound(), SoundSource.BLOCKS, 0.8f, 1f);
@@ -824,10 +834,7 @@ public final class MimicBoard {
                     level.playSound(player, pos, getSoundType(state, level, pos, player).getBreakSound(), SoundSource.BLOCKS, 0.8f, 1f);
                     return false;
                 }
-                if (player.isCreative()) {
-                    java.util.Arrays.fill(board.gauges.slots, null);
-                    java.util.Arrays.fill(board.controls.slots, null);
-                }
+                if (player.isCreative()) board.empty();
             }
             return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         }
@@ -835,7 +842,7 @@ public final class MimicBoard {
         @Override
         protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
             if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BoardBlockEntity board)
-                for (int i = 0; i < 4; i++) if (board.taken(i)) Block.popResource(level, pos, board.stack(i));
+                for (ItemStack stack : board.contents()) Block.popResource(level, pos, stack);
             super.onRemove(state, level, pos, newState, moving);
         }
 
@@ -856,6 +863,7 @@ public final class MimicBoard {
             BlockState state = faceAt(block, pos, hit.getLocation(), hit.getDirection());
             if (board(level, state, pos) instanceof BoardBlockEntity board) {
                 int index = aimed(board, hit);
+                if (index >= 0 && board.panel != null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
                 if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useItemOn(stack, block, level, pos, player, hand, hit)
                         : Criticality.GAUGE_PANEL.get().useItemOn(stack, block, level, pos, player, hand, hit);
             }
@@ -916,6 +924,8 @@ public final class MimicBoard {
         /** The gauges and controls set into it, by quarter; no quarter holds both. */
         final ReactorGauge.PanelBlockEntity gauges;
         final PanelControls.PanelBlockEntity controls;
+        /** A panel over the whole face in place of the quarters, or null. */
+        FacePanel panel;
         /** Client: the stretches that are live, worked out by {@link MimicLive}, and whether its surface has any linked symbol. */
         final boolean[] lit = new boolean[N * N * 2];
         boolean live;
@@ -965,9 +975,8 @@ public final class MimicBoard {
             if (other == null || level == null) return;
             CompoundTag kept = null;
             if (!second) {
-                for (int i = 0; i < 4; i++) if (taken(i)) Block.popResource(level, worldPosition, stack(i));
-                java.util.Arrays.fill(gauges.slots, null);
-                java.util.Arrays.fill(controls.slots, null);
+                for (ItemStack stack : contents()) Block.popResource(level, worldPosition, stack);
+                empty();
                 kept = new CompoundTag();
                 other.save(kept, false);
             }
@@ -982,7 +991,22 @@ public final class MimicBoard {
         }
 
         boolean taken(int quarter) {
-            return gauges.slots[quarter] != null || controls.slots[quarter] != null;
+            return panel != null || gauges.slots[quarter] != null || controls.slots[quarter] != null;
+        }
+
+        /** Everything set into it, as items: a panel over the face once. */
+        List<ItemStack> contents() {
+            List<ItemStack> all = new ArrayList<>();
+            if (panel != null) all.add(panel.toStack());
+            for (int i = 0; i < 4; i++) if (gauges.slots[i] != null || controls.slots[i] != null) all.add(stack(i));
+            return all;
+        }
+
+        /** Takes out everything set into it. */
+        void empty() {
+            panel = null;
+            java.util.Arrays.fill(gauges.slots, null);
+            java.util.Arrays.fill(controls.slots, null);
         }
 
         /** The controls on it and how they stand, as one number: the traces go by it. */
@@ -994,6 +1018,7 @@ public final class MimicBoard {
 
         /** What is set into a taken quarter, as an item. */
         ItemStack stack(int quarter) {
+            if (panel != null) return panel.toStack();
             return gauges.slots[quarter] != null ? gauges.slots[quarter].toStack() : controls.slots[quarter].toStack();
         }
 
@@ -1095,6 +1120,7 @@ public final class MimicBoard {
         private void save(CompoundTag tag, boolean client) {
             gauges.save(tag, client);
             controls.save(tag, client);
+            if (panel != null) tag.put("FacePanel", panel.save(client));
             tag.putByteArray("Traces", traces.clone());
             ListTag list = new ListTag();
             for (Mark mark : marks) list.add(mark.save());
@@ -1126,6 +1152,7 @@ public final class MimicBoard {
             int switches = switches();
             gauges.loadAdditional(tag, registries);
             controls.loadAdditional(tag, registries);
+            panel = tag.contains("FacePanel") ? FacePanel.read(tag.getCompound("FacePanel")) : null;
             // A dial that moved comes with the whole board: the drawing is laid out again only if it changed too
             byte[] read = tag.getByteArray("Traces");
             ListTag list = tag.getList("Marks", Tag.TAG_COMPOUND);

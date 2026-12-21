@@ -2352,12 +2352,12 @@ public final class NuclearPonderScenes {
                 .text("Rod Motion Controls move the selected rods. Hold right-click on Raise or Lower to keep them moving, or tap to nudge them.")
                 .pointAt(util.vector().topOf(controls)).placeNearTarget().attachKeyFrame();
         scene.idle(30);
-        scene.world().modifyBlockEntity(controls, RodSelect.MotionBlockEntity.class, be -> be.pressed = 0);
+        scene.world().modifyBlockEntity(controls, RodSelect.MotionBlockEntity.class, be -> be.motion.pressed = 0);
         for (int in = 95; in >= 40; in -= 5) {
             rodKeys(scene, first, in, 5, 15);
             scene.idle(5);
         }
-        scene.world().modifyBlockEntity(controls, RodSelect.MotionBlockEntity.class, be -> be.pressed = -1);
+        scene.world().modifyBlockEntity(controls, RodSelect.MotionBlockEntity.class, be -> be.motion.pressed = -1);
         scene.idle(20);
         scene.overlay().showText(110)
                 .text("The drives still need their Hold signal, and a SCRAM drops every rod as usual. Keep Control Rod Levers for moving many rods together.")

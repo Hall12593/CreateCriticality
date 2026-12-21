@@ -102,7 +102,7 @@ final class ControlDesk {
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
             int key = 0;
             if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board)
-                for (int i = 0; i < 4; i++) key = key * 3 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null ? 2 : 0);
+                for (int i = 0; i < 4; i++) key = key * 3 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null || board.panel != null ? 2 : 0);
             return SHAPES.computeIfAbsent((key * 4 + state.getValue(FACING).get2DDataValue()) * 3 + state.getValue(CORNER).ordinal(), k -> new Shape(state, k / 12));
         }
 

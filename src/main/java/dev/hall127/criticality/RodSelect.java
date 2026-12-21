@@ -343,7 +343,87 @@ public final class RodSelect {
     /** The control a player sees there: the knobs side by side, the button along the bottom. */
     private static Control controlAt(Level level, BlockPos pos, BlockState state, Vec3 eye, Vec3 hit) {
         float[] at = aim(state, pos, 1, rowsInFront(level, pos, state), eye, hit);
-        return at == null ? null : at[1] > 10.6f ? Control.DESELECT : at[0] < 8f ? Control.RAISE : Control.LOWER;
+        return at == null ? null : control(at[0], at[1]);
+    }
+
+    /** The control at a point of the surface, in pixels from its top left. */
+    static Control control(float x, float y) {
+        return x < 0 || y < 0 || x > 16 || y > 16 ? null : y > 10.6f ? Control.DESELECT : x < 8f ? Control.RAISE : Control.LOWER;
+    }
+
+    /** How far the tops of the knobs stand out of the surface of a desk they lie on, in pixels: where a player's eye meets them. */
+    static final float MOTION_TOP = KEY_TOP;
+
+    /**
+     * What Rod Motion Controls know, as a block of their own or over the face of a Control Desk or
+     * Mimic Board: the control held, synced, and whether a reactor is reached.
+     */
+    static final class Motion {
+        /** A held mouse button uses the block every four ticks; this long after the last the knob springs back. */
+        private static final int RELEASE = 7;
+        /** The control held, as its place in {@link Control}, or -1. */
+        int pressed = -1;
+        boolean reached;
+        private long pressedUntil;
+
+        /** Holds a control in; true when it was not held already. */
+        boolean press(Control control, long now) {
+            boolean fresh = pressed != control.ordinal() || now >= pressedUntil;
+            pressedUntil = now + RELEASE;
+            pressed = control.ordinal();
+            return fresh;
+        }
+
+        /** Lets go of a control no longer held; true when that changed what is drawn. */
+        boolean release(long now) {
+            if (pressed < 0 || now < pressedUntil) return false;
+            pressed = -1;
+            return true;
+        }
+
+        /**
+         * Works a control, at pos, for a player: raises or lowers the rods selected on the reactor,
+         * or lets go of them all. Calls changed when what is drawn changed.
+         */
+        void use(Level level, BlockPos pos, Player player, Control control, ReactorControllerBlockEntity reactor,
+                 java.util.function.Supplier<Component> noReactor, Runnable changed) {
+            int was = pressed;
+            boolean fresh = press(control, level.getGameTime());
+            if (was != pressed) changed.run();
+            if (fresh) click(level, pos, control == Control.DESELECT ? Criticality.CONTROL_BUTTON_SOUND.get()
+                    : Criticality.CONTROL_KNOB_SOUND.get(), control == Control.LOWER ? 0.9f : 1f);
+            if (reactor == null) {
+                if (fresh) player.displayClientMessage(noReactor.get(), true);
+                return;
+            }
+            if (control == Control.DESELECT) {
+                reactor.selectedRods.clear();
+                return;
+            }
+            String refused = reactor.moveSelected(control.direction, fresh);
+            if (refused != null && fresh) player.displayClientMessage(Component.translatable("criticality.rod_motion." + refused)
+                    .withStyle(ChatFormatting.GOLD), true);
+        }
+
+        /** What the crosshair label says of a control. */
+        List<Component> label(Control control) {
+            if (control == null) return null;
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable(control.key()).withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable(control.key() + ".what").withStyle(ChatFormatting.GRAY));
+            if (!reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+            return lines;
+        }
+
+        void save(CompoundTag tag) {
+            tag.putInt("Pressed", pressed);
+            tag.putBoolean("Reached", reached);
+        }
+
+        void load(CompoundTag tag) {
+            pressed = tag.contains("Pressed") ? tag.getInt("Pressed") : -1;
+            reached = tag.getBoolean("Reached");
+        }
     }
 
     public static class MotionBlock extends ControlRoom.LinkedBlock {
@@ -379,31 +459,13 @@ public final class RodSelect {
             if (!(level.getBlockEntity(pos) instanceof MotionBlockEntity be)) return InteractionResult.CONSUME;
             Control control = controlAt(level, pos, state, player.getEyePosition(), hit.getLocation());
             if (control == null) return InteractionResult.CONSUME;
-            boolean fresh = be.press(control);
-            if (fresh) click(level, pos, control == Control.DESELECT ? Criticality.CONTROL_BUTTON_SOUND.get()
-                    : Criticality.CONTROL_KNOB_SOUND.get(), control == Control.LOWER ? 0.9f : 1f);
-            ReactorControllerBlockEntity reactor = be.reactor();
-            if (reactor == null) {
-                if (fresh) player.displayClientMessage(ControlRoom.noReactor(level, pos), true);
-                return InteractionResult.CONSUME;
-            }
-            if (control == Control.DESELECT) {
-                reactor.selectedRods.clear();
-                return InteractionResult.CONSUME;
-            }
-            String refused = reactor.moveSelected(control.direction, fresh);
-            if (refused != null && fresh) player.displayClientMessage(Component.translatable("criticality.rod_motion." + refused)
-                    .withStyle(ChatFormatting.GOLD), true);
+            be.motion.use(level, pos, player, control, be.reactor(), () -> ControlRoom.noReactor(level, pos), be::sync);
             return InteractionResult.CONSUME;
         }
     }
 
     public static class MotionBlockEntity extends ControlRoom.LinkedBlockEntity {
-        /** A held mouse button uses the block every four ticks; this long after the last the knob springs back. */
-        private static final int RELEASE = 7;
-        /** Synced: the control held, as its place in {@link Control}, or -1. */
-        int pressed = -1;
-        private long pressedUntil;
+        final Motion motion = new Motion();
 
         public MotionBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -421,29 +483,14 @@ public final class RodSelect {
             return null;
         }
 
-        /** Holds a control in; true when it was not held already. */
-        boolean press(Control control) {
-            long now = level.getGameTime();
-            boolean fresh = pressed != control.ordinal() || now >= pressedUntil;
-            pressedUntil = now + RELEASE;
-            if (pressed != control.ordinal()) {
-                pressed = control.ordinal();
-                sync();
-            }
-            return fresh;
-        }
-
         @Override
         void tick() {
             if (level == null || level.isClientSide()) return;
-            if (pressed >= 0 && level.getGameTime() >= pressedUntil) {
-                pressed = -1;
-                sync();
-            }
+            if (motion.release(level.getGameTime())) sync();
             if (level.getGameTime() % 10 != Math.floorMod(worldPosition.hashCode(), 10)) return;
             boolean now = reactor() != null;
-            if (now != reached) {
-                reached = now;
+            if (now != motion.reached) {
+                motion.reached = now;
                 sync();
             }
         }
@@ -455,14 +502,14 @@ public final class RodSelect {
         @Override
         public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             CompoundTag tag = super.getUpdateTag(registries);
-            tag.putInt("Pressed", pressed);
+            motion.save(tag);
             return tag;
         }
 
         @Override
         public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
             super.handleUpdateTag(tag, registries);
-            pressed = tag.contains("Pressed") ? tag.getInt("Pressed") : -1;
+            motion.load(tag);
         }
     }
 
@@ -489,13 +536,7 @@ public final class RodSelect {
     }
 
     static List<Component> label(MotionBlockEntity be, BlockState state, Vec3 eye, BlockHitResult hit) {
-        Control control = controlAt(be.getLevel(), hit.getBlockPos(), state, eye, hit.getLocation());
-        if (control == null) return null;
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable(control.key()).withStyle(ChatFormatting.GOLD));
-        lines.add(Component.translatable(control.key() + ".what").withStyle(ChatFormatting.GRAY));
-        if (!be.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
-        return lines;
+        return be.motion.label(controlAt(be.getLevel(), hit.getBlockPos(), state, eye, hit.getLocation()));
     }
 
     // ── Drawing ───────────────────────────────────────────────────────────────
@@ -638,7 +679,7 @@ public final class RodSelect {
         @Override
         public void render(MotionBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             int rows = rowsInFront(be.getLevel(), be.getBlockPos(), be.getBlockState());
-            meshes.draw(be, PanelMesh.mix(light, (long) rows << 32 | be.pressed & 0xFFFFFFFFL), pose, buffers, (p, b) -> lay(be, rows, p, b, light));
+            meshes.draw(be, PanelMesh.mix(light, (long) rows << 32 | be.motion.pressed & 0xFFFFFFFFL), pose, buffers, (p, b) -> lay(be, rows, p, b, light));
         }
 
         private void lay(MotionBlockEntity be, int rows, PoseStack pose, MultiBufferSource buffers, int light) {
@@ -646,22 +687,30 @@ public final class RodSelect {
             VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
             BlockState state = be.getBlockState();
             toSurface(pose, vc, state, 16, 1, rows, light);
+            drawMotion(font, pose, vc, buffers, be.motion, surface(state, 16), light);
+            pose.popPose();
+        }
+
+        /**
+         * The controls on a surface 16 pixels wide and deep pixels long, from its top left: x right, y
+         * toward the player, z out of it. On their own block or over the face of a desk alike.
+         */
+        static void drawMotion(Font font, PoseStack pose, VertexConsumer vc, MultiBufferSource buffers, Motion motion, float deep, int light) {
             Matrix4f m = pose.last().pose();
-            deskTop(m, vc, 16, surface(state, 16), light);
-            knob(pose, vc, buffers, Control.RAISE, 4.4f, be, light);
-            knob(pose, vc, buffers, Control.LOWER, 11.6f, be, light);
-            boolean in = be.pressed == Control.DESELECT.ordinal();
+            deskTop(m, vc, 16, deep, light);
+            knob(font, pose, vc, buffers, Control.RAISE, 4.4f, motion, light);
+            knob(font, pose, vc, buffers, Control.LOWER, 11.6f, motion, light);
+            boolean in = motion.pressed == Control.DESELECT.ordinal();
             box(m, vc, 2.2f, 11.2f, 13.8f, 14.6f, 1.95f, 2.5f, BLACK, light);
             float top = in ? 2.7f : 3.5f;
             box(m, vc, 2.6f, 11.6f, 13.4f, 14.2f, 2.5f, top, KEY, light);
             text(font, pose, buffers, "DESELECT", 8f, 12.95f, 9.4f, 1.5f, top + 0.02f, INK, light);
-            pose.popPose();
         }
 
         /** A pointer knob in a brass ring under its name plate and lamp, turned aside while held. */
-        private void knob(PoseStack pose, VertexConsumer vc, MultiBufferSource buffers, Control control, float cx, MotionBlockEntity be, int light) {
+        private static void knob(Font font, PoseStack pose, VertexConsumer vc, MultiBufferSource buffers, Control control, float cx, Motion motion, int light) {
             Matrix4f m = pose.last().pose();
-            boolean held = be.pressed == control.ordinal(), raise = control == Control.RAISE;
+            boolean held = motion.pressed == control.ordinal(), raise = control == Control.RAISE;
             box(m, vc, cx - 2.9f, 1.3f, cx + 2.9f, 3.1f, 1.95f, 2.1f, BLACK, light);
             text(font, pose, buffers, raise ? "RAISE" : "LOWER", cx - 0.6f, 2.25f, 4.0f, 1.15f, 2.12f, WHITE, light);
             box(m, vc, cx + 1.7f, 1.7f, cx + 2.5f, 2.7f, 2.1f, 2.5f, held ? 0xFF4AE0E8 : 0xFF1C3638, held ? LightTexture.FULL_BRIGHT : light);

@@ -594,7 +594,8 @@ public class Criticality {
     public static final DeferredBlock<RodSelect.MotionBlock> ROD_MOTION_CONTROLS = BLOCKS.registerBlock("rod_motion_controls",
             RodSelect.MotionBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().dynamicShape().sound(net.minecraft.world.level.block.SoundType.METAL));
-    public static final DeferredItem<BlockItem> ROD_MOTION_CONTROLS_ITEM = ITEMS.registerSimpleBlockItem("rod_motion_controls", ROD_MOTION_CONTROLS);
+    public static final DeferredItem<BlockItem> ROD_MOTION_CONTROLS_ITEM = ITEMS.register("rod_motion_controls",
+            () -> new FacePanel.PanelItem(ROD_MOTION_CONTROLS.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RodSelect.MotionBlockEntity>> ROD_MOTION_CONTROLS_BE =
             BLOCK_ENTITY_TYPES.register("rod_motion_controls", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new RodSelect.MotionBlockEntity(Criticality.ROD_MOTION_CONTROLS_BE.get(), pos, state),

@@ -324,6 +324,10 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof RodSelect.MotionBlockEntity controls) return RodSelect.label(controls, state, mc.player.getEyePosition(), hit);
         if (PanelControls.panel(mc.level, hit.getBlockPos()) instanceof PanelControls.PanelBlockEntity panel) {
             if (state.getBlock() instanceof MimicBoard.BoardBlock && !MimicBoard.onFace(state, hit.getBlockPos(), hit.getLocation())) return null;
+            if (panel.board != null && panel.board.panel != null) {
+                float[] at = panel.board.panel.seen(panel.board, mc.player.getEyePosition(), hit.getLocation());
+                return at == null ? null : panel.board.panel.label(panel.board, at[0], at[1]);
+            }
             List<Component> control = PanelControls.label(panel, state, hit);
             return control == null && state.getBlock() instanceof MimicBoard.BoardBlock ? MimicBoard.label(mc.level, state, hit) : control;
         }
