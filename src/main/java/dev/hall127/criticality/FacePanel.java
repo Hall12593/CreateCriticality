@@ -29,12 +29,13 @@ import java.util.List;
 abstract class FacePanel {
 
     enum Kind {
-        MOTION, SELECT;
+        MOTION, SELECT, KEYPAD;
 
         Item item() {
             return switch (this) {
                 case MOTION -> Criticality.ROD_MOTION_CONTROLS_ITEM.get();
                 case SELECT -> Criticality.ROD_SELECT_PANEL_ITEM.get();
+                case KEYPAD -> Criticality.SETPOINT_KEYPAD_ITEM.get();
             };
         }
 
@@ -42,6 +43,7 @@ abstract class FacePanel {
             return switch (this) {
                 case MOTION -> new Motion();
                 case SELECT -> new Select();
+                case KEYPAD -> new Keypad();
             };
         }
 
@@ -68,6 +70,9 @@ abstract class FacePanel {
     abstract void save(CompoundTag tag, boolean client);
 
     abstract void load(CompoundTag tag);
+
+    /** Takes what the item it was set on with carries. */
+    void placed(ItemStack stack) {}
 
     ItemStack toStack() {
         return new ItemStack(kind().item());
@@ -148,6 +153,7 @@ abstract class FacePanel {
             }
             if (!level.isClientSide()) {
                 board.panel = kind.create();
+                board.panel.placed(context.getItemInHand());
                 board.sync();
                 level.updateNeighborsAt(pos, state.getBlock());
                 if (context.getPlayer() == null || !context.getPlayer().isCreative()) context.getItemInHand().shrink(1);
@@ -327,6 +333,57 @@ abstract class FacePanel {
         @Override
         void load(CompoundTag tag) {
             keys.load(tag);
+        }
+    }
+
+    // ── The Setpoint Keypad ───────────────────────────────────────────────────
+
+    /** A Setpoint Keypad over a face: it reaches its reactor over the cables of the desk or board. */
+    static final class Keypad extends FacePanel {
+        final SetpointKeypad.Pad pad = new SetpointKeypad.Pad();
+
+        @Override
+        Kind kind() {
+            return Kind.KEYPAD;
+        }
+
+        @Override
+        float top() {
+            return SetpointKeypad.KEY_TOP;
+        }
+
+        @Override
+        void placed(ItemStack stack) {
+            pad.link = ReactorGauge.GaugeItem.link(stack);
+        }
+
+        @Override
+        boolean tick(MimicBoard.BoardBlockEntity host) {
+            Level level = host.getLevel();
+            return level.getGameTime() % 5 == Math.floorMod(host.getBlockPos().hashCode(), 5) && pad.refresh(level, host.points(), false);
+        }
+
+        @Override
+        void use(MimicBoard.BoardBlockEntity host, Player player, float x, float y) {
+            int key = SetpointKeypad.keyAt(x, y);
+            if (key == SetpointKeypad.NONE) return;
+            pad.press(host.getLevel(), host.getBlockPos(), host.points(), key, player);
+            host.sync();
+        }
+
+        @Override
+        List<Component> label(MimicBoard.BoardBlockEntity host, float x, float y) {
+            return null;
+        }
+
+        @Override
+        void save(CompoundTag tag, boolean client) {
+            pad.save(tag, client);
+        }
+
+        @Override
+        void load(CompoundTag tag) {
+            pad.load(tag);
         }
     }
 }

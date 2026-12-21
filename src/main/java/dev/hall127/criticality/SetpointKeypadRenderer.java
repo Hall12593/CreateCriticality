@@ -33,7 +33,12 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
     private final PanelMesh.Cache meshes = new PanelMesh.Cache();
 
     public SetpointKeypadRenderer(BlockEntityRendererProvider.Context context) {
-        font = context.getFont();
+        this(context.getFont());
+    }
+
+    /** For keypads over the face of a desk or board. */
+    SetpointKeypadRenderer(Font font) {
+        this.font = font;
     }
 
     @Override
@@ -55,7 +60,18 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         // From the top left corner, as the layout is given
         pose.translate(-8f, -8f, 0f);
-        VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+        long now = keypad.getLevel() == null ? 0 : keypad.getLevel().getGameTime();
+        drawPad(pose, buffers.getBuffer(RenderType.textBackground()), buffers, keypad.pad, now, light);
+        pose.popPose();
+    }
+
+    /** Whether a key was pressed so lately that it is drawn pushed in. */
+    static boolean down(SetpointKeypad.Pad keypad, int key, long now) {
+        return keypad.pressed == key && now - keypad.pressedAt < 4;
+    }
+
+    /** The keypad on a face, in pixels from its top left: x right, y down, z out of it. */
+    void drawPad(PoseStack pose, VertexConsumer vc, MultiBufferSource buffers, SetpointKeypad.Pad keypad, long now, int light) {
         Matrix4f m = pose.last().pose();
         float z = DEPTH;
 
@@ -98,9 +114,7 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
         text(pose, buffers, status, 4.2f, 9.1f, 0.075f, 6.4f, statusColour, ok ? lit : light);
 
         // SET and RESET, each a round button with a black label beside it
-        long now = keypad.getLevel() == null ? 0 : keypad.getLevel().getGameTime();
-        boolean setDown = keypad.pressed == SetpointKeypad.SET && now - keypad.pressedAt < 4;
-        boolean resetDown = keypad.pressed == SetpointKeypad.RESET && now - keypad.pressedAt < 4;
+        boolean setDown = down(keypad, SetpointKeypad.SET, now), resetDown = down(keypad, SetpointKeypad.RESET, now);
         button(m, vc, BUTTON_X, SET_Y, SET_RING, SET_BUTTON, setDown, light);
         button(m, vc, BUTTON_X, RESET_Y, RESET_RING, RESET_BUTTON, resetDown, light);
         quad(m, vc, 3.5f, SET_Y - 0.9f, 7.6f, SET_Y + 0.9f, z + 0.02f, LABEL, light);
@@ -119,14 +133,13 @@ public class SetpointKeypadRenderer implements BlockEntityRenderer<SetpointKeypa
                 z + 0.01f, WINDOW_RIM, light);
         for (int i = 0; i < KEYS.length; i++) {
             float x0 = KEY_X + (i % 3) * (KEY_W + KEY_GAP_X), y0 = KEY_Y + (i / 3) * (KEY_H + KEY_GAP_Y);
-            boolean down = keypad.pressed == i && now - keypad.pressedAt < 4;
+            boolean down = down(keypad, i, now);
             float top = z + (down ? 0.08f : 0.3f);
             quad(m, vc, x0, y0, x0 + KEY_W, y0 + KEY_H, top - 0.12f, KEY_EDGE, light);
             quad(m, vc, x0 + 0.12f, y0 + 0.1f, x0 + KEY_W - 0.12f, y0 + KEY_H - 0.18f, top, KEY, light);
             text(pose, buffers, KEYS[i], x0 + KEY_W / 2f, y0 + KEY_H / 2f - 0.55f, KEYS[i].length() > 1 ? 0.075f : 0.13f,
                     KEY_W - 0.4f, KEY_TEXT, light, top + 0.05f);
         }
-        pose.popPose();
     }
 
     /** A black LED window with its unlit segments, and the number in red over them, set to the right. */

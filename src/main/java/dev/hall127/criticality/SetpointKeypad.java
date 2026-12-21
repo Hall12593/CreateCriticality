@@ -124,7 +124,7 @@ public final class SetpointKeypad {
         public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
             super.setPlacedBy(level, pos, state, placer, stack);
             if (!level.isClientSide() && level.getBlockEntity(pos) instanceof KeypadBlockEntity keypad) {
-                keypad.link = ReactorGauge.GaugeItem.link(stack);
+                keypad.pad.link = ReactorGauge.GaugeItem.link(stack);
                 keypad.refresh(true);
             }
         }
@@ -161,7 +161,15 @@ public final class SetpointKeypad {
     /** What the status window says under the readouts. */
     static final int TRACKING = 0, HOLDING = 1, NOT_RUNNING = 2, MANUAL = 3;
 
-    public static class KeypadBlockEntity extends BlockEntity {
+    /** How far the tops of the keys stand out of the face, in pixels: where a player's eye meets them. */
+    static final float KEY_TOP = THICKNESS * 16f + 0.3f;
+
+    /**
+     * What a keypad knows, as a block of its own or over the face of a Control Desk or Mimic Board:
+     * its link, what has been typed, and what the readouts show. It reaches its reactor from the
+     * blocks given, over their Signal Cables.
+     */
+    static final class Pad {
         /** The computer it was linked to; null to use the one reactor its cables reach. */
         BlockPos link;
         /** What has been typed and not yet set. */
@@ -175,37 +183,29 @@ public final class SetpointKeypad {
         int pressed = NONE;
         long pressedAt = -100;
 
-        public KeypadBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
-            super(type, pos, blockState);
-        }
-
         /** The reactor it works, as a Reactor Gauge finds it; null when none can be reached. */
-        ReactorControllerBlockEntity reactor() {
+        ReactorControllerBlockEntity reactor(Level level, List<BlockPos> from) {
             if (level == null) return null;
-            if (link == null) return SignalNetwork.required() ? SignalNetwork.onlyReactor(level, List.of(worldPosition)) : null;
-            if (!level.isLoaded(link) || !SignalNetwork.reaches(level, worldPosition, link)) return null;
+            if (link == null) return SignalNetwork.required() ? SignalNetwork.onlyReactor(level, from) : null;
+            if (!level.isLoaded(link) || !SignalNetwork.reaches(level, from, link)) return null;
             ReactorControllerBlockEntity reactor = ReactorControllerBlockEntity.around(level, link);
             return reactor != null && reactor.hasComputer(link) ? reactor : null;
         }
 
-        private int check(ReactorControllerBlockEntity reactor) {
+        private int check(Level level, List<BlockPos> from, ReactorControllerBlockEntity reactor) {
             boolean cabled = link == null && SignalNetwork.required();
             if (link == null && !cabled) return ReactorGauge.UNLINKED;
             if (reactor != null) return ReactorGauge.OK;
-            if (cabled) return SignalNetwork.reactors(level, List.of(worldPosition)).isEmpty() ? ReactorGauge.NO_SIGNAL : ReactorGauge.UNLINKED;
+            if (cabled) return SignalNetwork.reactors(level, from).isEmpty() ? ReactorGauge.NO_SIGNAL : ReactorGauge.UNLINKED;
             ReactorControllerBlockEntity there = level.isLoaded(link) ? ReactorControllerBlockEntity.around(level, link) : null;
-            return there != null && !there.hasComputer(link) && SignalNetwork.reaches(level, worldPosition, link)
+            return there != null && !there.hasComputer(link) && SignalNetwork.reaches(level, from, link)
                     ? ReactorGauge.NO_COMPUTER : ReactorGauge.NO_SIGNAL;
         }
 
-        void tick() {
-            if (level != null && level.getGameTime() % 5 == Math.floorMod(worldPosition.hashCode(), 5)) refresh(false);
-        }
-
-        void refresh(boolean force) {
-            if (level == null || level.isClientSide()) return;
-            ReactorControllerBlockEntity reactor = reactor();
-            int newState = check(reactor);
+        /** Server: reads the reactor again; true when what the readouts show changed, or always when forced. */
+        boolean refresh(Level level, List<BlockPos> from, boolean force) {
+            ReactorControllerBlockEntity reactor = reactor(level, from);
+            int newState = check(level, from, reactor);
             int newActual = 0, newTarget = 0, newStatus = NOT_RUNNING, newBand = 0;
             if (reactor != null) {
                 newActual = Math.min(999_999, Math.round(reactor.steamRate));
@@ -216,41 +216,37 @@ public final class SetpointKeypad {
                         : reactor.powerTarget > 0 ? TRACKING : HOLDING;
             }
             if (!force && newState == state && newActual == actual && newTarget == target && newStatus == status
-                    && newBand == band) return;
+                    && newBand == band) return false;
             band = newBand;
             state = newState;
             actual = newActual;
             target = newTarget;
             status = newStatus;
-            sync();
+            return true;
         }
 
-        private void sync() {
-            setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-        }
-
-        void press(int key, Player player) {
+        /** Server: a player pressed a key or button, with the sound at pos. Read again after. */
+        void press(Level level, BlockPos pos, List<BlockPos> from, int key, Player player) {
             pressed = key;
             pressedAt = level.getGameTime();
-            level.playSound(null, worldPosition, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS,
+            level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS,
                     key == SET || key == RESET ? 0.5f : 0.3f, key == SET || key == RESET ? 1.1f : 1.9f);
             if (key < 9 || key == 10) entry = (entry + KEYS[key]).replaceFirst("^0+(?=.)", "");
             else if (key == 9) entry = entry.isEmpty() ? "" : entry + "000";
             else if (key == 11) entry = entry.isEmpty() ? "" : entry.substring(0, entry.length() - 1);
             else if (key == RESET) entry = "";
-            else if (key == SET) set(player);
+            else if (key == SET) set(level, pos, from, player);
             if (entry.length() > DIGITS) entry = entry.substring(0, DIGITS);
-            refresh(true);
+            refresh(level, from, true);
         }
 
-        private void set(Player player) {
-            ReactorControllerBlockEntity reactor = reactor();
+        private void set(Level level, BlockPos pos, List<BlockPos> from, Player player) {
+            ReactorControllerBlockEntity reactor = reactor(level, from);
             if (reactor == null) {
-                player.displayClientMessage(Component.translatable("criticality.keypad." + switch (check(null)) {
+                player.displayClientMessage(Component.translatable("criticality.keypad." + switch (check(level, from, null)) {
                     case ReactorGauge.NO_COMPUTER -> "no_computer";
                     case ReactorGauge.UNLINKED -> link == null && SignalNetwork.required() && !SignalNetwork.reactors(level,
-                            List.of(worldPosition)).isEmpty() ? "many_reactors" : "not_linked";
+                            from).isEmpty() ? "many_reactors" : "not_linked";
                     default -> "no_signal";
                 }).withStyle(ChatFormatting.RED), true);
                 return;
@@ -260,30 +256,35 @@ public final class SetpointKeypad {
             // Sneaking, SET makes the number the tolerance instead
             if (player.isShiftKeyDown()) {
                 reactor.setTargetBand(value);
-                level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.6f);
+                level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.6f);
                 player.displayClientMessage(reactor.targetBand > 0
                         ? Component.translatable("criticality.keypad.band", reactor.targetBand).withStyle(ChatFormatting.GREEN)
                         : Component.translatable("criticality.keypad.band_auto").withStyle(ChatFormatting.AQUA), true);
                 return;
             }
             reactor.setPowerTarget(value);
-            level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.4f);
+            level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.4f);
             player.displayClientMessage(reactor.powerTarget > 0
                     ? Component.translatable(value > reactor.powerTarget ? "criticality.keypad.set_max"
                             : "criticality.keypad.set", reactor.powerTarget).withStyle(ChatFormatting.GREEN)
                     : Component.translatable("criticality.keypad.hold").withStyle(ChatFormatting.AQUA), true);
         }
 
-        @Override
-        protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
+        /** What is kept: the link and what was typed; with client, what the readouts show too. */
+        void save(CompoundTag tag, boolean client) {
             if (link != null) tag.putLong("Link", link.asLong());
             tag.putString("Entry", entry);
+            if (!client) return;
+            tag.putInt("State", state);
+            tag.putInt("Actual", actual);
+            tag.putInt("Target", target);
+            tag.putInt("Status", status);
+            tag.putInt("Band", band);
+            tag.putInt("Pressed", pressed);
+            tag.putLong("PressedAt", pressedAt);
         }
 
-        @Override
-        protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
+        void load(CompoundTag tag) {
             link = tag.contains("Link") ? BlockPos.of(tag.getLong("Link")) : null;
             entry = tag.getString("Entry");
             if (tag.contains("State")) {
@@ -296,18 +297,50 @@ public final class SetpointKeypad {
                 pressedAt = tag.getLong("PressedAt");
             }
         }
+    }
+
+    public static class KeypadBlockEntity extends BlockEntity {
+        final Pad pad = new Pad();
+
+        public KeypadBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
+            super(type, pos, blockState);
+        }
+
+        void tick() {
+            if (level != null && level.getGameTime() % 5 == Math.floorMod(worldPosition.hashCode(), 5)) refresh(false);
+        }
+
+        void refresh(boolean force) {
+            if (level == null || level.isClientSide()) return;
+            if (pad.refresh(level, List.of(worldPosition), force)) sync();
+        }
+
+        private void sync() {
+            setChanged();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+
+        void press(int key, Player player) {
+            pad.press(level, worldPosition, List.of(worldPosition), key, player);
+            sync();
+        }
+
+        @Override
+        protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
+            pad.save(tag, false);
+        }
+
+        @Override
+        protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
+            pad.load(tag);
+        }
 
         @Override
         public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             CompoundTag tag = new CompoundTag();
-            saveAdditional(tag, registries);
-            tag.putInt("State", state);
-            tag.putInt("Actual", actual);
-            tag.putInt("Target", target);
-            tag.putInt("Status", status);
-            tag.putInt("Band", band);
-            tag.putInt("Pressed", pressed);
-            tag.putLong("PressedAt", pressedAt);
+            pad.save(tag, true);
             return tag;
         }
 
@@ -324,8 +357,8 @@ public final class SetpointKeypad {
 
     // ── The item ──────────────────────────────────────────────────────────────
 
-    /** Sneak-right-click a reactor computer to link it; otherwise it places like any block. */
-    public static class KeypadItem extends BlockItem {
+    /** Sneak-right-click a reactor computer to link it; otherwise it goes over a desk's face, or places like any block. */
+    public static class KeypadItem extends FacePanel.PanelItem {
         public KeypadItem(Block block, Item.Properties properties) {
             super(block, properties);
         }

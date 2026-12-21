@@ -39,6 +39,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
 
     private final Font font;
     private final PanelMesh.Cache panels = new PanelMesh.Cache();
+    private final SetpointKeypadRenderer keypads;
     private final ReactorGaugeRenderer gauges;
     private final PanelControlsRenderer controls;
     private final PanelMesh.Cache meshes = new PanelMesh.Cache();
@@ -47,6 +48,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         font = context.getFont();
         gauges = new ReactorGaugeRenderer(context);
         controls = new PanelControlsRenderer(context);
+        keypads = new SetpointKeypadRenderer(font);
     }
 
     @Override
@@ -75,6 +77,13 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (board.panel instanceof FacePanel.Motion motion)
             panels.draw(board, PanelMesh.mix(light, motion.motion.pressed), pose, buffers, (p, b) -> onPanel(frame, p, b,
                     (q, vc) -> RodSelect.MotionRenderer.drawMotion(font, q, vc, b, motion.motion, 16f, light)));
+        if (board.panel instanceof FacePanel.Keypad keypad) {
+            SetpointKeypad.Pad pad = keypad.pad;
+            long now = board.getLevel().getGameTime(), shown = PanelMesh.mix(light, (long) pad.state << 48 ^ (long) pad.status << 40 ^ pad.band);
+            shown = PanelMesh.mix(shown, (long) pad.actual << 32 | pad.target & 0xFFFFFFFFL);
+            shown = PanelMesh.mix(shown, (long) pad.entry.hashCode() << 8 | (now - pad.pressedAt < 4 ? pad.pressed + 2 : 0));
+            panels.draw(board, shown, pose, buffers, (p, b) -> onPanel(frame, p, b, (q, vc) -> keypads.drawPad(q, vc, b, pad, now, light)));
+        }
         if (board.panel instanceof FacePanel.Select select) {
             // The top left face draws the keys over every face of the panel
             HeatDisplay.Screen screen = FacePanel.Select.group(board);

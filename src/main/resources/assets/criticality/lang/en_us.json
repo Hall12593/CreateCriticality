@@ -553,7 +553,7 @@
   "item.criticality.machine_gauge.tooltip.behaviour2": "Shows the _next reading_. A dye paints it.",
   "block.criticality.setpoint_keypad": "Setpoint Keypad",
   "block.criticality.setpoint_keypad.tooltip": "SETPOINT KEYPAD",
-  "block.criticality.setpoint_keypad.tooltip.summary": "Sets the reactor's _steam target_ over _Signal Cables_.",
+  "block.criticality.setpoint_keypad.tooltip.summary": "Sets the reactor's _steam target_ over _Signal Cables_. Lies over the face of a desk or board too.",
   "block.criticality.setpoint_keypad.tooltip.condition1": "SET",
   "block.criticality.setpoint_keypad.tooltip.behaviour1": "Uses the number typed. With nothing typed it _holds_ power.",
   "block.criticality.setpoint_keypad.tooltip.condition2": "Sneak + SET",
