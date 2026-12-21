@@ -67,7 +67,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         ghosts(board, pose, buffers, light);
         // Gauges and controls stand on its face, as they would on a wall
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(state);
-        org.joml.Vector3f off = frame.normal().mul(MimicBoard.THICKNESS).add(frame.shift());
+        org.joml.Vector3f off = new org.joml.Vector3f(frame.normal()).mul(MimicBoard.THICKNESS).add(frame.shift());
         pose.pushPose();
         pose.translate(off.x, off.y, off.z);
         if (board.gauges.count() > 0) gauges.render(board.gauges, partialTick, pose, buffers, light, overlay);
