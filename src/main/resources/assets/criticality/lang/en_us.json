@@ -1059,6 +1059,8 @@
   "block.criticality.annunciator_controls": "Annunciator Controls",
   "block.criticality.annunciator_controls.tooltip": "ANNUNCIATOR CONTROLS",
   "block.criticality.annunciator_controls.tooltip.summary": "Buttons that work _Annunciator Panels_ from afar: _acknowledge_, _reset_ and _silence_.",
+  "block.criticality.annunciator_controls.tooltip.condition1": "On a desk or board",
+  "block.criticality.annunciator_controls.tooltip.behaviour1": "Lies over the _half_ of the face clicked, top or bottom.",
   "criticality.annunciator.button.acknowledge": "Acknowledge",
   "criticality.annunciator.button.acknowledge.what": "Steadies flashing windows, stops the tone",
   "criticality.annunciator.button.acknowledge.done": "Acknowledged on %s panels",

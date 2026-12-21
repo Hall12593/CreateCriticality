@@ -646,21 +646,25 @@ public final class Annunciator {
             Button button = Button.at(at[0], at[1]);
             if (button == null) return InteractionResult.PASS;
             if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (level.getBlockEntity(pos) instanceof ControlsBlockEntity be) press(be, pos, player, button);
+            return InteractionResult.CONSUME;
+        }
+
+        /** Server: a player pressed a button of the controls be, at pos, as a block or over a desk's face. */
+        static void press(ControlsBlockEntity be, BlockPos pos, Player player, Button button) {
+            Level level = be.getLevel();
             level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.6f);
-            List<Working> panels = panels(level, pos);
+            List<Working> panels = panels(level, be.from().getFirst());
             for (Working panel : panels) {
                 panel.act(button);
                 panel.changed();
             }
-            if (level.getBlockEntity(pos) instanceof ControlsBlockEntity be) {
-                be.pressed = button.ordinal();
-                be.pressedUntil = level.getGameTime() + 6;
-                be.refresh();
-            }
+            be.pressed = button.ordinal();
+            be.pressedUntil = level.getGameTime() + 6;
+            be.refresh();
             player.displayClientMessage(panels.isEmpty()
                     ? Component.translatable("criticality.annunciator.no_panels").withStyle(ChatFormatting.RED)
                     : Component.translatable(button.key() + ".done", panels.size()), true);
-            return InteractionResult.CONSUME;
         }
     }
 
@@ -687,7 +691,7 @@ public final class Annunciator {
 
         void refresh() {
             boolean n = false, c = false, s = false;
-            for (Working panel : panels(level, worldPosition)) {
+            for (Working panel : panels(level, from().getFirst())) {
                 n |= panel.any(NEW);
                 c |= panel.any(CLEARED);
                 s |= panel.hushed();
@@ -721,7 +725,11 @@ public final class Annunciator {
     }
 
     static List<Component> label(ControlsBlockEntity be, BlockState state, BlockHitResult hit) {
-        float[] at = ControlRoom.local(state, hit.getBlockPos(), hit.getLocation());
+        return label(ControlRoom.local(state, hit.getBlockPos(), hit.getLocation()));
+    }
+
+    /** The label of the button at a point of the controls, in pixels from their middle. */
+    static List<Component> label(float[] at) {
         Button b = Button.at(at[0], at[1]);
         if (b == null) return null;
         List<Component> lines = new ArrayList<>();
@@ -755,7 +763,12 @@ public final class Annunciator {
                     frame.normal().x, frame.normal().y, frame.normal().z, 0,
                     0, 0, 0, 1));
             pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-            VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
+            drawCentered(pose, buffers, buffers.getBuffer(RenderType.textBackground()), be, light);
+            pose.popPose();
+        }
+
+        /** The controls on their face, in pixels from its middle. On their own block or over a desk's face alike. */
+        void drawCentered(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, ControlsBlockEntity be, int light) {
             Matrix4f m = pose.last().pose();
             ControlRoomRenderer.plate(m, vc, -8f, -4.5f, 8f, 4.5f, 0, 0.8f, 0xFF3A3D40, light);
             for (int i = 0; i <= 3; i++) {
@@ -782,7 +795,6 @@ public final class Annunciator {
                         net.minecraft.client.gui.Font.DisplayMode.POLYGON_OFFSET, 0, light);
                 pose.popPose();
             }
-            pose.popPose();
         }
     }
 

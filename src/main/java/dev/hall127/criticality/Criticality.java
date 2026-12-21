@@ -579,7 +579,8 @@ public class Criticality {
     public static final DeferredBlock<Annunciator.ControlsBlock> ANNUNCIATOR_CONTROLS = BLOCKS.registerBlock("annunciator_controls",
             Annunciator.ControlsBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
-    public static final DeferredItem<BlockItem> ANNUNCIATOR_CONTROLS_ITEM = ITEMS.registerSimpleBlockItem("annunciator_controls", ANNUNCIATOR_CONTROLS);
+    public static final DeferredItem<BlockItem> ANNUNCIATOR_CONTROLS_ITEM = ITEMS.register("annunciator_controls",
+            () -> new FacePanel.PanelItem(ANNUNCIATOR_CONTROLS.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Annunciator.ControlsBlockEntity>> ANNUNCIATOR_CONTROLS_BE =
             BLOCK_ENTITY_TYPES.register("annunciator_controls", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new Annunciator.ControlsBlockEntity(Criticality.ANNUNCIATOR_CONTROLS_BE.get(), pos, state),

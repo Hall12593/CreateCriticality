@@ -29,7 +29,7 @@ import java.util.List;
 abstract class FacePanel {
 
     enum Kind {
-        MOTION, SELECT, KEYPAD, MODES, SWITCHES;
+        MOTION, SELECT, KEYPAD, MODES, SWITCHES, ANNUNCIATOR_CONTROLS;
 
         Item item() {
             return switch (this) {
@@ -38,6 +38,7 @@ abstract class FacePanel {
                 case KEYPAD -> Criticality.SETPOINT_KEYPAD_ITEM.get();
                 case MODES -> Criticality.MODE_PANEL_ITEM.get();
                 case SWITCHES -> Criticality.SWITCH_PANEL_ITEM.get();
+                case ANNUNCIATOR_CONTROLS -> Criticality.ANNUNCIATOR_CONTROLS_ITEM.get();
             };
         }
 
@@ -46,13 +47,14 @@ abstract class FacePanel {
             return switch (this) {
                 case MODES -> Criticality.MODE_PANEL.get();
                 case SWITCHES -> Criticality.SWITCH_PANEL.get();
+                case ANNUNCIATOR_CONTROLS -> Criticality.ANNUNCIATOR_CONTROLS.get();
                 default -> null;
             };
         }
 
         /** Whether it takes half the face, the top or the bottom two quarters, rather than all of it. */
         boolean half() {
-            return this == MODES || this == SWITCHES;
+            return this == MODES || this == SWITCHES || this == ANNUNCIATOR_CONTROLS;
         }
 
         FacePanel create() {
@@ -60,7 +62,7 @@ abstract class FacePanel {
                 case MOTION -> new Motion();
                 case SELECT -> new Select();
                 case KEYPAD -> new Keypad();
-                case MODES, SWITCHES -> new Linked(this);
+                case MODES, SWITCHES, ANNUNCIATOR_CONTROLS -> new Linked(this);
             };
         }
 
@@ -420,7 +422,7 @@ abstract class FacePanel {
      * A control that as a block keeps what it shows in a {@link ControlRoom.LinkedBlockEntity}: lying
      * here it keeps one of its own, made for the desk or board, that reaches the reactor over the
      * cables of the desk or board and works and is drawn as the block's. The Mode Panel and Switch
-     * Panel take half the face, drawn a little smaller to fit.
+     * Panel and the Annunciator Controls take half the face, drawn a little smaller to fit.
      */
     static final class Linked extends FacePanel {
         /** How much smaller one is drawn over half a face: it is nine pixels high as a block. */
@@ -487,6 +489,10 @@ abstract class FacePanel {
                     ControlRoom.Switch sw = ControlRoom.Switch.at(at[0], at[1], kind == Kind.MODES);
                     if (sw != null) ControlRoom.SwitchPanelBlock.press(be, host.getBlockPos(), player, sw);
                 }
+                case ANNUNCIATOR_CONTROLS -> {
+                    Annunciator.Button button = Annunciator.Button.at(at[0], at[1]);
+                    if (button != null) Annunciator.ControlsBlock.press((Annunciator.ControlsBlockEntity) be, host.getBlockPos(), player, button);
+                }
                 default -> {}
             }
             dirty = false;
@@ -496,6 +502,7 @@ abstract class FacePanel {
         @Override
         List<Component> label(MimicBoard.BoardBlockEntity host, float x, float y) {
             ControlRoom.LinkedBlockEntity be = look(host);
+            if (kind == Kind.ANNUNCIATOR_CONTROLS) return Annunciator.label(local(x, y));
             return ControlRoom.label(be, be.getBlockState(), local(x, y));
         }
 

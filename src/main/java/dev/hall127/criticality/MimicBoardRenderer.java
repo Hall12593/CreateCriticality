@@ -41,6 +41,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     private final PanelMesh.Cache panels = new PanelMesh.Cache();
     private final SetpointKeypadRenderer keypads;
     private final ControlRoomRenderer linkedControls;
+    private final Annunciator.ControlsRenderer annunciatorControls;
     private final ReactorGaugeRenderer gauges;
     private final PanelControlsRenderer controls;
     private final PanelMesh.Cache meshes = new PanelMesh.Cache();
@@ -51,6 +52,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         controls = new PanelControlsRenderer(context);
         keypads = new SetpointKeypadRenderer(font);
         linkedControls = new ControlRoomRenderer(context);
+        annunciatorControls = new Annunciator.ControlsRenderer(context);
     }
 
     @Override
@@ -93,7 +95,8 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                 q.pushPose();
                 q.translate(8f, middle, 0f);
                 q.scale(scale, scale, scale);
-                linkedControls.drawCentered(q, b, vc, look, partialTick, light);
+                if (look instanceof Annunciator.ControlsBlockEntity controls) annunciatorControls.drawCentered(q, b, vc, controls, light);
+                else linkedControls.drawCentered(q, b, vc, look, partialTick, light);
                 q.popPose();
             }));
         }
