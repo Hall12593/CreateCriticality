@@ -101,8 +101,11 @@ final class ControlDesk {
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
             int key = 0;
-            if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board)
-                for (int i = 0; i < 4; i++) key = key * 3 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null || board.panel != null ? 2 : 0);
+            if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board) {
+                // A panel over the whole face is one box, past the keys of the four quarters
+                if (board.panel != null) key = PANEL + board.panel.kind().ordinal();
+                else for (int i = 0; i < 4; i++) key = key * 3 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null ? 2 : 0);
+            }
             return SHAPES.computeIfAbsent((key * 4 + state.getValue(FACING).get2DDataValue()) * 3 + state.getValue(CORNER).ordinal(), k -> new Shape(state, k / 12));
         }
 
@@ -133,6 +136,9 @@ final class ControlDesk {
      * of upright boxes: a click on steps of those would land beside the point aimed at. This one is
      * hit on its true slope; only what asks for boxes gets steps.
      */
+    /** The first shape key of a panel over the whole face: the quarters take those below it. */
+    private static final int PANEL = 81;
+
     private static final class Shape extends VoxelShape {
         private static final DoubleList POINTS = new CubePointRange(16);
 
@@ -183,17 +189,24 @@ final class ControlDesk {
                 edge(ends[1], ends[3]);
                 edge(ends[0], ends[1]);
             }
+            if (set >= PANEL) {
+                box(f, out, face, -0.5f, -0.5f, 1f, FacePanel.Kind.values()[set - PANEL].create().top() / 16f);
+                return;
+            }
             for (int i = 3; i >= 0; i--, set /= 3) {
                 if (set % 3 == 0) continue;
-                float height = set % 3 == 1 ? ReactorGauge.THICKNESS : 5f / 16f;
-                float u = (i & 1) == 0 ? -0.5f : 0f, v = (i & 2) == 0 ? -0.5f : 0f;
-                float du = f.shift().dot(f.right()), dv = f.shift().dot(f.down());
-                solids.add(new Solid().between(f.normal(), out, out + height).between(f.right(), u + du, u + du + 0.5f).between(f.down(), v + dv, v + dv + 0.5f));
-                Vector3f[] corners = new Vector3f[8];
-                for (int k = 0; k < 8; k++) corners[k] = new Vector3f(f.shift()).add(new Vector3f(f.right()).mul(u + (k & 1) * 0.5f))
-                        .add(new Vector3f(f.down()).mul(v + (k >> 1 & 1) * 0.5f)).add(new Vector3f(f.normal()).mul(face + (k >> 2) * height));
-                for (int k = 0; k < 8; k++) for (int bit = 1; bit < 8; bit <<= 1) if ((k & bit) == 0) edge(corners[k], corners[k | bit]);
+                box(f, out, face, (i & 1) == 0 ? -0.5f : 0f, (i & 2) == 0 ? -0.5f : 0f, 0.5f, set % 3 == 1 ? ReactorGauge.THICKNESS : 5f / 16f);
             }
+        }
+
+        /** A box standing height out of the face, size wide, from (u, v) along it from the middle. */
+        private void box(ReactorGauge.Frame f, float out, float face, float u, float v, float size, float height) {
+            float du = f.shift().dot(f.right()), dv = f.shift().dot(f.down());
+            solids.add(new Solid().between(f.normal(), out, out + height).between(f.right(), u + du, u + du + size).between(f.down(), v + dv, v + dv + size));
+            Vector3f[] corners = new Vector3f[8];
+            for (int k = 0; k < 8; k++) corners[k] = new Vector3f(f.shift()).add(new Vector3f(f.right()).mul(u + (k & 1) * size))
+                    .add(new Vector3f(f.down()).mul(v + (k >> 1 & 1) * size)).add(new Vector3f(f.normal()).mul(face + (k >> 2) * height));
+            for (int k = 0; k < 8; k++) for (int bit = 1; bit < 8; bit <<= 1) if ((k & bit) == 0) edge(corners[k], corners[k | bit]);
         }
 
         /** The outline of a corner desk: the ends of both rows, where the slopes meet, and its back. */

@@ -6,25 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "criticality:control_desk",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 2,
-              "conditions": [
-                {
-                  "condition": "minecraft:inverted",
-                  "term": {
-                    "condition": "minecraft:block_state_property",
-                    "block": "criticality:control_desk",
-                    "properties": {
-                      "corner": "none"
-                    }
-                  }
-                }
-              ]
-            }
-          ]
+          "name": "criticality:control_desk"
         }
       ],
       "conditions": [

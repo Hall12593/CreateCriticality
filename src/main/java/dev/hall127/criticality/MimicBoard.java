@@ -823,8 +823,8 @@ public final class MimicBoard {
                     level.playSound(player, pos, getSoundType(state, level, pos, player).getBreakSound(), SoundSource.BLOCKS, 0.8f, 1f);
                     return false;
                 }
-                // In a corner, only the face looked at comes off
-                if (second(state) != null) {
+                // In a corner of boards, only the face looked at comes off; a corner desk was one desk, and goes whole
+                if (second(state) != null && !desk(state)) {
                     boolean onSecond = player.pick(player.blockInteractionRange(), 1f, false) instanceof BlockHitResult b && b.getBlockPos().equals(pos)
                             && faceAt(state, pos, b.getLocation(), b.getDirection()) == second(state);
                     if (!level.isClientSide()) {
