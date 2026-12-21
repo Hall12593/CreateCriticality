@@ -11,6 +11,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,17 +29,19 @@ import java.util.List;
 abstract class FacePanel {
 
     enum Kind {
-        MOTION;
+        MOTION, SELECT;
 
         Item item() {
             return switch (this) {
                 case MOTION -> Criticality.ROD_MOTION_CONTROLS_ITEM.get();
+                case SELECT -> Criticality.ROD_SELECT_PANEL_ITEM.get();
             };
         }
 
         FacePanel create() {
             return switch (this) {
                 case MOTION -> new Motion();
+                case SELECT -> new Select();
             };
         }
 
@@ -206,6 +209,124 @@ abstract class FacePanel {
         @Override
         void load(CompoundTag tag) {
             motion.load(tag);
+        }
+    }
+
+    // ── The Rod Select Panel ──────────────────────────────────────────────────
+
+    /**
+     * A Rod Select Panel over a face. Faces side by side that hold one join into one panel, as the
+     * blocks do: a row of desks, or a rectangle of boards. Its top left face keeps and draws the keys.
+     */
+    static final class Select extends FacePanel {
+        final RodSelect.Keys keys = new RodSelect.Keys();
+
+        @Override
+        Kind kind() {
+            return Kind.SELECT;
+        }
+
+        @Override
+        float top() {
+            return RodSelect.SELECT_TOP;
+        }
+
+        /** Whether the face at p joins the panel over the face of host: the same kind of block, facing the same way, with one too. */
+        private static boolean joins(BlockGetter level, MimicBoard.BoardBlockEntity host, BlockPos p) {
+            BlockState state = host.getBlockState(), other = level.getBlockState(p);
+            // Desks join along their row only: one on another would be a step apart
+            if (state.getBlock() instanceof ControlDesk.DeskBlock && p.getY() != host.getBlockPos().getY()) return false;
+            return other.getBlock() == state.getBlock() && MimicBoard.second(other) == null && MimicBoard.front(other) == MimicBoard.front(state)
+                    && level.getBlockEntity(p) instanceof MimicBoard.BoardBlockEntity board && board.panel instanceof Select;
+        }
+
+        /**
+         * The panel the face of host is part of: the rectangle of faces it is in. Where that rectangle
+         * has a gap, the faces join along their row only.
+         */
+        static HeatDisplay.Screen group(MimicBoard.BoardBlockEntity host) {
+            BlockPos pos = host.getBlockPos();
+            BlockState state = host.getBlockState();
+            if (host.getLevel() == null || MimicBoard.second(state) != null) return new HeatDisplay.Screen(pos, 1, 1);
+            java.util.function.Predicate<BlockPos> joins = p -> joins(host.getLevel(), host, p);
+            HeatDisplay.Screen screen = whole(pos, state, joins);
+            if (screen != null) return screen;
+            BlockPos down = HeatDisplay.step(state, true);
+            screen = whole(pos, state, joins.and(p -> p.subtract(pos).getX() * down.getX() + p.subtract(pos).getY() * down.getY()
+                    + p.subtract(pos).getZ() * down.getZ() == 0));
+            return screen != null ? screen : new HeatDisplay.Screen(pos, 1, 1);
+        }
+
+        /** The screen of the faces that join pos, if pos is on it and every face of it joins. */
+        private static HeatDisplay.Screen whole(BlockPos pos, BlockState state, java.util.function.Predicate<BlockPos> joins) {
+            HeatDisplay.Screen screen = HeatDisplay.Screen.of(pos, state, joins);
+            if (screen.place(state, pos) == null) return null;
+            for (BlockPos p : screen.blocks(state)) if (!joins.test(p)) return null;
+            return screen;
+        }
+
+        /** The panel that keeps the keys of a group. */
+        private static Select keeper(Level level, HeatDisplay.Screen screen) {
+            return level.getBlockEntity(screen.origin()) instanceof MimicBoard.BoardBlockEntity board && board.panel instanceof Select select ? select : null;
+        }
+
+        RodSelect.Layout layout(HeatDisplay.Screen screen) {
+            return RodSelect.Layout.of(screen.width() * 16f, screen.height() * 16f, keys.columns, keys.depth, screen.width(), screen.height());
+        }
+
+        /** The reactor any face of the panel is cabled to. */
+        private static ReactorControllerBlockEntity reactor(Level level, HeatDisplay.Screen screen, BlockState state) {
+            List<BlockPos> points = new java.util.ArrayList<>();
+            for (BlockPos p : screen.blocks(state))
+                if (level.getBlockEntity(p) instanceof MimicBoard.BoardBlockEntity board) points.addAll(board.points());
+            return ControlRoom.reactor(level, points);
+        }
+
+        @Override
+        boolean tick(MimicBoard.BoardBlockEntity host) {
+            Level level = host.getLevel();
+            if (level.getGameTime() % 5 != Math.floorMod(host.getBlockPos().hashCode(), 5)) return false;
+            HeatDisplay.Screen screen = group(host);
+            // Only the top left face has anything to show
+            return keys.update(screen.origin().equals(host.getBlockPos()) ? reactor(level, screen, host.getBlockState()) : null);
+        }
+
+        /** The index of the key seen at a point of the face of host, and the panel that keeps it; null for none. */
+        private static Object[] key(MimicBoard.BoardBlockEntity host, float x, float y) {
+            HeatDisplay.Screen screen = group(host);
+            int[] place = screen.place(host.getBlockState(), host.getBlockPos());
+            Select keeper = keeper(host.getLevel(), screen);
+            if (place == null || keeper == null) return null;
+            return new Object[]{keeper, screen, keeper.keys.at(keeper.layout(screen), place[0] * 16f + x, place[1] * 16f + y)};
+        }
+
+        @Override
+        void use(MimicBoard.BoardBlockEntity host, Player player, float x, float y) {
+            Object[] seen = key(host, x, y);
+            if (seen == null || (int) seen[2] < 0) return;
+            Select keeper = (Select) seen[0];
+            HeatDisplay.Screen screen = (HeatDisplay.Screen) seen[1];
+            Level level = host.getLevel();
+            ReactorControllerBlockEntity reactor = reactor(level, screen, host.getBlockState());
+            keeper.keys.press(level, host.getBlockPos(), player, (int) seen[2], reactor, () -> ControlRoom.noReactor(level, host.points()), () -> {
+                if (keeper.keys.update(reactor) && level.getBlockEntity(screen.origin()) instanceof MimicBoard.BoardBlockEntity origin) origin.sync();
+            });
+        }
+
+        @Override
+        List<Component> label(MimicBoard.BoardBlockEntity host, float x, float y) {
+            Object[] seen = key(host, x, y);
+            return seen == null ? null : ((Select) seen[0]).keys.label((int) seen[2]);
+        }
+
+        @Override
+        void save(CompoundTag tag, boolean client) {
+            if (client) keys.save(tag);
+        }
+
+        @Override
+        void load(CompoundTag tag) {
+            keys.load(tag);
         }
     }
 }

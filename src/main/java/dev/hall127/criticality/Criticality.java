@@ -586,7 +586,8 @@ public class Criticality {
     public static final DeferredBlock<RodSelect.PanelBlock> ROD_SELECT_PANEL = BLOCKS.registerBlock("rod_select_panel",
             RodSelect.PanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().dynamicShape().lightLevel(s -> 3).sound(net.minecraft.world.level.block.SoundType.METAL));
-    public static final DeferredItem<BlockItem> ROD_SELECT_PANEL_ITEM = ITEMS.registerSimpleBlockItem("rod_select_panel", ROD_SELECT_PANEL);
+    public static final DeferredItem<BlockItem> ROD_SELECT_PANEL_ITEM = ITEMS.register("rod_select_panel",
+            () -> new FacePanel.PanelItem(ROD_SELECT_PANEL.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RodSelect.PanelBlockEntity>> ROD_SELECT_PANEL_BE =
             BLOCK_ENTITY_TYPES.register("rod_select_panel", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new RodSelect.PanelBlockEntity(Criticality.ROD_SELECT_PANEL_BE.get(), pos, state),

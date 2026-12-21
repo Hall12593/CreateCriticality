@@ -1825,8 +1825,8 @@ public final class NuclearPonderScenes {
             inserted[i] = (byte) in;
         }
         scene.world().modifyBlockEntity(panel, RodSelect.PanelBlockEntity.class, be -> {
-            be.reached = be.computer = true;
-            be.show(11, columns.stream().mapToInt(i -> i).toArray(), inserted, flags);
+            be.keys.reached = be.keys.computer = true;
+            be.keys.show(11, columns.stream().mapToInt(i -> i).toArray(), inserted, flags);
         });
     }
 

@@ -78,24 +78,29 @@ public final class HeatDisplay {
         static final int MAX = 16;
 
         static Screen of(BlockGetter level, BlockPos pos, BlockState state) {
+            return of(pos, state, p -> sameScreen(level, p, state));
+        }
+
+        /** The screen of the blocks that join pos: those the test passes. */
+        static Screen of(BlockPos pos, BlockState state, java.util.function.Predicate<BlockPos> joins) {
             BlockPos right = step(state, false), down = step(state, true);
             BlockPos origin = pos;
             // Left as far as it goes, then up, until neither moves
             for (int guard = 0; guard < MAX * 2; guard++) {
                 boolean moved = false;
-                while (sameScreen(level, origin.subtract(right), state) && guard++ < MAX * 2) {
+                while (joins.test(origin.subtract(right)) && guard++ < MAX * 2) {
                     origin = origin.subtract(right);
                     moved = true;
                 }
-                while (sameScreen(level, origin.subtract(down), state) && guard++ < MAX * 2) {
+                while (joins.test(origin.subtract(down)) && guard++ < MAX * 2) {
                     origin = origin.subtract(down);
                     moved = true;
                 }
                 if (!moved) break;
             }
             int width = 1, height = 1;
-            while (width < MAX && sameScreen(level, origin.offset(right.multiply(width)), state)) width++;
-            while (height < MAX && sameScreen(level, origin.offset(down.multiply(height)), state)) height++;
+            while (width < MAX && joins.test(origin.offset(right.multiply(width)))) width++;
+            while (height < MAX && joins.test(origin.offset(down.multiply(height)))) height++;
             return new Screen(origin, width, height);
         }
 

@@ -73,12 +73,26 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (board.gauges.count() > 0) gauges.render(board.gauges, partialTick, pose, buffers, light, overlay);
         if (board.controls.count() > 0) controls.render(board.controls, partialTick, pose, buffers, light, overlay);
         if (board.panel instanceof FacePanel.Motion motion)
-            panels.draw(board, PanelMesh.mix(light, motion.motion.pressed), pose, buffers, (p, b) -> facePanel(board, frame, p, b, light));
+            panels.draw(board, PanelMesh.mix(light, motion.motion.pressed), pose, buffers, (p, b) -> onPanel(frame, p, b,
+                    (q, vc) -> RodSelect.MotionRenderer.drawMotion(font, q, vc, b, motion.motion, 16f, light)));
+        if (board.panel instanceof FacePanel.Select select) {
+            // The top left face draws the keys over every face of the panel
+            HeatDisplay.Screen screen = FacePanel.Select.group(board);
+            if (screen.origin().equals(board.getBlockPos())) {
+                RodSelect.Layout layout = select.layout(screen);
+                boolean names = RodSelect.PanelRenderer.names(board.getLevel(), board.getBlockPos(), layout, screen.width(), screen.height());
+                boolean blink = RodSelect.PanelRenderer.blink();
+                long keys = RodSelect.PanelRenderer.meshKey(select.keys, light, screen.width(), screen.height(), names, blink);
+                panels.draw(board, keys, pose, buffers, (p, b) -> onPanel(frame, p, b, (q, vc) -> RodSelect.PanelRenderer.drawKeys(font, q, vc, b,
+                        select.keys, layout, screen.width(), screen.height(), names, blink, light)));
+            }
+        }
         pose.popPose();
     }
 
     /** A panel lying over the whole face: in pixels from the face's top left, x right, y down, z out of it. */
-    private void facePanel(MimicBoard.BoardBlockEntity board, ReactorGauge.Frame frame, PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void onPanel(ReactorGauge.Frame frame, PoseStack pose, MultiBufferSource buffers,
+                                java.util.function.BiConsumer<PoseStack, VertexConsumer> drawing) {
         pose.pushPose();
         pose.translate(0.5f, 0.5f, 0.5f);
         pose.translate(frame.normal().x * -0.5f, frame.normal().y * -0.5f, frame.normal().z * -0.5f);
@@ -89,8 +103,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
                 0, 0, 0, 1));
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         pose.translate(-8f, -8f, 0f);
-        VertexConsumer vc = buffers.getBuffer(net.minecraft.client.renderer.RenderType.textBackground());
-        if (board.panel instanceof FacePanel.Motion motion) RodSelect.MotionRenderer.drawMotion(font, pose, vc, buffers, motion.motion, 16f, light);
+        drawing.accept(pose, buffers.getBuffer(net.minecraft.client.renderer.RenderType.textBackground()));
         pose.popPose();
     }
 
@@ -131,7 +144,13 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     /** Words and big symbols reach over the edge of their block. */
     @Override
     public AABB getRenderBoundingBox(MimicBoard.BoardBlockEntity board) {
-        return new AABB(board.getBlockPos()).inflate(2);
+        AABB box = new AABB(board.getBlockPos()).inflate(2);
+        // A Rod Select Panel over many faces is drawn by its top left one
+        if (board.panel instanceof FacePanel.Select) {
+            HeatDisplay.Screen screen = FacePanel.Select.group(board);
+            for (BlockPos p : screen.blocks(board.getBlockState())) box = box.minmax(new AABB(p).inflate(0.5));
+        }
+        return box;
     }
 
     /** Moves to the top left corner of a board's face, in its pixels. */

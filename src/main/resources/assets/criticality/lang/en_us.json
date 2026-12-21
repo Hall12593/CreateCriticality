@@ -950,6 +950,8 @@
   "block.criticality.rod_select_panel.tooltip.summary": "A key for _every control rod_. Panels side by side join into one.",
   "block.criticality.rod_select_panel.tooltip.condition1": "R-click a key",
   "block.criticality.rod_select_panel.tooltip.behaviour1": "_Selects_ a rod, up to four. Red keys are the computer's.",
+  "block.criticality.rod_select_panel.tooltip.condition2": "On a desk or board",
+  "block.criticality.rod_select_panel.tooltip.behaviour2": "Lies over the whole _face_. Faces side by side join too.",
   "block.criticality.rod_motion_controls": "Rod Motion Controls",
   "block.criticality.rod_motion_controls.tooltip": "ROD MOTION CONTROLS",
   "block.criticality.rod_motion_controls.tooltip.summary": "Moves the rods chosen on a _Rod Select Panel_.",

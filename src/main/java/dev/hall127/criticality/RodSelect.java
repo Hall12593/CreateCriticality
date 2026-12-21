@@ -75,12 +75,17 @@ public final class RodSelect {
         private static final float RIM = 1.2f, READOUT = 2.2f, MAX_CELL = 6.5f;
 
         static Layout of(BlockState state, int[] columns, int depth, int blocksWide, int blocksHigh) {
+            return of(blocksWide * 16f, surface(state, blocksHigh * 16f), columns, depth, blocksWide, blocksHigh);
+        }
+
+        /** On a surface w by h pixels over so many blocks. */
+        static Layout of(float w, float h, int[] columns, int depth, int blocksWide, int blocksHigh) {
             TreeSet<Integer> xs = new TreeSet<>(), zs = new TreeSet<>();
             for (int c : columns) {
                 xs.add(c / depth);
                 zs.add(c % depth);
             }
-            float w = blocksWide * 16f, h = surface(state, blocksHigh * 16f), readout = readout(blocksWide, blocksHigh);
+            float readout = readout(blocksWide, blocksHigh);
             float cell = xs.isEmpty() ? 0 : Math.min(MAX_CELL,
                     Math.min((w - RIM * 2) / xs.size(), (h - RIM * 2 - readout) / zs.size()));
             return new Layout(xs.stream().mapToInt(i -> i).toArray(), zs.stream().mapToInt(i -> i).toArray(), depth, cell,
@@ -188,9 +193,7 @@ public final class RodSelect {
     static int keyAt(Level level, BlockPos pos, BlockState state, Vec3 eye, Vec3 hit, PanelBlockEntity be) {
         HeatDisplay.Screen screen = HeatDisplay.Screen.of(level, pos, state);
         float[] at = aim(state, screen.origin(), screen.height(), 0, eye, hit);
-        if (at == null || be.columns.length == 0) return -1;
-        int column = Layout.of(state, be.columns, be.depth, screen.width(), screen.height()).at(at[0], at[1]);
-        return Math.max(-1, Arrays.binarySearch(be.columns, column));
+        return at == null ? -1 : be.keys.at(Layout.of(state, be.keys.columns, be.keys.depth, screen.width(), screen.height()), at[0], at[1]);
     }
 
     private static void click(Level level, BlockPos pos, SoundEvent sound, float pitch) {
@@ -232,35 +235,14 @@ public final class RodSelect {
             PanelBlockEntity be = origin(level, pos, state);
             if (be == null) return InteractionResult.CONSUME;
             int key = keyAt(level, pos, state, player.getEyePosition(), hit.getLocation(), be);
-            if (key < 0) return InteractionResult.CONSUME;
-            int column = be.columns[key];
-            // Holding the mouse button down uses the block over and over: one press is one press
-            long now = level.getGameTime();
-            boolean held = column == be.lastKey && now - be.lastUse < 6;
-            be.lastKey = column;
-            be.lastUse = now;
-            if (held) return InteractionResult.CONSUME;
-            click(level, pos, Criticality.CONTROL_BUTTON_SOUND.get(), 1.15f);
-            ReactorControllerBlockEntity reactor = be.reactor();
-            if (reactor == null) {
-                player.displayClientMessage(ControlRoom.noReactor(level, pos), true);
-                return InteractionResult.CONSUME;
-            }
-            String refused = reactor.selectRod(column);
-            if (refused != null) player.displayClientMessage(Component.translatable("criticality.rod_select." + refused,
-                    name(column, be.depth), MAX_SELECTED).withStyle(ChatFormatting.GOLD), true);
-            be.refresh();
+            if (key >= 0) be.keys.press(level, pos, player, key, be.reactor(), () -> ControlRoom.noReactor(level, pos), be::refresh);
             return InteractionResult.CONSUME;
         }
     }
 
     public static class PanelBlockEntity extends ControlRoom.LinkedBlockEntity {
-        /** Synced, on the panel's top left block: the rods' columns in order, how far each is in, and its flags. */
-        int[] columns = new int[0];
-        byte[] inserted = new byte[0], flags = new byte[0];
-        int depth = 1;
-        private int lastKey = -1;
-        private long lastUse;
+        /** Synced, on the panel's top left block. */
+        final Keys keys = new Keys();
 
         public PanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -279,7 +261,39 @@ public final class RodSelect {
         void refresh() {
             // Only the top left block of a panel has anything to show
             boolean first = HeatDisplay.Screen.of(level, worldPosition, getBlockState()).origin().equals(worldPosition);
-            ReactorControllerBlockEntity r = first ? reactor() : null;
+            // Nothing here is saved, so the chunk need not be
+            if (keys.update(first ? reactor() : null)) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            CompoundTag tag = super.getUpdateTag(registries);
+            keys.save(tag);
+            return tag;
+        }
+
+        @Override
+        public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+            super.handleUpdateTag(tag, registries);
+            keys.load(tag);
+        }
+    }
+
+    /**
+     * What a Rod Select Panel shows of its reactor's rods, as a block of its own or over the faces of
+     * Control Desks or Mimic Boards: kept by the panel's top left block and synced to clients.
+     */
+    static final class Keys {
+        /** The rods' columns in order, how far each is in, and its flags. */
+        int[] columns = new int[0];
+        byte[] inserted = new byte[0], flags = new byte[0];
+        int depth = 1;
+        boolean reached, computer;
+        private int lastKey = -1;
+        private long lastUse;
+
+        /** Takes what the reactor shows, or nothing for none; true when that changed. */
+        boolean update(ReactorControllerBlockEntity r) {
             int[] newColumns = r == null ? new int[0] : r.rodColumns();
             byte[] newInserted = new byte[newColumns.length], newFlags = new byte[newColumns.length];
             for (int i = 0; i < newColumns.length; i++) {
@@ -289,12 +303,11 @@ public final class RodSelect {
             boolean newReached = r != null, newComputer = r != null && r.computers > 0;
             int newDepth = r == null ? 1 : r.mapDepth;
             if (newReached == reached && newComputer == computer && newDepth == depth && Arrays.equals(newColumns, columns)
-                    && Arrays.equals(newInserted, inserted) && Arrays.equals(newFlags, flags)) return;
+                    && Arrays.equals(newInserted, inserted) && Arrays.equals(newFlags, flags)) return false;
             reached = newReached;
             computer = newComputer;
             show(newDepth, newColumns, newInserted, newFlags);
-            // Nothing here is saved, so the chunk need not be
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            return true;
         }
 
         void show(int depth, int[] columns, byte[] inserted, byte[] flags) {
@@ -304,22 +317,66 @@ public final class RodSelect {
             this.flags = flags;
         }
 
-        @Override
-        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-            CompoundTag tag = super.getUpdateTag(registries);
+        /** The index of the key at a point of the layout, or -1. */
+        int at(Layout layout, float x, float y) {
+            if (columns.length == 0) return -1;
+            return Math.max(-1, Arrays.binarySearch(columns, layout.at(x, y)));
+        }
+
+        /** A player pressed a key at pos: selects its rod on the reactor, or lets it go. Calls changed after. */
+        void press(Level level, BlockPos pos, Player player, int key, ReactorControllerBlockEntity reactor,
+                   java.util.function.Supplier<Component> noReactor, Runnable changed) {
+            int column = columns[key];
+            // Holding the mouse button down uses the block over and over: one press is one press
+            long now = level.getGameTime();
+            boolean held = column == lastKey && now - lastUse < 6;
+            lastKey = column;
+            lastUse = now;
+            if (held) return;
+            click(level, pos, Criticality.CONTROL_BUTTON_SOUND.get(), 1.15f);
+            if (reactor == null) {
+                player.displayClientMessage(noReactor.get(), true);
+                return;
+            }
+            String refused = reactor.selectRod(column);
+            if (refused != null) player.displayClientMessage(Component.translatable("criticality.rod_select." + refused,
+                    name(column, depth), MAX_SELECTED).withStyle(ChatFormatting.GOLD), true);
+            changed.run();
+        }
+
+        /** What the crosshair label says of a key, or of the panel for -1. */
+        List<Component> label(int key) {
+            List<Component> lines = new ArrayList<>();
+            if (key < 0) {
+                lines.add(Component.translatable("block.criticality.rod_select_panel").withStyle(ChatFormatting.GOLD));
+            } else {
+                byte f = flags[key];
+                lines.add(Component.translatable("criticality.rod_select.rod", name(columns[key], depth)).withStyle(ChatFormatting.GOLD));
+                lines.add(Component.translatable("criticality.rod_select.inserted", inserted[key]));
+                lines.add(Component.translatable("criticality.rod_select.state." + ((f & AUTO) != 0 ? "auto" : (f & NO_DRIVE) != 0 ? "no_drive"
+                        : (f & SELECTED) != 0 ? "selected" : "free"))
+                        .withStyle((f & AUTO) != 0 ? ChatFormatting.RED : (f & SELECTED) != 0 ? ChatFormatting.YELLOW : ChatFormatting.GRAY));
+            }
+            if (!reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+            else if (!computer) lines.add(Component.translatable("criticality.rod_motion.no_computer").withStyle(ChatFormatting.DARK_RED));
+            return lines;
+        }
+
+        void save(CompoundTag tag) {
             tag.putInt("Depth", depth);
             tag.putIntArray("Columns", columns);
             tag.putByteArray("Inserted", inserted);
             tag.putByteArray("Flags", flags);
-            return tag;
+            tag.putBoolean("KeysReached", reached);
+            tag.putBoolean("KeysComputer", computer);
         }
 
-        @Override
-        public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
-            super.handleUpdateTag(tag, registries);
+        void load(CompoundTag tag) {
             int[] c = tag.getIntArray("Columns");
             byte[] i = tag.getByteArray("Inserted"), f = tag.getByteArray("Flags");
             if (c.length == i.length && c.length == f.length) show(tag.getInt("Depth"), c, i, f);
+            reached = tag.getBoolean("KeysReached");
+            computer = tag.getBoolean("KeysComputer");
         }
     }
 
@@ -353,6 +410,8 @@ public final class RodSelect {
 
     /** How far the tops of the knobs stand out of the surface of a desk they lie on, in pixels: where a player's eye meets them. */
     static final float MOTION_TOP = KEY_TOP;
+    /** How far the tops of a panel's keys stand out of the surface of a desk they lie on, in pixels. */
+    static final float SELECT_TOP = KEY_TOP;
 
     /**
      * What Rod Motion Controls know, as a block of their own or over the face of a Control Desk or
@@ -517,22 +576,7 @@ public final class RodSelect {
 
     static List<Component> label(PanelBlockEntity looked, BlockState state, Vec3 eye, BlockHitResult hit) {
         PanelBlockEntity be = origin(looked.getLevel(), hit.getBlockPos(), state);
-        if (be == null) return null;
-        List<Component> lines = new ArrayList<>();
-        int key = keyAt(looked.getLevel(), hit.getBlockPos(), state, eye, hit.getLocation(), be);
-        if (key < 0) {
-            lines.add(Component.translatable("block.criticality.rod_select_panel").withStyle(ChatFormatting.GOLD));
-        } else {
-            byte f = be.flags[key];
-            lines.add(Component.translatable("criticality.rod_select.rod", name(be.columns[key], be.depth)).withStyle(ChatFormatting.GOLD));
-            lines.add(Component.translatable("criticality.rod_select.inserted", be.inserted[key]));
-            lines.add(Component.translatable("criticality.rod_select.state." + ((f & AUTO) != 0 ? "auto" : (f & NO_DRIVE) != 0 ? "no_drive"
-                    : (f & SELECTED) != 0 ? "selected" : "free"))
-                    .withStyle((f & AUTO) != 0 ? ChatFormatting.RED : (f & SELECTED) != 0 ? ChatFormatting.YELLOW : ChatFormatting.GRAY));
-        }
-        if (!be.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
-        else if (!be.computer) lines.add(Component.translatable("criticality.rod_motion.no_computer").withStyle(ChatFormatting.DARK_RED));
-        return lines;
+        return be == null ? null : be.keys.label(keyAt(looked.getLevel(), hit.getBlockPos(), state, eye, hit.getLocation(), be));
     }
 
     static List<Component> label(MotionBlockEntity be, BlockState state, Vec3 eye, BlockHitResult hit) {
@@ -605,36 +649,60 @@ public final class RodSelect {
             HeatDisplay.Screen screen = HeatDisplay.Screen.of(be.getLevel(), be.getBlockPos(), be.getBlockState());
             // The top left block draws the whole panel
             if (!screen.origin().equals(be.getBlockPos())) return;
-            Layout layout = Layout.of(be.getBlockState(), be.columns, be.depth, screen.width(), screen.height());
-            double near = layout.cell() * NAMES_WITHIN;
-            boolean names = be.getLevel() == null || !(be.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
-                    || Vec3.atCenterOf(be.getBlockPos()).distanceTo(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera()
-                    .getPosition()) < near + Math.max(screen.width(), screen.height());
-            boolean blink = System.currentTimeMillis() / 250 % 2 == 0, moving = false;
-            for (byte f : be.flags) moving |= (f & MOVING) != 0;
-            long key = PanelMesh.mix(light, (long) java.util.Arrays.hashCode(be.columns) << 32 | be.depth);
-            key = PanelMesh.mix(key, (long) java.util.Arrays.hashCode(be.inserted) << 32 | java.util.Arrays.hashCode(be.flags) & 0xFFFFFFFFL);
-            key = PanelMesh.mix(key, (long) screen.width() << 32 | screen.height() << 16 | (names ? 1 : 0) | (moving && blink ? 2 : 0)
-                    | (be.reached ? 4 : 0) | (be.computer ? 8 : 0));
+            Layout layout = Layout.of(be.getBlockState(), be.keys.columns, be.keys.depth, screen.width(), screen.height());
+            boolean names = names(be.getLevel(), be.getBlockPos(), layout, screen.width(), screen.height()), blink = blink();
+            long key = meshKey(be.keys, light, screen.width(), screen.height(), names, blink);
             meshes.draw(be, key, pose, buffers, (p, b) -> lay(be, screen, layout, names, blink, p, b, light));
         }
 
         private void lay(PanelBlockEntity be, HeatDisplay.Screen screen, Layout layout, boolean names, boolean blinkOn, PoseStack pose,
                          MultiBufferSource buffers, int light) {
-            float w = layout.width(), h = layout.height(), cell = layout.cell();
             pose.pushPose();
             VertexConsumer vc = buffers.getBuffer(RenderType.textBackground());
-            toSurface(pose, vc, be.getBlockState(), w, screen.height(), 0, light);
+            toSurface(pose, vc, be.getBlockState(), layout.width(), screen.height(), 0, light);
+            drawKeys(font, pose, vc, buffers, be.keys, layout, screen.width(), screen.height(), names, blinkOn, light);
+            pose.popPose();
+        }
+
+        /** Whether the names on the keys are drawn: not from so far off that they cannot be read. */
+        static boolean names(Level level, BlockPos pos, Layout layout, int blocksWide, int blocksHigh) {
+            return level == null || !(level instanceof net.minecraft.client.multiplayer.ClientLevel)
+                    || Vec3.atCenterOf(pos).distanceTo(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera()
+                    .getPosition()) < layout.cell() * NAMES_WITHIN + Math.max(blocksWide, blocksHigh);
+        }
+
+        /** Lamps of moving rods blink four times a second. */
+        static boolean blink() {
+            return System.currentTimeMillis() / 250 % 2 == 0;
+        }
+
+        /** Everything the drawing of the keys goes by. */
+        static long meshKey(Keys keys, int light, int blocksWide, int blocksHigh, boolean names, boolean blink) {
+            boolean moving = false;
+            for (byte f : keys.flags) moving |= (f & MOVING) != 0;
+            long key = PanelMesh.mix(light, (long) java.util.Arrays.hashCode(keys.columns) << 32 | keys.depth);
+            key = PanelMesh.mix(key, (long) java.util.Arrays.hashCode(keys.inserted) << 32 | java.util.Arrays.hashCode(keys.flags) & 0xFFFFFFFFL);
+            return PanelMesh.mix(key, (long) blocksWide << 32 | blocksHigh << 16 | (names ? 1 : 0) | (moving && blink ? 2 : 0)
+                    | (keys.reached ? 4 : 0) | (keys.computer ? 8 : 0));
+        }
+
+        /**
+         * The keys on a surface laid out as layout, from its top left: x right, y toward the player, z
+         * out of it. On their own blocks or over the faces of desks alike.
+         */
+        static void drawKeys(Font font, PoseStack pose, VertexConsumer vc, MultiBufferSource buffers, Keys keys, Layout layout,
+                             int blocksWide, int blocksHigh, boolean names, boolean blinkOn, int light) {
+            float w = layout.width(), h = layout.height(), cell = layout.cell();
             Matrix4f m = pose.last().pose();
             deskTop(m, vc, w, h, light);
-            float readout = Layout.readout(screen.width(), screen.height());
+            float readout = Layout.readout(blocksWide, blocksHigh);
             box(m, vc, 1f, h - readout - 0.7f, w - 1f, h - 0.9f, 1.95f, 2.0f, WELL, light);
 
             float gap = cell * 0.07f, half = cell / 2 - gap;
             StringBuilder chosen = new StringBuilder();
-            for (int i = 0; i < be.columns.length; i++) {
-                int column = be.columns[i], in = Math.max(0, Math.min(100, be.inserted[i]));
-                byte f = be.flags[i];
+            for (int i = 0; i < keys.columns.length; i++) {
+                int column = keys.columns[i], in = Math.max(0, Math.min(100, keys.inserted[i]));
+                byte f = keys.flags[i];
                 boolean selected = (f & SELECTED) != 0, auto = (f & AUTO) != 0;
                 float x = layout.x(column), y = layout.y(column), inset = half * 0.12f;
                 // The key stands proud, and sits in when selected
@@ -649,14 +717,13 @@ public final class RodSelect {
                 int lamp = blink ? 0xFF4AE0E8 : in >= 95 ? LAMP_IN : in <= 5 ? LAMP_OUT : LAMP_PART;
                 box(m, vc, left, back, left + wide, front, top, top + 0.06f, LAMP_OFF, light);
                 box(m, vc, left, back, left + wide * (in <= 5 ? 1f : in / 100f), front, top + 0.06f, top + 0.16f, lamp, LightTexture.FULL_BRIGHT);
-                if (names) text(font, pose, buffers, name(column, be.depth), x, (front + y + half - inset) / 2, half * 1.6f, half * 0.85f,
+                if (names) text(font, pose, buffers, name(column, keys.depth), x, (front + y + half - inset) / 2, half * 1.6f, half * 0.85f,
                         top + 0.02f, INK, shine);
-                if (selected) chosen.append(chosen.isEmpty() ? "" : "   ").append(name(column, be.depth)).append(' ').append(in).append('%');
+                if (selected) chosen.append(chosen.isEmpty() ? "" : "   ").append(name(column, keys.depth)).append(' ').append(in).append('%');
             }
-            String line = !be.reached ? "NO SIGNAL" : !be.computer ? "NO COMPUTER" : chosen.isEmpty() ? "NO ROD SELECTED" : chosen.toString();
+            String line = !keys.reached ? "NO SIGNAL" : !keys.computer ? "NO COMPUTER" : chosen.isEmpty() ? "NO ROD SELECTED" : chosen.toString();
             text(font, pose, buffers, line, w / 2, h - readout / 2 - 0.8f, w - 3f, readout * 0.6f, 2.03f,
-                    be.reached && be.computer ? GLOW_TEXT : 0xFFE8402A, LightTexture.FULL_BRIGHT);
-            pose.popPose();
+                    keys.reached && keys.computer ? GLOW_TEXT : 0xFFE8402A, LightTexture.FULL_BRIGHT);
         }
 
         @Override
