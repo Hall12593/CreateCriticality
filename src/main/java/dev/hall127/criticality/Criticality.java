@@ -533,7 +533,8 @@ public class Criticality {
     public static final DeferredBlock<ControlRoom.ScramButtonBlock> SCRAM_BUTTON = BLOCKS.registerBlock("scram_button",
             ControlRoom.ScramButtonBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED)
                     .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
-    public static final DeferredItem<BlockItem> SCRAM_BUTTON_ITEM = ITEMS.registerSimpleBlockItem("scram_button", SCRAM_BUTTON);
+    public static final DeferredItem<BlockItem> SCRAM_BUTTON_ITEM = ITEMS.register("scram_button",
+            () -> new ControlRoom.ScramItem(SCRAM_BUTTON.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControlRoom.LinkedBlockEntity>> SCRAM_BUTTON_BE =
             BLOCK_ENTITY_TYPES.register("scram_button", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new ControlRoom.LinkedBlockEntity(Criticality.SCRAM_BUTTON_BE.get(), pos, state),

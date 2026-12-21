@@ -51,8 +51,14 @@ public final class ControlRoom {
 
     /** The reactor a control at pos acts on: the one its cables reach (or, with cables not required, the nearest). */
     static ReactorControllerBlockEntity reactor(Level level, BlockPos pos) {
-        if (SignalNetwork.required()) return SignalNetwork.onlyReactor(level, List.of(pos));
-        return ReactorControllerBlockEntity.nearest(level, pos, 128);
+        return reactor(level, List.of(pos));
+    }
+
+    /** The reactor a control that cables may come to at any of these blocks acts on. */
+    static ReactorControllerBlockEntity reactor(Level level, List<BlockPos> from) {
+        if (from.isEmpty()) return null;
+        if (SignalNetwork.required()) return SignalNetwork.onlyReactor(level, from);
+        return ReactorControllerBlockEntity.nearest(level, from.getFirst(), 128);
     }
 
     /** Whether a stack is a wrench: Create's, or any in the common wrench tag. */
@@ -62,7 +68,11 @@ public final class ControlRoom {
 
     /** Why a control at pos has no reactor, for the player. */
     static Component noReactor(Level level, BlockPos pos) {
-        boolean many = SignalNetwork.required() && SignalNetwork.reactors(level, List.of(pos)).size() > 1;
+        return noReactor(level, List.of(pos));
+    }
+
+    static Component noReactor(Level level, List<BlockPos> from) {
+        boolean many = SignalNetwork.required() && SignalNetwork.reactors(level, from).size() > 1;
         return Component.translatable(many ? "criticality.control.many_reactors" : "criticality.control.no_reactor")
                 .withStyle(ChatFormatting.RED);
     }
@@ -254,6 +264,22 @@ public final class ControlRoom {
                 level.setBlock(pos, state.setValue(PRESSED, false), Block.UPDATE_ALL);
                 level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 1f, 0.5f);
             }
+        }
+    }
+
+    /**
+     * The SCRAM Button's item: placed on a wall or floor it is a button of its own; put into a free
+     * quarter of a Mimic Board, a Control Desk or a control panel, it goes in there like the other controls.
+     */
+    public static class ScramItem extends net.minecraft.world.item.BlockItem {
+        public ScramItem(Block block, Properties properties) {
+            super(block, properties);
+        }
+
+        @Override
+        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+            InteractionResult into = PanelControls.ControlItem.into(context, PanelControls.Kind.SCRAM);
+            return into != null ? into : super.useOn(context);
         }
     }
 

@@ -33,11 +33,14 @@ public class ControlSetupScreen extends Screen {
     private boolean emergency, swapped;
     /** Whether the control has lamps to swap. */
     private final boolean lamps;
+    /** A SCRAM Button links to nothing and is always covered: it only takes a name. */
+    private final boolean scram;
     private int scroll;
 
     private ControlSetupScreen(ControlSetupPacket.Open from, PanelControls.Kind kind) {
         super(Component.translatable(kind.item().getDescriptionId()));
         lamps = kind.lamps();
+        scram = kind == PanelControls.Kind.SCRAM;
         emergency = from.emergency();
         swapped = from.swapped();
         this.from = from;
@@ -68,8 +71,8 @@ public class ControlSetupScreen extends Screen {
         box.setMaxLength(ControlSetupPacket.MAX);
         box.setValue(name);
         box.setResponder(s -> name = s);
-        for (int i = 0; i < Math.min(ROWS, machines.size()); i++) addRenderableWidget(new Row(x, y + LIST + 1 + i * MachineRow.HIGH, i));
-        addRenderableWidget(new Tick(x, y + HEIGHT - 53, "criticality.control.option.emergency", () -> emergency, () -> emergency = !emergency));
+        if (!scram) for (int i = 0; i < Math.min(ROWS, machines.size()); i++) addRenderableWidget(new Row(x, y + LIST + 1 + i * MachineRow.HIGH, i));
+        if (!scram) addRenderableWidget(new Tick(x, y + HEIGHT - 53, "criticality.control.option.emergency", () -> emergency, () -> emergency = !emergency));
         if (lamps) addRenderableWidget(new Tick(x, y + HEIGHT - 40, "criticality.control.option.swapped", () -> swapped, () -> swapped = !swapped));
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> done()).bounds(x, y + HEIGHT - 24, 100, 18).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(x + WIDTH - 116, y + HEIGHT - 24, 100, 18).build());
@@ -105,6 +108,10 @@ public class ControlSetupScreen extends Screen {
         graphics.fill(x, y, x + WIDTH, y + HEIGHT, PLATE);
         graphics.drawCenteredString(font, title, width / 2, y + 6, INK);
         graphics.drawString(font, Component.translatable("criticality.control.name"), x + 8, y + 23, INK, false);
+        if (scram) {
+            graphics.drawWordWrap(font, Component.translatable("criticality.control.scram_setup"), x + 8, y + LIST + 5, WIDTH - 16, INK);
+            return;
+        }
         graphics.fill(x + 7, y + LIST, x + WIDTH - 7, y + LIST + 2 + tall, WELL);
         if (machines.isEmpty()) graphics.drawWordWrap(font, Component.translatable("criticality.control.no_machines"), x + 12, y + LIST + 5, WIDTH - 24, INK);
         if (machines.size() > ROWS) {

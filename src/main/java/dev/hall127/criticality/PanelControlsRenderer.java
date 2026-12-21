@@ -44,12 +44,18 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
             if (slot == null) continue;
             key = PanelMesh.mix(key, (long) slot.kind.ordinal() << 32 | slot.reached << 8 | slot.state);
             key = PanelMesh.mix(key, (long) slot.paint << 32 | slot.position & 0xFFFFFFFFL);
-            key = PanelMesh.mix(key, (long) slot.working << 32 | (slot.emergency ? 1 : 0) | (slot.open ? 2 : 0) | (slot.swapped ? 4 : 0) | (dark(slot, time) ? 8 : 0));
+            key = PanelMesh.mix(key, (long) slot.working << 32 | (slot.emergency ? 1 : 0) | (slot.open ? 2 : 0) | (slot.swapped ? 4 : 0) | (dark(slot, time) ? 8 : 0)
+                    | (flashing(slot, time) ? 16 : 0));
             // A knob or button springs back for half a second after it was used
             float since = time - slot.movedAt;
-            if (since >= 0 && since < 10) key = PanelMesh.mix(key, Float.floatToIntBits(time));
+            if (since >= 0 && since < 20) key = PanelMesh.mix(key, Float.floatToIntBits(time));
         }
         meshes.draw(panel, key, pose, buffers, (p, b) -> lay(panel, time, p, b, light));
+    }
+
+    /** Whether a SCRAM Button's cap is lit just now: it flashes while a SCRAM stands. */
+    private static boolean flashing(PanelControls.Slot slot, float time) {
+        return slot.kind == PanelControls.Kind.SCRAM && slot.working > 0 && (long) time / 10 % 2 == 0;
     }
 
     /** Whether the lamp of a lever that its machines are out of step with is dark just now: it blinks. */
@@ -80,6 +86,7 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
                 case KNOB -> knob(pose, vc, slot, cx, cy, time, light);
                 case BUTTON -> button(pose, vc, slot, cx, cy, time, light);
                 case BREAKER -> breaker(pose, vc, slot, cx, cy, time, light);
+                case SCRAM -> scram(pose, buffers, vc, slot, cx, cy, time, light);
             }
             if (slot.state != PanelControls.OK) {
                 String wrong = slot.state == PanelControls.NO_SIGNAL ? "NO SIGNAL" : slot.state == PanelControls.PARTLY ? slot.reached + " OF " + slot.links.size() : "NOT LINKED";
@@ -93,7 +100,8 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
         }
         // Glass last, over everything it covers
         for (int i = 0; i < 4; i++)
-            if (panel.slots[i] != null && panel.slots[i].emergency) cover(pose, vc, (i & 1) == 0 ? -4f : 4f, (i & 2) == 0 ? -4f : 4f, panel.slots[i].open, light);
+            if (panel.slots[i] != null && panel.slots[i].kind == PanelControls.Kind.SCRAM) scramCover(pose, vc, (i & 1) == 0 ? -4f : 4f, (i & 2) == 0 ? -4f : 4f, panel.slots[i].open, light);
+            else if (panel.slots[i] != null && panel.slots[i].emergency) cover(pose, vc, (i & 1) == 0 ? -4f : 4f, (i & 2) == 0 ? -4f : 4f, panel.slots[i].open, light);
         pose.popPose();
     }
 
@@ -110,6 +118,7 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
     }
 
     private static int face(PanelControls.Slot slot) {
+        if (slot.kind == PanelControls.Kind.SCRAM) return 0xFFB01E1A;
         if (slot.emergency) return 0xFF7E1F1A;
         return slot.paint >= 0 && slot.kind != PanelControls.Kind.BUTTON ? mix(PLATE, DyeColor.byId(slot.paint).getTextureDiffuseColor(), 0.75f) : PLATE;
     }
@@ -252,6 +261,39 @@ public class PanelControlsRenderer implements BlockEntityRenderer<PanelControls.
         box(m, vc, cx - 2.0f, cy - 1.6f, cx + 2.0f, cy + 1.6f, 1.8f, top, cap, light);
         box(m, vc, cx - 1.6f, cy - 2.0f, cx + 1.6f, cy + 2.0f, 1.8f, top, cap, light);
         box(m, vc, cx - 1.2f, cy - 1.2f, cx + 0.4f, cy - 0.6f, top, top + 0.05f, mix(cap, 0xFFFFFFFF, 0.35f), light);
+    }
+
+    /**
+     * The SCRAM Button as it is on a wall: marked SCRAM, a square grey cap in a black guard, red
+     * while a SCRAM stands. Its cover is its own, over the guard only, so the marks stay in sight.
+     */
+    private void scram(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, PanelControls.Slot slot, float cx, float cy,
+                       float time, int light) {
+        Matrix4f m = pose.last().pose();
+        text(pose, buffers, "SCRAM", cx, cy - 3.55f, 0.09f, 5.0f, 1.2f, WHITE, light);
+        box(m, vc, cx - 2.5f, cy - 2.6f, cx + 2.5f, cy + 2.6f, 1.0f, 1.5f, GUARD, light);
+        boolean lit = flashing(slot, time);
+        float since = time - slot.movedAt;
+        float top = since >= 0 && since < 20 ? 1.8f : 2.4f;
+        int cap = lit ? 0xFFFF5040 : CAP;
+        box(m, vc, cx - 1.8f, cy - 2.0f, cx + 1.8f, cy + 2.0f, 1.5f, top, cap, lit ? FULL : light);
+        box(m, vc, cx - 1.4f, cy - 1.6f, cx - 0.2f, cy - 1.1f, top, top + 0.05f, mix(cap, 0xFFFFFFFF, 0.35f), lit ? FULL : light);
+    }
+
+    /** The SCRAM Button's clear cover, hinged on the guard's top edge, swung up and back when open. */
+    private static void scramCover(PoseStack pose, VertexConsumer vc, float cx, float cy, boolean open, int light) {
+        pose.pushPose();
+        pose.translate(cx, cy - 2.7f, 1.5f);
+        if (open) pose.mulPose(Axis.XP.rotationDegrees(115f));
+        Matrix4f c = pose.last().pose();
+        int glass = 0x70C8E6FF, rim = 0xE0B8C4CC;
+        box(c, vc, -2.7f, 0f, 2.7f, 5.45f, 1.6f, 1.9f, glass, light);
+        box(c, vc, -2.7f, 0f, -2.4f, 5.45f, 0f, 1.6f, glass, light);
+        box(c, vc, 2.4f, 0f, 2.7f, 5.45f, 0f, 1.6f, glass, light);
+        box(c, vc, -2.4f, 5.15f, 2.4f, 5.45f, 0f, 1.6f, glass, light);
+        box(c, vc, -2.4f, 0f, 2.4f, 0.3f, 0f, 1.6f, glass, light);
+        box(c, vc, -2.7f, 5.15f, 2.7f, 5.45f, 1.6f, 2.0f, rim, light);
+        pose.popPose();
     }
 
     private void text(PoseStack pose, MultiBufferSource buffers, String s, float cx, float y, float scale, float width,

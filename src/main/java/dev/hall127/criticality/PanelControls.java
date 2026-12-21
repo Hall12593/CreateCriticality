@@ -70,6 +70,8 @@ import java.util.stream.Collectors;
  * <li>Push Button: a press. A dye paints its cap.</li>
  * <li>Breaker Control: a button to close or start and one to open or stop, under two lamps that
  * show how the machines stand.</li>
+ * <li>SCRAM Button: set into a quarter, it SCRAMs the reactor the cables reach, under a cover that
+ * is always there. It links to nothing.</li>
  * </ul>
  */
 public final class PanelControls {
@@ -110,7 +112,7 @@ public final class PanelControls {
     }
 
     enum Kind {
-        SPEED_LEVER, SWITCH, KNOB, BUTTON, BREAKER;
+        SPEED_LEVER, SWITCH, KNOB, BUTTON, BREAKER, SCRAM;
 
         String id() {
             return switch (this) {
@@ -119,6 +121,7 @@ public final class PanelControls {
                 case KNOB -> "control_knob";
                 case BUTTON -> "push_button";
                 case BREAKER -> "breaker_control";
+                case SCRAM -> "scram_button";
             };
         }
 
@@ -129,6 +132,7 @@ public final class PanelControls {
                 case KNOB -> Criticality.CONTROL_KNOB_ITEM.get();
                 case BUTTON -> Criticality.PUSH_BUTTON_ITEM.get();
                 case BREAKER -> Criticality.BREAKER_CONTROL_ITEM.get();
+                case SCRAM -> Criticality.SCRAM_BUTTON_ITEM.get();
             };
         }
 
@@ -245,7 +249,7 @@ public final class PanelControls {
             ItemStack stack = new ItemStack(kind.item());
             if (!links.isEmpty()) ControlItem.setLinks(stack, at());
             if (paint >= 0) ControlItem.setPaint(stack, paint);
-            if (emergency || swapped) CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            if (kind != Kind.SCRAM && (emergency || swapped)) CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
                 if (emergency) tag.putBoolean("Emergency", true);
                 if (swapped) tag.putBoolean("Swapped", true);
             });
@@ -317,6 +321,15 @@ public final class PanelControls {
 
         /** Everything linked in turn, null for what is out of reach; notes how it stands. */
         private List<Target> look(Level level, List<BlockPos> from) {
+            if (kind == Kind.SCRAM) {
+                // Not linked: it works the one reactor the cables reach, and its lamp shows a SCRAM standing
+                ReactorControllerBlockEntity reactor = ControlRoom.reactor(level, from);
+                reached = reactor == null ? 0 : 1;
+                working = reactor != null && !reactor.scram.isEmpty() ? 1 : 0;
+                astray = 0;
+                state = reactor == null ? NO_SIGNAL : OK;
+                return List.of();
+            }
             List<Target> found = new ArrayList<>(links.size());
             for (Link link : links) found.add(target(level, from, link));
             reached = working = astray = 0;
@@ -390,7 +403,7 @@ public final class PanelControls {
             if (!(dye || sponge) || !(panel(level, pos) instanceof PanelBlockEntity panel))
                 return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             Slot slot = panel.slots[aimed(state, pos, hit)];
-            if (slot == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if (slot == null || slot.kind == Kind.SCRAM) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             int paint = dye ? ((DyeItem) stack.getItem()).getDyeColor().getId() : -1;
             if (slot.paint == paint) return ItemInteractionResult.FAIL;
             if (level.isClientSide()) return ItemInteractionResult.SUCCESS;
@@ -523,6 +536,7 @@ public final class PanelControls {
         /** Sets whether the control in slot index is for emergencies only, and which way round its lamps are. */
         void options(int index, boolean emergency, boolean swapped) {
             Slot slot = slots[index];
+            if (slot != null && slot.kind == Kind.SCRAM) emergency = true;
             if (slot == null || level == null || slot.emergency == emergency && slot.swapped == swapped) return;
             slot.emergency = emergency;
             slot.swapped = swapped && slot.kind.lamps();
@@ -535,6 +549,10 @@ public final class PanelControls {
             Slot slot = slots[index];
             if (slot == null || level == null) return;
             long now = level.getGameTime();
+            if (slot.kind == Kind.SCRAM) {
+                scram(slot, now, player);
+                return;
+            }
             List<Target> all = slot.look(level, points()), targets = all.stream().filter(Objects::nonNull).toList();
             switch (slot.kind) {
                 case SPEED_LEVER -> {
@@ -579,10 +597,26 @@ public final class PanelControls {
             sync();
         }
 
+        /** A SCRAM Button set into a quarter, pressed with its cover up. */
+        private void scram(Slot slot, long now, Player player) {
+            slot.movedAt = now;
+            level.playSound(null, worldPosition, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 1f, 0.6f);
+            ReactorControllerBlockEntity reactor = ControlRoom.reactor(level, points());
+            if (reactor == null) {
+                if (player != null) player.displayClientMessage(ControlRoom.noReactor(level, points()), true);
+            } else {
+                reactor.manualScram();
+                if (player != null) player.displayClientMessage(Component.translatable("criticality.scram_button.pressed")
+                        .withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
+            }
+            setChanged();
+            sync();
+        }
+
         /** Links the control in slot index to these and no others. */
         void link(int index, List<BlockPos> to) {
             Slot slot = slots[index];
-            if (slot == null || level == null || to.equals(slot.at())) return;
+            if (slot == null || level == null || slot.kind == Kind.SCRAM || to.equals(slot.at())) return;
             slot.link(to);
             sync();
             level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.3f, 1.6f);
@@ -771,6 +805,31 @@ public final class PanelControls {
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
 
+            InteractionResult into = into(context, kind);
+            if (into != null) return into;
+
+            BlockPlaceContext place = new BlockPlaceContext(context);
+            if (!place.canPlace()) return InteractionResult.FAIL;
+            BlockPos at = place.getClickedPos();
+            BlockState state = Criticality.CONTROL_PANEL.get().getStateForPlacement(place);
+            if (state == null) return InteractionResult.FAIL;
+            if (!level.isClientSide()) {
+                level.setBlock(at, state, Block.UPDATE_ALL);
+                if (level.getBlockEntity(at) instanceof PanelBlockEntity panel)
+                    insert(panel, ReactorGauge.Frame.of(state).slotAt(at, context.getClickLocation()), kind, context.getItemInHand(), player);
+                level.playSound(null, at, state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8f, 1.1f);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        /**
+         * Puts a control of this kind into the quarter clicked of a Mimic Board, a Control Desk or a
+         * control panel. Null when the click was on none of them, for the item to be placed as it is.
+         */
+        static InteractionResult into(UseOnContext context, Kind kind) {
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            Player player = context.getPlayer();
             // Nothing goes into the second face of a corner board
             if (MimicBoard.secondFace(level, pos, context.getClickedFace())) return InteractionResult.FAIL;
             // Into a free quarter of a Mimic Board
@@ -778,7 +837,7 @@ public final class PanelControls {
                     && context.getClickedFace() == MimicBoard.front(level.getBlockState(pos))) {
                 int index = ReactorGauge.Frame.of(level.getBlockState(pos)).slotAt(pos, context.getClickLocation());
                 if (board.taken(index)) return InteractionResult.FAIL;
-                if (!level.isClientSide()) insert(board.controls, index, context.getItemInHand(), player);
+                if (!level.isClientSide()) insert(board.controls, index, kind, context.getItemInHand(), player);
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
 
@@ -793,34 +852,26 @@ public final class PanelControls {
                         && face.getStepZ() == Math.round(frame.normal().z)) {
                     int index = frame.slotAt(panelPos, context.getClickLocation());
                     if (panel.slots[index] != null) return InteractionResult.FAIL;
-                    if (!level.isClientSide()) insert(panel, index, context.getItemInHand(), player);
+                    if (!level.isClientSide()) insert(panel, index, kind, context.getItemInHand(), player);
                     return InteractionResult.sidedSuccess(level.isClientSide());
                 }
                 if (panelPos != pos) return InteractionResult.FAIL;
             }
 
-            BlockPlaceContext place = new BlockPlaceContext(context);
-            if (!place.canPlace()) return InteractionResult.FAIL;
-            BlockPos at = place.getClickedPos();
-            BlockState state = Criticality.CONTROL_PANEL.get().getStateForPlacement(place);
-            if (state == null) return InteractionResult.FAIL;
-            if (!level.isClientSide()) {
-                level.setBlock(at, state, Block.UPDATE_ALL);
-                if (level.getBlockEntity(at) instanceof PanelBlockEntity panel)
-                    insert(panel, ReactorGauge.Frame.of(state).slotAt(at, context.getClickLocation()), context.getItemInHand(), player);
-                level.playSound(null, at, state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8f, 1.1f);
-            }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return null;
         }
 
-        private void insert(PanelBlockEntity panel, int index, ItemStack stack, Player player) {
+        private static void insert(PanelBlockEntity panel, int index, Kind kind, ItemStack stack, Player player) {
             Slot slot = new Slot();
             slot.kind = kind;
-            slot.link(links(stack));
-            slot.paint = paint(stack);
             CompoundTag options = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-            slot.emergency = options.getBoolean("Emergency");
-            slot.swapped = options.getBoolean("Swapped");
+            if (kind == Kind.SCRAM) slot.emergency = true;
+            else {
+                slot.link(links(stack));
+                slot.paint = paint(stack);
+                slot.emergency = options.getBoolean("Emergency");
+                slot.swapped = options.getBoolean("Swapped");
+            }
             Component custom = stack.get(DataComponents.CUSTOM_NAME);
             if (custom != null) slot.name = custom.getString().strip();
             if (slot.name.length() > ControlSetupPacket.MAX) slot.name = slot.name.substring(0, ControlSetupPacket.MAX);
@@ -859,6 +910,9 @@ public final class PanelControls {
             default -> {}
         }
         if (slot.emergency) lines.add(Component.translatable(slot.open ? "criticality.control.emergency_open" : "criticality.control.emergency").withStyle(ChatFormatting.GOLD));
+        if (slot.kind == Kind.SCRAM && slot.reached > 0)
+            lines.add(Component.translatable(slot.working > 0 ? "criticality.switch_panel.scram_standing" : "criticality.switch_panel.no_scram")
+                    .withStyle(slot.working > 0 ? ChatFormatting.RED : ChatFormatting.GRAY));
         if (slot.state == UNLINKED) {
             lines.add(Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.DARK_RED));
             return lines;

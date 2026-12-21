@@ -71,7 +71,8 @@ public final class ControlSetupPacket {
     static void open(ServerPlayer player, PanelControls.PanelBlockEntity panel, int index) {
         if (!player.mayBuild() || !(panel.getLevel() instanceof ServerLevel level)) return;
         PanelControls.Slot slot = panel.slots[index];
-        PacketDistributor.sendToPlayer(player, new Open(panel.getBlockPos(), index, slot.name, slot.emergency, slot.swapped, slot.at(), machines(level, panel.points(), panel.getBlockPos(), slot.at())));
+        PacketDistributor.sendToPlayer(player, new Open(panel.getBlockPos(), index, slot.name, slot.emergency, slot.swapped, slot.at(),
+                slot.kind == PanelControls.Kind.SCRAM ? List.of() : machines(level, panel.points(), panel.getBlockPos(), slot.at())));
     }
 
     /** Everything a control at these blocks can work, with what it works already. */
