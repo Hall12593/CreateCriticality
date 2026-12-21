@@ -321,7 +321,7 @@ public final class CustomAnnunciator {
         Set<BlockPos> found = new LinkedHashSet<>();
         for (BlockPos at : panels)
             for (BlockPos next : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
-                if (level.isLoaded(next) && !found.contains(next) && level.getBlockEntity(next) instanceof MimicBoard.BoardBlockEntity board && MimicBoard.joins(as, at, board.getBlockState(), next))
+                if (level.isLoaded(next) && !found.contains(next) && MimicBoard.board(level, as, next) instanceof MimicBoard.BoardBlockEntity board && MimicBoard.joins(as, at, board.getBlockState(), next))
                     found.addAll(board.points());
         found.removeIf(p -> !SignalNetwork.cabled(level, p));
         return found.isEmpty() ? List.of(pos) : List.copyOf(found);

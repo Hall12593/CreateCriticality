@@ -162,7 +162,7 @@ final class MimicLive {
             MimicBoard.BoardBlockEntity be = MimicBoard.board(level, state, at.pos());
             MimicBoard.Mark mark = be == null ? null : be.at(at.x(), at.y());
             // What stands on the desk under a board is named for itself
-            if (be == null || be.getBlockState() != state || mark != null && mark.symbol == symbol) return null;
+            if (be == null || MimicBoard.plain(be.getBlockState()) != MimicBoard.plain(state) || mark != null && mark.symbol == symbol) return null;
             if (mark != null && mark.symbol == MimicBoard.Symbol.LABEL && !mark.text.isEmpty()) return mark.text;
         }
         return null;
@@ -205,7 +205,7 @@ final class MimicLive {
     /** Brings a board's lit traces up to date, with the rest of its surface. */
     static void follow(MimicBoard.BoardBlockEntity board) {
         if (board.litAt == epoch || board.getLevel() == null) return;
-        new Surface(board).follow();
+        new Plant(board).follow();
     }
 
     /** How many points from a symbol's middle its drawing reaches. */
@@ -218,51 +218,71 @@ final class MimicLive {
         return (left || right || up || down) && (left != right || up != down);
     }
 
-    /** One surface of boards being followed. */
-    private static final class Surface {
-        private final Level level;
-        private final BlockState state;
-        private final Map<BlockPos, MimicBoard.BoardBlockEntity> boards = new HashMap<>();
+    /** Every surface of boards joined to one, round inside corners too, being followed. */
+    private static final class Plant {
+        private final Map<BlockState, Surface> surfaces = new java.util.LinkedHashMap<>();
+        private final Map<MimicBoard.BoardBlockEntity, Surface> of = new java.util.IdentityHashMap<>();
         private final Deque<Arrival> open = new ArrayDeque<>();
+        /** The points where a trace went round a corner already, with its colour. */
+        private final java.util.Set<List<Object>> crossed = new java.util.HashSet<>();
 
-        private record Arrival(MimicBoard.Spot at, int colour) {}
-
-        Surface(MimicBoard.BoardBlockEntity first) {
-            level = first.getLevel();
-            state = first.getBlockState();
-            BlockPos right = HeatDisplay.step(state, false), down = HeatDisplay.step(state, true);
-            Deque<BlockPos> next = new ArrayDeque<>(List.of(first.getBlockPos()));
-            boards.put(first.getBlockPos(), first);
-            while (!next.isEmpty()) {
-                BlockPos at = next.poll();
-                for (BlockPos p : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
-                    if (boards.size() < MOST_BOARDS && !boards.containsKey(p) && MimicBoard.board(level, state, p) instanceof MimicBoard.BoardBlockEntity be
-                            && MimicBoard.joins(boards.get(at), be)) {
-                        boards.put(p, be);
-                        next.add(p);
-                    }
-            }
+        Plant(MimicBoard.BoardBlockEntity first) {
+            MimicBoard.faces(first, MOST_BOARDS).forEach((face, state) -> {
+                Surface surface = surfaces.computeIfAbsent(state, s -> new Surface(this, first.getLevel(), s));
+                surface.boards.put(face.getBlockPos(), face);
+                of.put(face, surface);
+            });
         }
 
         void follow() {
             boolean live = false;
-            for (MimicBoard.BoardBlockEntity board : boards.values()) {
-                Arrays.fill(board.lit, false);
-                board.litAt = epoch;
-                for (MimicBoard.Mark mark : board.marks) {
-                    mark.fed = false;
-                    if (mark.link == null) continue;
-                    live = true;
-                    if (mark.status == ON && !mark.symbol.gate() && mark.symbol != MimicBoard.Symbol.METER)
-                        open.add(new Arrival(new MimicBoard.Spot(board.getBlockPos(), mark.x, mark.y), 0));
+            for (Surface surface : surfaces.values())
+                for (MimicBoard.BoardBlockEntity board : surface.boards.values()) {
+                    Arrays.fill(board.lit, false);
+                    board.litAt = epoch;
+                    for (MimicBoard.Mark mark : board.marks) {
+                        mark.fed = false;
+                        if (mark.link == null) continue;
+                        live = true;
+                        if (mark.status == ON && !mark.symbol.gate() && mark.symbol != MimicBoard.Symbol.METER)
+                            open.add(new Arrival(surface, new MimicBoard.Spot(board.getBlockPos(), mark.x, mark.y), 0));
+                    }
                 }
+            for (Surface surface : surfaces.values())
+                for (MimicBoard.BoardBlockEntity board : surface.boards.values()) {
+                    board.live = live;
+                    if (live) for (MimicBoard.Mark mark : board.marks)
+                        if (mark.link == null && mark.symbol.source()) open.add(new Arrival(surface, new MimicBoard.Spot(board.getBlockPos(), mark.x, mark.y), 0));
+                }
+            while (!open.isEmpty()) {
+                Arrival next = open.poll();
+                next.on.spread(next);
             }
-            for (MimicBoard.BoardBlockEntity board : boards.values()) {
-                board.live = live;
-                if (live) for (MimicBoard.Mark mark : board.marks)
-                    if (mark.link == null && mark.symbol.source()) open.add(new Arrival(new MimicBoard.Spot(board.getBlockPos(), mark.x, mark.y), 0));
-            }
-            while (!open.isEmpty()) spread(open.poll());
+        }
+
+        /** A trace that reaches the seam of a corner board goes on, in its colour, on the other face. */
+        void round(MimicBoard.BoardBlockEntity face, MimicBoard.Spot at, int colour) {
+            MimicBoard.Spot other = MimicBoard.across(face, at);
+            Surface there = other == null ? null : of.get(face.twin());
+            if (there != null && crossed.add(List.of(face, at, colour))) open.add(new Arrival(there, other, colour));
+        }
+    }
+
+    private record Arrival(Surface on, MimicBoard.Spot at, int colour) {}
+
+    /** One surface of boards being followed. */
+    private static final class Surface {
+        private final Plant plant;
+        private final Level level;
+        private final BlockState state;
+        private final Map<BlockPos, MimicBoard.BoardBlockEntity> boards = new HashMap<>();
+        private final Deque<Arrival> open;
+
+        Surface(Plant plant, Level level, BlockState state) {
+            this.plant = plant;
+            this.level = level;
+            this.state = state;
+            open = plant.open;
         }
 
         /** Lights the traces that go on from a point reached along one of this colour (0: from a symbol, any colour). */
@@ -312,8 +332,10 @@ final class MimicLive {
                 int i = MimicBoard.index(s);
                 if (on.traces[i] == 0 || on.lit[i] || colour != 0 && on.traces[i] != colour) continue;
                 on.lit[i] = true;
-                open.add(new Arrival(s.from().equals(at) ? to : s.from(), on.traces[i]));
+                open.add(new Arrival(this, s.from().equals(at) ? to : s.from(), on.traces[i]));
             }
+            MimicBoard.BoardBlockEntity here = boards.get(at.pos());
+            if (here != null && here.twin() != null) plant.round(here, at, colour);
         }
 
         /** The colours of the traces that go left, right, up and down from a point; 0 for none. */

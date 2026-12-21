@@ -49,9 +49,37 @@ final class NuclearConnectedTextures {
         wrap(models, Criticality.PRESSURE_TANK, PRESSURE_TANK);
         // Boards join only those facing the same way, and the desks under them: a trace runs on from one to the next
         wrap(models, Criticality.MIMIC_BOARD, new SimpleCTBehaviour(MIMIC_BOARD) {
+            // Mods that cull faces their own way (More Culling) may call a corner's faces hidden: join them anyway
+            @Override
+            public boolean buildContextForOccludedDirections() {
+                return true;
+            }
+
             @Override
             public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter reader, BlockPos pos, BlockPos otherPos, Direction face) {
-                return state == other ? super.connectsTo(state, other, reader, pos, otherPos, face) : MimicBoard.joins(state, pos, other, otherPos);
+                BlockState own = MimicBoard.faceOf(state, face);
+                if (own == null || MimicBoard.second(state) == null && MimicBoard.second(other) == null)
+                    return state == other ? super.connectsTo(state, other, reader, pos, otherPos, face) : MimicBoard.joins(state, pos, other, otherPos);
+                // Over the seam of an inside corner the frame runs on round it
+                BlockPos step = otherPos.subtract(pos), across = seam(state, own);
+                if (across != null && step.getX() * across.getX() + step.getY() * across.getY() + step.getZ() * across.getZ() == 1) {
+                    // Corner to corner: only where the board above or below turns the same way
+                    BlockPos up = step.subtract(across);
+                    if (up.equals(BlockPos.ZERO)) return true;
+                    BlockState next = reader.getBlockState(pos.offset(up)), nextOwn = MimicBoard.faceOf(next, face);
+                    return nextOwn != null && across.equals(seam(next, nextOwn)) && MimicBoard.joins(own, pos, nextOwn, pos.offset(up));
+                }
+                BlockState theirs = MimicBoard.faceOf(other, face);
+                return theirs != null && MimicBoard.joins(own, pos, theirs, otherPos);
+            }
+
+            /** The way from a face of a corner board to the wall its other face lines; null for a board with one face. */
+            private static BlockPos seam(BlockState state, BlockState own) {
+                BlockState second = MimicBoard.second(state);
+                if (second == null) return null;
+                BlockState other = own == second ? MimicBoard.plain(state) : second;
+                Direction back = MimicBoard.front(other).getOpposite();
+                return new BlockPos(back.getStepX(), back.getStepY(), back.getStepZ());
             }
         });
         // Only the top of a desk joins, to those beside it in its row and the boards over it; its picture turns with the desk

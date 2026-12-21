@@ -2010,6 +2010,15 @@ public final class NuclearPonderScenes {
             if (piece != null) piece.apply();
         });
         scene.idle(90);
+        // A second board in the corner block, against the other wall
+        net.minecraft.world.phys.Vec3 turn = util.vector().blockSurface(util.grid().at(1, 2, 4), Direction.WEST);
+        scene.overlay().showControls(turn, Pointing.DOWN, 40).rightClick().withItem(new ItemStack(Criticality.MIMIC_BOARD_ITEM.get()));
+        scene.idle(10);
+        for (int y = 1; y <= 3; y++) scene.world().modifyBlock(util.grid().at(1, y, 4), s -> s.setValue(MimicBoard.BoardBlock.CORNER, MimicBoard.Corner.RIGHT), false);
+        scene.overlay().showText(130)
+                .text("In an inside corner, place another board against the other wall, in the same block: the board then lines both walls, and traces run on round the corner. Breaking it takes off the face you look at.")
+                .pointAt(turn).placeNearTarget().attachKeyFrame();
+        scene.idle(140);
     }
 
     public static void customAnnunciator(SceneBuilder builder, SceneBuildingUtil util) {

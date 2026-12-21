@@ -771,6 +771,8 @@ public final class PanelControls {
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
 
+            // Nothing goes into the second face of a corner board
+            if (MimicBoard.secondFace(level, pos, context.getClickedFace())) return InteractionResult.FAIL;
             // Into a free quarter of a Mimic Board
             if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board
                     && context.getClickedFace() == MimicBoard.front(level.getBlockState(pos))) {

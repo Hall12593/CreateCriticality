@@ -51,6 +51,9 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     @Override
     public void render(MimicBoard.BoardBlockEntity board, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (board.getLevel() == null) return;
+        // The second face of a corner board, on the other wall
+        MimicBoard.BoardBlockEntity side = board.side();
+        if (side != null) face(side, pose, buffers, light);
         BlockState state = board.getBlockState();
         // A trace into the next block shows only while that block is there
         boolean right = joined(board, false), down = joined(board, true);
@@ -60,6 +63,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         int[] entering = entering(board);
         if (entering != null) key = PanelMesh.mix(key, java.util.Arrays.hashCode(entering));
         meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, entering, p, b, light));
+        ghosts(board, pose, buffers, light);
         // Gauges and controls stand on its face, as they would on a wall
         ReactorGauge.Frame frame = ReactorGauge.Frame.of(state);
         org.joml.Vector3f off = frame.normal().mul(MimicBoard.THICKNESS).add(frame.shift());
@@ -68,8 +72,26 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (board.gauges.count() > 0) gauges.render(board.gauges, partialTick, pose, buffers, light, overlay);
         if (board.controls.count() > 0) controls.render(board.controls, partialTick, pose, buffers, light, overlay);
         pose.popPose();
-        Ghosts ghosts = GHOSTS.get(board.getBlockPos());
-        if (ghosts != null && board.getLevel() == Minecraft.getInstance().level) ghosts(ghosts, state, pose, buffers, light);
+    }
+
+    /** A face with no gauges or controls in it: the second one of a corner board. */
+    private void face(MimicBoard.BoardBlockEntity board, PoseStack pose, MultiBufferSource buffers, int light) {
+        boolean right = joined(board, false), down = joined(board, true);
+        MimicLive.follow(board);
+        long key = PanelMesh.mix(PanelMesh.mix(light, board.revision), (right ? 1 : 0) + (down ? 2 : 0) + (board.live ? 4 : 0));
+        key = PanelMesh.mix(key, java.util.Arrays.hashCode(board.lit));
+        meshes.draw(board, key, pose, buffers, (p, b) -> lay(board, right, down, null, p, b, light));
+        ghosts(board, pose, buffers, light);
+    }
+
+    private static void ghosts(MimicBoard.BoardBlockEntity board, PoseStack pose, MultiBufferSource buffers, int light) {
+        Ghosts ghosts = GHOSTS.get(key(board.getBlockPos(), board.getBlockState()));
+        if (ghosts != null && board.getLevel() == Minecraft.getInstance().level) ghosts(ghosts, board.getBlockState(), pose, buffers, light);
+    }
+
+    /** Which face of which block: a corner board has two. */
+    private static long key(BlockPos pos, BlockState state) {
+        return pos.asLong() * 8 + MimicBoard.front(state).ordinal();
     }
 
     private static boolean joined(MimicBoard.BoardBlockEntity board, boolean down) {
@@ -431,15 +453,15 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     /** The symbols and traces a click would put on a board. */
     private record Ghosts(java.util.List<MimicBoard.Mark> marks, java.util.Map<Integer, Integer> traces) {}
 
-    private static final java.util.Map<BlockPos, Ghosts> GHOSTS = new java.util.HashMap<>();
+    private static final java.util.Map<Long, Ghosts> GHOSTS = new java.util.HashMap<>();
 
     /** The move last shown: for which points and drawing, what it would put where, and whether it cannot go there. */
     private static java.util.List<Object> planned;
-    private static final java.util.Map<BlockPos, Ghosts> PLANNED = new java.util.HashMap<>();
+    private static final java.util.Map<Long, Ghosts> PLANNED = new java.util.HashMap<>();
     private static boolean planBlocked;
 
-    private static Ghosts ghosts(java.util.Map<BlockPos, Ghosts> all, BlockPos at) {
-        return all.computeIfAbsent(at, p -> new Ghosts(new java.util.ArrayList<>(), new java.util.HashMap<>()));
+    private static Ghosts ghosts(java.util.Map<Long, Ghosts> all, BlockPos at, BlockState state) {
+        return all.computeIfAbsent(key(at, state), p -> new Ghosts(new java.util.ArrayList<>(), new java.util.HashMap<>()));
     }
 
     @SubscribeEvent
@@ -531,7 +553,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     /** The part picked up, where it would go and how the traces that lead out of it would run. */
     private static void move(net.minecraft.world.level.Level level, BlockState state, ItemStack pen, MimicBoard.Spot at, MimicBoard.Found found) {
         MimicBoard.Spot start = MimicBoard.PenItem.start(pen), end = MimicBoard.PenItem.end(pen);
-        if (start == null || MimicBoard.board(level, state, start.pos()) == null || MimicBoard.between(state, start, at) == null) {
+        if (start == null || !MimicBoard.PenItem.facing(pen, state) || MimicBoard.board(level, state, start.pos()) == null || MimicBoard.between(state, start, at) == null) {
             if (found != null) mark(state, found, 0xF0ECDC);
             return;
         }
@@ -546,8 +568,8 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             MimicMove part = MimicMove.plan(level, state, start, end, way[0], way[1]);
             planBlocked = part == null || part.blocked;
             if (part != null) {
-                part.marks().forEach((to, mark) -> ghosts(PLANNED, to.pos()).marks.add(mark.at(to)));
-                part.drawn().forEach((stretch, colour) -> ghosts(PLANNED, stretch.from().pos()).traces.put(MimicBoard.index(stretch), colour));
+                part.marks().forEach((to, mark) -> ghosts(PLANNED, to.pos(), state).marks.add(mark.at(to)));
+                part.drawn().forEach((stretch, colour) -> ghosts(PLANNED, stretch.from().pos(), state).traces.put(MimicBoard.index(stretch), colour));
             }
         }
         GHOSTS.putAll(PLANNED);
@@ -557,7 +579,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     /** The piece of trace a click would take hold of, where the one held would go, or the step that would be rubbed out. */
     private static void edit(net.minecraft.world.level.Level level, BlockState state, ItemStack pen, MimicBoard.Spot at, BlockHitResult hit, boolean rubs) {
         MimicBoard.Spot start = MimicBoard.PenItem.start(pen), end = MimicBoard.PenItem.end(pen);
-        boolean held = start != null && end != null && MimicBoard.board(level, state, start.pos()) != null && MimicBoard.between(state, start, at) != null;
+        boolean held = start != null && end != null && MimicBoard.PenItem.facing(pen, state) && MimicBoard.board(level, state, start.pos()) != null && MimicBoard.between(state, start, at) != null;
         if (held && rubs) return;
         if (!held) {
             MimicBoard.Stretch near = MimicBoard.nearest(level, state, hit.getBlockPos(), hit.getLocation());
@@ -574,7 +596,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             planned = now;
             PLANNED.clear();
             slid = MimicEdit.plan(level, state, start, end, held ? at : start);
-            if (slid != null) slid.drawn().forEach((stretch, colour) -> ghosts(PLANNED, stretch.from().pos()).traces.put(MimicBoard.index(stretch), colour));
+            if (slid != null) slid.drawn().forEach((stretch, colour) -> ghosts(PLANNED, stretch.from().pos(), state).traces.put(MimicBoard.index(stretch), colour));
         }
         if (slid == null) return;
         GHOSTS.putAll(PLANNED);
@@ -659,6 +681,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         if (!(pen.getItem() instanceof MimicBoard.PenItem)) return;
         BlockPos pos = hit.getBlockPos();
         BlockState state = mc.level.getBlockState(pos);
+        if (state.getBlock() instanceof MimicBoard.BoardBlock) state = MimicBoard.faceAt(state, pos, hit.getLocation(), hit.getDirection());
         if (!(state.getBlock() instanceof MimicBoard.BoardBlock) || hit.getDirection() == MimicBoard.front(state).getOpposite()
                 || !MimicBoard.onFace(state, pos, hit.getLocation())) return;
         int colour = colour(MimicBoard.PenItem.colour(pen)) & 0xFFFFFF;
@@ -689,16 +712,31 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             MimicBoard.Symbol symbol = MimicBoard.Symbol.of(mode - 1);
             MimicBoard.Mark ghost = new MimicBoard.Mark(at.x(), at.y(), symbol, MimicBoard.PenItem.colour(pen));
             ghost.turn = MimicBoard.turn(mc.level, state, at, symbol);
-            ghosts(GHOSTS, at.pos()).marks.add(ghost);
+            ghosts(GHOSTS, at.pos(), state).marks.add(ghost);
         }
         MimicBoard.Spot start = mode == MimicBoard.PenItem.TRACE ? MimicBoard.PenItem.start(pen) : null;
-        if (start == null || start.equals(at)) return;
+        if (start == null) return;
+        if (!MimicBoard.PenItem.facing(pen, state)) {
+            // Round the corner from the other wall
+            BlockState from = MimicBoard.PenItem.held(mc.level, pen);
+            MimicBoard.Round round = from == null ? null : MimicBoard.round(mc.level, from, start, state, at);
+            if (round == null) return;
+            int[] first = MimicBoard.between(from, start, MimicBoard.across(MimicBoard.board(mc.level, state, round.seam().pos()), round.seam())), then = MimicBoard.between(state, round.seam(), at);
+            bent("mimic_c", from, start, 0, 0, 2 * first[0], 2 * first[1], 0f, colour, 1 / 24f);
+            leg(state, round.seam(), then, colour);
+            return;
+        }
+        if (start.equals(at)) return;
         int[] way = MimicBoard.between(state, start, at);
         if (way == null || MimicBoard.board(mc.level, state, start.pos()) == null) return;
-        int shown = MimicBoard.route(mc.level, state, start, at) == null ? 0xE03020 : colour;
+        leg(state, start, way, MimicBoard.route(mc.level, state, start, at) == null ? 0xE03020 : colour);
+    }
+
+    /** The way a trace would run from a point, the longer way first. */
+    private static void leg(BlockState state, MimicBoard.Spot start, int[] way, int colour) {
         boolean across = Math.abs(way[0]) >= Math.abs(way[1]);
         int x = across ? 2 * way[0] : 0, y = across ? 0 : 2 * way[1];
-        bent("mimic_a", state, start, 0, 0, x, y, 0f, shown, 1 / 24f);
-        bent("mimic_b", state, start, x, y, 2 * way[0], 2 * way[1], 0f, shown, 1 / 24f);
+        bent("mimic_a", state, start, 0, 0, x, y, 0f, colour, 1 / 24f);
+        bent("mimic_b", state, start, x, y, 2 * way[0], 2 * way[1], 0f, colour, 1 / 24f);
     }
 }

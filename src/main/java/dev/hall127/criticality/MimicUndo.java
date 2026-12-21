@@ -53,9 +53,21 @@ public final class MimicUndo {
         }
     }
 
+    /** A face of a board: its block, and the way it looks, as a corner board has two. */
+    private record Face(BlockPos pos, int way) {
+        static Face of(MimicBoard.BoardBlockEntity board) {
+            return new Face(board.getBlockPos().immutable(), MimicBoard.way(board));
+        }
+
+        MimicBoard.BoardBlockEntity in(Level level) {
+            MimicBoard.BoardBlockEntity board = MimicBoard.face(level, pos, way);
+            return board != null && MimicBoard.way(board) == way ? board : null;
+        }
+    }
+
     private static final class Step {
         final ResourceKey<Level> level;
-        final Map<BlockPos, Drawing> before = new LinkedHashMap<>(), after = new HashMap<>();
+        final Map<Face, Drawing> before = new LinkedHashMap<>(), after = new HashMap<>();
         /** Part of a trace being rubbed out: the rest of the stroke belongs to it. */
         boolean stroke;
 
@@ -88,7 +100,7 @@ public final class MimicUndo {
         public void close() {
             NOW.remove();
             step.before.entrySet().removeIf(e -> {
-                if (!(player.level().getBlockEntity(e.getKey()) instanceof MimicBoard.BoardBlockEntity board)) return true;
+                if (!(e.getKey().in(player.level()) instanceof MimicBoard.BoardBlockEntity board)) return true;
                 Drawing now = Drawing.of(board);
                 step.after.put(e.getKey(), now);
                 return now.same(e.getValue());
@@ -103,7 +115,7 @@ public final class MimicUndo {
     /** To be called before a board is changed. */
     static void touch(MimicBoard.BoardBlockEntity board) {
         Recording now = NOW.get();
-        if (now != null && board.getLevel() == now.player.level()) now.step.before.computeIfAbsent(board.getBlockPos().immutable(), p -> Drawing.of(board));
+        if (now != null && board.getLevel() == now.player.level()) now.step.before.computeIfAbsent(Face.of(board), p -> Drawing.of(board));
     }
 
     /** The change being made is part of a stroke: one that goes on joins what was rubbed out before. */
@@ -129,16 +141,16 @@ public final class MimicUndo {
         if (steps == null || steps.isEmpty()) return Component.translatable("criticality.mimic.undo_none").withStyle(ChatFormatting.GRAY);
         Step step = steps.getLast();
         Level level = player.level();
-        if (!step.level.equals(level.dimension()) || step.before.keySet().stream().anyMatch(p -> !level.isLoaded(p) || player.distanceToSqr(p.getCenter()) > FAR * FAR
+        if (!step.level.equals(level.dimension()) || step.before.keySet().stream().map(Face::pos).anyMatch(p -> !level.isLoaded(p) || player.distanceToSqr(p.getCenter()) > FAR * FAR
                 || !level.mayInteract(player, p))) return Component.translatable("criticality.mimic.undo_far").withStyle(ChatFormatting.RED);
         steps.removeLast();
         boolean whole = true;
-        for (BlockPos p : step.before.keySet()) {
-            if (level.getBlockEntity(p) instanceof MimicBoard.BoardBlockEntity board) {
-                whole &= back(board, step.before.get(p), step.after.get(p));
+        for (Face f : step.before.keySet()) {
+            if (f.in(level) instanceof MimicBoard.BoardBlockEntity board) {
+                whole &= back(board, step.before.get(f), step.after.get(f));
                 board.sync();
                 board.readNow();
-                level.playSound(null, p, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 0.3f, 0.9f);
+                level.playSound(null, f.pos(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 0.3f, 0.9f);
             } else whole = false;
         }
         return Component.translatable(whole ? "criticality.mimic.undone" : "criticality.mimic.undone_part").withStyle(whole ? ChatFormatting.GREEN : ChatFormatting.YELLOW);

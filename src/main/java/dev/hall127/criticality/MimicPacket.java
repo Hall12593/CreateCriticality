@@ -76,16 +76,17 @@ public final class MimicPacket {
         }
     }
 
-    public record Label(BlockPos pos, int x, int y, String text) implements CustomPacketPayload {
+    public record Label(BlockPos pos, int face, int x, int y, String text) implements CustomPacketPayload {
         public static final Type<Label> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "mimic_label"));
         public static final StreamCodec<FriendlyByteBuf, Label> STREAM_CODEC = StreamCodec.of(
                 (buf, p) -> {
                     buf.writeBlockPos(p.pos);
+                    buf.writeByte(p.face);
                     buf.writeByte(p.x);
                     buf.writeByte(p.y);
                     buf.writeUtf(p.text, MimicBoard.MAX_TEXT * 4);
                 },
-                buf -> new Label(buf.readBlockPos(), buf.readByte(), buf.readByte(), buf.readUtf(MimicBoard.MAX_TEXT * 4)));
+                buf -> new Label(buf.readBlockPos(), buf.readByte(), buf.readByte(), buf.readByte(), buf.readUtf(MimicBoard.MAX_TEXT * 4)));
 
         @Override
         public Type<Label> type() {
@@ -98,8 +99,8 @@ public final class MimicPacket {
             if (p.x < 0 || p.y < 0 || p.x >= MimicBoard.N || p.y >= MimicBoard.N || !player.level().isLoaded(p.pos)
                     || player.distanceToSqr(p.pos.getCenter()) > 100 || !player.mayBuild()) return;
             ItemStack pen = player.getMainHandItem().getItem() instanceof MimicBoard.PenItem ? player.getMainHandItem() : player.getOffhandItem();
-            BlockState state = player.level().getBlockState(p.pos);
-            if (!(pen.getItem() instanceof MimicBoard.PenItem) || !(player.level().getBlockEntity(p.pos) instanceof MimicBoard.BoardBlockEntity board)) return;
+            if (!(pen.getItem() instanceof MimicBoard.PenItem) || !(MimicBoard.face(player.level(), p.pos, p.face) instanceof MimicBoard.BoardBlockEntity board)) return;
+            BlockState state = board.getBlockState();
             try (MimicUndo.Recording change = MimicUndo.record(player)) {
                 write(p, player, state, pen, board);
             }

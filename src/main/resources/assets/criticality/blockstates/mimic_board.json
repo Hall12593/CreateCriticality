@@ -1,67 +1,201 @@
 {
   "variants": {
-    "face=wall,facing=north": {
+    "corner=none,face=wall,facing=north": {
       "model": "criticality:block/mimic_board",
       "uvlock": true
     },
-    "face=floor,facing=north": {
+    "corner=left,face=wall,facing=north": {
+      "model": "criticality:block/mimic_board_corner_left",
+      "uvlock": true
+    },
+    "corner=right,face=wall,facing=north": {
+      "model": "criticality:block/mimic_board_corner_right",
+      "uvlock": true
+    },
+    "corner=none,face=floor,facing=north": {
       "model": "criticality:block/mimic_board",
       "x": 270,
       "y": 0,
       "uvlock": true
     },
-    "face=ceiling,facing=north": {
+    "corner=left,face=floor,facing=north": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 0,
+      "uvlock": true
+    },
+    "corner=right,face=floor,facing=north": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 0,
+      "uvlock": true
+    },
+    "corner=none,face=ceiling,facing=north": {
       "model": "criticality:block/mimic_board",
       "x": 90,
       "y": 0,
       "uvlock": true
     },
-    "face=wall,facing=east": {
+    "corner=left,face=ceiling,facing=north": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 0,
+      "uvlock": true
+    },
+    "corner=right,face=ceiling,facing=north": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 0,
+      "uvlock": true
+    },
+    "corner=none,face=wall,facing=east": {
       "model": "criticality:block/mimic_board",
       "y": 90,
       "uvlock": true
     },
-    "face=floor,facing=east": {
+    "corner=left,face=wall,facing=east": {
+      "model": "criticality:block/mimic_board_corner_left",
+      "y": 90,
+      "uvlock": true
+    },
+    "corner=right,face=wall,facing=east": {
+      "model": "criticality:block/mimic_board_corner_right",
+      "y": 90,
+      "uvlock": true
+    },
+    "corner=none,face=floor,facing=east": {
       "model": "criticality:block/mimic_board",
       "x": 270,
       "y": 90,
       "uvlock": true
     },
-    "face=ceiling,facing=east": {
+    "corner=left,face=floor,facing=east": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 90,
+      "uvlock": true
+    },
+    "corner=right,face=floor,facing=east": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 90,
+      "uvlock": true
+    },
+    "corner=none,face=ceiling,facing=east": {
       "model": "criticality:block/mimic_board",
       "x": 90,
       "y": 90,
       "uvlock": true
     },
-    "face=wall,facing=south": {
+    "corner=left,face=ceiling,facing=east": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 90,
+      "uvlock": true
+    },
+    "corner=right,face=ceiling,facing=east": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 90,
+      "uvlock": true
+    },
+    "corner=none,face=wall,facing=south": {
       "model": "criticality:block/mimic_board",
       "y": 180,
       "uvlock": true
     },
-    "face=floor,facing=south": {
+    "corner=left,face=wall,facing=south": {
+      "model": "criticality:block/mimic_board_corner_left",
+      "y": 180,
+      "uvlock": true
+    },
+    "corner=right,face=wall,facing=south": {
+      "model": "criticality:block/mimic_board_corner_right",
+      "y": 180,
+      "uvlock": true
+    },
+    "corner=none,face=floor,facing=south": {
       "model": "criticality:block/mimic_board",
       "x": 270,
       "y": 180,
       "uvlock": true
     },
-    "face=ceiling,facing=south": {
+    "corner=left,face=floor,facing=south": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 180,
+      "uvlock": true
+    },
+    "corner=right,face=floor,facing=south": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 180,
+      "uvlock": true
+    },
+    "corner=none,face=ceiling,facing=south": {
       "model": "criticality:block/mimic_board",
       "x": 90,
       "y": 180,
       "uvlock": true
     },
-    "face=wall,facing=west": {
+    "corner=left,face=ceiling,facing=south": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 180,
+      "uvlock": true
+    },
+    "corner=right,face=ceiling,facing=south": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 180,
+      "uvlock": true
+    },
+    "corner=none,face=wall,facing=west": {
       "model": "criticality:block/mimic_board",
       "y": 270,
       "uvlock": true
     },
-    "face=floor,facing=west": {
+    "corner=left,face=wall,facing=west": {
+      "model": "criticality:block/mimic_board_corner_left",
+      "y": 270,
+      "uvlock": true
+    },
+    "corner=right,face=wall,facing=west": {
+      "model": "criticality:block/mimic_board_corner_right",
+      "y": 270,
+      "uvlock": true
+    },
+    "corner=none,face=floor,facing=west": {
       "model": "criticality:block/mimic_board",
       "x": 270,
       "y": 270,
       "uvlock": true
     },
-    "face=ceiling,facing=west": {
+    "corner=left,face=floor,facing=west": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 270,
+      "uvlock": true
+    },
+    "corner=right,face=floor,facing=west": {
+      "model": "criticality:block/mimic_board",
+      "x": 270,
+      "y": 270,
+      "uvlock": true
+    },
+    "corner=none,face=ceiling,facing=west": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 270,
+      "uvlock": true
+    },
+    "corner=left,face=ceiling,facing=west": {
+      "model": "criticality:block/mimic_board",
+      "x": 90,
+      "y": 270,
+      "uvlock": true
+    },
+    "corner=right,face=ceiling,facing=west": {
       "model": "criticality:block/mimic_board",
       "x": 90,
       "y": 270,

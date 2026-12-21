@@ -46,8 +46,8 @@ public class MimicPenScreen extends Screen {
         Minecraft.getInstance().setScreen(new MimicPenScreen(hand, mode, colour, held));
     }
 
-    static void write(MimicBoard.Spot at, String old) {
-        Minecraft.getInstance().setScreen(new Words(at, old));
+    static void write(MimicBoard.Spot at, net.minecraft.core.Direction face, String old) {
+        Minecraft.getInstance().setScreen(new Words(at, face, old));
     }
 
     @Override
@@ -261,12 +261,14 @@ public class MimicPenScreen extends Screen {
     /** Where the words of a label, or under a symbol, are written. */
     private static final class Words extends Screen {
         private final MimicBoard.Spot at;
+        private final net.minecraft.core.Direction face;
         private final String old;
         private EditBox box;
 
-        Words(MimicBoard.Spot at, String old) {
+        Words(MimicBoard.Spot at, net.minecraft.core.Direction face, String old) {
             super(Component.translatable("criticality.mimic.write"));
             this.at = at;
+            this.face = face;
             this.old = old;
         }
 
@@ -283,7 +285,7 @@ public class MimicPenScreen extends Screen {
         }
 
         private void done() {
-            PacketDistributor.sendToServer(new MimicPacket.Label(at.pos(), at.x(), at.y(), box.getValue().strip()));
+            PacketDistributor.sendToServer(new MimicPacket.Label(at.pos(), face.get3DDataValue(), at.x(), at.y(), box.getValue().strip()));
             onClose();
         }
 

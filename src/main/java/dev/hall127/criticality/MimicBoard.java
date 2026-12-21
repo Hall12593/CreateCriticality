@@ -391,6 +391,8 @@ public final class MimicBoard {
     static int aimed(BoardBlockEntity board, HitResult hit) {
         BlockState state = board.getBlockState();
         if (!onFace(state, board.getBlockPos(), hit.getLocation())) return -1;
+        // Nothing is set into the second face of a corner
+        if (second(state) != null && hit instanceof BlockHitResult b && faceAt(state, board.getBlockPos(), b.getLocation(), b.getDirection()) != plain(state)) return -1;
         int index = PanelControls.aimed(state, board.getBlockPos(), hit);
         return board.taken(index) ? index : -1;
     }
@@ -450,8 +452,138 @@ public final class MimicBoard {
         return state.getBlock() instanceof ControlDesk.DeskBlock;
     }
 
+    // ── Inside corners ────────────────────────────────────────────────────────
+
+    /** Where a board in an inside corner has its second face: on the wall to the left or the right of its first, as that is read. */
+    public enum Corner implements net.minecraft.util.StringRepresentable {
+        NONE, LEFT, RIGHT;
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    static Corner cornerOf(BlockState state) {
+        return state.hasProperty(BoardBlock.CORNER) ? state.getValue(BoardBlock.CORNER) : Corner.NONE;
+    }
+
+    /** The state of a board as it would be with its first face only. */
+    static BlockState plain(BlockState state) {
+        return cornerOf(state) == Corner.NONE ? state : state.setValue(BoardBlock.CORNER, Corner.NONE);
+    }
+
+    /** The second face of a corner board, as the state a board of its own on that wall would have; null for a board with one face. */
+    static BlockState second(BlockState state) {
+        Corner corner = cornerOf(state);
+        if (corner == Corner.NONE) return null;
+        Direction facing = state.getValue(BoardBlock.FACING);
+        return plain(state).setValue(BoardBlock.FACING, corner == Corner.RIGHT ? facing.getClockWise() : facing.getCounterClockWise());
+    }
+
+    /** The face of a board that looks this way, as the state of a board of its own; a desk as it is; null for none. */
+    static BlockState faceOf(BlockState state, Direction way) {
+        if (!(state.getBlock() instanceof BoardBlock)) return null;
+        if (desk(state)) return state;
+        if (front(state) == way) return plain(state);
+        BlockState second = second(state);
+        return second != null && front(second) == way ? second : null;
+    }
+
+    /** The face of a block that a point of the world is on: for a corner board, the face it is nearer. */
+    static BlockState faceAt(BlockState state, BlockPos pos, Vec3 at, Direction side) {
+        BlockState second = second(state);
+        if (second == null) return state;
+        if (side == front(second)) return second;
+        if (side == front(state)) return plain(state);
+        float off = at.subtract(pos.getCenter()).toVector3f().dot(ReactorGauge.Frame.of(second).normal()) + 0.5f;
+        return off <= THICKNESS + 0.01f ? second : plain(state);
+    }
+
+    /** Whether a side of the block at pos is the second face of a corner board, where nothing can be set in. */
+    static boolean secondFace(BlockGetter level, BlockPos pos, Direction side) {
+        BlockState second = second(level.getBlockState(pos));
+        return second != null && front(second) == side;
+    }
+
+    /** The face of the board at pos that looks this way (a direction's 3D data value); its first face if it has no such one. Null for no board. */
+    static BoardBlockEntity face(BlockGetter level, BlockPos pos, int way) {
+        if (!(level.getBlockEntity(pos) instanceof BoardBlockEntity be)) return null;
+        BoardBlockEntity side = be.side();
+        return side != null && front(side.getBlockState()).get3DDataValue() == way ? side : be;
+    }
+
+    static int way(BoardBlockEntity face) {
+        return front(face.getBlockState()).get3DDataValue();
+    }
+
+    /** The column of a corner board's face that meets its other face: the last where that lies to its right, the first to its left; -1 for a board with one face. */
+    static int seam(BoardBlockEntity face) {
+        BoardBlockEntity twin = face.twin();
+        if (twin == null) return -1;
+        return ReactorGauge.Frame.of(face.getBlockState()).right().dot(ReactorGauge.Frame.of(twin.getBlockState()).normal()) < 0 ? N - 1 : 0;
+    }
+
+    /** The same point seen on the other face of a corner board, if it lies on the seam; null otherwise. */
+    static Spot across(BoardBlockEntity face, Spot at) {
+        int seam = seam(face);
+        return seam < 0 || at.x() != seam ? null : new Spot(at.pos(), N - 1 - seam, at.y());
+    }
+
+    /**
+     * Every face that a trace or cable can reach from this one, on its surface and round inside corners, with
+     * the state of the surface each is on. Up to so many.
+     */
+    static java.util.Map<BoardBlockEntity, BlockState> faces(BoardBlockEntity first, int most) {
+        java.util.Map<BoardBlockEntity, BlockState> found = new java.util.LinkedHashMap<>();
+        Level level = first.getLevel();
+        if (level == null) {
+            found.put(first, first.getBlockState());
+            return found;
+        }
+        found.put(first, plain(first.getBlockState()));
+        Deque<BoardBlockEntity> open = new ArrayDeque<>(List.of(first));
+        while (!open.isEmpty() && found.size() < most) {
+            BoardBlockEntity at = open.poll();
+            BlockState state = found.get(at);
+            BlockPos pos = at.getBlockPos(), right = HeatDisplay.step(state, false), down = HeatDisplay.step(state, true);
+            // Those beside it are on its surface; the other face of a corner begins one of its own
+            java.util.Map<BoardBlockEntity, BlockState> next = new java.util.LinkedHashMap<>();
+            for (BlockPos p : new BlockPos[]{pos.offset(right), pos.subtract(right), pos.offset(down), pos.subtract(down)})
+                if (level.isLoaded(p) && board(level, state, p) instanceof BoardBlockEntity be && joins(at, be)) next.put(be, state);
+            if (at.twin() != null) next.put(at.twin(), plain(at.twin().getBlockState()));
+            next.forEach((be, on) -> {
+                if (found.size() < most && !found.containsKey(be)) {
+                    found.put(be, on);
+                    open.add(be);
+                }
+            });
+        }
+        return found;
+    }
+
+    /** A trace drawn from one face of a corner round to the other: the part on each face, with its surface. */
+    record Round(BlockState from, List<Stretch> first, Spot seam, BlockState to, List<Stretch> then) {}
+
+    /**
+     * The way a trace runs from a point on one wall to a point on the other, round the inside corner where
+     * they meet, at the row of the point it starts from; null if there is no corner board there or it is too far.
+     */
+    static Round round(BlockGetter level, BlockState from, Spot a, BlockState to, Spot b) {
+        Vector3f n = ReactorGauge.Frame.of(to).normal();
+        if (Math.abs(n.y) > 0.5f || Math.abs(ReactorGauge.Frame.of(from).normal().y) > 0.5f || front(from).getAxis() == front(to).getAxis()) return null;
+        BlockPos corner = Math.abs(n.x) > 0.5f ? new BlockPos(b.pos().getX(), a.pos().getY(), a.pos().getZ()) : new BlockPos(a.pos().getX(), a.pos().getY(), b.pos().getZ());
+        BoardBlockEntity one = board(level, from, corner), other = board(level, to, corner);
+        if (one == null || other == null || one.twin() != other) return null;
+        Spot seam = new Spot(corner, seam(one), a.y()), on = across(one, seam);
+        List<Stretch> first = route(level, from, a, seam), then = on.equals(b) ? List.of() : route(level, to, on, b);
+        return first == null || then == null ? null : new Round(from, first, on, to, then);
+    }
+
     /** Whether blocks in these states can be on one surface: alike, or a wall board and a desk that face the same way. */
     static boolean kin(BlockState a, BlockState b) {
+        a = plain(a);
+        b = plain(b);
         if (a == b) return true;
         BlockState wall = desk(a) ? b : a;
         return desk(a) != desk(b) && wall.getBlock() instanceof BoardBlock && wall.getValue(BoardBlock.FACE) == AttachFace.WALL
@@ -461,6 +593,8 @@ public final class MimicBoard {
     /** Whether the surface runs on between two blocks next to each other. A desk is the lowest row of it, with nothing but boards above. */
     static boolean joins(BlockState a, BlockPos at, BlockState b, BlockPos to) {
         if (!kin(a, b)) return false;
+        a = plain(a);
+        b = plain(b);
         return a == b ? !desk(a) || at.getY() == to.getY() : (desk(a) ? to.getY() > at.getY() : at.getY() > to.getY());
     }
 
@@ -471,7 +605,11 @@ public final class MimicBoard {
     /** The board at pos, if it can be on the same surface as one in this state. */
     static BoardBlockEntity board(BlockGetter level, BlockState state, BlockPos pos) {
         BlockState there = level.getBlockState(pos);
-        return there.getBlock() instanceof BoardBlock && kin(state, there) && level.getBlockEntity(pos) instanceof BoardBlockEntity be ? be : null;
+        if (!(there.getBlock() instanceof BoardBlock) || !(level.getBlockEntity(pos) instanceof BoardBlockEntity be)) return null;
+        if (kin(state, there)) return be;
+        // Or the second face of a board in a corner
+        BlockState second = second(there);
+        return second != null && kin(state, second) ? be.side() : null;
     }
 
     /** The colour of a stretch: a dye's id plus one, or 0 for no trace. */
@@ -494,6 +632,10 @@ public final class MimicBoard {
     public static class BoardBlock extends FaceAttachedHorizontalDirectionalBlock implements EntityBlock {
         public static final MapCodec<BoardBlock> CODEC = simpleCodec(BoardBlock::new);
 
+        /** Whether, and on which side, a second face lines the other wall of an inside corner. */
+        public static final net.minecraft.world.level.block.state.properties.EnumProperty<Corner> CORNER =
+                net.minecraft.world.level.block.state.properties.EnumProperty.create("corner", Corner.class);
+
         public BoardBlock(Properties properties) {
             super(properties);
         }
@@ -505,7 +647,7 @@ public final class MimicBoard {
 
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            builder.add(FACE, FACING);
+            builder.add(FACE, FACING, CORNER);
         }
 
         /** It needs nothing behind it. */
@@ -522,6 +664,8 @@ public final class MimicBoard {
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
             VoxelShape shape = part(state, -0.5f, -0.5f, 1f, 0f, THICKNESS);
+            BlockState second = second(state);
+            if (second != null) shape = Shapes.or(shape, part(second, -0.5f, -0.5f, 1f, 0f, THICKNESS));
             if (level.getBlockEntity(pos) instanceof BoardBlockEntity board)
                 for (int i = 0; i < 4; i++)
                     if (board.taken(i)) shape = Shapes.or(shape, part(state, (i & 1) == 0 ? -0.5f : 0f, (i & 2) == 0 ? -0.5f : 0f, 0.5f,
@@ -552,17 +696,19 @@ public final class MimicBoard {
                 be.gauges.tick();
                 be.controls.tick();
                 be.readMachines();
+                if (be.side() != null) be.side().readMachines();
             };
         }
 
         /** What is set into the quarter aimed at works as it does on a panel of its own. */
         @Override
-        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-            if (!(level.getBlockEntity(pos) instanceof BoardBlockEntity board)) return InteractionResult.PASS;
+        protected InteractionResult useWithoutItem(BlockState block, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            BlockState state = faceAt(block, pos, hit.getLocation(), hit.getDirection());
+            if (!(board(level, state, pos) instanceof BoardBlockEntity board)) return InteractionResult.PASS;
             if (!onFace(state, pos, hit.getLocation())) return InteractionResult.PASS;
             int index = aimed(board, hit);
-            if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useWithoutItem(state, level, pos, player, hit)
-                    : Criticality.GAUGE_PANEL.get().useWithoutItem(state, level, pos, player, hit);
+            if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useWithoutItem(block, level, pos, player, hit)
+                    : Criticality.GAUGE_PANEL.get().useWithoutItem(block, level, pos, player, hit);
             // A breaker's symbol works the breaker; sneaking, sets whether it raises an alarm
             Found found = find(level, state, pos, hit.getLocation());
             if (found == null || found.mark.symbol == Symbol.LABEL) return InteractionResult.PASS;
@@ -611,6 +757,17 @@ public final class MimicBoard {
                     level.playSound(player, pos, getSoundType(state, level, pos, player).getBreakSound(), SoundSource.BLOCKS, 0.8f, 1f);
                     return false;
                 }
+                // In a corner, only the face looked at comes off
+                if (second(state) != null) {
+                    boolean onSecond = player.pick(player.blockInteractionRange(), 1f, false) instanceof BlockHitResult b && b.getBlockPos().equals(pos)
+                            && faceAt(state, pos, b.getLocation(), b.getDirection()) == second(state);
+                    if (!level.isClientSide()) {
+                        if (!player.isCreative() && player.hasCorrectToolForDrops(state)) Block.popResource(level, pos, new ItemStack(asItem()));
+                        board.lose(onSecond);
+                    }
+                    level.playSound(player, pos, getSoundType(state, level, pos, player).getBreakSound(), SoundSource.BLOCKS, 0.8f, 1f);
+                    return false;
+                }
                 if (player.isCreative()) {
                     java.util.Arrays.fill(board.gauges.slots, null);
                     java.util.Arrays.fill(board.controls.slots, null);
@@ -637,13 +794,14 @@ public final class MimicBoard {
 
         /** The pen draws under what is set into the board; a wrench turns the symbol it is pointed at. */
         @Override
-        protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+        protected ItemInteractionResult useItemOn(ItemStack stack, BlockState block, Level level, BlockPos pos, Player player,
                                                   InteractionHand hand, BlockHitResult hit) {
             if (stack.getItem() instanceof PenItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-            if (level.getBlockEntity(pos) instanceof BoardBlockEntity board) {
+            BlockState state = faceAt(block, pos, hit.getLocation(), hit.getDirection());
+            if (board(level, state, pos) instanceof BoardBlockEntity board) {
                 int index = aimed(board, hit);
-                if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit)
-                        : Criticality.GAUGE_PANEL.get().useItemOn(stack, state, level, pos, player, hand, hit);
+                if (index >= 0) return board.controls.slots[index] != null ? Criticality.CONTROL_PANEL.get().useItemOn(stack, block, level, pos, player, hand, hit)
+                        : Criticality.GAUGE_PANEL.get().useItemOn(stack, block, level, pos, player, hand, hit);
             }
             if (ControlRoom.isWrench(stack) && hit.getDirection() == front(state)) {
                 Found found = find(level, state, pos, hit.getLocation());
@@ -675,7 +833,7 @@ public final class MimicBoard {
             for (int c = -1; c <= 1; c++) {
                 BoardBlockEntity be = board(level, state, pos.offset(HeatDisplay.step(state, false).multiply(c)).offset(HeatDisplay.step(state, true).multiply(r)));
                 // Past the bend it is drawn into the desk, out of sight
-                if (be == null || be.getBlockState() != state || !joins(state, pos, state, be.getBlockPos())) continue;
+                if (be == null || plain(be.getBlockState()) != plain(state) || !joins(state, pos, state, be.getBlockPos())) continue;
                 for (Mark mark : be.marks) {
                     float dx = Math.abs(c * 16 + 2 * mark.x + 1 - p[0]), dy = Math.abs(r * 16 + 2 * mark.y + 1 - p[1]);
                     float wide = mark.symbol == Symbol.LABEL ? Math.max(1f, mark.text.length() * 0.45f) : mark.symbol.half;
@@ -709,6 +867,9 @@ public final class MimicBoard {
         private ListTag marksRead;
         private List<BlockPos> points = List.of();
         private long pointsAt = Long.MIN_VALUE;
+        /** In a corner: the second face, kept by the block's own entity, and for that face the entity it belongs to. */
+        private BoardBlockEntity side;
+        private BoardBlockEntity owner;
 
         public BoardBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
@@ -722,6 +883,46 @@ public final class MimicBoard {
             super.setLevel(level);
             gauges.setLevel(level);
             controls.setLevel(level);
+            if (side != null) side.setLevel(level);
+        }
+
+        /** The second face of a board in a corner, or null. */
+        BoardBlockEntity side() {
+            BlockState second = owner == null ? second(getBlockState()) : null;
+            if (second == null) return side = null;
+            if (side == null || side.getBlockState() != second) {
+                side = new BoardBlockEntity(getType(), worldPosition, second);
+                side.owner = this;
+                if (level != null) side.setLevel(level);
+            }
+            return side;
+        }
+
+        /** The other face of the same block, or null. */
+        BoardBlockEntity twin() {
+            return owner != null ? owner : side();
+        }
+
+        /** Takes one face off a corner board: the other stays, as a board of its own. */
+        void lose(boolean second) {
+            BoardBlockEntity other = side();
+            if (other == null || level == null) return;
+            CompoundTag kept = null;
+            if (!second) {
+                for (int i = 0; i < 4; i++) if (taken(i)) Block.popResource(level, worldPosition, stack(i));
+                java.util.Arrays.fill(gauges.slots, null);
+                java.util.Arrays.fill(controls.slots, null);
+                kept = new CompoundTag();
+                other.save(kept, false);
+            }
+            BlockState now = second ? plain(getBlockState()) : other.getBlockState();
+            side = null;
+            level.setBlock(worldPosition, now, Block.UPDATE_ALL);
+            if (kept != null) {
+                marksRead = null;
+                loadAdditional(kept, level.registryAccess());
+            }
+            sync();
         }
 
         boolean taken(int quarter) {
@@ -745,19 +946,10 @@ public final class MimicBoard {
             if (level == null || !SignalNetwork.required()) return List.of(worldPosition);
             if (pointsAt != Long.MIN_VALUE && level.getGameTime() - pointsAt < 40 && level.getGameTime() >= pointsAt) return points;
             pointsAt = level.getGameTime();
+            // Round inside corners too: the board goes on there
             List<BlockPos> found = new ArrayList<>();
-            BlockPos right = HeatDisplay.step(getBlockState(), false), down = HeatDisplay.step(getBlockState(), true);
-            Set<BlockPos> seen = new HashSet<>(Set.of(worldPosition));
-            Deque<BlockPos> open = new ArrayDeque<>(seen);
-            while (!open.isEmpty()) {
-                BlockPos at = open.poll();
-                if (SignalNetwork.cabled(level, at)) found.add(at);
-                for (BlockPos next : new BlockPos[]{at.offset(right), at.subtract(right), at.offset(down), at.subtract(down)})
-                    if (seen.size() < MOST_BLOCKS && !seen.contains(next) && level.isLoaded(next) && joins(level.getBlockState(at), at, level.getBlockState(next), next)) {
-                        seen.add(next);
-                        open.add(next);
-                    }
-            }
+            for (BoardBlockEntity face : faces(this, MOST_BLOCKS).keySet())
+                if (!found.contains(face.getBlockPos()) && SignalNetwork.cabled(level, face.getBlockPos())) found.add(face.getBlockPos());
             return points = found.isEmpty() ? List.of(worldPosition) : found;
         }
 
@@ -790,7 +982,7 @@ public final class MimicBoard {
             if (!changed) return;
             var packet = ClientboundBlockEntityDataPacket.create(this, (be, registries) -> {
                 CompoundTag tag = new CompoundTag();
-                tag.put("Live", saveLive());
+                tag.put(owner != null ? "SideLive" : "Live", saveLive());
                 return tag;
             });
             for (var player : server.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(worldPosition), false))
@@ -852,6 +1044,11 @@ public final class MimicBoard {
             for (Mark mark : marks) list.add(mark.save());
             tag.put("Marks", list);
             if (client) tag.put("Live", saveLive());
+            if (side() != null) {
+                CompoundTag second = new CompoundTag();
+                side.save(second, client);
+                tag.put("Side", second);
+            }
         }
 
         @Override
@@ -863,8 +1060,11 @@ public final class MimicBoard {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
-            if (tag.contains("Live") && !tag.contains("Marks")) {
-                loadLive(tag.getList("Live", Tag.TAG_COMPOUND));
+            if (tag.contains("Side") && side() != null) side.loadAdditional(tag.getCompound("Side"), registries);
+            if (tag.contains("SideLive") && side() != null) side.loadLive(tag.getList("SideLive", Tag.TAG_COMPOUND));
+            // Only what the machines show
+            if (!tag.contains("Marks")) {
+                if (tag.contains("Live")) loadLive(tag.getList("Live", Tag.TAG_COMPOUND));
                 return;
             }
             int switches = switches();
@@ -929,7 +1129,11 @@ public final class MimicBoard {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
             BlockState state = level.getBlockState(pos);
+            InteractionResult corner = corner(context);
+            if (corner != null) return corner;
             if (!state.is(getBlock()) || context.getPlayer() == null || context.getPlayer().isShiftKeyDown()) return super.useOn(context);
+            // Beside the face clicked, as a board of its own
+            state = plain(faceAt(state, pos, context.getClickLocation(), context.getClickedFace()));
             float[] p = pixels(state, pos, context.getClickLocation());
             float x = p[0] - 8f, y = p[1] - 8f;
             // Desks stand in rows only
@@ -937,6 +1141,26 @@ public final class MimicBoard {
             BlockPos step = HeatDisplay.step(state, down), at = (down ? y : x) < 0 ? pos.subtract(step) : pos.offset(step);
             Beside beside = new Beside(context, at, state);
             return beside.replacingClickedOnBlock() ? place(beside) : InteractionResult.FAIL;
+        }
+
+        /** Against the other wall of an inside corner whose first wall has a board, it lines that wall too: one corner board. Null if it is not put there. */
+        private InteractionResult corner(UseOnContext context) {
+            Level level = context.getLevel();
+            Player player = context.getPlayer();
+            Direction side = context.getClickedFace();
+            BlockPos at = context.getClickedPos().relative(side);
+            BlockState there = level.getBlockState(at);
+            if (player == null || getBlock() instanceof ControlDesk.DeskBlock || !there.is(getBlock()) || level.getBlockState(context.getClickedPos()).getBlock() instanceof BoardBlock
+                    || there.getValue(BoardBlock.FACE) != AttachFace.WALL || cornerOf(there) != Corner.NONE || side.getAxis().isVertical()
+                    || side.getAxis() == there.getValue(BoardBlock.FACING).getAxis()) return null;
+            if (!player.mayUseItemAt(at, side, context.getItemInHand())) return InteractionResult.FAIL;
+            if (!level.isClientSide()) {
+                level.setBlock(at, there.setValue(BoardBlock.CORNER, side == there.getValue(BoardBlock.FACING).getClockWise() ? Corner.RIGHT : Corner.LEFT), Block.UPDATE_ALL);
+                var sound = there.getSoundType(level, at, player);
+                level.playSound(null, at, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1f) / 2f, sound.getPitch() * 0.8f);
+                if (!player.getAbilities().instabuild) context.getItemInHand().shrink(1);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
         }
 
         @Override
@@ -1050,6 +1274,7 @@ public final class MimicBoard {
 
     /** Client: the machine under the crosshair, how it is and what it reads; null away from any symbol with something to tell. */
     static List<Component> label(Level level, BlockState state, BlockHitResult hit) {
+        state = faceAt(state, hit.getBlockPos(), hit.getLocation(), hit.getDirection());
         if (hit.getDirection() != front(state)) return null;
         Found found = find(level, state, hit.getBlockPos(), hit.getLocation());
         if (found == null || found.mark.symbol == Symbol.LABEL || found.mark.link == null) return null;
@@ -1151,14 +1376,38 @@ public final class MimicBoard {
             return tag.contains(key) ? new Spot(BlockPos.of(tag.getLong(key)), tag.getInt(key + "X") & 7, tag.getInt(key + "Y") & 7) : null;
         }
 
-        private static void setStart(ItemStack stack, Spot at) {
+        /** Whether the point the pen holds is on a face that looks the same way as this one, as it is not on the other face of a corner. */
+        static boolean facing(ItemStack stack, BlockState state) {
+            CompoundTag tag = data(stack);
+            return !tag.contains("Face") || tag.getInt("Face") == turned(state);
+        }
+
+        /** Which way a surface is turned: the same for a wall of boards and the desks under it, different for the two faces of a corner. */
+        private static int turned(BlockState state) {
+            return state.getValue(BoardBlock.FACING).get2DDataValue();
+        }
+
+        /** The face the point held is on, as a board of its own; null if it is not known. */
+        static BlockState held(BlockGetter level, ItemStack stack) {
+            Spot start = start(stack);
+            CompoundTag tag = data(stack);
+            if (start == null || !tag.contains("Face")) return null;
+            if (!(level.getBlockEntity(start.pos()) instanceof BoardBlockEntity be)) return null;
+            for (BoardBlockEntity face : new BoardBlockEntity[]{be, be.side()})
+                if (face != null && turned(face.getBlockState()) == tag.getInt("Face")) return plain(face.getBlockState());
+            return null;
+        }
+
+        private static void setStart(ItemStack stack, Spot at, BlockState state) {
             setPoint(stack, "Start", at);
+            if (at != null) CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt("Face", turned(state)));
         }
 
         private static void setPoint(ItemStack stack, String key, Spot at) {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
                 if (at == null) {
                     tag.remove(key);
+                    if (key.equals("Start")) tag.remove("Face");
                     return;
                 }
                 tag.putLong(key, at.pos().asLong());
@@ -1170,10 +1419,10 @@ public final class MimicBoard {
         /** Picks up the symbol clicked, or the part between two corners, and puts it down at the next click. */
         private static InteractionResult move(Level level, BlockState state, BlockPos pos, Vec3 clicked, Spot at, ItemStack stack, Player player) {
             Spot start = start(stack), end = end(stack);
-            if (start == null || board(level, state, start.pos()) == null || between(state, start, at) == null) {
+            if (start == null || !facing(stack, state) || board(level, state, start.pos()) == null || between(state, start, at) == null) {
                 Found found = find(level, state, pos, clicked);
                 Spot first = found == null ? at : new Spot(found.board.getBlockPos(), found.mark.x, found.mark.y);
-                setStart(stack, first);
+                setStart(stack, first, state);
                 setPoint(stack, "End", found == null ? null : first);
                 sound(level, pos, found == null ? SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT : SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.4f);
                 return InteractionResult.CONSUME;
@@ -1181,7 +1430,7 @@ public final class MimicBoard {
             if (end == null) {
                 MimicMove part = MimicMove.plan(level, state, start, at, 0, 0);
                 boolean nothing = part == null || part.empty();
-                if (nothing) setStart(stack, null);
+                if (nothing) setStart(stack, null, null);
                 else setPoint(stack, "End", at);
                 if (nothing) player.displayClientMessage(Component.translatable("criticality.mimic.move_empty").withStyle(ChatFormatting.RED), true);
                 sound(level, pos, nothing ? SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT : SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.1f);
@@ -1196,7 +1445,7 @@ public final class MimicBoard {
                 }
                 sound(level, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, 1.1f);
             }
-            setStart(stack, null);
+            setStart(stack, null, null);
             setPoint(stack, "End", null);
             return InteractionResult.CONSUME;
         }
@@ -1204,7 +1453,7 @@ public final class MimicBoard {
         /** Takes hold of the straight piece of trace clicked, and slides it to level with the next click. */
         private static InteractionResult slide(Level level, BlockState state, BlockPos pos, Vec3 clicked, Spot at, ItemStack stack, Player player) {
             Spot start = start(stack), end = end(stack);
-            MimicEdit piece = start == null || end == null || board(level, state, start.pos()) == null ? null : MimicEdit.plan(level, state, start, end, at);
+            MimicEdit piece = start == null || end == null || !facing(stack, state) || board(level, state, start.pos()) == null ? null : MimicEdit.plan(level, state, start, end, at);
             if (piece == null) {
                 Stretch near = nearest(level, state, pos, clicked);
                 letGo(stack);
@@ -1212,7 +1461,7 @@ public final class MimicBoard {
                     player.displayClientMessage(Component.translatable("criticality.mimic.edit_empty").withStyle(ChatFormatting.RED), true);
                     return InteractionResult.CONSUME;
                 }
-                setStart(stack, near.from());
+                setStart(stack, near.from(), state);
                 setPoint(stack, "End", near.to(state));
                 sound(level, pos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.4f);
                 return InteractionResult.CONSUME;
@@ -1230,7 +1479,7 @@ public final class MimicBoard {
 
         /** Forgets the point or part the pen was at. */
         static void letGo(ItemStack stack) {
-            setStart(stack, null);
+            setStart(stack, null, null);
             setPoint(stack, "End", null);
         }
 
@@ -1320,6 +1569,7 @@ public final class MimicBoard {
                 return done;
             }
             if (player != null && player.isShiftKeyDown() && !(state.getBlock() instanceof BoardBlock)) return link(context, level, pos, player);
+            if (state.getBlock() instanceof BoardBlock) state = faceAt(state, pos, context.getClickLocation(), context.getClickedFace());
             if (player == null || !(state.getBlock() instanceof BoardBlock) || context.getClickedFace() == front(state).getOpposite()
                     || !onFace(state, pos, context.getClickLocation())) return InteractionResult.PASS;
             if (!player.mayUseItemAt(pos, context.getClickedFace(), context.getItemInHand())) return InteractionResult.FAIL;
@@ -1330,7 +1580,7 @@ public final class MimicBoard {
                 if (level.isClientSide()) {
                     Found found = find(level, state, pos, context.getClickLocation());
                     Spot on = found == null ? at : new Spot(found.board.getBlockPos(), found.mark.x, found.mark.y);
-                    MimicPenScreen.write(on, found == null ? "" : found.mark.text);
+                    MimicPenScreen.write(on, front(state), found == null ? "" : found.mark.text);
                 }
                 return InteractionResult.sidedSuccess(level.isClientSide());
             }
@@ -1376,14 +1626,24 @@ public final class MimicBoard {
                 return InteractionResult.CONSUME;
             }
             Spot start = start(stack);
+            // From the other wall of an inside corner, round the corner
+            BlockState from = start == null || facing(stack, state) ? null : held(level, stack);
+            Round round = from == null ? null : round(level, from, start, state, at);
+            if (round != null) {
+                draw(level, round.from(), round.first(), colour + 1);
+                draw(level, state, round.then(), colour + 1);
+                setStart(stack, at, state);
+                sound(level, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.3f);
+                return InteractionResult.CONSUME;
+            }
             // A start left on a board since broken, or on another wall, is a new start here
-            if (start == null || board(level, state, start.pos()) == null || between(state, start, at) == null) {
-                setStart(stack, at);
+            if (start == null || !facing(stack, state) || board(level, state, start.pos()) == null || between(state, start, at) == null) {
+                setStart(stack, at, state);
                 sound(level, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.6f);
                 return InteractionResult.CONSUME;
             }
             if (start.equals(at)) {
-                setStart(stack, null);
+                setStart(stack, null, null);
                 return InteractionResult.CONSUME;
             }
             List<Stretch> route = route(level, state, start, at);
@@ -1392,7 +1652,7 @@ public final class MimicBoard {
                 return InteractionResult.FAIL;
             }
             draw(level, state, route, colour + 1);
-            setStart(stack, at);
+            setStart(stack, at, state);
             sound(level, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.3f);
             return InteractionResult.CONSUME;
         }

@@ -44,7 +44,7 @@ public class MimicLinkScreen extends Screen {
 
     static void open(MimicLinkPacket.Open from) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getBlockEntity(from.pos()) instanceof MimicBoard.BoardBlockEntity board)
+        if (mc.level == null || !(MimicBoard.face(mc.level, from.pos(), from.face()) instanceof MimicBoard.BoardBlockEntity board)
                 || !(board.at(from.x(), from.y()) instanceof MimicBoard.Mark mark)) return;
         Component name = mark.text.isEmpty() ? Component.translatable(mark.symbol.key()) : Component.literal(mark.text);
         mc.setScreen(new MimicLinkScreen(from, Component.translatable("criticality.mimic.machines", name)));
@@ -103,7 +103,7 @@ public class MimicLinkScreen extends Screen {
         } catch (NumberFormatException unfinished) {
             // A lone point: no limit
         }
-        PacketDistributor.sendToServer(new MimicLinkPacket.Set(this.from.pos(), this.from.x(), this.from.y(), links, from > 0 ? limit : "", from));
+        PacketDistributor.sendToServer(new MimicLinkPacket.Set(this.from.pos(), this.from.face(), this.from.x(), this.from.y(), links, from > 0 ? limit : "", from));
         onClose();
     }
 
