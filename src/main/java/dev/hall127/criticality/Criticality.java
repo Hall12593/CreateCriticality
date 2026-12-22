@@ -179,6 +179,42 @@ public class Criticality {
                 .bucket(() -> CONTAMINATED_WATER_BUCKET.get());
     }
 
+    /** What a decontamination shower lets out: a tenth as radioactive as water from the reactor. */
+    public static final DeferredHolder<FluidType, WarmWater.Type> LIGHT_WATER_FLUID_TYPE =
+            FLUID_TYPES.register("lightly_contaminated_water", () -> new WarmWater.Type(FluidType.Properties.create()
+                    .density(1000).viscosity(1000).canSwim(true).canDrown(true).canExtinguish(true)
+                    .supportsBoating(true), 0xCC5F9FA0));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIGHT_WATER_STILL =
+            FLUIDS.register("lightly_contaminated_water", () -> new BaseFlowingFluid.Source(lightWaterProperties()));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIGHT_WATER_FLOWING =
+            FLUIDS.register("flowing_lightly_contaminated_water", () -> new BaseFlowingFluid.Flowing(lightWaterProperties()));
+    public static final DeferredBlock<LiquidBlock> LIGHT_WATER_BLOCK =
+            BLOCKS.registerBlock("lightly_contaminated_water", p -> new WarmWater.LightBlock(LIGHT_WATER_STILL.get(), p),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noCollission().strength(100f)
+                            .noLootTable().replaceable().liquid().pushReaction(PushReaction.DESTROY).randomTicks());
+    public static final DeferredItem<BucketItem> LIGHT_WATER_BUCKET =
+            ITEMS.register("lightly_contaminated_water_bucket", () -> new BucketItem(LIGHT_WATER_STILL.get(),
+                    new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    private static BaseFlowingFluid.Properties lightWaterProperties() {
+        return new BaseFlowingFluid.Properties(() -> LIGHT_WATER_FLUID_TYPE.get(), () -> LIGHT_WATER_STILL.get(),
+                () -> LIGHT_WATER_FLOWING.get()).block(() -> LIGHT_WATER_BLOCK.get()).bucket(() -> LIGHT_WATER_BUCKET.get());
+    }
+
+    // ── The way out of a controlled area ────────────────────────────────────────
+
+    public static final DeferredBlock<Decontamination.MonitorBlock> CONTAMINATION_MONITOR = BLOCKS.registerBlock("contamination_monitor", Decontamination.MonitorBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion().pushReaction(PushReaction.BLOCK)
+                    .lightLevel(s -> s.getValue(Decontamination.MonitorBlock.VERDICT) == Decontamination.Verdict.IDLE ? 0 : 6));
+    public static final DeferredItem<BlockItem> CONTAMINATION_MONITOR_ITEM = ITEMS.registerSimpleBlockItem("contamination_monitor", CONTAMINATION_MONITOR);
+    static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Decontamination.MonitorBlockEntity>> CONTAMINATION_MONITOR_BE =
+            BLOCK_ENTITY_TYPES.register("contamination_monitor", () -> BlockEntityType.Builder.of(Decontamination.MonitorBlockEntity::new, CONTAMINATION_MONITOR.get()).build(null));
+    public static final DeferredBlock<Decontamination.ShowerBlock> DECONTAMINATION_SHOWER = BLOCKS.registerBlock("decontamination_shower", Decontamination.ShowerBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion().pushReaction(PushReaction.BLOCK));
+    public static final DeferredItem<BlockItem> DECONTAMINATION_SHOWER_ITEM = ITEMS.registerSimpleBlockItem("decontamination_shower", DECONTAMINATION_SHOWER);
+    static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Decontamination.ShowerBlockEntity>> DECONTAMINATION_SHOWER_BE =
+            BLOCK_ENTITY_TYPES.register("decontamination_shower", () -> BlockEntityType.Builder.of(Decontamination.ShowerBlockEntity::new, DECONTAMINATION_SHOWER.get()).build(null));
+
     // ── Reprocessing fluids: nitric acid, and spent fuel dissolved in it ────────
 
     public static final DeferredHolder<FluidType, WarmWater.Type> NITRIC_ACID_FLUID_TYPE =
@@ -1001,6 +1037,11 @@ public class Criticality {
             DATA_COMPONENTS.register("dose", () -> DataComponentType.<Float>builder()
                     .persistent(Codec.FLOAT).networkSynchronized(ByteBufCodecs.FLOAT).build());
 
+    /** Radioactive dust on a piece of armour. */
+    static final DeferredHolder<DataComponentType<?>, DataComponentType<BodyDust.Dust>> DUST =
+            DATA_COMPONENTS.register("dust", () -> DataComponentType.<BodyDust.Dust>builder()
+                    .persistent(BodyDust.Dust.CODEC).networkSynchronized(BodyDust.Dust.STREAM_CODEC).build());
+
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
     /** Dose a player's body has taken, in mSv. Not kept through death. */
@@ -1009,6 +1050,10 @@ public class Criticality {
     /** Radioactive iodine, caesium and dust inside a player's body. Not kept through death. */
     static final DeferredHolder<AttachmentType<?>, AttachmentType<InternalDose>> INTERNAL_DOSE =
             ATTACHMENTS.register("internal_dose", () -> AttachmentType.builder(() -> InternalDose.NONE).serialize(InternalDose.CODEC).build());
+
+    /** Radioactive dust on a player's skin. Not kept through death. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<BodyDust.Skin>> SKIN_DUST =
+            ATTACHMENTS.register("skin_dust", () -> AttachmentType.builder(() -> BodyDust.Skin.CLEAN).serialize(BodyDust.Skin.CODEC).build());
 
     /** Radioactive dust on a chunk's ground. */
     static final DeferredHolder<AttachmentType<?>, AttachmentType<Contamination>> CONTAMINATION =
@@ -1239,8 +1284,11 @@ public class Criticality {
                 output.accept(TRACE_PEN.get());
                 output.accept(WARM_WATER_BUCKET.get());
                 output.accept(CONTAMINATED_WATER_BUCKET.get());
+                output.accept(LIGHT_WATER_BUCKET.get());
                 output.accept(GEIGER_COUNTER.get());
                 output.accept(DOSIMETER.get());
+                output.accept(CONTAMINATION_MONITOR_ITEM.get());
+                output.accept(DECONTAMINATION_SHOWER_ITEM.get());
                 output.accept(DUST_FILTER.get());
                 output.accept(POTASH.get());
                 output.accept(KELP_ASH.get());

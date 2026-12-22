@@ -34,11 +34,7 @@ public class DosimeterItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide()) {
             if (player.isShiftKeyDown()) stack.set(Criticality.DOSE, 0f);
-            InternalDose inside = player.getData(Criticality.INTERNAL_DOSE);
-            player.displayClientMessage(inside.total() < 1f ? reading(stack)
-                    : reading(stack).copy().append(Component.translatable("item.criticality.dosimeter.inside",
-                            RadiationDose.formatDose(inside.iodine()), RadiationDose.formatDose(inside.caesium()),
-                            RadiationDose.formatDose(inside.dust())).withStyle(ChatFormatting.GOLD)), true);
+            player.displayClientMessage(reading(stack), true);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }

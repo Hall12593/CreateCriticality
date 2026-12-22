@@ -40,6 +40,8 @@
     "criticality:turbine_bearing",
     "criticality:cooling_tower_sprayer",
     "criticality:cooling_tower_basin",
+    "criticality:contamination_monitor",
+    "criticality:decontamination_shower",
     {
       "id": "create:redstone_link",
       "required": false

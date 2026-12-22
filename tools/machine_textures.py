@@ -452,8 +452,55 @@ def recorders():
     for a in out: a.im.save(ITEMS + a.name + '.png')
 
 
+def booths():
+    """The contamination monitor and the decontamination shower."""
+    out = []
+    a = Tile('monitor_side').panel(IRON, PALE); a.rivets(IRON, (4, 3), (11, 3), (4, 12), (11, 12)); a.rect(5, 6, 11, 10, IRON[1])
+    for y in (7, 8):
+        for x in range(6, 10): a.set(x, y, '#e8b92e' if (x + y) % 2 else '#1b1a19')
+    out.append(a)
+    # The detectors: thin foil behind a wire guard
+    a = Tile('monitor_detector').panel(IRON, IRON, lo=1, hi=2)
+    for x0, y0 in ((3, 2), (3, 9)):
+        a.rect(x0, y0, 13, y0 + 5, '#4a4438')
+        for y in range(y0, y0 + 5):
+            for x in range(x0, 13): a.set(x, y, tone(BRASS, 3.4 - (y - y0) * .3) if (x - x0) % 3 and (y - y0) % 2 == 0 else tone(IRON, 2.2))
+    out.append(a)
+    a = Tile('monitor_edge').fill(0, 0, 16, 16, ANDESITE, 'v', 3, 4); a.rect(0, 0, 16, 1, ANDESITE[1]); a.rect(0, 15, 16, 16, ANDESITE[1]); out.append(a)
+    # Where to put one's feet
+    a = Tile('monitor_floor').panel(IRON, ANDESITE, grain='h', lo=2, hi=3)
+    for x in (4, 9):
+        a.rect(x, 4, x + 3, 9, '#e8b92e'); a.rect(x, 10, x + 3, 12, '#c08f1d'); a.set(x if x == 4 else x + 2, 4, a_hex(a.px[2, 4]))
+    out.append(a)
+    a = Tile('monitor_roof').panel(IRON, PALE, grain='h'); a.bolts(IRON, (3, 3), (11, 3), (3, 11), (11, 11)); out.append(a)
+    a = Tile('monitor_lamps')
+    for x, y, c in ((0, 0, ['#26282b', '#3a3d41', '#5a5e63']), (8, 0, AMBER), (0, 8, LIME), (8, 8, RED)):
+        a.rect(x, y, x + 8, y + 8, c[1]); a.rect(x, y, x + 8, y + 2, c[2]); a.rect(x, y + 7, x + 8, y + 8, c[0])
+    out.append(a)
+    a = Tile('shower_side').panel(COPPER, BLUED, lo=3, hi=5); a.rivets(COPPER, (4, 3), (11, 3), (4, 12), (11, 12)); out.append(a)
+    # Tiles inside
+    a = Tile('shower_tiles')
+    for y in range(16):
+        for x in range(16):
+            k = (x // 4 * 7 + y // 4 * 5) % 4
+            a.set(x, y, tone(PALE, 2.6) if x % 4 == 3 or y % 4 == 3 else tone(BLUED, 5.4 + .15 * k + (.4 if x % 4 == 0 or y % 4 == 0 else 0)))
+    out.append(a)
+    a = Tile('shower_edge').fill(0, 0, 16, 16, COPPER, 'v', 3, 4); a.rect(0, 0, 16, 1, COPPER[1]); a.rect(0, 15, 16, 16, COPPER[1]); out.append(a)
+    a = Tile('shower_grate').panel(COPPER, IRON, lo=1, hi=2)
+    for y in range(3, 13):
+        for x in range(3, 13): a.set(x, y, tone(IRON, 4.6 - (y % 3) * .4) if x % 3 == 0 or y % 3 == 0 else '#101316')
+    out.append(a)
+    a = Tile('shower_head').panel(COPPER, COPPER, lo=2, hi=3)
+    for y in range(3, 13, 2):
+        for x in range(3, 13, 2): a.set(x + (y // 2) % 2, y, '#1c1210')
+    out.append(a)
+    a = Tile('shower_roof').panel(COPPER, BLUED, grain='h', lo=3, hi=5); a.ring(COPPER, 2.4, 4.6, inside=IRON); out.append(a)
+    for a in out: a.save()
+
+
 if __name__ == '__main__':
     machines()
+    booths()
     rod_drive_top()
     controls()
     recorders()

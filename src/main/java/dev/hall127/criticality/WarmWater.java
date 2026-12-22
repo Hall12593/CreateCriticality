@@ -64,8 +64,17 @@ public final class WarmWater {
 
     /** Contaminated water leaves some of what it carries on the ground it runs over. */
     public static class ContaminatedBlock extends LiquidBlock {
+        private final float leaves, most;
+
         public ContaminatedBlock(net.minecraft.world.level.material.FlowingFluid fluid, Properties properties) {
+            this(fluid, properties, 10f, 30f);
+        }
+
+        /** Leaves this much on each block of ground, in mSv/h, up to a limit. */
+        ContaminatedBlock(FlowingFluid fluid, Properties properties, float leaves, float most) {
             super(fluid, properties);
+            this.leaves = leaves;
+            this.most = most;
         }
 
         @Override
@@ -74,7 +83,24 @@ public final class WarmWater {
             super.onPlace(state, level, pos, oldState, moving);
             if (level instanceof net.minecraft.server.level.ServerLevel server && !oldState.is(this)
                     && !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty())
-                Contamination.add(server, pos.below(), 10f, 30f);
+                Contamination.add(server, pos.below(), leaves, most);
+        }
+    }
+
+    /** Water a shower has used. Where it meets clean water it thins out to nothing, but the ground under it stays a little dirty. */
+    public static class LightBlock extends ContaminatedBlock {
+        public LightBlock(FlowingFluid fluid, Properties properties) {
+            super(fluid, properties, 1f, 3f);
+        }
+
+        @Override
+        protected boolean isRandomlyTicking(BlockState state) {
+            return state.getFluidState().isSource();
+        }
+
+        @Override
+        protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+            if (state.getFluidState().isSource() && Block.touchesWater(level, pos)) level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
         }
     }
 

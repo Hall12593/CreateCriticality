@@ -142,5 +142,9 @@ public class Config {
             .comment("Whether grass, plants and leaves slowly die on badly contaminated ground")
             .define("contaminationKillsPlants", true);
 
+    public static final ModConfigSpec.BooleanValue CONTAMINATED_FOOTPRINTS = BUILDER
+            .comment("Whether players with contaminated boots leave faint traces on the floor, which fade in about a Minecraft day")
+            .define("contaminatedFootprints", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }

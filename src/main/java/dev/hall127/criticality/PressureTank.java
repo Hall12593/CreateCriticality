@@ -109,14 +109,17 @@ final class PressureTank {
     }
 
     private static boolean water(Fluid fluid) {
-        return fluid == Fluids.WATER || fluid == Criticality.CONTAMINATED_WATER_STILL.get();
+        return fluid == Fluids.WATER || fluid == Criticality.CONTAMINATED_WATER_STILL.get() || fluid == Criticality.LIGHT_WATER_STILL.get();
     }
 
     /** What two fluids make together, or empty if they do not mix: clean water takes on what contaminated water carries. */
     private static FluidStack mixed(FluidStack a, FluidStack b) {
         if (a.isEmpty() || FluidStack.isSameFluidSameComponents(a, b)) return b;
         if (b.isEmpty()) return a;
-        return water(a.getFluid()) && water(b.getFluid()) ? new FluidStack(Criticality.CONTAMINATED_WATER_STILL.get(), 1) : FluidStack.EMPTY;
+        if (!water(a.getFluid()) || !water(b.getFluid())) return FluidStack.EMPTY;
+        // Used shower water and clean water make used shower water; anything with reactor water in it is that
+        boolean strong = a.getFluid() == Criticality.CONTAMINATED_WATER_STILL.get() || b.getFluid() == Criticality.CONTAMINATED_WATER_STILL.get();
+        return new FluidStack(strong ? Criticality.CONTAMINATED_WATER_STILL.get() : Criticality.LIGHT_WATER_STILL.get(), 1);
     }
 
     static class TankBlock extends Block implements EntityBlock {

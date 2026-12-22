@@ -1,0 +1,488 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_lower"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_upper"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_off"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_amber"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "dirty",
+        "high": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "dirty",
+        "high": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_red"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_off"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_amber"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "dirty",
+        "low": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "verdict": "dirty",
+        "low": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_red"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_lower",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_upper",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_off",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_amber",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "dirty",
+        "high": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "dirty",
+        "high": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_red",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_off",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_amber",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "dirty",
+        "low": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "verdict": "dirty",
+        "low": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_red",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_lower",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_upper",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_off",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_amber",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "dirty",
+        "high": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "dirty",
+        "high": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_red",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_off",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_amber",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "dirty",
+        "low": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "verdict": "dirty",
+        "low": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_red",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_lower",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "criticality:block/contamination_monitor_upper",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_off",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_amber",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "dirty",
+        "high": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "dirty",
+        "high": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_high_red",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "idle"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_off",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "counting"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_amber",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "clean"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "dirty",
+        "low": "false"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "verdict": "dirty",
+        "low": "true"
+      },
+      "apply": {
+        "model": "criticality:block/monitor_lamp_low_red",
+        "y": 270
+      }
+    }
+  ]
+}

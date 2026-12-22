@@ -1,0 +1,280 @@
+{
+  "textures": {
+    "lamp": "criticality:block/monitor_lamps",
+    "particle": "criticality:block/monitor_lamps"
+  },
+  "elements": [
+    {
+      "from": [
+        0.5,
+        9,
+        0.5
+      ],
+      "to": [
+        1.5,
+        13,
+        1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "west": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "east": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "up": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "down": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        9,
+        15
+      ],
+      "to": [
+        1.5,
+        13,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "west": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "east": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "up": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "down": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        }
+      }
+    },
+    {
+      "from": [
+        14.5,
+        9,
+        0.5
+      ],
+      "to": [
+        15.5,
+        13,
+        1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "west": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "east": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "up": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "down": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        }
+      }
+    },
+    {
+      "from": [
+        14.5,
+        9,
+        15
+      ],
+      "to": [
+        15.5,
+        13,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "west": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "east": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "up": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        },
+        "down": {
+          "uv": [
+            1,
+            0,
+            7,
+            8
+          ],
+          "texture": "#lamp"
+        }
+      }
+    }
+  ]
+}

@@ -135,9 +135,10 @@ public class ReactorPortBlockEntity extends BlockEntity implements IHaveGoggleIn
         return be != null && be.underWater(worldPosition);
     }
 
-    /** Clean water, or the water the condensers give back. */
+    /** Clean water, the water the condensers give back, or what a shower has used. */
     static boolean isFeedWater(FluidStack stack) {
-        return stack.getFluid() == Fluids.WATER || stack.getFluid() == Criticality.CONTAMINATED_WATER_STILL.get();
+        return stack.getFluid() == Fluids.WATER || stack.getFluid() == Criticality.CONTAMINATED_WATER_STILL.get()
+                || stack.getFluid() == Criticality.LIGHT_WATER_STILL.get();
     }
 
     IFluidHandler getFluidHandler() {

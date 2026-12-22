@@ -61,6 +61,9 @@ public class ClientModEvents {
             registerTooltip(Criticality.CONDENSER_ITEM.get());
             registerTooltip(Criticality.WARM_WATER_BUCKET.get());
             registerTooltip(Criticality.CONTAMINATED_WATER_BUCKET.get());
+            registerTooltip(Criticality.LIGHT_WATER_BUCKET.get());
+            registerTooltip(Criticality.CONTAMINATION_MONITOR_ITEM.get());
+            registerTooltip(Criticality.DECONTAMINATION_SHOWER_ITEM.get());
             registerTooltip(Criticality.CONDENSER_PORT_ITEM.get());
             registerTooltip(Criticality.REACTOR_GAUGE_ITEM.get());
             registerTooltip(Criticality.ROD_GAUGE_ITEM.get());

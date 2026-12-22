@@ -309,7 +309,7 @@ public final class NuclearPonderScenes {
         scene.idle(100);
         scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(Criticality.DOSIMETER.get())).rightClick();
         scene.overlay().showText(100)
-                .text("A Dosimeter adds up the dose you take while you carry it. Right-click to read it and see what is inside your body, or sneak and right-click to reset the total.")
+                .text("A Dosimeter adds up the dose you take while you carry it. Right-click to read it, or sneak and right-click to reset it.")
                 .pointAt(above).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(Criticality.HAZMAT_CHESTPLATE.get()));
@@ -339,6 +339,79 @@ public final class NuclearPonderScenes {
                 .text("Too large a dose brings radiation sickness.")
                 .colored(PonderPalette.RED).pointAt(above).placeNearTarget();
         scene.idle(90);
+    }
+
+    // ── Leaving a controlled area: on the radiation scene's plate, a shower at x = 4 and a monitor at x = 2 ──
+
+    private static BlockState booth(BlockState state, boolean upper) {
+        return state.setValue(Decontamination.BoothBlock.FACING, Direction.NORTH).setValue(Decontamination.BoothBlock.HALF,
+                upper ? net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER : net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+    }
+
+    private static void verdict(CreateSceneBuilder scene, BlockPos foot, Decontamination.Verdict verdict, boolean boots) {
+        BlockState state = Criticality.CONTAMINATION_MONITOR.get().defaultBlockState().setValue(Decontamination.MonitorBlock.VERDICT, verdict);
+        scene.world().setBlock(foot, booth(state, false).setValue(Decontamination.MonitorBlock.LOW, boots), false);
+        scene.world().setBlock(foot.above(), booth(state, true), false);
+    }
+
+    public static void decontamination(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("decontamination", "Contamination and Decontamination");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos dirty = util.grid().at(3, 0, 2), shower = util.grid().at(4, 1, 2), monitor = util.grid().at(2, 1, 2);
+        scene.overlay().showText(110)
+                .text("Fuel left in the open, leaks, corium and explosions leave radioactive dust on the ground. It stays for weeks and slowly kills plants.")
+                .pointAt(util.vector().topOf(dirty)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(110)
+                .text("Walk over it and it sticks to your boots and legs. Leaking steam and powders dirty the rest of you. A little of it gets into your lungs all the time.")
+                .pointAt(util.vector().topOf(dirty)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(110)
+                .text("Armour catches the dust in place of your skin and keeps it when you take it off. Wash it before you do. Dirty boots leave faint traces where you walk.")
+                .pointAt(util.vector().topOf(dirty)).placeNearTarget();
+        scene.idle(120);
+
+        BlockState wash = Criticality.DECONTAMINATION_SHOWER.get().defaultBlockState();
+        scene.world().setBlock(shower, booth(wash, false), false);
+        scene.world().setBlock(shower.above(), booth(wash, true), false);
+        scene.world().showSection(util.select().fromTo(shower, shower.above()), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("A Decontamination Shower washes you while you stand in it. Pipe water in. Lakes and rivers wash you too, and rain a little.")
+                .pointAt(util.vector().blockSurface(shower, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showControls(util.vector().topOf(shower.above()), Pointing.DOWN, 100).withItem(new ItemStack(Criticality.LIGHT_WATER_BUCKET.get()));
+        scene.overlay().showText(110)
+                .text("The used water is lightly contaminated. Pump it out, or the shower stops. Mix it with charcoal to clean it, or feed it to the reactor.")
+                .pointAt(util.vector().blockSurface(shower, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        verdict(scene, monitor, Decontamination.Verdict.IDLE, false);
+        scene.world().showSection(util.select().fromTo(monitor, monitor.above()), Direction.DOWN);
+        scene.idle(15);
+        verdict(scene, monitor, Decontamination.Verdict.COUNTING, false);
+        scene.overlay().showText(90)
+                .text("Then stand still in a Contamination Monitor for five seconds. If you move, it starts again.")
+                .pointAt(util.vector().blockSurface(monitor, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+        verdict(scene, monitor, Decontamination.Verdict.DIRTY, true);
+        scene.overlay().showText(100)
+                .text("Red lamps show where the dust is: head, body, legs or boots. It also tells you what is inside your body.")
+                .colored(PonderPalette.RED).pointAt(util.vector().blockSurface(monitor, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        verdict(scene, monitor, Decontamination.Verdict.CLEAN, false);
+        scene.overlay().showText(110)
+                .text("Clean: it gives a redstone signal, to open a door. A comparator gives one for a contaminated player instead.")
+                .colored(PonderPalette.GREEN).pointAt(util.vector().blockSurface(monitor, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(110)
+                .text("On a Custom Annunciator, link the monitor by Signal Cable and let a window light when the dirtiest spot is above 0.5.")
+                .pointAt(util.vector().blockSurface(monitor, Direction.WEST)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
     }
 
     // ── Spent fuel pool: 7x5, racks at x = 2..4, z = 2, under three blocks of water ──

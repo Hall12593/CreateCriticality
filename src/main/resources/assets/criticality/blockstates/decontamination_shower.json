@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "criticality:block/decontamination_shower_lower"
+    },
+    "facing=north,half=upper": {
+      "model": "criticality:block/decontamination_shower_upper"
+    },
+    "facing=east,half=lower": {
+      "model": "criticality:block/decontamination_shower_lower",
+      "y": 90
+    },
+    "facing=east,half=upper": {
+      "model": "criticality:block/decontamination_shower_upper",
+      "y": 90
+    },
+    "facing=south,half=lower": {
+      "model": "criticality:block/decontamination_shower_lower",
+      "y": 180
+    },
+    "facing=south,half=upper": {
+      "model": "criticality:block/decontamination_shower_upper",
+      "y": 180
+    },
+    "facing=west,half=lower": {
+      "model": "criticality:block/decontamination_shower_lower",
+      "y": 270
+    },
+    "facing=west,half=upper": {
+      "model": "criticality:block/decontamination_shower_upper",
+      "y": 270
+    }
+  }
+}

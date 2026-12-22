@@ -85,6 +85,8 @@
     "criticality:deepslate_lead_ore",
     "criticality:lead_block",
     "criticality:dry_cask",
-    "criticality:deepslate_uranium_ore"
+    "criticality:deepslate_uranium_ore",
+    "criticality:contamination_monitor",
+    "criticality:decontamination_shower"
   ]
 }

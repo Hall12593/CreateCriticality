@@ -77,6 +77,7 @@ public final class RadiationDose {
         float soaked;   // mSv the suit has stopped and not yet paid for in durability
         int vomiting;   // ticks left in the current bout of vomiting
         float ground;   // mSv/h of the dust right underfoot
+        BlockPos stood; // the block last stepped on
         float[] items; // beta and gamma from radioactive things around, in mSv/h, refreshed each second
 
         float field() {
@@ -186,11 +187,15 @@ public final class RadiationDose {
     /** Each block of it touching the player, in mSv/h, up to the submerged rate. */
     private static final float REACTOR_FLUID_NEARBY = 150f;
 
+    /** Water a shower has used carries a tenth of what comes from the reactor. */
+    private static final float LIGHT_WATER = 0.1f;
+
     static boolean isReactorFluid(net.minecraft.world.level.material.FluidState fluid) {
         net.minecraft.world.level.material.Fluid type = fluid.getType();
         return !fluid.isEmpty() && (type.isSame(Criticality.STEAM_STILL.get())
                 || type.isSame(Criticality.EXHAUST_STEAM_STILL.get())
                 || type.isSame(Criticality.CONTAMINATED_WATER_STILL.get())
+                || type.isSame(Criticality.LIGHT_WATER_STILL.get())
                 || Reprocessing.isDissolvedFuel(type));
     }
 
@@ -203,14 +208,15 @@ public final class RadiationDose {
         AABB box = player.getBoundingBox();
         BlockPos min = BlockPos.containing(box.minX - 1, box.minY - 1, box.minZ - 1);
         BlockPos max = BlockPos.containing(box.maxX + 1, box.maxY + 1, box.maxZ + 1);
-        boolean inside = false;
-        int touching = 0;
+        float inside = 0, touching = 0;
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-            if (!isReactorFluid(level.getFluidState(pos))) continue;
-            if (box.intersects(new AABB(pos))) inside = true;
-            else touching++;
+            var fluid = level.getFluidState(pos);
+            if (!isReactorFluid(fluid)) continue;
+            float strength = fluid.getType().isSame(Criticality.LIGHT_WATER_STILL.get()) ? LIGHT_WATER : 1f;
+            if (box.intersects(new AABB(pos))) inside = Math.max(inside, strength * REACTOR_FLUID_SUBMERGED);
+            else touching = Math.min(REACTOR_FLUID_SUBMERGED * Math.max(strength, touching / REACTOR_FLUID_SUBMERGED), touching + strength * REACTOR_FLUID_NEARBY);
         }
-        return inside ? REACTOR_FLUID_SUBMERGED : Math.min(REACTOR_FLUID_SUBMERGED, touching * REACTOR_FLUID_NEARBY);
+        return Math.max(inside, touching);
     }
 
     /** Blocks that shield as lead does: lead blocks from this mod or any other. */
@@ -330,12 +336,20 @@ public final class RadiationDose {
             item.setUnlimitedLifetime();
     }
 
-    /** Uranium carried in the inventory. */
+    /** Uranium and dusty armour carried in the inventory, worn or not. */
     private static float carriedUranium(ServerPlayer player) {
         float total = 0f;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++)
-            total += uraniumRate(player.getInventory().getItem(i));
+            total += uraniumRate(player.getInventory().getItem(i))
+                    + BodyDust.on(player.getInventory().getItem(i), player.level().getGameTime()) * BodyDust.SHARE;
         return Math.min(600f, total);
+    }
+
+    /** Whether anything in the inventory is radioactive in itself, dust on armour aside. */
+    static boolean carries(ServerPlayer player) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+            if (isRadioactive(player.getInventory().getItem(i))) return true;
+        return false;
     }
 
     /** Buckets of corium. */
@@ -364,6 +378,8 @@ public final class RadiationDose {
     private static final float FLUID_IODINE = 3f, FLUID_CAESIUM = 1.5f;
     /** Caesium stirred up by walking, for each mSv/h of the ground underfoot. */
     private static final float GROUND_CAESIUM = 0.002f;
+    /** The same for each mSv/h of the dust on the body and its clothes. */
+    private static final float BODY_CAESIUM = 0.001f;
     /** Share of the dust in the hand that one breathes from the rest of the inventory. */
     private static final float DUST_CARRIED = 0.1f;
 
@@ -408,7 +424,13 @@ public final class RadiationDose {
         float[] corium = measureCorium(player);
         float[] items = measureItems(player, r);
         float fluid = measureReactorFluids(player);
-        float close = fluid + carriedUranium(player) + carriedCorium(player);
+        if (player.tickCount % 20 == 0) BodyDust.second(player, r.ground, fluid / REACTOR_FLUID_SUBMERGED, corium[2], dustAround(player));
+        BlockPos on = player.getOnPos();
+        if (player.onGround() && !on.equals(r.stood)) {
+            if (r.stood != null && !immune) BodyDust.step(player, on);
+            r.stood = on;
+        }
+        float close = fluid + carriedUranium(player) + carriedCorium(player) + BodyDust.skinRate(player);
         r.beta = r.particles[RadiationType.BETA.ordinal()] + corium[0] + items[0] + close * BETA_SHARE;
         r.gamma = r.particles[RadiationType.GAMMA.ordinal()] + corium[1] + items[1] + close * (1f - BETA_SHARE);
         r.neutron = r.particles[RadiationType.NEUTRON.ordinal()];
@@ -454,7 +476,8 @@ public final class RadiationDose {
         float iodine = (fumes * FUMES_IODINE + fluid * FLUID_IODINE) * unfiltered;
         // A thyroid full of ordinary iodine has no room for more
         if (player.hasEffect(Criticality.IODINE_PROTECTION)) iodine *= 0.02f;
-        float caesium = (fumes * FUMES_CAESIUM + fluid * FLUID_CAESIUM + r.ground * GROUND_CAESIUM) * unfiltered;
+        float caesium = (fumes * FUMES_CAESIUM + fluid * FLUID_CAESIUM + r.ground * GROUND_CAESIUM
+                + BodyDust.total(player) * BODY_CAESIUM) * unfiltered;
         float dust = dustAround(player) * unfiltered;
 
         InternalDose before = player.getData(Criticality.INTERNAL_DOSE);
