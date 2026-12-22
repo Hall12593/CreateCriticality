@@ -524,8 +524,8 @@ public final class ControlRoom {
                     String.format(java.util.Locale.ROOT, "%+.2f", monitor.dpm)).withStyle(ChatFormatting.GRAY));
         } else if (state.getBlock() instanceof ScramButtonBlock) {
             lines.add(Component.translatable("block.criticality.scram_button").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
-            lines.add(Component.translatable(state.getValue(COVER_OPEN) ? "criticality.scram_button.armed"
-                    : "criticality.scram_button.cover").withStyle(ChatFormatting.GRAY));
+            lines.addAll(scramLines(state.getValue(COVER_OPEN), be.reached, be.scram));
+            return lines;
         } else {
             Switch sw = Switch.at(at[0], at[1],
                     state.getBlock() instanceof SwitchPanelBlock panel && panel.modes());
@@ -538,6 +538,16 @@ public final class ControlRoom {
                     .withStyle(sw.on(be) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         }
         if (!be.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+        return lines;
+    }
+
+    /** What a SCRAM Button's label says under its name, as a block or in a quarter alike: its cover, then whether a SCRAM stands. */
+    static List<Component> scramLines(boolean open, boolean reached, boolean standing) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(open ? "criticality.scram_button.armed" : "criticality.scram_button.cover").withStyle(ChatFormatting.GRAY));
+        if (!reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
+        else lines.add(Component.translatable(standing ? "criticality.scram_button.standing" : "criticality.scram_button.none")
+                .withStyle(standing ? ChatFormatting.RED : ChatFormatting.GRAY));
         return lines;
     }
 }

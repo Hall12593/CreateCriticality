@@ -114,6 +114,11 @@ public final class PanelControls {
     enum Kind {
         SPEED_LEVER, SWITCH, KNOB, BUTTON, BREAKER, SCRAM;
 
+        /** Whether sneaking works it the other way, so cannot close its cover. */
+        boolean sneakMoves() {
+            return this == SPEED_LEVER || this == KNOB;
+        }
+
         String id() {
             return switch (this) {
                 case SPEED_LEVER -> "speed_lever";
@@ -512,20 +517,27 @@ public final class PanelControls {
             return n;
         }
 
-        /** Whether an emergency control's cover took the click: it has to be lifted first, sneaking. */
+        /**
+         * Whether an emergency control's cover took the click. Sneaking lifts it, and closes it again,
+         * but on a Speed Lever or Control Knob sneaking moves the control down: theirs only falls shut.
+         */
         boolean covered(int index, Player player) {
             Slot slot = slots[index];
             if (slot == null || level == null || !slot.emergency) return false;
-            if (!slot.open && !player.isShiftKeyDown()) {
+            if (player.isShiftKeyDown() && (!slot.open || !slot.kind.sneakMoves())) {
+                cover(slot, !slot.open);
+                slot.openUntil = level.getGameTime() + COVER_TICKS;
+                player.displayClientMessage(Component.translatable(slot.open ? "criticality.control.uncovered"
+                        : "criticality.control.covered").withStyle(ChatFormatting.GOLD), true);
+                sync();
+                return true;
+            }
+            if (!slot.open) {
                 player.displayClientMessage(Component.translatable("criticality.scram_button.covered").withStyle(ChatFormatting.GOLD), true);
                 return true;
             }
             slot.openUntil = level.getGameTime() + COVER_TICKS;
-            if (slot.open) return false;
-            cover(slot, true);
-            player.displayClientMessage(Component.translatable("criticality.control.uncovered").withStyle(ChatFormatting.GOLD), true);
-            sync();
-            return true;
+            return false;
         }
 
         private void cover(Slot slot, boolean open) {
@@ -899,9 +911,10 @@ public final class PanelControls {
         Slot slot = panel.slots[aimed(state, hit.getBlockPos(), hit)];
         if (slot == null) return null;
         List<Component> lines = new java.util.ArrayList<>();
+        ChatFormatting title = slot.kind == Kind.SCRAM ? ChatFormatting.RED : ChatFormatting.GOLD;
         lines.add(slot.name.isEmpty()
-                ? Component.translatable(slot.kind.item().getDescriptionId()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                : Component.literal(slot.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                ? Component.translatable(slot.kind.item().getDescriptionId()).withStyle(title, ChatFormatting.BOLD)
+                : Component.literal(slot.name).withStyle(title, ChatFormatting.BOLD));
         switch (slot.kind) {
             case SPEED_LEVER -> lines.add(Component.translatable("criticality.control.notch", slot.position, NOTCHES,
                     percent(slot.kind, slot.position)).withStyle(ChatFormatting.GRAY));
@@ -909,10 +922,13 @@ public final class PanelControls {
                     : "criticality.switch_panel.off").withStyle(slot.position > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY));
             default -> {}
         }
-        if (slot.emergency) lines.add(Component.translatable(slot.open ? "criticality.control.emergency_open" : "criticality.control.emergency").withStyle(ChatFormatting.GOLD));
-        if (slot.kind == Kind.SCRAM && slot.reached > 0)
-            lines.add(Component.translatable(slot.working > 0 ? "criticality.switch_panel.scram_standing" : "criticality.switch_panel.no_scram")
-                    .withStyle(slot.working > 0 ? ChatFormatting.RED : ChatFormatting.GRAY));
+        // The SCRAM Button says what its block says
+        if (slot.kind == Kind.SCRAM) {
+            lines.addAll(ControlRoom.scramLines(slot.open, slot.reached > 0, slot.working > 0));
+            return lines;
+        }
+        if (slot.emergency) lines.add(Component.translatable(!slot.open ? "criticality.control.emergency"
+                : slot.kind.sneakMoves() ? "criticality.control.emergency_open_falls" : "criticality.control.emergency_open").withStyle(ChatFormatting.GOLD));
         if (slot.state == UNLINKED) {
             lines.add(Component.translatable("criticality.control.item_unlinked").withStyle(ChatFormatting.DARK_RED));
             return lines;
