@@ -748,8 +748,9 @@ public final class MimicBoard {
         @SuppressWarnings("unchecked")
         public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
             if (type != Criticality.MIMIC_BOARD_BE.get()) return null;
+            // On the client only a panel over the whole face does anything, as a Source Range Monitor's speaker
             if (level.isClientSide()) return (BlockEntityTicker<T>) (BlockEntityTicker<BoardBlockEntity>) (l, p, s, be) -> {
-                for (FacePanel panel : be.panels()) if (panel instanceof FacePanel.Linked linked) linked.clientTick(be);
+                if (be.panel instanceof FacePanel.Linked linked) linked.clientTick(be);
             };
             return (BlockEntityTicker<T>) (BlockEntityTicker<BoardBlockEntity>) (l, p, s, be) -> {
                 be.gauges.tick();
@@ -1018,6 +1019,8 @@ public final class MimicBoard {
 
         /** Every panel over its face or half of it. */
         List<FacePanel> panels() {
+            if (panel == null && halves[0] == null && halves[1] == null && quarters[0] == null && quarters[1] == null && quarters[2] == null && quarters[3] == null)
+                return List.of();
             List<FacePanel> all = new ArrayList<>(3);
             if (panel != null) all.add(panel);
             for (FacePanel half : halves) if (half != null) all.add(half);
