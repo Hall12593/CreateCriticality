@@ -747,7 +747,10 @@ public final class MimicBoard {
         @Override
         @SuppressWarnings("unchecked")
         public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-            if (level.isClientSide() || type != Criticality.MIMIC_BOARD_BE.get()) return null;
+            if (type != Criticality.MIMIC_BOARD_BE.get()) return null;
+            if (level.isClientSide()) return (BlockEntityTicker<T>) (BlockEntityTicker<BoardBlockEntity>) (l, p, s, be) -> {
+                for (FacePanel panel : be.panels()) if (panel instanceof FacePanel.Linked linked) linked.clientTick(be);
+            };
             return (BlockEntityTicker<T>) (BlockEntityTicker<BoardBlockEntity>) (l, p, s, be) -> {
                 be.gauges.tick();
                 be.controls.tick();
@@ -1172,7 +1175,10 @@ public final class MimicBoard {
             int switches = switches();
             gauges.loadAdditional(tag, registries);
             controls.loadAdditional(tag, registries);
-            panel = tag.contains("FacePanel") ? FacePanel.read(tag.getCompound("FacePanel")) : null;
+            FacePanel whole = tag.contains("FacePanel") ? FacePanel.read(tag.getCompound("FacePanel")) : null;
+            // Read into the one there, so what it keeps on the client, as where its needles stand, carries on
+            if (whole != null && panel != null && panel.kind() == whole.kind() && panel instanceof FacePanel.Linked) panel.load(tag.getCompound("FacePanel"));
+            else panel = whole;
             for (int i = 0; i < 2; i++) {
                 String key = i == 0 ? "TopPanel" : "BottomPanel";
                 FacePanel half = tag.contains(key) ? FacePanel.read(tag.getCompound(key)) : null;

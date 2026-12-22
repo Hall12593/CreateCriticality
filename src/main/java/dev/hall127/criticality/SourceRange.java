@@ -141,7 +141,7 @@ public final class SourceRange {
                 return;
             }
             if (level.getGameTime() % 5 != 0) return;
-            ReactorControllerBlockEntity r = ControlRoom.reactor(level, worldPosition);
+            ReactorControllerBlockEntity r = ControlRoom.reactor(level, from());
             float nCps = r == null ? 0f : r.powerShare() * CPS_PER_SHARE;
             float log = (float) Math.log10(Math.max(1e-3f, nCps));
             // Decades per minute over these five ticks, smoothed over a few seconds as the meter's own lag

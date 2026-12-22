@@ -1267,6 +1267,8 @@
   "block.criticality.source_range_monitor.tooltip.behaviour1": "Turns the _speaker_ on or off.",
   "block.criticality.source_range_monitor.tooltip.condition2": "ABOVE RANGE",
   "block.criticality.source_range_monitor.tooltip.behaviour2": "Past _5 percent_ power it goes silent. Use the gauges.",
+  "block.criticality.source_range_monitor.tooltip.condition3": "On a desk or board",
+  "block.criticality.source_range_monitor.tooltip.behaviour3": "Lies over the whole _face_.",
   "criticality.source_range.reading": "%s counts a second, %s decades a minute",
   "criticality.source_range.above": "Above range: detectors off",
   "criticality.source_range.speaker": "Source Range speaker",

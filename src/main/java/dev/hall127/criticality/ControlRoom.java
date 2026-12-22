@@ -517,8 +517,9 @@ public final class ControlRoom {
                     .withStyle(breaker.closed() ? ChatFormatting.GREEN : ChatFormatting.RED));
         } else if (be instanceof SourceRange.MonitorBlockEntity monitor) {
             lines.add(Component.translatable("block.criticality.source_range_monitor").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-            if (!monitor.reached) lines.add(Component.translatable("criticality.control.no_signal").withStyle(ChatFormatting.DARK_RED));
-            else if (monitor.aboveRange()) lines.add(Component.translatable("criticality.source_range.above").withStyle(ChatFormatting.GOLD));
+            // With no signal, the line for that comes last, as for every control
+            if (!monitor.reached) {
+            } else if (monitor.aboveRange()) lines.add(Component.translatable("criticality.source_range.above").withStyle(ChatFormatting.GOLD));
             else lines.add(Component.translatable("criticality.source_range.reading",
                     monitor.cps < 10 ? String.format(java.util.Locale.ROOT, "%.1f", monitor.cps) : String.valueOf(Math.round(monitor.cps)),
                     String.format(java.util.Locale.ROOT, "%+.2f", monitor.dpm)).withStyle(ChatFormatting.GRAY));

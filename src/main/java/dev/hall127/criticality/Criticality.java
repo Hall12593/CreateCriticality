@@ -550,7 +550,8 @@ public class Criticality {
     public static final DeferredBlock<SourceRange.MonitorBlock> SOURCE_RANGE = BLOCKS.registerBlock("source_range_monitor",
             SourceRange.MonitorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(2.0f, 6.0f).noOcclusion().requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.METAL));
-    public static final DeferredItem<BlockItem> SOURCE_RANGE_ITEM = ITEMS.registerSimpleBlockItem("source_range_monitor", SOURCE_RANGE);
+    public static final DeferredItem<BlockItem> SOURCE_RANGE_ITEM = ITEMS.register("source_range_monitor",
+            () -> new FacePanel.PanelItem(SOURCE_RANGE.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SourceRange.MonitorBlockEntity>> SOURCE_RANGE_BE =
             BLOCK_ENTITY_TYPES.register("source_range_monitor", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new SourceRange.MonitorBlockEntity(Criticality.SOURCE_RANGE_BE.get(), pos, state),

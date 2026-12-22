@@ -29,7 +29,7 @@ import java.util.List;
 abstract class FacePanel {
 
     enum Kind {
-        MOTION, SELECT, KEYPAD, MODES, SWITCHES, ANNUNCIATOR_CONTROLS;
+        MOTION, SELECT, KEYPAD, MODES, SWITCHES, ANNUNCIATOR_CONTROLS, SOURCE_RANGE;
 
         Item item() {
             return switch (this) {
@@ -39,6 +39,7 @@ abstract class FacePanel {
                 case MODES -> Criticality.MODE_PANEL_ITEM.get();
                 case SWITCHES -> Criticality.SWITCH_PANEL_ITEM.get();
                 case ANNUNCIATOR_CONTROLS -> Criticality.ANNUNCIATOR_CONTROLS_ITEM.get();
+                case SOURCE_RANGE -> Criticality.SOURCE_RANGE_ITEM.get();
             };
         }
 
@@ -48,6 +49,7 @@ abstract class FacePanel {
                 case MODES -> Criticality.MODE_PANEL.get();
                 case SWITCHES -> Criticality.SWITCH_PANEL.get();
                 case ANNUNCIATOR_CONTROLS -> Criticality.ANNUNCIATOR_CONTROLS.get();
+                case SOURCE_RANGE -> Criticality.SOURCE_RANGE.get();
                 default -> null;
             };
         }
@@ -62,7 +64,7 @@ abstract class FacePanel {
                 case MOTION -> new Motion();
                 case SELECT -> new Select();
                 case KEYPAD -> new Keypad();
-                case MODES, SWITCHES, ANNUNCIATOR_CONTROLS -> new Linked(this);
+                case MODES, SWITCHES, ANNUNCIATOR_CONTROLS, SOURCE_RANGE -> new Linked(this);
             };
         }
 
@@ -448,7 +450,7 @@ abstract class FacePanel {
 
         @Override
         float top() {
-            return 4f * scale();
+            return kind == Kind.SOURCE_RANGE ? 2.6f : 4f * scale();
         }
 
         /** Its block entity, made for the desk or board the first time it is asked. */
@@ -472,6 +474,11 @@ abstract class FacePanel {
             return new float[]{(x - 8f) / scale(), (y - middle) / scale()};
         }
 
+        /** Client: what it does there on its own, as a Source Range Monitor's speaker clicks. */
+        void clientTick(MimicBoard.BoardBlockEntity host) {
+            if (kind == Kind.SOURCE_RANGE) look(host).tick();
+        }
+
         @Override
         boolean tick(MimicBoard.BoardBlockEntity host) {
             look(host).tick();
@@ -492,6 +499,12 @@ abstract class FacePanel {
                 case ANNUNCIATOR_CONTROLS -> {
                     Annunciator.Button button = Annunciator.Button.at(at[0], at[1]);
                     if (button != null) Annunciator.ControlsBlock.press((Annunciator.ControlsBlockEntity) be, host.getBlockPos(), player, button);
+                }
+                case SOURCE_RANGE -> {
+                    SourceRange.MonitorBlockEntity monitor = (SourceRange.MonitorBlockEntity) be;
+                    monitor.speaker(!monitor.speaker);
+                    player.displayClientMessage(Component.translatable("criticality.source_range.speaker_"
+                            + (monitor.speaker ? "on" : "off")).withStyle(net.minecraft.ChatFormatting.GOLD), true);
                 }
                 default -> {}
             }
