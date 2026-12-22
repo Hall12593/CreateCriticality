@@ -62,6 +62,22 @@ public final class WarmWater {
         }
     }
 
+    /** Contaminated water leaves some of what it carries on the ground it runs over. */
+    public static class ContaminatedBlock extends LiquidBlock {
+        public ContaminatedBlock(net.minecraft.world.level.material.FlowingFluid fluid, Properties properties) {
+            super(fluid, properties);
+        }
+
+        @Override
+        public void onPlace(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+                            net.minecraft.world.level.block.state.BlockState oldState, boolean moving) {
+            super.onPlace(state, level, pos, oldState, moving);
+            if (level instanceof net.minecraft.server.level.ServerLevel server && !oldState.is(this)
+                    && !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty())
+                Contamination.add(server, pos.below(), 10f, 30f);
+        }
+    }
+
     public static class Block extends LiquidBlock {
         public Block(FlowingFluid fluid, Properties properties) {
             super(fluid, properties);

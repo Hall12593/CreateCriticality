@@ -23,6 +23,7 @@ public class RadiationEvents {
         if (!serverLevel.tickRateManager().runsNormally()) return;
         RadiationManager manager = RadiationManager.get(serverLevel);
         manager.tick(serverLevel);
+        Contamination.tick(serverLevel);
 
         List<RadiationParticle> born = manager.drainPendingBroadcast();
         if (born.isEmpty()) return;

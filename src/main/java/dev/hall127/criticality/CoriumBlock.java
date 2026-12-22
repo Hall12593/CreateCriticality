@@ -70,6 +70,7 @@ public class CoriumBlock extends LiquidBlock {
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!state.getFluidState().isSource()) return;
+        for (int i = 0; i < 4; i++) Contamination.settleNear(level, pos, 3, 20f, 400f);
         int hot = 0;
         for (Direction dir : Direction.values())
             if (level.getBlockState(pos.relative(dir)).getBlock() instanceof CoriumBlock) hot++;

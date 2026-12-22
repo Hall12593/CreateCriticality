@@ -11,7 +11,16 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "criticality:solid_corium"
+          "name": "criticality:solid_corium",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "criticality:solid_corium",
+              "properties": [
+                "age"
+              ]
+            }
+          ]
         }
       ]
     }

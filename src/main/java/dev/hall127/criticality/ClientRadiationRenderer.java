@@ -41,6 +41,12 @@ public class ClientRadiationRenderer {
             int b = (int)(255 * (1f - t)); // 255 → 0
             return (0xFF << 24) | (r << 16) | (g << 8) | b;
         }, Criticality.URANIUM_FUEL_ROD.get());
+        event.register((state, level, pos, tintIndex) -> DeadLeavesBlock.COLOR, Criticality.DEAD_LEAVES.get());
+    }
+
+    @SubscribeEvent
+    public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, tintIndex) -> 0xFF000000 | DeadLeavesBlock.COLOR, Criticality.DEAD_LEAVES_ITEM.get());
     }
 
     // ── Packet handling (registered in CommonModEvents) ───────────────────────

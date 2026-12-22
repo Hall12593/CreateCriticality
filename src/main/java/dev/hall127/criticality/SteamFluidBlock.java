@@ -34,6 +34,8 @@ public class SteamFluidBlock extends LiquidBlock {
     /** Replace the block with air and spray rising steam particles. */
     @Override
     public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource rng) {
+        // Steam carries next to nothing: not enough to harm a plant
+        if (rng.nextInt(10) == 0) Contamination.settleNear(level, pos, 2, 0.5f, 5f);
         double cx = pos.getX() + 0.5;
         double cy = pos.getY() + 0.5;
         double cz = pos.getZ() + 0.5;

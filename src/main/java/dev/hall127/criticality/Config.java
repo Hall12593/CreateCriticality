@@ -133,5 +133,14 @@ public class Config {
                     "turns them as well, as it does without that mod.")
             .define("electricityRequired", false);
 
+    public static final ModConfigSpec.IntValue CONTAMINATION_HALF_LIFE = BUILDER
+            .comment("Minecraft days in which radioactive dust on the ground fades to half. Around exposed fuel, leaks, corium",
+                    "and a wrecked reactor the ground becomes contaminated. 0 turns contamination off.")
+            .defineInRange("contaminationHalfLifeDays", 20, 0, 100000);
+
+    public static final ModConfigSpec.BooleanValue CONTAMINATION_KILLS_PLANTS = BUILDER
+            .comment("Whether grass, plants and leaves slowly die on badly contaminated ground")
+            .define("contaminationKillsPlants", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }

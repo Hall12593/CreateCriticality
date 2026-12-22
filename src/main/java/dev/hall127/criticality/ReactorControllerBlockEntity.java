@@ -1419,6 +1419,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                     level.playSound(null, hole, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
                             net.minecraft.sounds.SoundSource.BLOCKS, Math.min(1.5f, 0.3f + vented / 1000f), 0.6f);
             }
+            if (hot) Contamination.settleNear(server, out, 3, 0.5f, 80f);
             if (hot) radiation.burst(out, Math.min(4, 1 + (int) ((wet + vented / SteamFluid.STEAM_PER_WATER) / 300f)));
         }
     }

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "criticality:block/dead_leaves"
+    }
+  }
+}

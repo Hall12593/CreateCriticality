@@ -166,7 +166,7 @@ public class Criticality {
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> CONTAMINATED_WATER_FLOWING =
             FLUIDS.register("flowing_contaminated_water", () -> new BaseFlowingFluid.Flowing(contaminatedWaterProperties()));
     public static final DeferredBlock<LiquidBlock> CONTAMINATED_WATER_BLOCK =
-            BLOCKS.registerBlock("contaminated_water", p -> new LiquidBlock(CONTAMINATED_WATER_STILL.get(), p),
+            BLOCKS.registerBlock("contaminated_water", p -> new WarmWater.ContaminatedBlock(CONTAMINATED_WATER_STILL.get(), p),
                     BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noCollission().strength(100f)
                             .noLootTable().replaceable().liquid().pushReaction(PushReaction.DESTROY));
     public static final DeferredItem<BucketItem> CONTAMINATED_WATER_BUCKET =
@@ -408,8 +408,13 @@ public class Criticality {
 
     public static final DeferredBlock<SolidCoriumBlock> SOLID_CORIUM = BLOCKS.registerBlock("solid_corium",
             SolidCoriumBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
-                    .strength(30f, 1200f).requiresCorrectToolForDrops().lightLevel(s -> 5));
+                    .strength(30f, 1200f).requiresCorrectToolForDrops().lightLevel(s -> 5 - s.getValue(SolidCoriumBlock.AGE) / 2));
     public static final DeferredItem<BlockItem> SOLID_CORIUM_ITEM = ITEMS.registerSimpleBlockItem("solid_corium", SOLID_CORIUM);
+
+    /** Leaves killed by contaminated ground. */
+    public static final DeferredBlock<DeadLeavesBlock> DEAD_LEAVES = BLOCKS.registerBlock("dead_leaves", DeadLeavesBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.OAK_LEAVES).mapColor(MapColor.TERRACOTTA_BROWN));
+    public static final DeferredItem<BlockItem> DEAD_LEAVES_ITEM = ITEMS.registerSimpleBlockItem("dead_leaves", DEAD_LEAVES);
 
     private static BaseFlowingFluid.Properties coriumProperties() {
         return new BaseFlowingFluid.Properties(() -> CORIUM_FLUID_TYPE.get(), () -> CORIUM_STILL.get(), () -> CORIUM_FLOWING.get())
@@ -1005,6 +1010,10 @@ public class Criticality {
     static final DeferredHolder<AttachmentType<?>, AttachmentType<InternalDose>> INTERNAL_DOSE =
             ATTACHMENTS.register("internal_dose", () -> AttachmentType.builder(() -> InternalDose.NONE).serialize(InternalDose.CODEC).build());
 
+    /** Radioactive dust on a chunk's ground. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<Contamination>> CONTAMINATION =
+            ATTACHMENTS.register("contamination", () -> AttachmentType.builder(() -> new Contamination()).serialize(Contamination.CODEC).build());
+
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
     public static final DeferredRegister<com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType> ARM_POINTS =
             DeferredRegister.create(com.simibubi.create.api.registry.CreateRegistries.ARM_INTERACTION_POINT_TYPE, MODID);
@@ -1245,6 +1254,7 @@ public class Criticality {
                 output.accept(EXHAUST_STEAM_BUCKET.get());
                 output.accept(CORIUM_BUCKET.get());
                 output.accept(SOLID_CORIUM_ITEM.get());
+                output.accept(DEAD_LEAVES_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.

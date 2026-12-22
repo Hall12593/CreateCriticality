@@ -76,6 +76,7 @@ public final class RadiationDose {
         float received; // mSv/h reaching the body, after the suit
         float soaked;   // mSv the suit has stopped and not yet paid for in durability
         int vomiting;   // ticks left in the current bout of vomiting
+        float ground;   // mSv/h of the dust right underfoot
         float[] items; // beta and gamma from radioactive things around, in mSv/h, refreshed each second
 
         float field() {
@@ -148,7 +149,7 @@ public final class RadiationDose {
 
     /**
      * Corium around the player: beta and gamma in mSv/h, and how thick its fumes are, 0 to 1. Blocks add as a root of squares, so a pool is worse
-     * than one block without growing without limit. Solid corium gives a fifth.
+     * than one block without growing without limit. Solid corium gives a fifth, and less as it ages.
      */
     private static float[] measureCorium(ServerPlayer player) {
         if (submerged(player)) return new float[]{CORIUM_SUBMERGED * BETA_SHARE, CORIUM_SUBMERGED * (1f - BETA_SHARE), 1f};
@@ -165,8 +166,9 @@ public final class RadiationDose {
             double dz = Math.max(0, Math.max(pos.getZ() - box.maxZ, box.minZ - pos.getZ() - 1));
             double gap = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double rate = coriumSieverts(1 + gap);
-            boolean solid = player.level().getBlockState(pos).getBlock() instanceof SolidCoriumBlock;
-            if (solid) rate /= 5;
+            BlockState state = player.level().getBlockState(pos);
+            boolean solid = state.getBlock() instanceof SolidCoriumBlock;
+            if (solid) rate *= SolidCoriumBlock.strength(state) / 5;
             long cell = BlockPos.asLong(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
             Through through = shielding.computeIfAbsent(cell, c -> shielding(player.level(), Vec3.atCenterOf(pos), body));
             double b = rate * BETA_SHARE * through.beta(), g = rate * (1 - BETA_SHARE) * through.gamma();
@@ -271,7 +273,7 @@ public final class RadiationDose {
                 : stack.is(Criticality.DEPLETED_URANIUM.get()) ? 0.5f
                 : stack.is(Criticality.ENRICHED_URANIUM.get()) ? 18f
                 : stack.is(Criticality.ENRICHED_URANIUM_NUGGET.get()) ? 2f
-                : stack.is(Criticality.SOLID_CORIUM_ITEM.get()) ? 50f
+                : stack.is(Criticality.SOLID_CORIUM_ITEM.get()) ? 50f * SolidCoriumBlock.strength(stack)
                 // Reprocessing: a rod's 120 shared out between what it is split into
                 : stack.is(Criticality.SPENT_FUEL_PELLETS.get()) ? 30f
                 : stack.is(Criticality.HIGH_LEVEL_WASTE.get()) ? 50f
@@ -311,7 +313,13 @@ public final class RadiationDose {
 
     /** Radioactive things around that are not reactor blocks; worked out once a second. */
     private static float[] measureItems(ServerPlayer player, Reading r) {
-        if (player.tickCount % 20 == 0 || r.items == null) r.items = RadiationSources.measure(player, body(player));
+        if (player.tickCount % 20 == 0 || r.items == null) {
+            r.items = RadiationSources.measure(player, body(player));
+            float[] ground = Contamination.measure(player, body(player));
+            r.items[0] += ground[0];
+            r.items[1] += ground[1];
+            r.ground = ground[2];
+        }
         return r.items;
     }
 
@@ -354,6 +362,8 @@ public final class RadiationDose {
     // Taken in per real second without a filter, in mSv
     private static final float FUMES_IODINE = 10f, FUMES_CAESIUM = 6f;
     private static final float FLUID_IODINE = 3f, FLUID_CAESIUM = 1.5f;
+    /** Caesium stirred up by walking, for each mSv/h of the ground underfoot. */
+    private static final float GROUND_CAESIUM = 0.002f;
     /** Share of the dust in the hand that one breathes from the rest of the inventory. */
     private static final float DUST_CARRIED = 0.1f;
 
@@ -444,7 +454,7 @@ public final class RadiationDose {
         float iodine = (fumes * FUMES_IODINE + fluid * FLUID_IODINE) * unfiltered;
         // A thyroid full of ordinary iodine has no room for more
         if (player.hasEffect(Criticality.IODINE_PROTECTION)) iodine *= 0.02f;
-        float caesium = (fumes * FUMES_CAESIUM + fluid * FLUID_CAESIUM) * unfiltered;
+        float caesium = (fumes * FUMES_CAESIUM + fluid * FLUID_CAESIUM + r.ground * GROUND_CAESIUM) * unfiltered;
         float dust = dustAround(player) * unfiltered;
 
         InternalDose before = player.getData(Criticality.INTERNAL_DOSE);

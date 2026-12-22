@@ -109,6 +109,8 @@ public final class ReactorExplosion {
     private final float waveReach;
     private int rays;
     private boolean waved;
+    /** Chunks round it already dusted with fallout. */
+    private int dusted;
     /** Keeps the crater's chunks loaded until the blast is done with them; runs out by itself. */
     private static final TicketType<ChunkPos> TICKET = TicketType.create(Criticality.MODID + "_explosion",
             java.util.Comparator.comparingLong(ChunkPos::toLong), 100);
@@ -257,6 +259,7 @@ public final class ReactorExplosion {
         tag.putBoolean("Opened", opened);
         tag.putInt("Rays", rays);
         tag.putBoolean("Waved", waved);
+        tag.putInt("Dusted", dusted);
         tag.putLongArray("Fires", fires.stream().mapToLong(BlockPos::asLong).toArray());
         return tag;
     }
@@ -279,6 +282,7 @@ public final class ReactorExplosion {
         e.opened = tag.getBoolean("Opened");
         e.rays = tag.getInt("Rays");
         e.waved = tag.getBoolean("Waved");
+        e.dusted = tag.getInt("Dusted");
         for (long pos : tag.getLongArray("Fires")) e.fires.add(BlockPos.of(pos));
         e.resuming = RESUME_DELAY;
         e.resumed = true;
@@ -337,6 +341,8 @@ public final class ReactorExplosion {
         } else if (opened && !waved) {
             pressureWave();
             if (waved) BlackBox.launch(level, min, max);
+        } else if (waved) {
+            fallout();
         }
         int burning = age - blastDelay;
         if (burning >= 0 && burning < BURN_TICKS) {
@@ -669,6 +675,35 @@ public final class ReactorExplosion {
             while (pos.getY() > floor && level.getBlockState(pos.below()).canBeReplaced()
                     && !(level.getBlockState(pos.below()).getBlock() instanceof CoriumBlock)) pos.move(Direction.DOWN);
             if (level.getBlockState(pos).canBeReplaced()) level.setBlock(pos, corium, Block.UPDATE_ALL);
+        }
+    }
+
+    private static final int FALLOUT_CHUNKS_PER_TICK = 8;
+    private static final float FALLOUT_MELTDOWN = 400f, FALLOUT_RUPTURE = 15f;
+
+    /**
+     * What went up comes down: thickest at the crater, and drawn out in a plume the way the wind
+     * blew. Laid once the ground has its final shape, a few chunks a tick, on whatever faces the sky.
+     */
+    private void fallout() {
+        float range = Math.min(128f, radius * 4f);
+        // As far as the plume reaches before it is too thin to count: downwind that is well past the range
+        int across = Mth.ceil(range * 2.7f / 16f) * 2 + 1;
+        double wind = (seed & 0xFFFF) / 65536.0 * Math.PI * 2, wx = Math.cos(wind), wz = Math.sin(wind);
+        for (int n = 0; n < FALLOUT_CHUNKS_PER_TICK && dusted < across * across; n++, dusted++) {
+            int cx = (origin.getX() >> 4) + dusted % across - across / 2, cz = (origin.getZ() >> 4) + dusted / across - across / 2;
+            if (level.getChunkSource().getChunkNow(cx, cz) == null) continue;
+            for (int x = cx << 4; x < (cx << 4) + 16; x++)
+                for (int z = cz << 4; z < (cz << 4) + 16; z++) {
+                    double dx = x + 0.5 - centre.x, dz = z + 0.5 - centre.z;
+                    double along = dx * wx + dz * wz, aside = dx * wz - dz * wx;
+                    double far = Math.hypot(along > 0 ? along * 0.5 : along * 1.5, aside);
+                    float amount = (float) ((meltdown ? FALLOUT_MELTDOWN : FALLOUT_RUPTURE) * Math.exp(-5 * far / range))
+                            * (0.4f + 1.2f * noise(x * 0.15f, 0f, z * 0.15f));
+                    if (amount < 0.5f) continue;
+                    BlockPos top = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z)).below();
+                    if (top.getY() >= level.getMinBuildHeight()) Contamination.add(level, top, amount, Contamination.MAX);
+                }
         }
     }
 

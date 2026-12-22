@@ -44,8 +44,10 @@ public class RadiationManager extends SavedData {
     private final Map<BlockPos, Float> rodHeat = new HashMap<>();
     // Biome ambient temperature per node; not saved, recomputed on demand
     private final Map<BlockPos, Float> ambientHeat = new HashMap<>();
-    /** Where corium lies, so its radiation can be found without scanning the world. */
-    private final Set<BlockPos> corium = new HashSet<>();
+    /** Where corium lies, so its radiation can be found without scanning the world, and since when each piece has its age. */
+    private final Map<BlockPos, Long> corium = new HashMap<>();
+    /** For corium saved before ages were kept: it counts from when it is first seen again. */
+    private static final long UNKNOWN = Long.MIN_VALUE;
     /** Where control rods are while a contraption carries them, refreshed each tick. */
     private final Set<BlockPos> movingBoron = new HashSet<>();
     /** Rods whose heat a reactor controller works out, until the given game time. */
@@ -133,19 +135,43 @@ public class RadiationManager extends SavedData {
     }
 
     public void addCorium(BlockPos pos) {
-        if (corium.add(pos.immutable())) setDirty();
+        // Anew when corium lands where some lay before: the old entry may not have been dropped yet
+        corium.put(pos.immutable(), UNKNOWN);
+        setDirty();
+    }
+
+    /** Weakens solid corium by the half-lives gone by; returns its state now. */
+    BlockState ageCorium(ServerLevel level, BlockPos pos, BlockState state) {
+        long time = level.getGameTime(), halfLife = SolidCoriumBlock.halfLife();
+        long since = corium.getOrDefault(pos, UNKNOWN);
+        if (since == UNKNOWN || since > time) {
+            corium.put(pos.immutable(), time);
+            setDirty();
+            return state;
+        }
+        int age = state.getValue(SolidCoriumBlock.AGE);
+        long halvings = (time - since) / halfLife;
+        if (halvings <= 0 || age >= SolidCoriumBlock.OLDEST) return state;
+        corium.put(pos.immutable(), since + halvings * halfLife);
+        setDirty();
+        BlockState older = state.setValue(SolidCoriumBlock.AGE, (int) Math.min(SolidCoriumBlock.OLDEST, age + halvings));
+        level.setBlock(pos, older, Block.UPDATE_CLIENTS);
+        return older;
     }
 
     /** Corium within range of a point; entries that are gone are dropped on the way. */
     public List<BlockPos> coriumNear(ServerLevel level, Vec3 point, double range) {
         List<BlockPos> near = new ArrayList<>();
-        for (Iterator<BlockPos> it = corium.iterator(); it.hasNext(); ) {
+        List<BlockPos> solid = new ArrayList<>();
+        for (Iterator<BlockPos> it = corium.keySet().iterator(); it.hasNext(); ) {
             BlockPos pos = it.next();
             if (pos.distToCenterSqr(point) > range * range || !level.isLoaded(pos)) continue;
             Block block = level.getBlockState(pos).getBlock();
+            if (block instanceof SolidCoriumBlock) solid.add(pos);
             if (block instanceof CoriumBlock || block instanceof SolidCoriumBlock) near.add(pos);
             else { it.remove(); setDirty(); }
         }
+        for (BlockPos pos : solid) ageCorium(level, pos, level.getBlockState(pos));
         return near;
     }
 
@@ -255,6 +281,13 @@ public class RadiationManager extends SavedData {
             if (heatFrac > 0.8f && rng.nextFloat() < (heatFrac - 0.8f) * 5f)
                 emitFromRod(rod);
 
+        }
+
+        // Fuel lying about sheds a little of itself on the ground round it, burnt fuel far more. Water keeps it in
+        if (now % 100 == 0) for (BlockPos rod : rods) {
+            if (isManaged(rod) || !level.isLoaded(rod) || isWaterlogged(level.getBlockState(rod))) continue;
+            boolean burnt = level.getBlockEntity(rod) instanceof FuelRodBlockEntity fuel && fuel.burnup > 0.05f;
+            Contamination.settleNear(level, rod, 2, burnt ? 0.5f : 0.1f, burnt ? 120f : 25f);
         }
 
         // Looked up once per tick rather than once per particle.
@@ -418,7 +451,8 @@ public class RadiationManager extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        tag.putLongArray("corium", corium.stream().mapToLong(BlockPos::asLong).toArray());
+        tag.putLongArray("corium", corium.keySet().stream().mapToLong(BlockPos::asLong).toArray());
+        tag.putLongArray("coriumSince", corium.values().stream().mapToLong(Long::longValue).toArray());
         long[] claims = new long[managed.size() * 3];
         int c = 0;
         for (Map.Entry<BlockPos, Claim> e : managed.entrySet()) {
@@ -437,7 +471,8 @@ public class RadiationManager extends SavedData {
     public static RadiationManager load(CompoundTag tag, HolderLookup.Provider registries) {
         // Particles live a few seconds, so they are deliberately not saved
         RadiationManager m = new RadiationManager();
-        for (long l : tag.getLongArray("corium")) m.corium.add(BlockPos.of(l));
+        long[] lies = tag.getLongArray("corium"), since = tag.getLongArray("coriumSince");
+        for (int c = 0; c < lies.length; c++) m.corium.put(BlockPos.of(lies[c]), c < since.length ? since[c] : UNKNOWN);
         long[] claims = tag.getLongArray("managed");
         for (int c = 0; c + 2 < claims.length; c += 3)
             m.managed.put(BlockPos.of(claims[c]), new Claim(claims[c + 2], BlockPos.of(claims[c + 1])));
