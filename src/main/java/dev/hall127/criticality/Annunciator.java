@@ -42,8 +42,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Annunciator Panel: twenty backlit windows, each naming one thing wrong with the reactor its
- * cables reach. A window that comes on flashes fast and sounds its own tone until acknowledged,
+ * The Annunciator Panel: backlit windows, each naming one thing wrong with the reactor its cables
+ * reach. A panel shows all of them or one group, picked with a wrench on its name. A window that comes on flashes fast and sounds its own tone until acknowledged,
  * then stays lit while the trouble lasts; once it clears it flashes slowly until reset.
  * Right-clicking the panel acknowledges and resets at once; sneak-right-click tests every lamp.
  * The Annunciator Controls do the same from a desk, button by button: acknowledge, master reset
@@ -89,7 +89,7 @@ public final class Annunciator {
 
     static final int RED = 0xFFE8453A, AMBER = 0xFFF2A52C, WHITE = 0xFFEDEBDF;
 
-    /** The windows in reading order, four across and four down; earlier ones sound first. */
+    /** The windows, the order a panel of all of them reads in; earlier ones sound first. */
     enum Window {
         SCRAM("REACTOR", "SCRAM", RED, 0),
         BREACH("VESSEL", "BREACH", RED, 1),
@@ -169,6 +169,35 @@ public final class Annunciator {
         }
     }
 
+    /** What a panel watches: everything, or one part of the plant. Its name is on the strip along the top. */
+    enum Group implements net.minecraft.util.StringRepresentable {
+        ALL("ALL ALARMS", Window.values()),
+        REACTOR("REACTOR", Window.SCRAM, Window.FUEL_HOT, Window.PERIOD_SHORT, Window.ROD_DROP, Window.ROD_STUCK, Window.TRIP_BREAKER,
+                Window.TRIP_BYPASS, Window.AUTO_OFF, Window.XENON_HIGH, Window.FUEL_BURNUP, Window.NO_COMPUTER, Window.SIGNAL_LOST),
+        COOLANT("COOLANT", Window.BREACH, Window.PRESSURE_HIGH, Window.WATER_LOW, Window.LEVEL_LOW, Window.PUMP_TRIP, Window.RELIEF_OPEN, Window.SIGNAL_LOST),
+        GRID("TURBINE & GRID", Window.UNDERVOLTAGE, Window.BREAKER_OPEN, Window.SIGNAL_LOST);
+
+        final String text;
+        final List<Window> windows;
+
+        Group(String text, Window... windows) {
+            this.text = text;
+            this.windows = List.of(windows);
+        }
+
+        String key() {
+            return "criticality.annunciator.group." + getSerializedName();
+        }
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    static final net.minecraft.world.level.block.state.properties.EnumProperty<Group> GROUP =
+            net.minecraft.world.level.block.state.properties.EnumProperty.create("group", Group.class);
+
     /**
      * The electricity of the plant, from what is cabled to the panel's network or the reactor's: a
      * motor with wires that gets too little voltage, and the essential high voltage breakers
@@ -203,21 +232,24 @@ public final class Annunciator {
     // ── Panels of several blocks ──────────────────────────────────────────────
 
     /**
-     * How the windows are laid out on a panel of width by height blocks: the grid, among those
-     * holding all the named windows, whose windows come out nearest a little wider than tall. So a
-     * single block is four by five, and a long strip spreads them out in two rows. Coordinates are
-     * pixels of the whole panel from its top left.
+     * How a group's windows are laid out on a panel of width by height blocks, under the strip with
+     * its name. All of them take the grid whose windows come out nearest a little wider than tall:
+     * a single block is four by five, and a long strip spreads them out in two rows. A smaller
+     * group takes the grid with the biggest lettering, blanks and all. Coordinates are pixels of
+     * the whole panel from its top left.
      */
-    record Layout(int cols, int rows, int width, int height) {
+    record Layout(Group group, int cols, int rows, int width, int height) {
         static final int[][] GRIDS = {{5, 4}, {4, 5}, {10, 2}, {7, 3}, {3, 7}, {20, 1}, {2, 10}, {1, 20}};
         static final float ASPECT = 1.15f;
 
-        static Layout of(int width, int height) {
+        static Layout of(Group group, int width, int height) {
             Layout best = null;
             double bestScore = Double.MAX_VALUE;
-            for (int[] g : GRIDS) {
-                Layout l = new Layout(g[0], g[1], width, height);
-                double score = Math.abs(Math.log(l.cellWidth() / l.cellHeight() / ASPECT)) + 0.001 * g[0] * g[1];
+            int count = group.windows.size();
+            for (int g = 0; g < (group == Group.ALL ? GRIDS.length : count); g++) {
+                int cols = group == Group.ALL ? GRIDS[g][0] : g + 1, rows = group == Group.ALL ? GRIDS[g][1] : Math.ceilDiv(count, cols);
+                Layout l = new Layout(group, cols, rows, width, height);
+                double score = (group == Group.ALL ? Math.abs(Math.log(l.cellWidth() / l.cellHeight() / ASPECT)) : -Math.log(l.scale())) + 0.001 * cols * rows;
                 if (score < bestScore) {
                     bestScore = score;
                     best = l;
@@ -226,12 +258,22 @@ public final class Annunciator {
             return best;
         }
 
+        /** How high the strip with the name is. */
+        float strip() {
+            return 1.5f * Math.min(3, Math.min(width, height));
+        }
+
+        /** Where the windows begin. */
+        float top() {
+            return 1.1f + strip();
+        }
+
         float cellWidth() {
             return (width * 16f - 1f) / cols;
         }
 
         float cellHeight() {
-            return (height * 16f - 2.8f) / rows;
+            return (height * 16f - 1.4f - top()) / rows;
         }
 
         /** How much bigger than on a single block lettering can be. */
@@ -241,7 +283,7 @@ public final class Annunciator {
 
         /** The window in cell i, or null for a blank. */
         Window window(int i) {
-            return i < Window.values().length ? Window.values()[i] : null;
+            return i < group.windows.size() ? group.windows.get(i) : null;
         }
 
         float x(int i) {
@@ -249,20 +291,21 @@ public final class Annunciator {
         }
 
         float y(int i) {
-            return 1.4f + cellHeight() * (i / cols + 0.5f);
+            return top() + cellHeight() * (i / cols + 0.5f);
         }
 
         /** The named window under panel pixel (x, y), or null. */
         Window at(float x, float y) {
-            int c = (int) Math.floor((x - 0.5f) / cellWidth()), r = (int) Math.floor((y - 1.4f) / cellHeight());
+            int c = (int) Math.floor((x - 0.5f) / cellWidth()), r = (int) Math.floor((y - top()) / cellHeight());
             if (c < 0 || r < 0 || c >= cols || r >= rows) return null;
             Window w = window(r * cols + c);
             return w == null || w.spare() ? null : w;
         }
     }
 
+    /** The panel a block is part of: those beside it that show the same group. */
     static HeatDisplay.Screen screen(Level level, BlockPos pos, BlockState state) {
-        return HeatDisplay.Screen.of(level, pos, state);
+        return HeatDisplay.Screen.of(pos, state, p -> HeatDisplay.sameScreen(level, p, state) && level.getBlockState(p).getValue(GROUP) == state.getValue(GROUP));
     }
 
     /** The panel block that keeps the state of the panel pos is part of. */
@@ -274,10 +317,70 @@ public final class Annunciator {
     /** The window under a hit on any block of a panel, or null. */
     static Window windowAt(Level level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 hit) {
         HeatDisplay.Screen screen = screen(level, pos, state);
+        float[] at = point(screen, pos, state, hit);
+        return at == null ? null : Layout.of(state.getValue(GROUP), screen.width(), screen.height()).at(at[0], at[1]);
+    }
+
+    /** Whether a hit is on the strip with the panel's name. */
+    static boolean onStrip(Level level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 hit) {
+        HeatDisplay.Screen screen = screen(level, pos, state);
+        float[] at = point(screen, pos, state, hit);
+        return at != null && at[1] < Layout.of(state.getValue(GROUP), screen.width(), screen.height()).top();
+    }
+
+    /** A hit in pixels from the panel's top left, or null. */
+    private static float[] point(HeatDisplay.Screen screen, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 hit) {
         int[] place = screen.place(state, pos);
         if (place == null) return null;
         float[] at = ControlRoom.local(state, pos, hit);
-        return Layout.of(screen.width(), screen.height()).at(place[0] * 16 + 8 + at[0], place[1] * 16 + 8 + at[1]);
+        return new float[]{place[0] * 16 + 8 + at[0], place[1] * 16 + 8 + at[1]};
+    }
+
+    /**
+     * Changes what a panel shows, or only one column of its blocks, which then stands on its own; the
+     * rest is still a rectangle, or two. Windows shown before and after keep how they stand.
+     */
+    static void show(Level level, BlockPos pos, Group group, boolean alone) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof PanelBlock) || state.getValue(GROUP) == group) return;
+        HeatDisplay.Screen screen = screen(level, pos, state);
+        List<BlockPos> blocks = screen.blocks(state);
+        int[] at = screen.place(state, pos);
+        if (at == null) return;
+        PanelBlockEntity from = origin(level, pos, state);
+        byte[] stood = from == null ? new byte[Window.values().length] : from.windows.clone();
+        boolean silenced = from != null && from.silenced;
+        for (BlockPos p : blocks) if (!alone || screen.place(state, p)[0] == at[0]) level.setBlock(p, level.getBlockState(p).setValue(GROUP, group), 3);
+        for (BlockPos p : blocks) {
+            PanelBlockEntity now = origin(level, p, level.getBlockState(p));
+            // One that was not part of this panel has a state of its own
+            if (now == null || !blocks.contains(now.getBlockPos())) continue;
+            for (Window w : Window.values()) now.windows[w.ordinal()] = now.shows(w) ? stood[w.ordinal()] : OFF;
+            now.silenced = silenced;
+            now.horn = 0;
+            now.testWindow = -1;
+            now.changed();
+        }
+    }
+
+    /**
+     * The blocks a panel hears its reactor through: its own, or with no cable to those, all the
+     * Annunciator Panels that touch it. So one cable does for a row of panels.
+     */
+    static List<BlockPos> wired(Level level, List<BlockPos> blocks) {
+        if (!SignalNetwork.required() || SignalNetwork.onlyReactor(level, blocks) != null) return blocks;
+        BlockState state = level.getBlockState(blocks.getFirst());
+        if (!(state.getBlock() instanceof PanelBlock)) return blocks;
+        Set<BlockPos> all = new java.util.LinkedHashSet<>(blocks);
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>(blocks);
+        while (!queue.isEmpty() && all.size() < 256) {
+            BlockPos p = queue.poll();
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos next = p.relative(d);
+                if (level.isLoaded(next) && HeatDisplay.sameScreen(level, next, state) && all.add(next)) queue.add(next);
+            }
+        }
+        return List.copyOf(all);
     }
 
     /** The reactor a panel's blocks reach. */
@@ -293,6 +396,20 @@ public final class Annunciator {
 
         public PanelBlock(Properties properties) {
             super(properties);
+            registerDefaultState(stateDefinition.any().setValue(GROUP, Group.ALL));
+        }
+
+        /** Placed beside panels that show one group, it joins them. */
+        @Override
+        public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+            BlockState state = super.getStateForPlacement(context);
+            if (state == null) return null;
+            Set<Group> beside = java.util.EnumSet.noneOf(Group.class);
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos p = context.getClickedPos().relative(d);
+                if (HeatDisplay.sameScreen(context.getLevel(), p, state)) beside.add(context.getLevel().getBlockState(p).getValue(GROUP));
+            }
+            return beside.size() == 1 ? state.setValue(GROUP, beside.iterator().next()) : state;
         }
 
         @Override
@@ -302,7 +419,7 @@ public final class Annunciator {
 
         @Override
         protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
-            builder.add(FACE, FACING);
+            builder.add(FACE, FACING, GROUP);
         }
 
         @Override
@@ -323,11 +440,15 @@ public final class Annunciator {
                     : net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
-        /** A wrench on a window tests it: its lamp flashes and its tone sounds for five seconds. Again stops it. */
+        /** A wrench on the name picks what the panel shows. On a window it tests that: its lamp flashes and its tone sounds for five seconds. Again stops it. */
         @Override
         public InteractionResult onWrenched(BlockState state, net.minecraft.world.item.context.UseOnContext context) {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
+            if (onStrip(level, pos, state, context.getClickLocation())) {
+                if (level.isClientSide()) AnnunciatorScreen.open(pos);
+                return InteractionResult.SUCCESS;
+            }
             Window w = windowAt(level, pos, state, context.getClickLocation());
             if (w == null) return InteractionResult.PASS;
             if (!level.isClientSide() && origin(level, pos, state) instanceof PanelBlockEntity be) {
@@ -396,11 +517,17 @@ public final class Annunciator {
                 }
                 return;
             }
-            ReactorControllerBlockEntity r = reactor(level, screen.blocks(getBlockState()));
-            Grid grid = r == null ? Grid.FINE : Grid.of(level, r, screen.blocks(getBlockState()));
+            List<BlockPos> wired = wired(level, screen.blocks(getBlockState()));
+            ReactorControllerBlockEntity r = reactor(level, wired);
+            Grid grid = r == null || !shows(Window.BREAKER_OPEN) ? Grid.FINE : Grid.of(level, r, wired);
             boolean dirty = r != null && !grid.open.equals(open);
             if (dirty) open = grid.open;
             for (Window w : Window.values()) {
+                if (!shows(w)) {
+                    dirty |= windows[w.ordinal()] != OFF;
+                    windows[w.ordinal()] = OFF;
+                    continue;
+                }
                 // With the reactor gone from the network the panel cannot know: every other window
                 // keeps what it last showed, and its tone, rather than going quiet under SIGNAL LOST
                 if (r == null && w != Window.SIGNAL_LOST) continue;
@@ -478,7 +605,9 @@ public final class Annunciator {
                 }
                 case RESET -> {
                     // With no reactor to read, acknowledged windows are only what it last showed: reset clears them too
-                    boolean lost = windows[Window.SIGNAL_LOST.ordinal()] != OFF;
+                    // (once the signal is back, they are real again and stay)
+                    byte signal = windows[Window.SIGNAL_LOST.ordinal()];
+                    boolean lost = signal == NEW || signal == LIT;
                     for (int i = 0; i < windows.length; i++)
                         if (windows[i] == CLEARED || lost && windows[i] == LIT && i != Window.SIGNAL_LOST.ordinal()) windows[i] = OFF;
                 }
@@ -536,8 +665,13 @@ public final class Annunciator {
             testWindow = tag.contains("TestWindow") ? tag.getInt("TestWindow") : -1;
         }
 
-        /** Whether window i shows lit now, flashing as its state says. */
-        boolean shows(int i) {
+        /** Whether this panel has the window. */
+        boolean shows(Window w) {
+            return getBlockState().getValue(GROUP).windows.contains(w);
+        }
+
+        /** Whether window i is lit now, flashing as its state says. */
+        boolean lit(int i) {
             if (testing) return true;
             long ms = System.currentTimeMillis();
             if (i == testWindow) return (ms / 200) % 2 == 0;
@@ -604,7 +738,7 @@ public final class Annunciator {
             if (panel.isRemoved() || panel.getLevel() != level) continue;
             HeatDisplay.Screen screen = screen(level, panel.getBlockPos(), panel.getBlockState());
             if (!screen.origin().equals(panel.getBlockPos())) continue;
-            List<BlockPos> blocks = screen.blocks(panel.getBlockState());
+            List<BlockPos> blocks = wired(level, screen.blocks(panel.getBlockState()));
             boolean same = reactor != null ? reactor(level, blocks) == reactor
                     : blocks.stream().anyMatch(network::contains) || (!SignalNetwork.required() && panel.getBlockPos().closerThan(pos, 32));
             if (same) found.add(panel);
@@ -804,7 +938,12 @@ public final class Annunciator {
         if (be == null) return null;
         Window w = windowAt(looked.getLevel(), hit.getBlockPos(), state, hit.getLocation());
         List<Component> lines = new ArrayList<>();
+        Group group = state.getValue(GROUP);
         lines.add(Component.translatable("block.criticality.annunciator_panel").withStyle(ChatFormatting.GOLD));
+        if (onStrip(looked.getLevel(), hit.getBlockPos(), state, hit.getLocation())) {
+            lines.add(Component.translatable(group.key()));
+            lines.add(Component.translatable("criticality.annunciator.group.change").withStyle(ChatFormatting.GRAY));
+        }
         if (w != null) {
             byte s = be.windows[w.ordinal()];
             lines.add(Component.translatable(w.key()));
@@ -837,12 +976,14 @@ public final class Annunciator {
             // The top left block draws the whole panel
             if (!screen.origin().equals(be.getBlockPos())) return;
             long key = PanelMesh.mix(light, (long) screen.width() << 32 | screen.height());
-            for (int i = 0; i < be.windows.length; i++) key = PanelMesh.mix(key, be.shows(i) ? 1 : 0);
+            key = PanelMesh.mix(key, be.getBlockState().getValue(GROUP).ordinal());
+            for (int i = 0; i < be.windows.length; i++) key = PanelMesh.mix(key, be.lit(i) ? 1 : 0);
             meshes.draw(be, key, pose, buffers, (p, b) -> lay(be, screen, p, b, light));
         }
 
         private void lay(PanelBlockEntity be, HeatDisplay.Screen screen, PoseStack pose, MultiBufferSource buffers, int light) {
-            Layout layout = Layout.of(screen.width(), screen.height());
+            Group group = be.getBlockState().getValue(GROUP);
+            Layout layout = Layout.of(group, screen.width(), screen.height());
             ReactorGauge.Frame frame = ReactorGauge.Frame.of(be.getBlockState());
             pose.pushPose();
             pose.translate(0.5f, 0.5f, 0.5f);
@@ -860,11 +1001,14 @@ public final class Annunciator {
             float w = screen.width() * 16f, h = screen.height() * 16f;
             ControlRoomRenderer.box(m, vc, 0f, 0.6f, w, h - 0.6f, 0f, 1.2f, 0xFF3A3D40, light);
             ControlRoomRenderer.box(m, vc, 0.4f, 1.1f, w - 0.4f, h - 1.1f, 1.2f, 1.4f, 0xFF16181A, light);
+            float strip = layout.strip(), size = strip / 1.5f;
+            ControlRoomRenderer.box(m, vc, 0.7f, 0.95f, w - 0.7f, 0.65f + strip, 1.4f, 1.6f, 0xFFD8D4C4, light);
+            text(pose, buffers, group.text, w / 2, 0.8f + strip / 2 - 0.45f * size, w - 2.5f, 0.12f * size, 1.65f, 0xFF101010, light);
             float k = layout.scale();
             float hw = layout.cellWidth() / 2 - 0.225f * k, hh = layout.cellHeight() / 2 - 0.2f * k;
             for (int i = 0; i < layout.cols() * layout.rows(); i++) {
                 Window win = layout.window(i);
-                boolean lit = win != null && be.shows(win.ordinal());
+                boolean lit = win != null && be.lit(win.ordinal());
                 int base = win == null ? WHITE : win.colour;
                 float x = layout.x(i), y = layout.y(i);
                 ControlRoomRenderer.box(m, vc, x - hw, y - hh, x + hw, y + hh, 1.4f, 1.9f, lit ? base : dim(base),
@@ -906,8 +1050,13 @@ public final class Annunciator {
 
     // ── The horn ──────────────────────────────────────────────────────────────
 
-    /** Client side: one looping tone per panel, that of its first unacknowledged window. */
+    /**
+     * Client side: a loop for each tone sounding, once in a room. Panels near each other that want
+     * the same tone take turns: the next one starts it when the first stops.
+     */
     static final class Sounds {
+        /** How near panels are in one room. */
+        private static final int ROOM = 12;
         /** Per panel, the loop of each tone sounding. */
         private static final Map<BlockPos, Map<Integer, Loop>> PLAYING = new HashMap<>();
 
@@ -927,12 +1076,21 @@ public final class Annunciator {
                 return true;
             });
             for (int tone = 0; tone < 8; tone++)
-                if ((panel.horn() & (1 << tone)) != 0 && !loops.containsKey(tone) && LoopRetry.mayStart(new Tone(pos, tone))) {
+                if ((panel.horn() & (1 << tone)) != 0 && !loops.containsKey(tone) && !elsewhere(pos, tone) && LoopRetry.mayStart(new Tone(pos, tone))) {
                     Loop loop = new Loop(panel, tone);
                     loops.put(tone, loop);
                     sounds.play(loop);
                 }
             if (loops.isEmpty()) PLAYING.remove(pos);
+        }
+
+        private static boolean elsewhere(BlockPos pos, int tone) {
+            var sounds = Minecraft.getInstance().getSoundManager();
+            for (var playing : PLAYING.entrySet()) {
+                Loop loop = playing.getKey().equals(pos) || !playing.getKey().closerThan(pos, ROOM) ? null : playing.getValue().get(tone);
+                if (loop != null && !loop.isStopped() && sounds.isActive(loop)) return true;
+            }
+            return false;
         }
 
         private static final class Loop extends AbstractTickableSoundInstance {

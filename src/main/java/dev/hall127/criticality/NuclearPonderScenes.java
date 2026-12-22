@@ -1876,6 +1876,12 @@ public final class NuclearPonderScenes {
                 .text("Red windows are trips, amber warnings, white status. Panels placed side by side in a rectangle join into one bigger panel, its windows spread out to fit, so they read from across the room. With Create: Power Grid they also watch pump motors and essential breakers.")
                 .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget();
         scene.idle(110);
+        scene.world().modifyBlock(annunciator, s -> s.setValue(Annunciator.GROUP, Annunciator.Group.REACTOR), false);
+        scene.overlay().showControls(util.vector().blockSurface(annunciator, Direction.NORTH), Pointing.DOWN, 90).withItem(com.simibubi.create.AllItems.WRENCH.asStack());
+        scene.overlay().showText(110)
+                .text("Use a wrench on the name along its top to show one group only: reactor, coolant, or turbine and grid. Panels of different groups stand side by side, and one cable does for all that touch.")
+                .pointAt(util.vector().blockSurface(annunciator, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
         BlockPos desk = util.grid().at(5, 1, 3);
         scene.world().showSection(util.select().position(desk), Direction.DOWN);
         scene.idle(15);

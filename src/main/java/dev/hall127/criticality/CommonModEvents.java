@@ -78,6 +78,10 @@ public class CommonModEvents {
                 CustomAnnunciatorPacket.Set.TYPE,
                 CustomAnnunciatorPacket.Set.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> CustomAnnunciatorPacket.Set.handle(pkt, ctx)));
+        event.registrar("2").playToServer(
+                AnnunciatorPacket.TYPE,
+                AnnunciatorPacket.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> AnnunciatorPacket.handle(pkt, ctx)));
     }
 
     @SubscribeEvent
