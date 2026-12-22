@@ -113,7 +113,12 @@ public final class Annunciator {
         FUEL_BURNUP("FUEL", "BURNUP HI", WHITE, 7),
         // The plant's own electricity, with Create: Power Grid
         UNDERVOLTAGE("BUS", "UNDERVOLT", AMBER, 5),
-        BREAKER_OPEN("GRID BKR", "OPEN", AMBER, 6);
+        BREAKER_OPEN("GRID BKR", "OPEN", AMBER, 6),
+        // The turbines and what goes round them
+        TURBINE_TRIP("TURBINE", "TRIP", RED, 1),
+        LOAD_LOST("LOSS OF", "LOAD", RED, 2),
+        EXHAUST_HIGH("EXHAUST", "HIGH", AMBER, 5),
+        DUMP_OPEN("STEAM DUMP", "OPEN", WHITE, 7);
 
         final String top, bottom;
         final int colour, sound;
@@ -160,6 +165,10 @@ public final class Annunciator {
                 case NO_COMPUTER -> r.computers == 0;
                 case UNDERVOLTAGE -> grid.undervoltage;
                 case BREAKER_OPEN -> !grid.open.isEmpty();
+                case TURBINE_TRIP -> grid.trip;
+                case LOAD_LOST -> grid.loadLost;
+                case EXHAUST_HIGH -> grid.exhaust;
+                case DUMP_OPEN -> grid.dump;
                 default -> false;
             };
         }
@@ -175,7 +184,7 @@ public final class Annunciator {
         REACTOR("REACTOR", Window.SCRAM, Window.FUEL_HOT, Window.PERIOD_SHORT, Window.ROD_DROP, Window.ROD_STUCK, Window.TRIP_BREAKER,
                 Window.TRIP_BYPASS, Window.AUTO_OFF, Window.XENON_HIGH, Window.FUEL_BURNUP, Window.NO_COMPUTER, Window.SIGNAL_LOST),
         COOLANT("COOLANT", Window.BREACH, Window.PRESSURE_HIGH, Window.WATER_LOW, Window.LEVEL_LOW, Window.PUMP_TRIP, Window.RELIEF_OPEN, Window.SIGNAL_LOST),
-        GRID("TURBINE & GRID", Window.UNDERVOLTAGE, Window.BREAKER_OPEN, Window.SIGNAL_LOST);
+        GRID("TURBINE & GRID", Window.TURBINE_TRIP, Window.LOAD_LOST, Window.EXHAUST_HIGH, Window.DUMP_OPEN, Window.UNDERVOLTAGE, Window.BREAKER_OPEN, Window.SIGNAL_LOST);
 
         final String text;
         final List<Window> windows;
@@ -199,16 +208,17 @@ public final class Annunciator {
             net.minecraft.world.level.block.state.properties.EnumProperty.create("group", Group.class);
 
     /**
-     * The electricity of the plant, from what is cabled to the panel's network or the reactor's: a
-     * motor with wires that gets too little voltage, and the essential high voltage breakers
-     * standing open, by name.
+     * The turbines and the electricity of the plant, from what is cabled to the panel's network or the
+     * reactor's: a turbine tripped, without its load or with its exhaust backing up, a Steam Dump
+     * Valve open, a motor with wires that gets too little voltage, and the essential high voltage
+     * breakers standing open, by name.
      */
-    record Grid(boolean undervoltage, List<String> open) {
-        static final Grid FINE = new Grid(false, List.of());
+    record Grid(boolean undervoltage, List<String> open, boolean trip, boolean loadLost, boolean exhaust, boolean dump) {
+        static final Grid FINE = new Grid(false, List.of(), false, false, false, false);
 
         static Grid of(Level level, ReactorControllerBlockEntity reactor, List<BlockPos> panel) {
-            if (!MotorSupply.AVAILABLE || !SignalNetwork.required() || !(level instanceof net.minecraft.server.level.ServerLevel server)) return FINE;
-            boolean low = false;
+            if (!SignalNetwork.required() || !(level instanceof net.minecraft.server.level.ServerLevel server)) return FINE;
+            boolean low = false, trip = false, lost = false, exhaust = false, dump = false;
             SignalNetwork net = SignalNetwork.of(server);
             Set<String> open = new java.util.TreeSet<>();
             for (List<BlockPos> network : SignalNetwork.groups(server)) {
@@ -216,6 +226,12 @@ public final class Annunciator {
                 for (BlockPos p : network) {
                     if (!level.isLoaded(p)) continue;
                     BlockEntity be = level.getBlockEntity(p);
+                    if (be instanceof TurbineBearingBlockEntity turbine) {
+                        trip |= turbine.trip.tripped();
+                        lost |= turbine.trip.runaway || turbine.trip.cause == TurbineTrip.Cause.LOAD;
+                        exhaust |= turbine.trip.exhaustHigh;
+                    } else if (be instanceof SteamDump.DumpBlockEntity valve) dump |= valve.running();
+                    if (!MotorSupply.AVAILABLE) continue;
                     MotorSupply supply = be instanceof MotorSupply.Wired machine ? machine.supply() : null;
                     low |= supply != null && supply.undervoltage();
                     if (net.quiet(p)) {
@@ -225,7 +241,7 @@ public final class Annunciator {
                     if (be != null && GridMachines.openBreaker(be)) open.add(net.name(p));
                 }
             }
-            return new Grid(low, List.copyOf(open));
+            return new Grid(low, List.copyOf(open), trip, lost, exhaust, dump);
         }
     }
 
@@ -234,12 +250,12 @@ public final class Annunciator {
     /**
      * How a group's windows are laid out on a panel of width by height blocks, under the strip with
      * its name. All of them take the grid whose windows come out nearest a little wider than tall:
-     * a single block is four by five, and a long strip spreads them out in two rows. A smaller
+     * a single block is five by five, and a long strip spreads them out in two rows. A smaller
      * group takes the grid with the biggest lettering, blanks and all. Coordinates are pixels of
      * the whole panel from its top left.
      */
     record Layout(Group group, int cols, int rows, int width, int height) {
-        static final int[][] GRIDS = {{5, 4}, {4, 5}, {10, 2}, {7, 3}, {3, 7}, {20, 1}, {2, 10}, {1, 20}};
+        static final int[][] GRIDS = {{6, 4}, {5, 5}, {4, 6}, {12, 2}, {8, 3}, {3, 8}, {24, 1}, {2, 12}, {1, 24}};
         static final float ASPECT = 1.15f;
 
         static Layout of(Group group, int width, int height) {

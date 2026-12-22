@@ -81,6 +81,7 @@ public class ClientModEvents {
             registerTooltip(Criticality.RELIEF_VALVE_ITEM.get());
             registerTooltip(Criticality.NITROGEN_GENERATOR_ITEM.get());
             registerTooltip(Criticality.STEAM_VENT_ITEM.get());
+            registerTooltip(Criticality.STEAM_DUMP_ITEM.get());
             registerTooltip(Criticality.HEAT_DISPLAY_ITEM.get());
             registerTooltip(Criticality.MIMIC_BOARD_ITEM.get());
             registerTooltip(Criticality.CONTROL_DESK_ITEM.get());

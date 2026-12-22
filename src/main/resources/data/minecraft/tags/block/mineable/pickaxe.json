@@ -87,6 +87,7 @@
     "criticality:dry_cask",
     "criticality:deepslate_uranium_ore",
     "criticality:contamination_monitor",
-    "criticality:decontamination_shower"
+    "criticality:decontamination_shower",
+    "criticality:steam_dump_valve"
   ]
 }

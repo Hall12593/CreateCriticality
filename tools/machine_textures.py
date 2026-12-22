@@ -228,7 +228,7 @@ def machines():
     for x in (6, 8, 10): a.rect(x, 5, x + 1, 11, IRON[4]); a.set(x, 5, IRON[6])
 
     # ── Nitrogen Generator ──
-    tile('nitrogen_generator_side').panel(BLUED, BLUED, (2, 4, 14, 13), grain='h', lo=2, hi=4).louvres(5, 7, 11, 10, IRON)
+    tile('nitrogen_generator_side').fill(0, 0, 16, 16, BLUED, 'h', 1, 3).panel(BLUED, BLUED, (2, 4, 14, 13), grain='h', lo=2, hi=4).louvres(5, 7, 11, 10, IRON)
     a = tile('nitrogen_generator_top').panel(BLUED, BLUED, (2, 4, 14, 11), grain='h', lo=2, hi=4)
     tile('nitrogen_generator_hub').panel(BLUED, BLUED, (4, 4, 12, 13), grain='h', lo=2, hi=3)
     t[-1].rect(5, 5, 11, 11, IRON[0])
@@ -253,7 +253,7 @@ def machines():
     a = tile('valve_body').panel(BLUED, BLUED, (1, 2, 15, 14), grain='h', lo=2, hi=4)
     a.hazard(3, 10, 13, 12).rivets(ANDESITE, (3, 4), (12, 4), (3, 8), (12, 8))
     a.rect(5, 5, 11, 9, BRASS[1]); a.rect(5, 5, 11, 8, BRASS[3]); a.rect(5, 5, 10, 6, BRASS[5]); a.rect(6, 6, 10, 7, BRASS[0]); a.rect(6, 8, 9, 9, BRASS[0])
-    tile('check_valve').panel(BLUED, BLUED, (3, 3, 13, 13), grain='h', lo=2, hi=3)
+    tile('check_valve').fill(0, 0, 16, 16, BLUED, 'h', 1, 3).panel(BLUED, BLUED, (3, 3, 13, 13), grain='h', lo=2, hi=3)
     t[-1].word(ARROW, 4, 6, BLUED[0]).word(ARROW, 4, 5, PALE[6])
     a = tile('valve_bonnet'); a.fill(0, 0, 16, 16, ANDESITE, 'h', 2, 4); a.panel(ANDESITE, ANDESITE, (5, 5, 11, 11), lo=3, hi=4)
     for x in range(5, 11): a.set(x, 0, ANDESITE[6 if x < 8 else 4]); a.set(x, 2, ANDESITE[1]); a.set(x, 1, ANDESITE[6] if x % 2 else ANDESITE[2])
@@ -498,9 +498,21 @@ def booths():
     for a in out: a.save()
 
 
+def steam_dump():
+    """The Steam Dump Valve: a copper body with its way on it, and the diaphragm that opens it."""
+    a = Tile('steam_dump_valve').fill(0, 0, 16, 16, COPPER, 'h', 1, 3).panel(COPPER, COPPER, (3, 3, 13, 13), grain='h', lo=2, hi=3)
+    a.word(ARROW, 4, 6, COPPER[0]).word(ARROW, 4, 5, PALE[6]); a.rivets(COPPER, (4, 4), (11, 4), (4, 11), (11, 11)); a.save()
+    paint = ['#3a0f0d', '#5c1713', '#7f211a', '#a02d22', '#bb4030', '#d25a45', '#e88a72']
+    a = Tile('steam_dump_actuator').fill(0, 0, 16, 16, paint, 'h', 2, 4)
+    a.ring(paint, 3.4, 5, inside=IRON)
+    for x in range(1, 16, 3): a.bolts(ANDESITE, (x, 1))
+    a.rect(0, 2, 16, 3, paint[0]); a.save()
+
+
 if __name__ == '__main__':
     machines()
     booths()
+    steam_dump()
     rod_drive_top()
     controls()
     recorders()

@@ -402,6 +402,12 @@ public class Criticality {
     public static final DeferredItem<BlockItem> CHECK_VALVE_ITEM = ITEMS.registerSimpleBlockItem("check_valve", CHECK_VALVE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CheckValve.CheckBlockEntity>> CHECK_VALVE_BE =
             BLOCK_ENTITY_TYPES.register("check_valve", () -> BlockEntityType.Builder.of(CheckValve.CheckBlockEntity::new, CHECK_VALVE.get()).build(null));
+    public static final DeferredBlock<SteamDump.DumpBlock> STEAM_DUMP = BLOCKS.registerBlock("steam_dump_valve",
+            SteamDump.DumpBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 8.0f).requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> STEAM_DUMP_ITEM = ITEMS.registerSimpleBlockItem("steam_dump_valve", STEAM_DUMP);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SteamDump.DumpBlockEntity>> STEAM_DUMP_BE =
+            BLOCK_ENTITY_TYPES.register("steam_dump_valve", () -> BlockEntityType.Builder.of(SteamDump.DumpBlockEntity::new, STEAM_DUMP.get()).build(null));
     public static final DeferredBlock<NitrogenGenerator.GeneratorBlock> NITROGEN_GENERATOR = BLOCKS.registerBlock("nitrogen_generator",
             NitrogenGenerator.GeneratorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
@@ -1223,6 +1229,7 @@ public class Criticality {
                 output.accept(RELIEF_VALVE_ITEM.get());
                 output.accept(NITROGEN_GENERATOR_ITEM.get());
                 output.accept(STEAM_VENT_ITEM.get());
+                output.accept(STEAM_DUMP_ITEM.get());
                 output.accept(REACTOR_INTERNAL_PUMP_ITEM.get());
                 output.accept(PLANT_ANCHOR_ITEM.get());
                 output.accept(RADIO_BASE_ITEM.get());

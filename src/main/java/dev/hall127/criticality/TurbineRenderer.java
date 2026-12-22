@@ -79,6 +79,12 @@ public class TurbineRenderer extends ShaftRenderer<TurbineBearingBlockEntity> {
         ms.translate(0.5, 0.5, 0.5);
         // Local +Y runs down the shaft into the turbine
         ms.mulPose(in.getRotation());
+        // A rotor running away shakes, harder the faster it goes
+        float shake = Math.min(1f, (be.drawnRpm - TurbineBearingBlockEntity.TOP_SPEED - 8) / 60f) * 0.05f;
+        if (shake > 0) {
+            float t = now + partialTick;
+            ms.translate(shake * Mth.sin(t * 5.3f), 0, shake * Mth.sin(t * 7.1f));
+        }
         drawing.shape(false, far).draw(ms.last(), vc, drawing.lights);
         ms.mulPose(Axis.YP.rotationDegrees(spin));
         drawing.shape(true, far).draw(ms.last(), vc, drawing.lights);

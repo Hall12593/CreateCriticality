@@ -888,6 +888,81 @@ public final class NuclearPonderScenes {
         scene.idle(100);
     }
 
+    /** What a big turbine needs watching for, and the Steam Dump Valve that goes round it. */
+    public static void turbineTrips(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("turbine_trips", "Turbine Trips and the Steam Dump Valve");
+        scene.scaleSceneView(0.5f);
+        scene.configureBasePlate(0, 0, 17);
+        scene.showBasePlate();
+        scene.idle(10);
+        BlockPos bearing = util.grid().at(1, 4, 8), valve = util.grid().at(7, 1, 2), condenser = util.grid().at(9, 1, 2);
+        Vec3 front = util.vector().blockSurface(bearing, Direction.WEST), window = util.vector().blockSurface(util.grid().at(8, 4, 5), Direction.NORTH);
+        BlockState pipe = Criticality.INDUSTRIAL_PIPE.get().defaultBlockState().setValue(IndustrialPipeBlock.EAST, true).setValue(IndustrialPipeBlock.WEST, true);
+        for (int x : new int[]{5, 6, 8}) scene.world().setBlock(util.grid().at(x, 1, 2), pipe, false);
+        scene.world().setBlock(valve, Criticality.STEAM_DUMP.get().defaultBlockState().setValue(net.minecraft.world.level.block.DirectionalBlock.FACING, Direction.EAST), false);
+        scene.world().setBlock(condenser, Criticality.CONDENSER.get().defaultBlockState(), false);
+
+        Selection output = util.select().position(bearing).add(util.select().position(0, 4, 8));
+        java.util.function.IntConsumer turn = rpm -> {
+            scene.world().setKineticSpeed(output, Math.min(256, rpm));
+            scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, be -> be.rpm = rpm);
+        };
+        scene.world().showSection(util.select().fromTo(0, 1, 5, 16, 7, 11), Direction.DOWN);
+        scene.world().modifyBlocks(util.select().fromTo(2, 2, 6, 15, 6, 10),
+                state -> state.hasProperty(TurbinePartBlock.HIDDEN) ? state.setValue(TurbinePartBlock.HIDDEN, true) : state, false);
+        scene.world().modifyBlockEntity(bearing, TurbineBearingBlockEntity.class, TurbineBearingBlockEntity::check);
+        turn.accept(1);
+        scene.idle(20);
+        scene.overlay().showText(110)
+                .text("A turbine started against a load creeps at 1 RPM until its steam can carry it. Then it runs up. Nothing breaks while it starts.")
+                .pointAt(front).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        for (int speed : new int[]{96, 192, 256}) {
+            turn.accept(speed);
+            scene.idle(25);
+        }
+        scene.overlay().showText(110)
+                .text("At speed, overstressing it stops the shaft dead and trips it: no steam gets in until it is reset. More than 25 percent over, the rotor breaks.")
+                .pointAt(front).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(110)
+                .text("If most of its load goes at once, the rotor runs away. Cut the steam within a few seconds, or it comes apart.")
+                .pointAt(window).placeNearTarget().attachKeyFrame();
+        for (int speed : new int[]{275, 295, 315, 335}) {
+            turn.accept(speed);
+            scene.idle(28);
+        }
+        turn.accept(120);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("With Signal Cable to a Reactor Computer, it trips in time by itself. It also trips when its exhaust backs up.")
+                .pointAt(front).placeNearTarget().attachKeyFrame();
+        turn.accept(0);
+        scene.idle(120);
+        scene.overlay().showText(90)
+                .text("Right-click the bearing to reset it, or sneak and right-click to trip it. A linked panel control does both.")
+                .pointAt(front).placeNearTarget().attachKeyFrame();
+        scene.idle(20);
+        scene.overlay().showControls(front, Pointing.DOWN, 40).rightClick();
+        scene.idle(80);
+
+        scene.world().showSection(util.select().fromTo(5, 1, 2, 9, 1, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(120)
+                .text("A tripped turbine takes no steam, so the reactor's pressure climbs. A Steam Dump Valve between the steam line and the Condensers gives it a way round.")
+                .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+        scene.overlay().showText(120)
+                .text("On Signal Cable to the reactor it opens by itself. One valve takes 1600 mB per tick: at low power that is enough, at high power bring the reactor down.")
+                .pointAt(util.vector().topOf(valve)).placeNearTarget();
+        scene.idle(130);
+        scene.overlay().showText(110)
+                .text("A SCRAM trips the turbine too, but only if there is a Steam Dump Valve on the cable or an open Steam Vent. Otherwise it keeps taking the steam.")
+                .pointAt(util.vector().topOf(valve)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     public static void turbineBlades(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("turbine_blades", "Laying Out Turbine Blades");

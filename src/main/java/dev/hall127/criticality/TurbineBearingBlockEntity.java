@@ -22,7 +22,7 @@ import java.util.List;
  * to the exhausts and turns the rotor. The rotor is heavy: it takes most of a minute to come up
  * to full speed and half a minute to run down once the steam stops.
  */
-public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity implements Metered {
+public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity implements Metered, PanelControls.Target {
 
     static final float TOP_SPEED = 256f;
     /** Stress units each mB of steam per tick gives at full speed through a perfect turbine. */
@@ -78,6 +78,8 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     /** How fast the rotor really turns; the shaft outside follows it in steps. */
     float rpm;
     private int speed;
+    /** What protects it and what breaks it. */
+    final TurbineTrip trip = new TurbineTrip(this);
 
     public TurbineBearingBlockEntity(BlockPos pos, BlockState state) {
         super(Criticality.TURBINE_BEARING_BE.get(), pos, state);
@@ -208,6 +210,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
                 lastAngle -= 360f;
             }
             TurbineSounds.update(this);
+            trip.show();
             return;
         }
 
@@ -215,7 +218,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         if (!checked && chunksLoaded()) check();
 
         int used = 0;
-        if (formed()) {
+        if (formed() && !trip.tripped()) {
             int room = exhaustTank.getCapacity() - exhaustTank.getFluidAmount();
             used = Math.min(Math.min(throughput, room), steamTank.getFluidAmount());
             if (used > 0) {
@@ -226,13 +229,21 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         }
         dry = used > 0 ? 0 : Math.min(DRY_TICKS, dry + 1);
         flow += (used - flow) / (used > flow ? FLOW_RISE : FLOW_FALL);
+        // Let go of its load, the steam left in the blades is of no use to anyone
+        if (trip.loose()) flow *= 0.95f;
         if (flow < 0.01f) flow = 0f;
 
+        trip.tick(used, stress, capacity, isOverStressed(), Math.abs(getTheoreticalSpeed()));
         float target = target();
-        rpm = rpm < target ? Math.min(target, rpm + TOP_SPEED / SPIN_UP_TICKS)
-                : Math.max(target, rpm - TOP_SPEED / SPIN_DOWN_TICKS);
+        if (speed == 0 && target > 0 && !trip.tripped()) trip.start();
+        if (trip.held) target = Math.min(1f, target);
+        // Held by its load it comes down fast; running away, only the steam says how fast it turns
+        if (!trip.runaway) rpm = rpm < target ? Math.min(target, rpm + TOP_SPEED / SPIN_UP_TICKS)
+                : Math.max(target, rpm - TOP_SPEED / SPIN_DOWN_TICKS * (trip.held ? 5 : 1));
 
-        int stepped = rpm < SPEED_STEP / 2f ? 0 : Math.max(SPEED_STEP, Math.round(rpm / SPEED_STEP) * SPEED_STEP);
+        float outside = Math.min(TOP_SPEED, rpm);
+        int stepped = trip.loose() ? 0 : trip.held ? target > 0 ? 1 : 0
+                : outside < SPEED_STEP / 2f ? speed == 1 && target > 0 ? 1 : 0 : Math.max(SPEED_STEP, Math.round(outside / SPEED_STEP) * SPEED_STEP);
         if (stepped != speed) {
             speed = stepped;
             lastCapacityProvided = capacityNow();
@@ -252,9 +263,72 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
      * The speed the steam would hold the rotor at: full speed from a quarter of its steam on, slower
      * below that. Anything it drives slows down with it, pumps included: that is the player's to plan.
      */
-    private float target() {
-        return !formed() || flow < MIN_FLOW || throughput == 0 ? 0f
+    float target() {
+        return !formed() || trip.tripped() || flow < MIN_FLOW || throughput == 0 ? 0f
                 : TOP_SPEED * Math.min(1f, flow / (FULL_SPEED_LOAD * throughput));
+    }
+
+    /** The speed the shaft outside is driven at. */
+    int shaftSpeed() {
+        return speed;
+    }
+
+    /** What it gives the network, for each RPM. */
+    float capacityGiven() {
+        return lastCapacityProvided;
+    }
+
+    /** What each mB of steam a tick gives, for each RPM. */
+    float perSteam() {
+        return ENERGY_PER_STEAM * power / TOP_SPEED;
+    }
+
+    int width() {
+        return width;
+    }
+
+    int length() {
+        return length;
+    }
+
+    void tripChanged() {
+        setChanged();
+        sendData();
+    }
+
+    // ── A target for panel controls ──────────────────────────────────────────
+
+    /** Down to nothing trips it, anything above resets it. */
+    @Override
+    public void set(int percent) {
+        if (percent > 0) trip.reset();
+        else trip.trip(TurbineTrip.Cause.HAND);
+    }
+
+    @Override
+    public void step(int direction) {
+        set(direction > 0 ? 100 : 0);
+    }
+
+    @Override
+    public void press() {
+        set(on() ? 0 : 100);
+    }
+
+    @Override
+    public boolean on() {
+        return !trip.tripped();
+    }
+
+    /** A tripped turbine stays tripped until somebody resets it. */
+    @Override
+    public boolean follows() {
+        return false;
+    }
+
+    @Override
+    public Component targetName() {
+        return meteredName();
     }
 
     @Override
@@ -337,6 +411,11 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         super.addToGoggleTooltip(tooltip, isPlayerSneaking);
         tooltip.add(Component.literal("    ").append(status()));
+        if (trip.tripped()) {
+            tooltip.add(line("tripped", ChatFormatting.RED, Component.translatable(trip.cause.key())));
+            tooltip.add(line(formed() ? "trip_reset" : "trip_repair", ChatFormatting.GOLD));
+        } else if (trip.runaway) tooltip.add(line("runaway", ChatFormatting.RED));
+        else if (trip.waiting) tooltip.add(line("too_heavy", ChatFormatting.GOLD));
         if (!formed()) return GoggleText.wrap(tooltip);
         tooltip.add(line("efficiency", efficiency >= 0.85f ? ChatFormatting.GOLD : ChatFormatting.AQUA,
                 Math.round(efficiency * 100), Component.translatable("criticality.turbine.grade." + grade(efficiency)),
@@ -410,6 +489,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         }
         tag.putFloat("Flow", flow);
         tag.putFloat("Rpm", rpm);
+        tag.put("Trip", trip.write());
         // Saved so a reloaded turbine keeps turning at the speed its network was saved with
         tag.putInt("Speed", speed);
         tag.put("Steam", steamTank.writeToNBT(registries, new CompoundTag()));
@@ -450,6 +530,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         }
         flow = tag.getFloat("Flow");
         rpm = tag.getFloat("Rpm");
+        trip.read(tag.getCompound("Trip"));
         if (clientPacket && drawnRpm == 0 && angle == 0) drawnRpm = rpm;
         speed = tag.getInt("Speed");
         int capacity = Math.max(4000, throughput * 20);

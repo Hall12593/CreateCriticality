@@ -60,6 +60,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
                                 TURBINE_STEAM_INLET_ITEM, TURBINE_EXHAUST_ITEM),
                         new Scene("turbine/big_turbine", NuclearPonderScenes::turbineBlades, TURBINE_ROTOR_BLADE_ITEM, TURBINE_STATOR_BLADE_ITEM,
                                 MACHINED_ROTOR_BLADE_ITEM, PRECISION_ROTOR_BLADE_ITEM),
+                        new Scene("turbine/big_turbine", NuclearPonderScenes::turbineTrips, TURBINE_BEARING_ITEM, STEAM_DUMP_ITEM),
                         new Scene("reactor/steam", NuclearPonderScenes::steam, STEAM_TURBINE_ITEM, CONDENSER_ITEM, REACTOR_PORT_ITEM)),
                 List.of(new Scene("pumps/water_pump", NuclearPonderScenes::waterPump, PUMP_CASING_ITEM, PUMP_NOZZLE_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM),
                         new Scene("pipes/industrial", NuclearPonderScenes::industrialPiping, HIGH_FLOW_REACTOR_PORT_ITEM, INDUSTRIAL_PIPE_ITEM, INDUSTRIAL_PUMP_ITEM),

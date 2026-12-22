@@ -34,7 +34,7 @@
             16,
             16
           ],
-          "texture": "#side",
+          "texture": "#top",
           "cullface": "down"
         },
         "north": {

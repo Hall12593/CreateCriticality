@@ -42,6 +42,7 @@
     "criticality:cooling_tower_basin",
     "criticality:contamination_monitor",
     "criticality:decontamination_shower",
+    "criticality:steam_dump_valve",
     {
       "id": "create:redstone_link",
       "required": false

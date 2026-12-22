@@ -50,6 +50,16 @@ public class Config {
             .comment("Whether a reactor explosion throws its lid, blocks and pieces of the core")
             .define("meltdownFlingsBlocks", true);
 
+    public static final ModConfigSpec.EnumValue<TurbineTrip.Damage> TURBINE_DAMAGE = BUILDER
+            .comment("What a big turbine suffers when it loses its load at once or is overstressed at speed.",
+                    "FULL: it can break its blades, burn or be thrown apart. Nothing else is broken. TRIPS: it only trips. OFF: neither, and no trips at all.")
+            .defineEnum("turbineDamage", TurbineTrip.Damage.FULL);
+
+    public static final ModConfigSpec.BooleanValue TURBINE_SCRAM_TRIP = BUILDER
+            .comment("Whether a reactor SCRAM trips the big turbines on Signal Cable with its computer.",
+                    "Only if the steam has another way out: a Steam Dump Valve on the same cable, or an open Steam Vent.")
+            .define("turbineTripsOnScram", true);
+
     public static final ModConfigSpec.IntValue TURBINE_MAX_SU = BUILDER
             .comment("Stress capacity of a Steam Turbine at full steam flow")
             .defineInRange("turbineMaxStressUnits", 10000, 0, 1000000);

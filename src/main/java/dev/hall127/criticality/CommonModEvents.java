@@ -115,6 +115,8 @@ public class CommonModEvents {
                 (be, side) -> be.automation());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.INDUSTRIAL_VALVE_BE.get(),
                 (be, side) -> be.handler(side));
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.STEAM_DUMP_BE.get(),
+                (be, side) -> be.handler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.CHECK_VALVE_BE.get(),
                 (be, side) -> be.handler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.NITROGEN_GENERATOR_BE.get(),

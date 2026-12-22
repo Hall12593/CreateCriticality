@@ -121,7 +121,8 @@ final class TurbineSounds {
             } else {
                 float want = speed > 0.002f ? (0.08f + 0.92f * speed) * size * 0.9f : 0f;
                 level += (want - level) * 0.1f;
-                pitch = 0.5f + 1.3f * speed;
+                // Past full speed, a rotor running away is heard climbing
+                pitch = 0.5f + 1.3f * Math.min(1.15f, be.drawnRpm / TurbineBearingBlockEntity.TOP_SPEED);
             }
             volume = Math.max(0.001f, level);
         }

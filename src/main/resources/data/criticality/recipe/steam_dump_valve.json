@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    "CVC",
+    " R "
+  ],
+  "key": {
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "create:copper_sheet"
+    },
+    "V": {
+      "item": "criticality:industrial_valve"
+    },
+    "R": {
+      "item": "criticality:relief_valve"
+    }
+  },
+  "result": {
+    "id": "criticality:steam_dump_valve",
+    "count": 1
+  }
+}
