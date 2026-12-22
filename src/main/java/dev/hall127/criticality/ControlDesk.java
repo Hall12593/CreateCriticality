@@ -136,7 +136,7 @@ final class ControlDesk {
             if (level.getBlockEntity(pos) instanceof MimicBoard.BoardBlockEntity board) {
                 // A panel over the whole face is one box, past the keys of the four quarters
                 if (board.panel != null) key = PANEL + board.panel.kind().ordinal();
-                else for (int i = 0; i < 4; i++) key = key * 4 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null ? 2 : board.halves[i / 2] != null ? 3 : 0);
+                else for (int i = 0; i < 4; i++) key = key * 4 + (board.gauges.slots[i] != null ? 1 : board.controls.slots[i] != null || board.quarters[i] != null ? 2 : board.halves[i / 2] != null ? 3 : 0);
             }
             return SHAPES.computeIfAbsent((key * 4 + state.getValue(FACING).get2DDataValue()) * 3 + state.getValue(CORNER).ordinal(), k -> new Shape(state, k / 12));
         }

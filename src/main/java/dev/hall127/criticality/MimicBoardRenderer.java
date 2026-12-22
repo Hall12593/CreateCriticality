@@ -88,6 +88,7 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
             shown = PanelMesh.mix(shown, (long) pad.entry.hashCode() << 8 | (now - pad.pressedAt < 4 ? pad.pressed + 2 : 0));
             panels.draw(board, shown, pose, buffers, (p, b) -> onPanel(frame, p, b, (q, vc) -> keypads.drawPad(q, vc, b, pad, now, light)));
         }
+        for (FacePanel over : board.panels()) if (over instanceof FacePanel.Lever lever) lever(frame, lever, pose, buffers, light);
         for (FacePanel over : board.panels()) if (over instanceof FacePanel.Linked linked) {
             ControlRoom.LinkedBlockEntity look = linked.look(board);
             float middle = linked.kind().half() ? linked.row * 8f + 4f : 8f, scale = linked.scale();
@@ -129,6 +130,29 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         pose.translate(-8f, -8f, 0f);
         drawing.accept(pose, buffers.getBuffer(net.minecraft.client.renderer.RenderType.textBackground()));
+        pose.popPose();
+    }
+
+    /**
+     * A Rod Lever in a quarter, drawn by its block model as it stands on a wall, a little smaller. The
+     * face's own frame is mirrored, which would turn the model's faces away: this one is turned properly.
+     */
+    private static void lever(ReactorGauge.Frame frame, FacePanel.Lever lever, PoseStack pose, MultiBufferSource buffers, int light) {
+        float cx = (lever.quarter & 1) == 0 ? 4f : 12f, cy = (lever.quarter & 2) == 0 ? 4f : 12f;
+        org.joml.Vector3f normal = new org.joml.Vector3f(frame.normal()), up = new org.joml.Vector3f(frame.down()).negate();
+        org.joml.Vector3f side = new org.joml.Vector3f(normal).cross(up);
+        // The pose stands on the face already, as for the gauges
+        org.joml.Vector3f at = new org.joml.Vector3f(0.5f, 0.5f, 0.5f).add(new org.joml.Vector3f(normal).mul(-0.5f))
+                .add(new org.joml.Vector3f(frame.right()).mul(cx / 16f - 0.5f)).add(new org.joml.Vector3f(frame.down()).mul(cy / 16f - 0.5f));
+        float s = FacePanel.Lever.SCALE;
+        pose.pushPose();
+        pose.translate(at.x, at.y, at.z);
+        pose.last().pose().mul(new org.joml.Matrix4f(side.x, side.y, side.z, 0, normal.x, normal.y, normal.z, 0, up.x, up.y, up.z, 0, 0, 0, 0, 1));
+        pose.last().normal().mul(new org.joml.Matrix3f(side.x, side.y, side.z, normal.x, normal.y, normal.z, up.x, up.y, up.z));
+        pose.scale(s, s, s);
+        pose.translate(-0.5f, 0f, -0.5f);
+        net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(lever.state(), pose, buffers, light,
+                net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
         pose.popPose();
     }
 

@@ -431,7 +431,8 @@ public class Criticality {
 
     public static final DeferredBlock<RodLeverBlock> ROD_LEVER = BLOCKS.registerBlock("rod_lever",
             RodLeverBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.0f).noCollission().noOcclusion());
-    public static final DeferredItem<BlockItem> ROD_LEVER_ITEM = ITEMS.registerSimpleBlockItem("rod_lever", ROD_LEVER);
+    public static final DeferredItem<BlockItem> ROD_LEVER_ITEM = ITEMS.register("rod_lever",
+            () -> new FacePanel.PanelItem(ROD_LEVER.get(), new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RodLeverBlockEntity>> ROD_LEVER_BE =
             BLOCK_ENTITY_TYPES.register("rod_lever", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new RodLeverBlockEntity(Criticality.ROD_LEVER_BE.get(), pos, state),

@@ -29,7 +29,7 @@ import java.util.List;
 abstract class FacePanel {
 
     enum Kind {
-        MOTION, SELECT, KEYPAD, MODES, SWITCHES, ANNUNCIATOR_CONTROLS, SOURCE_RANGE;
+        MOTION, SELECT, KEYPAD, MODES, SWITCHES, ANNUNCIATOR_CONTROLS, SOURCE_RANGE, ROD_LEVER;
 
         Item item() {
             return switch (this) {
@@ -40,6 +40,7 @@ abstract class FacePanel {
                 case SWITCHES -> Criticality.SWITCH_PANEL_ITEM.get();
                 case ANNUNCIATOR_CONTROLS -> Criticality.ANNUNCIATOR_CONTROLS_ITEM.get();
                 case SOURCE_RANGE -> Criticality.SOURCE_RANGE_ITEM.get();
+                case ROD_LEVER -> Criticality.ROD_LEVER_ITEM.get();
             };
         }
 
@@ -59,12 +60,18 @@ abstract class FacePanel {
             return this == MODES || this == SWITCHES || this == ANNUNCIATOR_CONTROLS;
         }
 
+        /** Whether it takes one quarter only. */
+        boolean quarter() {
+            return this == ROD_LEVER;
+        }
+
         FacePanel create() {
             return switch (this) {
                 case MOTION -> new Motion();
                 case SELECT -> new Select();
                 case KEYPAD -> new Keypad();
                 case MODES, SWITCHES, ANNUNCIATOR_CONTROLS, SOURCE_RANGE -> new Linked(this);
+                case ROD_LEVER -> new Lever();
             };
         }
 
@@ -78,6 +85,11 @@ abstract class FacePanel {
 
     /** For one over half the face: 0 on the top half, 1 on the bottom. */
     int row;
+    /** For one in a quarter: which. */
+    int quarter;
+
+    /** Server: it was taken off, or its board is gone or unloaded. */
+    void removed() {}
 
     /** How far the tops of its controls stand out of the face, in pixels. */
     abstract float top();
@@ -169,9 +181,11 @@ abstract class FacePanel {
             // Not into the second face of a corner, nor onto a corner desk
             if (MimicBoard.secondFace(level, pos, context.getClickedFace()) || MimicBoard.second(state) != null) return InteractionResult.FAIL;
             if (board.panel != null) return InteractionResult.FAIL;
-            // Half a face: the half clicked, its two quarters free
-            int row = kind.half() ? MimicBoard.pixels(state, pos, context.getClickLocation())[1] < 8 ? 0 : 1 : -1;
-            for (int i = 0; i < 4; i++) if (board.taken(i) && (row < 0 || i / 2 == row)) {
+            // Half a face: the half clicked, its two quarters free; a quarter: the one clicked
+            float[] clicked = MimicBoard.pixels(state, pos, context.getClickLocation());
+            int row = kind.half() ? clicked[1] < 8 ? 0 : 1 : -1;
+            int quarter = kind.quarter() ? (clicked[0] < 8 ? 0 : 1) | (clicked[1] < 8 ? 0 : 2) : -1;
+            for (int i = 0; i < 4; i++) if (board.taken(i) && (quarter >= 0 ? i == quarter : row < 0 || i / 2 == row)) {
                 if (context.getPlayer() != null && !level.isClientSide())
                     context.getPlayer().displayClientMessage(Component.translatable("criticality.face_panel.taken")
                             .withStyle(net.minecraft.ChatFormatting.GOLD), true);
@@ -180,7 +194,10 @@ abstract class FacePanel {
             if (!level.isClientSide()) {
                 FacePanel panel = kind.create();
                 panel.placed(context.getItemInHand());
-                if (row < 0) board.panel = panel;
+                if (quarter >= 0) {
+                    panel.quarter = quarter;
+                    board.quarters[quarter] = panel;
+                } else if (row < 0) board.panel = panel;
                 else {
                     panel.row = row;
                     board.halves[row] = panel;
@@ -530,6 +547,119 @@ abstract class FacePanel {
             kept = tag.copy();
             row = tag.getInt("Row");
             if (look != null) look.handleUpdateTag(tag, null);
+        }
+    }
+
+    // ── The Rod Lever, in a quarter ───────────────────────────────────────────
+
+    /**
+     * A Rod Lever set into a quarter: drawn a little smaller, it sends on its frequencies as the block
+     * does, from the desk or board, through its own block entity that is never placed.
+     */
+    static final class Lever extends FacePanel {
+        /** How much smaller than the block it is drawn: its ten pixels into a quarter's eight. */
+        static final float SCALE = 0.75f;
+        private RodLeverBlockEntity look;
+        private CompoundTag kept = new CompoundTag();
+        /** 0 down, 1 stop, 2 up, as the block's. */
+        int position = 1;
+
+        @Override
+        Kind kind() {
+            return Kind.ROD_LEVER;
+        }
+
+        @Override
+        float top() {
+            return 0f;
+        }
+
+        BlockState state() {
+            return Criticality.ROD_LEVER.get().defaultBlockState().setValue(RodLeverBlock.POSITION, position);
+        }
+
+        /** Its block entity, made for the desk or board the first time it is asked. */
+        RodLeverBlockEntity look(MimicBoard.BoardBlockEntity host) {
+            Level level = host.getLevel();
+            if (look == null || !look.getBlockPos().equals(host.getBlockPos())) {
+                look = new RodLeverBlockEntity(Criticality.ROD_LEVER_BE.get(), host.getBlockPos(), state());
+                look.links.points = host::points;
+                if (level != null) {
+                    look.setLevel(level);
+                    look.links.load(kept, level.registryAccess());
+                }
+            }
+            if (level != null && look.getLevel() != level) look.setLevel(level);
+            return look;
+        }
+
+        /** The frequencies of its channels. */
+        RodLinks links(MimicBoard.BoardBlockEntity host) {
+            return look(host).links;
+        }
+
+        /** Its frequencies as last sent to clients, to tell when the wrench screen changed them. */
+        private int sent;
+
+        @Override
+        boolean tick(MimicBoard.BoardBlockEntity host) {
+            RodLeverBlockEntity be = look(host);
+            if (be.isRemoved()) be.clearRemoved();
+            be.links.join();
+            int now = 1;
+            for (int i = 0; i < be.links.channelCount() * 2; i++) now = now * 31 + ItemStack.hashItemAndComponents(be.links.get(i));
+            boolean changed = now != sent;
+            sent = now;
+            return changed;
+        }
+
+        @Override
+        void removed() {
+            if (look == null) return;
+            look.links.leave();
+            look.setRemoved();
+        }
+
+        @Override
+        void use(MimicBoard.BoardBlockEntity host, Player player, float x, float y) {
+            int next = Math.max(0, Math.min(2, position + (player.isShiftKeyDown() ? -1 : 1)));
+            if (next == position) return;
+            position = next;
+            RodLeverBlockEntity be = look(host);
+            be.setBlockState(state());
+            host.getLevel().playSound(null, host.getBlockPos(), SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 0.5f + next * 0.15f);
+            be.links.transmit();
+            host.sync();
+        }
+
+        @Override
+        List<Component> label(MimicBoard.BoardBlockEntity host, float x, float y) {
+            List<Component> lines = new java.util.ArrayList<>();
+            lines.add(Component.translatable("block.criticality.rod_lever").withStyle(net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD));
+            lines.add(Component.translatable("criticality.rod_lever.position." + position).withStyle(net.minecraft.ChatFormatting.GRAY));
+            RodLinks links = links(host);
+            if (!links.configured(RodLinks.UP) && !links.configured(RodLinks.DOWN))
+                lines.add(Component.translatable("criticality.rod_lever.no_frequency").withStyle(net.minecraft.ChatFormatting.DARK_RED));
+            return lines;
+        }
+
+        @Override
+        void save(CompoundTag tag, boolean client) {
+            if (look != null && look.getLevel() != null) look.links.save(tag, look.getLevel().registryAccess());
+            else tag.merge(kept);
+            tag.putInt("Position", position);
+            tag.putInt("Quarter", quarter);
+        }
+
+        @Override
+        void load(CompoundTag tag) {
+            kept = tag.copy();
+            position = tag.contains("Position") ? tag.getInt("Position") : 1;
+            quarter = tag.getInt("Quarter");
+            if (look != null) {
+                look.setBlockState(state());
+                if (look.getLevel() != null && look.getLevel().isClientSide()) look.links.load(tag, look.getLevel().registryAccess());
+            }
         }
     }
 }

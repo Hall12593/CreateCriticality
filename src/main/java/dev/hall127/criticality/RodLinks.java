@@ -50,7 +50,7 @@ final class RodLinks {
             int power = 0;
             java.util.List<BlockPos> from = new java.util.ArrayList<>();
             for (Channel sender : members)
-                if (!sender.isListening() && (cables ? SignalNetwork.reaches(level, sender.getLocation(), listener.getLocation())
+                if (!sender.isListening() && (cables ? SignalNetwork.reaches(level, sender.points(), listener.getLocation())
                         : range == 0 || sender.getLocation().closerThan(listener.getLocation(), range))) {
                     int strength = sender.getTransmittedStrength();
                     power = Math.max(power, strength);
@@ -132,6 +132,8 @@ final class RodLinks {
     static final int UP = 0, DOWN = 1, HOLD = 2;
 
     private final BlockEntity owner;
+    /** Set for one lying on a desk or board: the blocks whose cables it sends by. */
+    java.util.function.Supplier<java.util.List<BlockPos>> points;
     private final NonNullList<ItemStack> items;
     private final Channel[] channels;
     private boolean joined;
@@ -255,6 +257,11 @@ final class RodLinks {
         @Override public boolean isListening() { return output == null; }
         @Override public boolean isAlive() { return !owner.isRemoved(); }
         @Override public BlockPos getLocation() { return owner.getBlockPos(); }
+
+        /** The blocks it sends from by cable. */
+        java.util.List<BlockPos> points() {
+            return RodLinks.this.points != null ? RodLinks.this.points.get() : java.util.List.of(getLocation());
+        }
 
         @Override
         public Couple<Frequency> getNetworkKey() {
