@@ -2264,6 +2264,99 @@ public final class NuclearPonderScenes {
         scene.idle(120);
     }
 
+    public static void deskPanels(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("desk_panels", "Panels on Desks and Boards");
+        scene.configureBasePlate(0, 0, 7);
+        // The panels are small: come closer to the row of desks
+        scene.scaleSceneView(1.7f);
+        scene.showBasePlate();
+        scene.idle(10);
+        BlockPos left = util.grid().at(4, 1, 3);
+        BlockState desk = Criticality.CONTROL_DESK.get().defaultBlockState();
+        for (int i = 0; i < 3; i++) {
+            scene.world().showSection(util.select().position(left.west(i)), Direction.DOWN);
+            scene.idle(5);
+        }
+        scene.idle(10);
+        // A whole top: Rod Select Panel
+        scene.overlay().showControls(mimicSpot(left, desk, 4, 4).at(desk), Pointing.DOWN, 40).rightClick()
+                .withItem(new ItemStack(Criticality.ROD_SELECT_PANEL_ITEM.get()));
+        scene.idle(10);
+        deskPanel(scene, left, FacePanel.Kind.SELECT, 0);
+        scene.overlay().showText(110)
+                .text("Rod Motion Controls, a Rod Select Panel, a Setpoint Keypad or a Source Range Monitor can lie over a whole desk top: right-click the desk with one.")
+                .pointAt(mimicSpot(left, desk, 4, 4).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        // Halves: Mode Panel on top, Annunciator Controls below
+        scene.overlay().showControls(mimicSpot(left, desk, 12, 2).at(desk), Pointing.DOWN, 40).rightClick()
+                .withItem(new ItemStack(Criticality.MODE_PANEL_ITEM.get()));
+        scene.idle(10);
+        deskPanel(scene, left.west(), FacePanel.Kind.MODES, 0);
+        scene.idle(20);
+        scene.overlay().showControls(mimicSpot(left, desk, 12, 6).at(desk), Pointing.DOWN, 40).rightClick()
+                .withItem(new ItemStack(Criticality.ANNUNCIATOR_CONTROLS_ITEM.get()));
+        scene.idle(10);
+        deskPanel(scene, left.west(), FacePanel.Kind.ANNUNCIATOR_CONTROLS, 1);
+        scene.overlay().showText(110)
+                .text("A Mode Panel, a Switch Panel or Annunciator Controls take half a top: the upper or the lower half, whichever you click.")
+                .pointAt(mimicSpot(left, desk, 12, 4).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        // Quarters: two Rod Levers beside a switch and a SCRAM Button
+        scene.overlay().showControls(mimicSpot(left, desk, 18, 2).at(desk), Pointing.DOWN, 40).rightClick()
+                .withItem(new ItemStack(Criticality.ROD_LEVER_ITEM.get()));
+        scene.idle(10);
+        deskPanel(scene, left.west(2), FacePanel.Kind.ROD_LEVER, 0);
+        scene.idle(6);
+        deskPanel(scene, left.west(2), FacePanel.Kind.ROD_LEVER, 1);
+        scene.idle(6);
+        scene.addInstruction(s -> {
+            if (!(s.getWorld().getBlockEntity(left.west(2)) instanceof MimicBoard.BoardBlockEntity be)) return;
+            PanelControls.Slot sw = new PanelControls.Slot();
+            sw.kind = PanelControls.Kind.SWITCH;
+            sw.position = 1;
+            sw.state = PanelControls.OK;
+            be.controls.slots[2] = sw;
+            PanelControls.Slot scram = new PanelControls.Slot();
+            scram.kind = PanelControls.Kind.SCRAM;
+            scram.state = PanelControls.OK;
+            be.controls.slots[3] = scram;
+        });
+        scene.overlay().showText(110)
+                .text("A Rod Lever takes one quarter, so up to four fit on a top, beside levers, switches, buttons and gauges.")
+                .pointAt(mimicSpot(left, desk, 18, 2).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("Each works as it does as a block of its own, over the Signal Cable of the desk or of any desk in its row. Mimic Boards take them all the same way.")
+                .pointAt(mimicSpot(left, desk, 12, 4).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        // Taking one off
+        scene.overlay().showControls(mimicSpot(left, desk, 12, 6).at(desk), Pointing.DOWN, 40).leftClick();
+        scene.idle(10);
+        scene.addInstruction(s -> {
+            if (s.getWorld().getBlockEntity(left.west()) instanceof MimicBoard.BoardBlockEntity be) be.halves[1] = null;
+        });
+        scene.overlay().showText(100)
+                .text("Breaking a desk while looking at something on it takes off only that, as an item. The desk stays.")
+                .pointAt(mimicSpot(left, desk, 12, 6).at(desk)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
+    /** Lays a panel of this kind on a desk: over the whole top, a half (0 top, 1 bottom) or a quarter. */
+    private static void deskPanel(CreateSceneBuilder scene, BlockPos at, FacePanel.Kind kind, int where) {
+        scene.addInstruction(s -> {
+            if (!(s.getWorld().getBlockEntity(at) instanceof MimicBoard.BoardBlockEntity be)) return;
+            FacePanel panel = kind.create();
+            if (kind.half()) {
+                panel.row = where;
+                be.halves[where] = panel;
+            } else if (kind.quarter()) {
+                panel.quarter = where;
+                be.quarters[where] = panel;
+            } else be.panel = panel;
+        });
+    }
+
     /** A point of the scene's boards, counted right and down from the top left one. */
     private static MimicBoard.Spot mimicSpot(BlockPos corner, BlockState state, int x, int y) {
         return new MimicBoard.Spot(corner, 0, 0).move(state, x, y);
