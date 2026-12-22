@@ -93,6 +93,38 @@ final class ControlDesk {
             return null;
         }
 
+        /**
+         * A desk put to start a row at right angles to the end of another turns that end desk into a
+         * corner, if nothing is set into it and its row does not run on past it.
+         */
+        @Override
+        public void setPlacedBy(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, net.minecraft.world.item.ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (level.isClientSide() || MimicBoard.cornerOf(state) != MimicBoard.Corner.NONE) return;
+            Direction facing = state.getValue(FACING);
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos end = pos.relative(d);
+                BlockState there = level.getBlockState(end);
+                if (!there.is(this) || MimicBoard.cornerOf(there) != MimicBoard.Corner.NONE || there.getValue(FACING).getAxis() == facing.getAxis()
+                        || !(level.getBlockEntity(end) instanceof MimicBoard.BoardBlockEntity board) || !board.contents().isEmpty()) continue;
+                BlockState corner = corner(level, end, there.getValue(FACING));
+                if (corner == null || !endsAt(level, end, corner)) continue;
+                Direction one = corner.getValue(FACING), other = MimicBoard.second(corner).getValue(FACING);
+                if (!(one == there.getValue(FACING) && other == facing || one == facing && other == there.getValue(FACING))) continue;
+                level.setBlock(end, corner, Block.UPDATE_ALL);
+                return;
+            }
+        }
+
+        /** Whether neither row of a corner desk at pos would run on past it. */
+        private boolean endsAt(BlockGetter level, BlockPos pos, BlockState corner) {
+            BlockState first = MimicBoard.plain(corner), second = MimicBoard.second(corner);
+            boolean toRight = MimicBoard.cornerOf(corner) == MimicBoard.Corner.RIGHT;
+            BlockPos right = HeatDisplay.step(first, false), across = HeatDisplay.step(second, false);
+            return MimicBoard.board(level, first, toRight ? pos.offset(right) : pos.subtract(right)) == null
+                    && MimicBoard.board(level, second, toRight ? pos.subtract(across) : pos.offset(across)) == null;
+        }
+
         @Override
         protected BlockState updateShape(BlockState state, Direction side, BlockState other, LevelAccessor level, BlockPos pos, BlockPos otherPos) {
             return state;

@@ -636,6 +636,14 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
     /** The part picked up, where it would go and how the traces that lead out of it would run. */
     private static void move(net.minecraft.world.level.Level level, BlockState state, ItemStack pen, MimicBoard.Spot at, MimicBoard.Found found) {
         MimicBoard.Spot start = MimicBoard.PenItem.start(pen), end = MimicBoard.PenItem.end(pen);
+        // A symbol or label held alone, over another wall
+        MimicBoard.PenItem.Across across = MimicBoard.PenItem.across(level, pen, state, at, found);
+        if (across != null) {
+            MimicBoard.Mark ghost = across.mark().at(at);
+            ghosts(GHOSTS, at.pos(), state).marks.add(ghost);
+            mark(state, new MimicBoard.Found(across.to(), ghost), across.blocked() ? 0xFF4030 : 0x50D060);
+            return;
+        }
         if (start == null || !MimicBoard.PenItem.facing(pen, state) || MimicBoard.board(level, state, start.pos()) == null || MimicBoard.between(state, start, at) == null) {
             if (found != null) mark(state, found, 0xF0ECDC);
             return;
@@ -715,14 +723,19 @@ public class MimicBoardRenderer implements BlockEntityRenderer<MimicBoard.BoardB
         BlockPos column = from.pos().offset(HeatDisplay.step(state, false).multiply(c)), down = HeatDisplay.step(state, true);
         if (!MimicBoard.desk(state) && state.getValue(MimicBoard.BoardBlock.FACE) != net.minecraft.world.level.block.state.properties.AttachFace.WALL)
             return new Place(state, column.offset(down.multiply(r)), x - 16 * c, y - 16 * r);
+        // On a board or desk of the surface, the place is on its face, whatever lies under the point it is counted from
+        BlockPos target = column.below(r);
+        BlockState there = MimicBoard.facing(level.getBlockState(target), state);
+        if (there != null && there.getBlock() instanceof MimicBoard.BoardBlock && MimicBoard.kin(state, there))
+            return new Place(there, target, x - 16 * c, y - 16 * r);
         // A place just past the end of a row bends where the row does
         for (BlockPos side : new BlockPos[]{column, from.pos()})
             for (int k = Math.min(0, r); k <= Math.max(0, r); k++) {
-                BlockState there = level.getBlockState(side.below(k));
-                if (!MimicBoard.desk(there) || !MimicBoard.kin(state, there)) continue;
+                BlockState desk = level.getBlockState(side.below(k));
+                if (!MimicBoard.desk(desk) || !MimicBoard.kin(state, desk)) continue;
                 BlockState over = level.getBlockState(side.below(k - 1));
-                if (r < k && MimicBoard.joins(there, side.below(k), over, side.below(k - 1))) return new Place(over, column.below(r), x - 16 * c, y - 16 * r);
-                return new Place(there, column.below(k), x - 16 * c, y - 16 * k);
+                if (r < k && MimicBoard.joins(desk, side.below(k), over, side.below(k - 1))) return new Place(over, column.below(r), x - 16 * c, y - 16 * r);
+                return new Place(desk, column.below(k), x - 16 * c, y - 16 * k);
             }
         return new Place(state, column.below(r), x - 16 * c, y - 16 * r);
     }

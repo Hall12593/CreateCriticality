@@ -83,7 +83,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         // The cover: a clear box hinged on the guard's top edge, swung up and back when open
         pose.pushPose();
         pose.translate(0, -2.4f, 1.1f);
-        if (state.getValue(ControlRoom.COVER_OPEN)) pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-115f));
+        if (state.getValue(ControlRoom.COVER_OPEN)) pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(115f));
         pose.translate(0, 2.4f, -1.1f);
         Matrix4f c = pose.last().pose();
         int glass = 0x70C8E6FF, rim = 0xE0B8C4CC;

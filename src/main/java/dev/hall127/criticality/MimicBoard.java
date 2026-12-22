@@ -1531,9 +1531,49 @@ public final class MimicBoard {
             });
         }
 
+        /** A symbol or label held on its own, to be put down on another wall: where from, where to, and whether it can go. */
+        record Across(BoardBlockEntity from, Mark mark, BoardBlockEntity to, Spot at, boolean blocked, boolean traces) {}
+
+        /**
+         * The symbol or label held, put down at a point of another surface, round a corner or anywhere else:
+         * null if none is held alone, the point is on its own surface, or a symbol is there to pick up instead.
+         * It cannot take traces with it.
+         */
+        static Across across(Level level, ItemStack stack, BlockState state, Spot at, Found found) {
+            Spot start = start(stack), end = end(stack);
+            if (start == null || !start.equals(end) || found != null) return null;
+            BlockState from = held(level, stack);
+            if (from == null || facing(stack, state) && board(level, state, start.pos()) != null && between(state, start, at) != null) return null;
+            BoardBlockEntity source = board(level, from, start.pos()), target = board(level, state, at.pos());
+            Mark mark = source == null ? null : source.at(start.x(), start.y());
+            if (mark == null || target == null) return null;
+            MimicMove alone = MimicMove.plan(level, from, start, start, 0, 0);
+            boolean traces = alone == null || alone.carries();
+            boolean blocked = traces || outside(target, at.x(), at.y()) || target.at(at.x(), at.y()) != null
+                    || target.taken((at.x() < N / 2 ? 0 : 1) | (at.y() < N / 2 ? 0 : 2));
+            return new Across(source, mark, target, at, blocked, traces);
+        }
+
         /** Picks up the symbol clicked, or the part between two corners, and puts it down at the next click. */
         private static InteractionResult move(Level level, BlockState state, BlockPos pos, Vec3 clicked, Spot at, ItemStack stack, Player player) {
             Spot start = start(stack), end = end(stack);
+            Across across = across(level, stack, state, at, find(level, state, pos, clicked));
+            if (across != null) {
+                if (across.blocked()) {
+                    player.displayClientMessage(Component.translatable(across.traces() ? "criticality.mimic.move_traces" : "criticality.mimic.move_blocked").withStyle(ChatFormatting.RED), true);
+                    return InteractionResult.FAIL;
+                }
+                MimicUndo.touch(across.from());
+                across.from().marks.remove(across.mark());
+                MimicUndo.touch(across.to());
+                across.to().marks.add(across.mark().at(at));
+                across.from().sync();
+                across.to().sync();
+                sound(level, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, 1.1f);
+                setStart(stack, null, null);
+                setPoint(stack, "End", null);
+                return InteractionResult.CONSUME;
+            }
             if (start == null || !facing(stack, state) || board(level, state, start.pos()) == null || between(state, start, at) == null) {
                 Found found = find(level, state, pos, clicked);
                 Spot first = found == null ? at : new Spot(found.board.getBlockPos(), found.mark.x, found.mark.y);

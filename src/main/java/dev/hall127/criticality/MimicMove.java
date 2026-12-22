@@ -129,6 +129,13 @@ final class MimicMove {
         return MimicBoard.outside(board(p), Math.floorMod(origin.x() + p.x, MimicBoard.N), Math.floorMod(origin.y() + p.y, MimicBoard.N));
     }
 
+    /** Whether a gauge, control or panel set into the board hides a point. */
+    private boolean underPart(Point p) {
+        MimicBoard.BoardBlockEntity board = board(p);
+        int x = Math.floorMod(origin.x() + p.x, MimicBoard.N), y = Math.floorMod(origin.y() + p.y, MimicBoard.N);
+        return board != null && board.taken((x < MimicBoard.N / 2 ? 0 : 1) | (y < MimicBoard.N / 2 ? 0 : 2));
+    }
+
     private MimicBoard.Mark mark(Point p) {
         MimicBoard.BoardBlockEntity board = board(p);
         return board == null || board.marks.isEmpty() ? null
@@ -245,7 +252,7 @@ final class MimicMove {
         for (Line line : whole) lines.put(line, 0);
         for (Line line : led) lines.put(line, 0);
 
-        for (Point p : marks.keySet()) if (board(p) == null || outside(p) || mark(p) != null && !from.contains(p)) blocked = true;
+        for (Point p : marks.keySet()) if (board(p) == null || outside(p) || underPart(p) || mark(p) != null && !from.contains(p)) blocked = true;
         for (Map.Entry<Line, Integer> e : moved.entrySet()) if (!draw(e.getKey(), e.getValue())) blocked = true;
         for (Lead lead : leads) if (!lead(lead)) blocked = true;
         if (!blocked) tidy();
@@ -513,6 +520,11 @@ final class MimicMove {
     }
 
     /** Makes the move on the server; false if it is blocked. */
+    /** Whether the move takes traces with it, or changes any. */
+    boolean carries() {
+        return !lines.isEmpty();
+    }
+
     boolean apply() {
         if (blocked) return false;
         Set<MimicBoard.BoardBlockEntity> touched = new HashSet<>();
