@@ -11,7 +11,7 @@
 - **Heat Pipe** — block that equalizes heat with all 6 neighbors *(Removed 2026-12-09.)*
 - **Heat Gauge** — right-click readout, goggle tooltip, Create Display Link source, comparator output 0–15 over 0–1000°C *(Removed 2026-12-09; the reactor gauges replace it.)*
 - **Radiation particles** — travel through the world, bounce off solid blocks, get absorbed by dense materials, heat up rods they hit *(They no longer heat rods.)*
-- **Radiation dose and sickness** — rate from nearby particles, walls shield; body dose in Sv (1 real s = 1 min of exposure). Sick at 1, burns from 2.5 (½ heart per 2 s, growing to 4 hearts at 6) with vomiting, no recovery past 6; recovers 5 mSv/s; milk removes 1 Sv; nausea at once above 1 Sv/h
+- **Radiation dose and sickness** — rate from nearby particles, walls shield; body dose in Sv (1 real s = 1 min of exposure). Sick at 1, burns from 2.5 (½ heart per 2 s, growing to 4 hearts at 6) with vomiting, no recovery past 6; recovers 5 mSv/s; milk removes 1 Sv; nausea at once above 1 Sv/h *(Since 0.1.3 split by kind of radiation, and milk does nothing: see the entry on kinds of radiation.)*
 - **Steam** — fluid, bucket, rising steam particles
 - **Boiler** — takes water by pipe, turns it into steam when at 100°C+, pulls heat out while it has water *(Removed 2026-12-09: the reactor makes steam itself.)*
 - **Steam Turbine** — steam in the back, spins at 16 RPM, uses 10% of the steam and passes all of it out the other faces as Exhaust Steam. Capacity follows the steam flow averaged over the last 5 s: boiler heat × 10 SU (e.g. 287.6°C → ~2,876 SU), up to 10,000 SU at full flow (100 mB steam/tick) *(Now the Small Steam Turbine; the multiblock turbine is the big one.)*
@@ -191,6 +191,7 @@
 - **Dedicated servers** — the radiation packet is now registered on both sides
 - **Turbine chaining** — exhaust is now a separate Exhaust Steam fluid that turbines reject
 - **Config** — replaced the NeoForge template with real options (particles, sickness, meltdown, turbine output)
+- **Kinds of radiation, and what gets inside the body (0.1.3-beta, 2026-12-22)** — one kind of radiation is now four. Alpha never leaves its source far enough to matter, so it only counts as dust breathed in. `RadiationType` holds the three that fly: beta (40 percent of what fuel, waste and corium give off) stops in the first block, in water or in a chest's walls and dies away in air; gamma is halved per block and cut to a sixteenth by lead, as before; neutrons come only from a core making power (`RadiationManager.fission`, share of the particles 0.6 times the root of the power), count four times, and are stopped by water, concrete (`#criticality:neutron_shielding`) and boron, hardly by lead. The reactor shell still stops everything, so a sealed vessel is as safe as it was; only a breached one lets neutrons out. Particles are coloured by kind: beta amber, gamma green, neutrons pale blue. Beta counts 0.3 towards the body dose and burns the skin instead, half a heart per 200 mSv, healing 1 mSv/s. The hazmat suit is realistic: it stops beta, dust and fumes (hazmatProtectionPercent) but only 30 percent of gamma (new hazmatGammaPercent) and no neutrons. `InternalDose` keeps radioactive iodine, caesium and dust in the body, up to 1200 mSv each, added to the body dose for the symptoms, with half-lives of 10, 30 and 30 real minutes. Iodine and caesium come from steam, exhaust, contaminated water and molten corium (within 48 blocks); dust from handling yellowcake, crushed uranium, reprocessed uranium, plutonium dioxide and high-level waste, a tenth as much from the rest of the inventory. The helmet's filter keeps them out. Potassium Iodide Tablets (kelp ash and potash, compacted) block iodine for a Minecraft day and clear half of what is already in; Prussian Blue (potash, iron and rotten flesh, compacted with heat) brings caesium's half-life down to 90 seconds. Milk does nothing any more. The Geiger Counter reads beta and gamma only; the Dosimeter also counts what is breathed in and shows what is inside the body.
 
 Tested in game 2026-12-08: boiler and turbine run; a turbine on another's exhaust stays still; an open exhaust pipe vents steam; reactor temperature survives a world reload and (as far as observed) leaving the area; sickness applies in survival. Not tested: dedicated server, particle performance.
 
@@ -199,8 +200,8 @@ Tested in game 2026-12-08: boiler and turbine run; a turbine on another's exhaus
 ## 🔧 Needs Rework / Technically Works But...
 
 - **Radiation is too strong (#4)** — brief exposure causes sickness, and dry reactors still work without a moderator at 0.5x. A sealed 3x3x3 water chamber with 9 rods and iron walls melts down in under 10 s, which is probably too fast
-- **Radiation vs blocks (#5)** — iron reflects "neutrons" completely; plan is separate alpha/beta/gamma/neutron types (see NUCLEAR_RESEARCH.md)
-- **Particle colors** — rod particles get a fully random color (#11)
+- **Radiation vs blocks (#5)** — iron reflects "neutrons" completely; plan is separate alpha/beta/gamma/neutron types (see NUCLEAR_RESEARCH.md) *(done in 0.1.3)*
+- **Particle colors** — rod particles get a fully random color (#11) *(done in 0.1.3: coloured by kind)*
 - **Heat dissipation** — flat rate toward ambient; water cools 3x faster, but nothing else (air flow, snow, lava) matters *(Gone with the old rod heat model; the reactor has its own wall losses.)*
 - **Fuel rod color (#8)** — issue closed, but the promised config option to make rods grey doesn't exist yet
 

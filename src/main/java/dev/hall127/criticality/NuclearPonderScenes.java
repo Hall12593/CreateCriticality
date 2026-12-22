@@ -297,26 +297,44 @@ public final class NuclearPonderScenes {
         scene.world().showSection(util.select().fromTo(5, 1, 1, 5, 2, 3), Direction.DOWN);
         scene.idle(10);
         scene.overlay().showText(90)
-                .text("Solid blocks weaken it. Reactor Casing and Reactor Glass stop it completely.")
+                .text("Beta stops at the first block, gamma goes through walls and is stopped best by lead. Reactor Casing and Reactor Glass stop everything.")
                 .pointAt(util.vector().topOf(5, 2, 2)).placeNearTarget();
         scene.idle(100);
 
         Vec3 above = util.vector().topOf(ore).add(0, 0.5, 0);
         scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(Criticality.GEIGER_COUNTER.get()));
         scene.overlay().showText(90)
-                .text("Hold a Geiger Counter: its needle and its clicking rise with the radiation around you.")
+                .text("Hold a Geiger Counter: its needle and its clicking rise with the beta and gamma around you.")
                 .pointAt(above).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(Criticality.DOSIMETER.get())).rightClick();
         scene.overlay().showText(100)
-                .text("A Dosimeter adds up the dose you take while you carry it. Right-click to read it, or sneak and right-click to reset it.")
+                .text("A Dosimeter adds up the dose you take while you carry it. Right-click to read it and see what is inside your body, or sneak and right-click to reset the total.")
                 .pointAt(above).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(Criticality.HAZMAT_CHESTPLATE.get()));
         scene.overlay().showText(100)
-                .text("A full Hazmat Suit keeps most of it out. It wears down; repair it with dried kelp.")
+                .text("A Hazmat Suit stops beta, and its helmet filters dust and fumes. It stops only some gamma, so keep your distance or build a shield. Repair it with dried kelp.")
                 .pointAt(above).placeNearTarget().attachKeyFrame();
         scene.idle(110);
+        scene.overlay().showText(110)
+                .text("A core making power also gives off neutrons. Its sealed vessel stops them, but a hole lets them out. Water and concrete stop them, lead hardly does.")
+                .colored(PonderPalette.RED).pointAt(above).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(110)
+                .text("Radioactive powders, leaking steam and molten corium get into your lungs. What is inside you fades slowly.")
+                .pointAt(above).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(Criticality.IODIDE_TABLETS.get()));
+        scene.overlay().showText(100)
+                .text("A Potassium Iodide Tablet, best taken before, keeps radioactive iodine out for a Minecraft day.")
+                .pointAt(above).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showControls(above, Pointing.DOWN, 90).withItem(new ItemStack(Criticality.PRUSSIAN_BLUE.get()));
+        scene.overlay().showText(90)
+                .text("Prussian Blue clears caesium. Milk does nothing.")
+                .pointAt(above).placeNearTarget();
+        scene.idle(100);
         scene.overlay().showText(80)
                 .text("Too large a dose brings radiation sickness.")
                 .colored(PonderPalette.RED).pointAt(above).placeNearTarget();

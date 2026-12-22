@@ -999,6 +999,66 @@ def reprocessing():
         o.save(os.path.join(out_item, name + '.png'))
 
 
+def medicine():
+    """Potash (white salt) and kelp ash (grey green), as flours; potassium iodide as loose white
+    tablets with a score line; Prussian blue as two deep blue capsules. And the two effects' icons."""
+    base = os.path.join(ROOT, 'src/main/resources/assets/criticality/textures')
+    out_item = os.path.join(base, 'item')
+
+    def item(n):
+        with jar.open('assets/create/textures/item/' + n + '.png') as f:
+            return Image.open(io.BytesIO(f.read())).convert('RGBA')
+    POT = ['#6e6c68', '#8e8b85', '#aba79f', '#c4c0b7', '#d8d5cc', '#e8e6df', '#f6f5f0']
+    KASH = ['#1e221d', '#2f352c', '#434b3e', '#596252', '#6f7967', '#88927e', '#a2ab97']
+    recolour([item('wheat_flour')], POT, POT)[0].save(os.path.join(out_item, 'potash.png'))
+    recolour([item('cinder_flour')], KASH, KASH)[0].save(os.path.join(out_item, 'kelp_ash.png'))
+
+    TAB = ['#5d5a55', '#a8a49b', '#cfcbc1', '#e9e6de', '#fbfaf6']
+
+    def tablet(c, x, y):
+        """A round tablet lying down, 7 wide and 5 high, its edge below and a line across the top."""
+        c.rect(x + 1, y, x + 5, y, TAB[4]); c.rect(x, y + 1, x + 6, y + 2, TAB[3])
+        c.rect(x + 1, y + 1, x + 2, y + 1, TAB[4])
+        c.rect(x, y + 3, x + 6, y + 3, TAB[2]); c.rect(x + 1, y + 4, x + 5, y + 4, TAB[1])
+        c.rect(x + 3, y, x + 3, y + 2, TAB[1])
+        c.rect(x + 1, y + 5, x + 5, y + 5, TAB[0]); c.set(x, y + 4, TAB[0]); c.set(x + 6, y + 4, TAB[0])
+    c = Canvas(blank())
+    tablet(c, 5, 2); tablet(c, 1, 8); tablet(c, 8, 9)
+    c.im.save(os.path.join(out_item, 'potassium_iodide.png'))
+
+    BLUE = ['#0a1230', '#12235c', '#1c3a8a', '#2f58b8', '#7fa2e8']
+
+    def capsule(im, x0, y0, n, r):
+        """A capsule from bottom left to top right with a dark outline: a dark half and a lighter one."""
+        px = im.load()
+        for y in range(im.height):
+            for x in range(im.width):
+                t = max(0, min(n, ((x - x0) - (y - y0)) / 2))
+                d = ((x - x0 - t) ** 2 + (y - y0 + t) ** 2) ** 0.5
+                if d < r:
+                    side = (x - x0) + (y - y0)
+                    light = t > n / 2
+                    shade = 0 if d > r - 1 else 4 if light and side < 1 - r else 3 if light or side < 0 else 2
+                    px[x, y] = hex_rgb(BLUE[shade]) + (255,)
+        return im
+    im = capsule(blank(), 3, 7, 4, 2.6)
+    capsule(im, 7, 12, 5, 2.6).save(os.path.join(out_item, 'prussian_blue.png'))
+
+    # Effect icons, 18 pixels: a tablet and a capsule, each on its own
+    icon = Image.new('RGBA', (18, 18), (0, 0, 0, 0))
+    px = icon.load()
+    for y in range(18):
+        for x in range(18):
+            d = ((x - 8.5) ** 2 + (y - 8.5) ** 2) ** 0.5
+            if d < 8.4:
+                px[x, y] = hex_rgb(TAB[0] if d > 7.4 else TAB[2] if x + y > 21 else TAB[4] if x + y < 13 else TAB[3]) + (255,)
+            if d < 6 and x in (8, 9):
+                px[x, y] = hex_rgb(TAB[1]) + (255,)
+    icon.save(os.path.join(base, 'mob_effect', 'iodine_protection.png'))
+    icon = capsule(Image.new('RGBA', (18, 18), (0, 0, 0, 0)), 5, 12, 7, 4.6)
+    icon.save(os.path.join(base, 'mob_effect', 'caesium_binding.png'))
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -1016,6 +1076,7 @@ def main():
     handling_parts()
     lead_and_cask()
     reprocessing()
+    medicine()
     mimic_board()
     control_desk()
     trace_pen()

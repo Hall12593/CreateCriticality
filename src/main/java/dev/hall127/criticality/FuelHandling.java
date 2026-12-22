@@ -176,7 +176,7 @@ public final class FuelHandling {
         /** Shielded like a transfer cask: a tenth of what it holds gets out. */
         @Override
         public void emit(RadiationSources.Sink sink) {
-            sink.add(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * 0.1f);
+            sink.leak(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * 0.1f);
         }
 
 

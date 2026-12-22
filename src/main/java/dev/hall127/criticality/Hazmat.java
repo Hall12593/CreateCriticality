@@ -7,7 +7,10 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
-/** How much radiation a worn hazmat suit keeps out, and the wear it takes doing so. */
+/**
+ * What a worn hazmat suit keeps out, and the wear it takes doing so. The cloth and rubber stop beta
+ * and contamination; only the lead sheets sewn in do anything against gamma, and nothing worn stops neutrons.
+ */
 final class Hazmat {
 
     private static final EquipmentSlot[] SLOTS = {
@@ -17,17 +20,35 @@ final class Hazmat {
 
     private Hazmat() {}
 
-    /** Fraction of radiation kept out, 0 to 1. A damaged piece protects less. */
+    /** Fraction of beta, acid and contamination kept off the skin, 0 to 1. */
     static float protection(Player player) {
-        float protection = 0f;
+        return soundness(player) * Config.HAZMAT_PROTECTION.get() / 100f;
+    }
+
+    /** Fraction of gamma the lead in it stops, 0 to 1. */
+    static float gammaProtection(Player player) {
+        return soundness(player) * Config.HAZMAT_GAMMA.get() / 100f;
+    }
+
+    /** Fraction of dust and vapour the helmet's filter keeps out of the lungs, 0 to 1. */
+    static float filter(Player player) {
+        ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
+        return Criticality.isHazmat(helmet) ? condition(helmet) * Config.HAZMAT_PROTECTION.get() / 100f : 0f;
+    }
+
+    /** Holds up well until half worn, then falls away. */
+    private static float condition(ItemStack stack) {
+        return Math.min(1f, 0.2f + 1.6f * (1f - (float) stack.getDamageValue() / stack.getMaxDamage()));
+    }
+
+    /** How complete and undamaged the suit is, 0 to 1. */
+    private static float soundness(Player player) {
+        float sound = 0f;
         for (int i = 0; i < SLOTS.length; i++) {
             ItemStack stack = player.getItemBySlot(SLOTS[i]);
-            if (!Criticality.isHazmat(stack)) continue;
-            float condition = 1f - (float) stack.getDamageValue() / stack.getMaxDamage();
-            // Holds up well until half worn, then falls away
-            protection += COVERAGE[i] * Math.min(1f, 0.2f + 1.6f * condition);
+            if (Criticality.isHazmat(stack)) sound += COVERAGE[i] * condition(stack);
         }
-        return protection * Config.HAZMAT_PROTECTION.get() / 100f;
+        return sound;
     }
 
     /** Damages every worn piece at once. */

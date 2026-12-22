@@ -34,7 +34,7 @@ import java.util.Set;
  * falling down chutes, held by Mechanical Arms and deployers, waiting on depots, stored in chests
  * and vaults, packed in packages and shulker boxes, carried by other players, and fuel rods moved
  * as blocks or in storage on contraptions. Each counts as a point source, falling off with the
- * square of the distance, and halved by every block in the way.
+ * square of the distance, and weakened by every block in the way.
  */
 final class RadiationSources {
     private RadiationSources() {}
@@ -49,20 +49,39 @@ final class RadiationSources {
     }
 
     interface Sink {
-        /** A source at a point, with its rate at a block's distance in mSv/h. */
-        void add(Vec3 at, float rate);
+        void add(Vec3 at, float beta, float gamma);
+
+        /** Something radioactive in the open, with its rate at a block's distance in mSv/h. */
+        default void open(Vec3 at, float rate) {
+            add(at, rate * RadiationDose.BETA_SHARE, rate * (1f - RadiationDose.BETA_SHARE));
+        }
+
+        /** The same shut in a chest, tank or pipe: its walls stop the beta. */
+        default void enclosed(Vec3 at, float rate) {
+            add(at, 0f, rate * (1f - RadiationDose.BETA_SHARE));
+        }
+
+        /** What gets out through thick shielding: gamma and nothing else. */
+        default void leak(Vec3 at, float rate) {
+            add(at, 0f, rate);
+        }
     }
 
     private static Field armHeld;
 
-    static float measure(ServerPlayer player, Vec3 body) {
+    /** Beta and gamma at the body, in mSv/h. */
+    static float[] measure(ServerPlayer player, Vec3 body) {
         Level level = player.level();
-        float[] total = {0f};
-        Sink sink = (at, rate) -> {
+        float[] total = {0f, 0f};
+        Sink sink = (at, beta, gamma) -> {
+            float rate = beta + gamma;
             if (rate <= 0f) return;
             double d2 = at.distanceToSqr(body);
             if (d2 > RANGE * RANGE) return;
-            total[0] += (float) (Math.min(STACK_CAP, rate) / Math.max(1.0, d2) * RadiationDose.shieldingOf(level, at, body));
+            double near = Math.min(1f, STACK_CAP / rate) / Math.max(1.0, d2);
+            RadiationDose.Through through = RadiationDose.shielding(level, at, body);
+            total[0] += (float) (beta * near * through.beta());
+            total[1] += (float) (gamma * near * through.gamma());
         };
         AABB around = player.getBoundingBox().inflate(RANGE);
 
@@ -71,16 +90,16 @@ final class RadiationSources {
             if (entity instanceof ItemEntity item) {
                 ItemStack stack = item.getItem();
                 float rate = stack.is(Criticality.CORIUM_BUCKET.get()) ? 3000f : rate(stack);
-                sink.add(item.position().add(0, 0.25, 0), rate);
+                sink.open(item.position().add(0, 0.25, 0), rate);
             } else if (entity instanceof Player other && !other.isSpectator()) {
                 float rate = 0f;
                 for (int i = 0; i < other.getInventory().getContainerSize(); i++) rate += rate(other.getInventory().getItem(i));
-                sink.add(other.position().add(0, 1, 0), rate * (1f - Hazmat.protection(other)));
+                sink.enclosed(other.position().add(0, 1, 0), rate * (1f - Hazmat.gammaProtection(other)));
             } else if (entity instanceof AbstractContraptionEntity moving && moving.getContraption() != null) {
                 contraption(moving, sink);
             } else {
                 IItemHandler items = entity.getCapability(Capabilities.ItemHandler.ENTITY);
-                if (items != null) sink.add(entity.position().add(0, 0.5, 0), rate(items));
+                if (items != null) sink.enclosed(entity.position().add(0, 0.5, 0), rate(items));
             }
         }
 
@@ -98,7 +117,7 @@ final class RadiationSources {
                     blockEntity(level, be, sink, seen);
                 }
             }
-        return total[0];
+        return total;
     }
 
     private static void blockEntity(Level level, BlockEntity be, Sink sink, Set<Object> seen) {
@@ -111,19 +130,19 @@ final class RadiationSources {
             // Only the controller holds the belt's items, each where it has got to
             if (!belt.isController() || belt.getInventory() == null) return;
             for (TransportedItemStack moving : belt.getInventory().getTransportedItems())
-                sink.add(BeltHelper.getVectorForOffset(belt, moving.beltPosition), rate(moving.stack));
+                sink.open(BeltHelper.getVectorForOffset(belt, moving.beltPosition), rate(moving.stack));
             return;
         }
         if (be instanceof ArmBlockEntity arm) {
             // The arm's hand reaches a block or so out from its base
             ItemStack held = armHeld(arm);
-            if (!held.isEmpty()) sink.add(centre.add(0, 1, 0), rate(held));
+            if (!held.isEmpty()) sink.open(centre.add(0, 1, 0), rate(held));
             return;
         }
         if (be instanceof Container container) {
             float rate = 0f;
             for (int i = 0; i < container.getContainerSize() && i < 256; i++) rate += rate(container.getItem(i));
-            sink.add(centre, rate);
+            sink.enclosed(centre, rate);
             return;
         }
         // Dissolved fuel in tanks, basins and pipes; a tank's blocks share one store: count it once
@@ -131,12 +150,12 @@ final class RadiationSources {
         if (fluids != null && seen.add(fluids)) {
             float rate = 0f;
             for (int i = 0; i < fluids.getTanks() && i < 64; i++) rate += Reprocessing.rate(fluids.getFluidInTank(i));
-            sink.add(centre, rate);
+            sink.enclosed(centre, rate);
         }
         IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, be.getBlockPos(), be.getBlockState(), be, null);
         // Blocks of one store (vaults, multiblocks) hand out the same inventory: count it once
         if (items == null || !seen.add(items)) return;
-        sink.add(centre, rate(items));
+        sink.enclosed(centre, rate(items));
     }
 
     private static void contraption(AbstractContraptionEntity moving, Sink sink) {
@@ -148,12 +167,12 @@ final class RadiationSources {
             float burnup = tag == null ? 0f : tag.getFloat("Burnup");
             float decay = tag == null ? 0f : FuelRodBlockEntity.decayNow(tag.getFloat("Decay"), tag.getLong("DecayAt"),
                     moving.level().getGameTime(), tag.getBoolean("Mox"));
-            sink.add(moving.toGlobalVector(Vec3.atCenterOf(local), 1f), RadiationDose.fuelRate(burnup, decay, tag != null && tag.getBoolean("Mox")));
+            sink.open(moving.toGlobalVector(Vec3.atCenterOf(local), 1f), RadiationDose.fuelRate(burnup, decay, tag != null && tag.getBoolean("Mox")));
         });
         // And whatever its chests and vaults hold
         try {
             IItemHandler stored = contraption.getStorage().getAllItems();
-            if (stored != null) sink.add(moving.position(), rate(stored));
+            if (stored != null) sink.enclosed(moving.position(), rate(stored));
         } catch (RuntimeException ignored) {
             // Storage not set up yet on a contraption still assembling
         }

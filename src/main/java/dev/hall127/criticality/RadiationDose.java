@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -23,7 +22,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -34,6 +32,8 @@ import java.util.UUID;
 /**
  * Dose rate around each player and the dose their body has taken. Rates are in mSv/h and
  * doses in mSv. One real second of exposure counts as a minute, so danger is felt quickly.
+ * Beta mostly burns the skin, gamma and neutrons reach the whole body, and what is breathed in
+ * stays there for a while (InternalDose).
  */
 @EventBusSubscriber(modid = Criticality.MODID)
 public final class RadiationDose {
@@ -50,7 +50,15 @@ public final class RadiationDose {
     /** Past this the body no longer recovers. */
     private static final float FATAL = 6000f;
     private static final float RECOVERY_PER_SECOND = 5f;
-    private static final float MILK_RELIEF = 1000f;
+    /** How much of what fuel, waste and corium give off is beta; the rest is gamma. */
+    static final float BETA_SHARE = 0.4f;
+    /** Beta stops in the skin, so it counts this much towards the dose of the whole body. */
+    private static final float BETA_TO_BODY = 0.3f;
+    /** Neutrons do more harm than gamma for the same energy. */
+    private static final float NEUTRON_WEIGHT = 4f;
+    /** Beta on the skin, in mSv, that burns half a heart. It heals a little each second. */
+    private static final float SKIN_BURN = 200f;
+    private static final float SKIN_HEALING = 1f;
     /** Rate reaching the body that causes nausea straight away. */
     private static final float NAUSEA_RATE = 1000f;
     /** Dose a hazmat suit soaks up per point of durability. */
@@ -61,12 +69,18 @@ public final class RadiationDose {
             Blocks.MAGENTA_CONCRETE, Blocks.ORANGE_CONCRETE};
 
     private static final class Reading {
-        float particles; // mSv/h from particles, smoothed
-        float field;    // mSv/h around the player
+        final float[] particles = new float[RadiationType.values().length]; // mSv/h of each kind from particles, smoothed
+        float beta, gamma, neutron; // mSv/h around the player
+        float intake;   // mSv breathed in or swallowed per second
+        float skin;     // mSv of beta on the skin, not yet burnt or healed
         float received; // mSv/h reaching the body, after the suit
         float soaked;   // mSv the suit has stopped and not yet paid for in durability
         int vomiting;   // ticks left in the current bout of vomiting
-        float items = -1f; // mSv/h from radioactive things around, refreshed each second
+        float[] items; // beta and gamma from radioactive things around, in mSv/h, refreshed each second
+
+        float field() {
+            return beta + gamma + neutron;
+        }
     }
 
     private static final Map<UUID, Reading> READINGS = new HashMap<>();
@@ -75,7 +89,19 @@ public final class RadiationDose {
 
     static float fieldRate(ServerPlayer player) {
         Reading r = READINGS.get(player.getUUID());
-        return r == null ? 0f : r.field;
+        return r == null ? 0f : r.field();
+    }
+
+    /** What a Geiger tube counts: beta and gamma, not neutrons. */
+    static float geigerRate(ServerPlayer player) {
+        Reading r = READINGS.get(player.getUUID());
+        return r == null ? 0f : r.beta + r.gamma;
+    }
+
+    /** Dose taken into the body in a second, in mSv. */
+    static float intakeRate(ServerPlayer player) {
+        Reading r = READINGS.get(player.getUUID());
+        return r == null ? 0f : r.intake;
     }
 
     /** Dose taken over the given real time at the given rate. */
@@ -103,6 +129,8 @@ public final class RadiationDose {
     private static final double[] CORIUM_DISTANCE = {1, 5, 10, 20, 50, 100, 160};
     private static final double[] CORIUM_SV       = {900, 250, 150, 50, 15, 3, 0.5};
     private static final int CORIUM_RANGE = 160;
+    /** How far, in blocks, the fumes of molten corium can be breathed in. */
+    private static final double FUME_RANGE = 48;
     private static final float CORIUM_SUBMERGED = 15_000_000f; // mSv/h
     private static final int SUBMERGED_WEAR_PER_SECOND = 50;
 
@@ -119,29 +147,36 @@ public final class RadiationDose {
     }
 
     /**
-     * Corium around the player in mSv/h. Blocks add as a root of squares, so a pool is worse
+     * Corium around the player: beta and gamma in mSv/h, and how thick its fumes are, 0 to 1. Blocks add as a root of squares, so a pool is worse
      * than one block without growing without limit. Solid corium gives a fifth.
      */
-    private static float measureCorium(ServerPlayer player) {
-        if (submerged(player)) return CORIUM_SUBMERGED;
+    private static float[] measureCorium(ServerPlayer player) {
+        if (submerged(player)) return new float[]{CORIUM_SUBMERGED * BETA_SHARE, CORIUM_SUBMERGED * (1f - BETA_SHARE), 1f};
         Vec3 body = body(player);
         AABB box = player.getBoundingBox();
         // Neighbouring blocks share one shielding ray, which keeps big pools cheap
-        Map<Long, Double> shielding = new HashMap<>();
-        double squares = 0;
+        Map<Long, Through> shielding = new HashMap<>();
+        double beta = 0, gamma = 0, fumes = 0;
         for (BlockPos pos : RadiationManager.get(player.serverLevel())
                 .coriumNear(player.serverLevel(), body, CORIUM_RANGE)) {
             // Gap between the player and the block, so touching counts as touching from any side
             double dx = Math.max(0, Math.max(pos.getX() - box.maxX, box.minX - pos.getX() - 1));
             double dy = Math.max(0, Math.max(pos.getY() - box.maxY, box.minY - pos.getY() - 1));
             double dz = Math.max(0, Math.max(pos.getZ() - box.maxZ, box.minZ - pos.getZ() - 1));
-            double rate = coriumSieverts(1 + Math.sqrt(dx * dx + dy * dy + dz * dz));
-            if (player.level().getBlockState(pos).getBlock() instanceof SolidCoriumBlock) rate /= 5;
+            double gap = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double rate = coriumSieverts(1 + gap);
+            boolean solid = player.level().getBlockState(pos).getBlock() instanceof SolidCoriumBlock;
+            if (solid) rate /= 5;
             long cell = BlockPos.asLong(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
-            rate *= shielding.computeIfAbsent(cell, c -> shielding(player.level(), Vec3.atCenterOf(pos), body));
-            squares += rate * rate;
+            Through through = shielding.computeIfAbsent(cell, c -> shielding(player.level(), Vec3.atCenterOf(pos), body));
+            double b = rate * BETA_SHARE * through.beta(), g = rate * (1 - BETA_SHARE) * through.gamma();
+            beta += b * b;
+            gamma += g * g;
+            // Only molten corium boils off iodine and caesium. Walls slow the fumes, they do not seal them out
+            if (!solid && gap < FUME_RANGE) fumes = Math.max(fumes, (1 - gap / FUME_RANGE) * Math.sqrt(through.gamma()));
         }
-        return (float) Math.min(CORIUM_SUBMERGED, Math.sqrt(squares) * 1000);
+        return new float[]{(float) Math.min(CORIUM_SUBMERGED, Math.sqrt(beta) * 1000),
+                (float) Math.min(CORIUM_SUBMERGED, Math.sqrt(gamma) * 1000), (float) fumes};
     }
 
     /** Standing in steam, exhaust or contaminated water from the reactor, in mSv/h. */
@@ -176,18 +211,16 @@ public final class RadiationDose {
         return inside ? REACTOR_FLUID_SUBMERGED : Math.min(REACTOR_FLUID_SUBMERGED, touching * REACTOR_FLUID_NEARBY);
     }
 
-    /** Fraction getting through: every solid block in the way halves it. */
-    static double shieldingOf(Level level, Vec3 from, Vec3 to) {
-        return shielding(level, from, to);
-    }
-
     /** Blocks that shield as lead does: lead blocks from this mod or any other. */
     static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> LEAD_SHIELDING =
             net.minecraft.tags.BlockTags.create(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "lead_shielding"));
-    /** On top of the half every solid block stops, a lead block lets through only this much: 1/16 in all, like four blocks of stone. */
+    /** On top of the half of the gamma every solid block stops, a lead block lets through only this much: 1/16 in all, like four blocks of stone. */
     static final double LEAD_FACTOR = 0.125;
 
-    private static double shielding(Level level, Vec3 from, Vec3 to) {
+    /** Fractions of beta and gamma that get through what is in the way. */
+    record Through(double beta, double gamma) {}
+
+    static Through shielding(Level level, Vec3 from, Vec3 to) {
         Vec3 line = to.subtract(from);
         int steps = (int) Math.ceil(line.length() * 4);
         BlockPos source = BlockPos.containing(from);
@@ -208,7 +241,9 @@ public final class RadiationDose {
             layers++;
             if (state.is(LEAD_SHIELDING)) lead++;
         }
-        return Math.pow(0.5, layers) * Math.pow(LEAD_FACTOR, lead) * Math.pow(0.7, water);
+        // Beta also dies away in the air itself
+        return new Through(Math.pow(0.05, layers + water) * Math.exp(-line.length() / 6),
+                Math.pow(0.5, layers) * Math.pow(LEAD_FACTOR, lead) * Math.pow(0.7, water));
     }
 
     private static Vec3 body(ServerPlayer player) {
@@ -275,8 +310,8 @@ public final class RadiationDose {
     }
 
     /** Radioactive things around that are not reactor blocks; worked out once a second. */
-    private static float measureItems(ServerPlayer player, Reading r) {
-        if (player.tickCount % 20 == 0 || r.items < 0f) r.items = RadiationSources.measure(player, body(player));
+    private static float[] measureItems(ServerPlayer player, Reading r) {
+        if (player.tickCount % 20 == 0 || r.items == null) r.items = RadiationSources.measure(player, body(player));
         return r.items;
     }
 
@@ -287,7 +322,7 @@ public final class RadiationDose {
             item.setUnlimitedLifetime();
     }
 
-    /** Uranium carried in the inventory. A full suit stops all of it. */
+    /** Uranium carried in the inventory. */
     private static float carriedUranium(ServerPlayer player) {
         float total = 0f;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++)
@@ -295,24 +330,47 @@ public final class RadiationDose {
         return Math.min(600f, total);
     }
 
-    /** Buckets of corium. Even a full suit only stops part of this. */
+    /** Buckets of corium. */
     private static float carriedCorium(ServerPlayer player) {
         return Math.min(2, player.getInventory().countItem(Criticality.CORIUM_BUCKET.get())) * CORIUM_BUCKET_RATE;
     }
 
     /** Particles around the player's body, nearer ones counting more; walls shield. */
-    private static float measure(ServerPlayer player) {
+    private static float[] measure(ServerPlayer player) {
         Vec3 body = player.position().add(0, player.getBbHeight() * 0.6, 0);
-        float total = 0f;
+        float[] total = new float[RadiationType.values().length];
         for (RadiationParticle p : RadiationManager.get(player.serverLevel()).getParticles()) {
             double distSqr = p.pos.distanceToSqr(body);
             if (distSqr > RANGE * RANGE) continue;
             HitResult hit = player.level().clip(new ClipContext(p.pos, body,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
             if (hit.getType() != HitResult.Type.MISS) continue;
-            total += (float) (1.0 / Math.max(1.0, distSqr / 2.0));
+            total[p.type.ordinal()] += (float) (MSV_PER_HOUR_PER_PARTICLE / Math.max(1.0, distSqr / 2.0))
+                    * (p.type == RadiationType.NEUTRON ? NEUTRON_WEIGHT : 1f);
         }
-        return total * MSV_PER_HOUR_PER_PARTICLE;
+        return total;
+    }
+
+    // Taken in per real second without a filter, in mSv
+    private static final float FUMES_IODINE = 10f, FUMES_CAESIUM = 6f;
+    private static final float FLUID_IODINE = 3f, FLUID_CAESIUM = 1.5f;
+    /** Share of the dust in the hand that one breathes from the rest of the inventory. */
+    private static final float DUST_CARRIED = 0.1f;
+
+    /** Dust a powder gives off when handled, in mSv breathed per second. Whole pellets and rods give off none. */
+    private static float dust(ItemStack stack) {
+        return stack.is(Criticality.PLUTONIUM_DIOXIDE.get()) ? 5f
+                : stack.is(Criticality.HIGH_LEVEL_WASTE.get()) ? 3f
+                : stack.is(Criticality.YELLOWCAKE.get()) || stack.is(Criticality.REPROCESSED_URANIUM.get())
+                  || stack.is(Criticality.CRUSHED_URANIUM.get()) ? 1f : 0f;
+    }
+
+    /** The dustiest powder in hand or, far less, in the inventory. */
+    private static float dustAround(ServerPlayer player) {
+        float dust = Math.max(dust(player.getMainHandItem()), dust(player.getOffhandItem()));
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+            dust = Math.max(dust, dust(player.getInventory().getItem(i)) * DUST_CARRIED);
+        return dust;
     }
 
     @SubscribeEvent
@@ -326,20 +384,27 @@ public final class RadiationDose {
         if (player.tickCount % INTERVAL != 0) return;
 
         Reading r = READINGS.computeIfAbsent(player.getUUID(), id -> new Reading());
-        float protection = player.isCreative() || player.isSpectator() ? 0f : Hazmat.protection(player);
-        // How complete and sound the suit is, 0 to 1
-        float suit = Config.HAZMAT_PROTECTION.get() == 0 ? 0f
-                : protection / (Config.HAZMAT_PROTECTION.get() / 100f);
+        boolean immune = player.isCreative() || player.isSpectator();
+        float cloth = immune ? 0f : Hazmat.protection(player);
+        float lead = immune ? 0f : Hazmat.gammaProtection(player);
 
         // The particle count is smoothed so the needle and symptoms don't flicker
-        r.particles += (measure(player) - r.particles) * 0.2f;
-        if (r.particles < 0.001f) r.particles = 0f;
+        float[] particles = measure(player);
+        for (int i = 0; i < particles.length; i++) {
+            r.particles[i] += (particles[i] - r.particles[i]) * 0.2f;
+            if (r.particles[i] < 0.001f) r.particles[i] = 0f;
+        }
 
-        float outside = r.particles + measureCorium(player) + measureItems(player, r) + measureReactorFluids(player);
-        float uranium = carriedUranium(player);
-        float bucket = carriedCorium(player);
-        r.field = outside + uranium + bucket;
-        r.received = outside * (1f - protection) + uranium * (1f - suit) + bucket * (1f - 0.6f * suit);
+        float[] corium = measureCorium(player);
+        float[] items = measureItems(player, r);
+        float fluid = measureReactorFluids(player);
+        float close = fluid + carriedUranium(player) + carriedCorium(player);
+        r.beta = r.particles[RadiationType.BETA.ordinal()] + corium[0] + items[0] + close * BETA_SHARE;
+        r.gamma = r.particles[RadiationType.GAMMA.ordinal()] + corium[1] + items[1] + close * (1f - BETA_SHARE);
+        r.neutron = r.particles[RadiationType.NEUTRON.ordinal()];
+        float skin = r.beta * (1f - cloth);
+        r.received = skin * BETA_TO_BODY + r.gamma * (1f - lead) + r.neutron;
+        r.intake = 0f;
 
         // Instruments still read in creative, but the body takes nothing
         if (player.isCreative() || player.isSpectator()) return;
@@ -351,7 +416,7 @@ public final class RadiationDose {
             // Cooking: every piece loses durability fast, whatever the dose
             Hazmat.scorch(player, Math.round(SUBMERGED_WEAR_PER_SECOND * seconds));
         } else {
-            r.soaked += doseOver(Math.max(0f, r.field - r.received), seconds) * scale;
+            r.soaked += doseOver(r.beta * cloth + r.gamma * lead, seconds) * scale;
         }
         // However fierce the field, dose alone wears off at most a few points a second
         r.soaked = Math.min(r.soaked, MSV_PER_DURABILITY);
@@ -368,7 +433,34 @@ public final class RadiationDose {
             dose = Math.max(0f, dose - RECOVERY_PER_SECOND * seconds);
         player.setData(Criticality.BODY_DOSE, dose);
 
-        applySymptoms(player, r, dose, r.received * scale);
+        InternalDose inside = takeIn(player, r, corium[2], fluid / REACTOR_FLUID_SUBMERGED, seconds, scale);
+        burnSkin(player, r, doseOver(skin, seconds) * scale, seconds);
+        applySymptoms(player, r, dose + inside.total(), r.received * scale);
+    }
+
+    /** What the player breathes in and swallows, and what fades of what they had. */
+    private static InternalDose takeIn(ServerPlayer player, Reading r, float fumes, float fluid, float seconds, float scale) {
+        float unfiltered = (1f - Hazmat.filter(player)) * seconds * scale;
+        float iodine = (fumes * FUMES_IODINE + fluid * FLUID_IODINE) * unfiltered;
+        // A thyroid full of ordinary iodine has no room for more
+        if (player.hasEffect(Criticality.IODINE_PROTECTION)) iodine *= 0.02f;
+        float caesium = (fumes * FUMES_CAESIUM + fluid * FLUID_CAESIUM) * unfiltered;
+        float dust = dustAround(player) * unfiltered;
+
+        InternalDose before = player.getData(Criticality.INTERNAL_DOSE);
+        InternalDose after = before.plus(iodine, caesium, dust);
+        r.intake = (after.total() - before.total()) / seconds;
+        after = after.fade(seconds, player.hasEffect(Criticality.CAESIUM_BINDING));
+        if (!after.equals(before)) player.setData(Criticality.INTERNAL_DOSE, after);
+        return after;
+    }
+
+    /** Beta burns the skin it reaches, long before the body as a whole is sick. */
+    private static void burnSkin(ServerPlayer player, Reading r, float taken, float seconds) {
+        r.skin = Math.max(0f, r.skin + taken - SKIN_HEALING * seconds);
+        if (r.skin < SKIN_BURN) return;
+        r.skin = 0f;
+        player.hurt(player.damageSources().magic(), 1f);
     }
 
     private static void applySymptoms(ServerPlayer player, Reading r, float dose, float rate) {
@@ -421,14 +513,6 @@ public final class RadiationDose {
                     look.y - 0.2 + player.getRandom().nextGaussian() * 0.12,
                     look.z + player.getRandom().nextGaussian() * 0.12, 1.0);
         }
-    }
-
-    /** Milk eases a survivable dose. */
-    @SubscribeEvent
-    public static void onFinishUsingItem(LivingEntityUseItemEvent.Finish event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !event.getItem().is(Items.MILK_BUCKET)) return;
-        float dose = player.getData(Criticality.BODY_DOSE);
-        if (dose < FATAL) player.setData(Criticality.BODY_DOSE, Math.max(0f, dose - MILK_RELIEF));
     }
 
     @SubscribeEvent

@@ -38,7 +38,8 @@ public class RadiationEvents {
                     p.r, p.g, p.b,
                     p.energy,
                     p.ticksLeft,
-                    p.source.asLong()
+                    p.source.asLong(),
+                    p.type.ordinal()
                 ));
             }
             if (!near.isEmpty()) PacketDistributor.sendToPlayer(player, new RadiationBirthsPacket(near));

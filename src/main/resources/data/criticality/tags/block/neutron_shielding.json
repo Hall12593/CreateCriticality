@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:concretes",
+      "required": false
+    },
+    {
+      "id": "#minecraft:ice",
+      "required": false
+    }
+  ]
+}

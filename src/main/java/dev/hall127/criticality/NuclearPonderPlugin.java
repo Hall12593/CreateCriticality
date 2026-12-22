@@ -92,7 +92,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
                         new Scene("reactor/gauges", NuclearPonderScenes::blackBox, BLACK_BOX_ITEM, BLACK_BOX_LOCATOR),
                         new Scene("radio/mast", NuclearPonderScenes::radio, RADIO_BASE_ITEM, RADIO_MAST_ITEM, RADIO_ANTENNA_ITEM),
                         new Scene("plant_anchor/anchor", NuclearPonderScenes::plantAnchor, PLANT_ANCHOR_ITEM)),
-                List.of(new Scene("radiation/basics", NuclearPonderScenes::radiation, GEIGER_COUNTER, DOSIMETER, HAZMAT_HELMET, HAZMAT_CHESTPLATE,
+                List.of(new Scene("radiation/basics", NuclearPonderScenes::radiation, GEIGER_COUNTER, DOSIMETER, IODIDE_TABLETS, PRUSSIAN_BLUE, HAZMAT_HELMET, HAZMAT_CHESTPLATE,
                         HAZMAT_LEGGINGS, HAZMAT_BOOTS, URANIUM_ORE_BLOCK_ITEM, SOLID_CORIUM_ITEM, CORIUM_BUCKET)));
     }
 

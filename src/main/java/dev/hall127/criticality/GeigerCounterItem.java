@@ -9,7 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** While held, crackles and shows the dose rate around the holder. */
+/** While held, crackles and shows the beta and gamma around the holder. Neutrons and dust pass it by. */
 public class GeigerCounterItem extends Item {
 
     static final int NEEDLE_STEPS = 12;
@@ -22,7 +22,7 @@ public class GeigerCounterItem extends Item {
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (!(entity instanceof ServerPlayer player)) return;
         boolean held = selected || player.getOffhandItem() == stack;
-        float rate = held ? RadiationDose.fieldRate(player) : 0f;
+        float rate = held ? RadiationDose.geigerRate(player) : 0f;
 
         // Logarithmic dial: 1 mSv/h barely moves it, 10 Sv/h pins it
         int needle = rate < 1f ? 0 : Math.min(NEEDLE_STEPS, 1 + (int) (Math.log10(rate) / 4.0 * (NEEDLE_STEPS - 1)));

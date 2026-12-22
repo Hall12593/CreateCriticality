@@ -119,6 +119,12 @@ public class ClientRadiationRenderer {
             return;
         }
 
+        if (level.getFluidState(BlockPos.containing(next)).is(net.minecraft.tags.FluidTags.WATER)
+                && CLIENT_RNG.nextFloat() < p.type.inWater()) {
+            p.ticksLeft = 0;
+            return;
+        }
+
         if (!isPointInSolid(level, next)) {
             p.pos = next;
             return;
@@ -127,7 +133,7 @@ public class ClientRadiationRenderer {
         BlockPos hitBlock = BlockPos.containing(next);
 
         // Mirror server absorption so client particles fade at the same rate
-        if (CLIENT_RNG.nextFloat() < RadiationManager.getAbsorption(level.getBlockState(hitBlock))) {
+        if (CLIENT_RNG.nextFloat() < p.type.absorption(level.getBlockState(hitBlock))) {
             p.ticksLeft = 0;
             return;
         }
@@ -166,6 +172,7 @@ public class ClientRadiationRenderer {
         final float energy;
         int ticksLeft;
         final BlockPos source;
+        final RadiationType type;
 
         ClientParticle(RadiationBirth pkt) {
             this.id        = pkt.id();
@@ -178,6 +185,7 @@ public class ClientRadiationRenderer {
             this.energy    = pkt.energy();
             this.ticksLeft = pkt.lifetime();
             this.source    = BlockPos.of(pkt.sourcePos());
+            this.type      = RadiationType.byId(pkt.type());
         }
     }
 }

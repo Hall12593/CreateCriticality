@@ -494,14 +494,14 @@ public final class PoolCrane {
         @Override
         public void emit(RadiationSources.Sink sink) {
             // Its casing shields a tenth through; a rod on the grapple is under water, which shields it
-            sink.add(Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * 0.1f);
+            sink.leak(Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * 0.1f);
             if (!carried.isEmpty() && target != null && along != null) {
                 float[] g = grapple(0f);
                 Vec3 at = Vec3.atCenterOf(worldPosition)
                         .add(Vec3.atLowerCornerOf(along.getNormal()).scale(g[0]))
                         .add(Vec3.atLowerCornerOf(across.getNormal()).scale(g[1]))
                         .add(0, -g[2], 0);
-                sink.add(at, RadiationSources.rate(carried));
+                sink.open(at, RadiationSources.rate(carried));
             }
         }
 

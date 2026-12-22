@@ -55,8 +55,12 @@ public class Config {
             .defineInRange("turbineMaxStressUnits", 10000, 0, 1000000);
 
     public static final ModConfigSpec.IntValue HAZMAT_PROTECTION = BUILDER
-            .comment("Percent of radiation stopped by a full, undamaged hazmat suit")
+            .comment("Percent of beta radiation, radioactive dust and vapour stopped by a full, undamaged hazmat suit")
             .defineInRange("hazmatProtectionPercent", 98, 0, 100);
+
+    public static final ModConfigSpec.IntValue HAZMAT_GAMMA = BUILDER
+            .comment("Percent of gamma radiation stopped by the lead in a full, undamaged hazmat suit. Nothing worn stops neutrons.")
+            .defineInRange("hazmatGammaPercent", 30, 0, 100);
 
     public static final ModConfigSpec.BooleanValue SIGNAL_CABLES_REQUIRED = BUILDER
             .comment("Whether Rod Levers reach their drives, and gauges, Core Heat Displays, alarms and Black Boxes away from",

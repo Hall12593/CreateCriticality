@@ -42,6 +42,7 @@ public class ClientModEvents {
             registerTooltip(Criticality.DRY_CASK_ITEM.get());
             registerTooltip(Criticality.LEAD_BLOCK_ITEM.get());
             registerTooltip(Criticality.DUST_FILTER.get());
+            for (var item : java.util.List.of(Criticality.POTASH, Criticality.KELP_ASH, Criticality.IODIDE_TABLETS, Criticality.PRUSSIAN_BLUE)) registerTooltip(item.get());
             registerTooltip(Criticality.CRANE_RAIL_ITEM.get());
             registerTooltip(Criticality.FUEL_TRANSFER_TUBE_ITEM.get());
             registerTooltip(Criticality.FUEL_TRANSFER_PORT_ITEM.get());

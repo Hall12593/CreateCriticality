@@ -32,6 +32,13 @@ public class RadiationSicknessEffect extends MobEffect {
         );
     }
 
+    /** Milk does nothing against radiation. */
+    @Override
+    public void fillEffectCures(java.util.Set<net.neoforged.neoforge.common.EffectCure> cures, MobEffectInstance instance) {
+        super.fillEffectCures(cures, instance);
+        cures.remove(net.neoforged.neoforge.common.EffectCures.MILK);
+    }
+
     /** Called every 40 ticks (2 s). The amplifier is the stage set by RadiationDose. */
     @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {

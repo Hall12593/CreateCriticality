@@ -1070,7 +1070,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             RadiationManager radiation = RadiationManager.get(server);
             long until = level.getGameTime() + 40;
             for (int i = 0; i < fuel.size(); i++)
-                radiation.manage(fuel.get(i), waterTemp + (fuelTemp - waterTemp) * share[i], until, worldPosition);
+                radiation.manage(fuel.get(i), waterTemp + (fuelTemp - waterTemp) * share[i], powerShare() * share[i], until, worldPosition);
         }
     }
 

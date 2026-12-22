@@ -71,6 +71,12 @@ public class Criticality {
 
     public static final DeferredHolder<MobEffect, RadiationSicknessEffect> RADIATION_SICKNESS =
             MOB_EFFECTS.register("radiation_sickness", RadiationSicknessEffect::new);
+    /** The thyroid is full of ordinary iodine and takes up next to none of the radioactive kind. */
+    public static final DeferredHolder<MobEffect, MedicineEffect> IODINE_PROTECTION =
+            MOB_EFFECTS.register("iodine_protection", () -> new MedicineEffect(0xe8e4d8));
+    /** Binds caesium in the gut, so the body gets rid of it much sooner. */
+    public static final DeferredHolder<MobEffect, MedicineEffect> CAESIUM_BINDING =
+            MOB_EFFECTS.register("caesium_binding", () -> new MedicineEffect(0x1f3f8f));
 
     // ── Steam fluid ───────────────────────────────────────────────────────────
 
@@ -820,6 +826,16 @@ public class Criticality {
     public static final DeferredItem<Item> LEAD_SHEET = ITEMS.registerSimpleItem("lead_sheet", new Item.Properties());
     /** The hazmat helmet's breathing filter. */
     public static final DeferredItem<Item> DUST_FILTER = ITEMS.registerSimpleItem("dust_filter", new Item.Properties());
+    /** Potassium carbonate leached from burnt leaves. */
+    public static final DeferredItem<Item> POTASH = ITEMS.registerSimpleItem("potash", new Item.Properties());
+    /** Ash of dried kelp, rich in iodine. */
+    public static final DeferredItem<Item> KELP_ASH = ITEMS.registerSimpleItem("kelp_ash", new Item.Properties());
+    /** One lasts a Minecraft day. */
+    public static final DeferredItem<MedicineItem> IODIDE_TABLETS = ITEMS.register("potassium_iodide",
+            () -> new MedicineItem(IODINE_PROTECTION, 24000, new Item.Properties().stacksTo(16)));
+    /** One lasts five minutes. */
+    public static final DeferredItem<MedicineItem> PRUSSIAN_BLUE = ITEMS.register("prussian_blue",
+            () -> new MedicineItem(CAESIUM_BINDING, 6000, new Item.Properties().stacksTo(16)));
 
     public static final DeferredBlock<DryCask.CaskBlock> DRY_CASK = BLOCKS.registerBlock("dry_cask",
             DryCask.CaskBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(8.0f, 1200.0f)
@@ -985,6 +1001,9 @@ public class Criticality {
     /** Dose a player's body has taken, in mSv. Not kept through death. */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> BODY_DOSE =
             ATTACHMENTS.register("body_dose", () -> AttachmentType.builder(() -> 0f).serialize(Codec.FLOAT).build());
+    /** Radioactive iodine, caesium and dust inside a player's body. Not kept through death. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<InternalDose>> INTERNAL_DOSE =
+            ATTACHMENTS.register("internal_dose", () -> AttachmentType.builder(() -> InternalDose.NONE).serialize(InternalDose.CODEC).build());
 
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
     public static final DeferredRegister<com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType> ARM_POINTS =
@@ -1214,6 +1233,10 @@ public class Criticality {
                 output.accept(GEIGER_COUNTER.get());
                 output.accept(DOSIMETER.get());
                 output.accept(DUST_FILTER.get());
+                output.accept(POTASH.get());
+                output.accept(KELP_ASH.get());
+                output.accept(IODIDE_TABLETS.get());
+                output.accept(PRUSSIAN_BLUE.get());
                 output.accept(HAZMAT_HELMET.get());
                 output.accept(HAZMAT_CHESTPLATE.get());
                 output.accept(HAZMAT_LEGGINGS.get());

@@ -1,0 +1,23 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    {
+      "item": "criticality:kelp_ash"
+    },
+    {
+      "item": "criticality:kelp_ash"
+    },
+    {
+      "item": "criticality:kelp_ash"
+    },
+    {
+      "item": "criticality:potash"
+    }
+  ],
+  "results": [
+    {
+      "id": "criticality:potassium_iodide",
+      "count": 3
+    }
+  ]
+}

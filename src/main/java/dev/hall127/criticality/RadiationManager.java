@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -27,9 +26,10 @@ import java.util.*;
 public class RadiationManager extends SavedData {
     private static final String DATA_ID = Criticality.MODID + "_radiation";
     private static final int EMIT_INTERVAL = 10;
+    /** How much of what a core at full power gives off is neutrons. */
+    private static final float NEUTRON_SHARE = 0.6f;
     private static final float MELTDOWN_TEMP = 1000f;
-    // Water moderates: particles slowed by water are absorbed far more effectively than fast ones
-    // Water also cools: a submerged rod sheds heat about 3x faster than one in air.
+    // Water cools: a submerged rod sheds heat about 3x faster than one in air.
     private static final float COOLING_IN_AIR = 0.999f;
     private static final float COOLING_IN_WATER = 0.997f;
     /**
@@ -51,6 +51,8 @@ public class RadiationManager extends SavedData {
     /** Rods whose heat a reactor controller works out, until the given game time. */
     private record Claim(long until, BlockPos controller) {}
     private final Map<BlockPos, Claim> managed = new HashMap<>();
+    /** Share of full power each managed rod's core is making. Not saved: its reactor sends it again. */
+    private final Map<BlockPos, Float> fission = new HashMap<>();
     private long now;
     private final RandomSource rng = RandomSource.create();
     private final List<RadiationParticle> pendingBroadcast = new ArrayList<>();
@@ -109,8 +111,10 @@ public class RadiationManager extends SavedData {
      * is unloaded: a vessel across two chunks must not have its fuel fall back to the
      * free-standing rules because only the controller's chunk was unloaded.
      */
-    public void manage(BlockPos pos, float heat, long until, BlockPos controller) {
+    public void manage(BlockPos pos, float heat, float power, long until, BlockPos controller) {
         BlockPos key = pos.immutable();
+        if (power > 0.001f) fission.put(key, power);
+        else fission.remove(key);
         managed.put(key, new Claim(until, controller.immutable()));
         setDirty();
         if (!rods.contains(key)) registerRod(key, heat);
@@ -161,6 +165,7 @@ public class RadiationManager extends SavedData {
         if (managed.values().removeIf(claim -> claim.until() + 100 < now
                 && level.isLoaded(claim.controller()) && level.shouldTickBlocksAt(claim.controller())))
             setDirty();
+        fission.keySet().retainAll(managed.keySet());
         // Validate registered nodes still exist (handles pistons, explosions, /fill, etc.)
         List<BlockPos> gone = new ArrayList<>();
         for (BlockPos pos : rods) {
@@ -312,10 +317,13 @@ public class RadiationManager extends SavedData {
         double vy    = speed * Math.cos(phi);
         double vz    = speed * Math.sin(phi) * Math.sin(theta);
 
+        RadiationType type = rng.nextFloat() < RadiationDose.BETA_SHARE ? RadiationType.BETA : RadiationType.GAMMA;
+        float shade = 0.6f + rng.nextFloat() * 0.25f;
+
         RadiationParticle p = new RadiationParticle(
-            UUID.randomUUID(), Vec3.atCenterOf(pos),
+            type, UUID.randomUUID(), Vec3.atCenterOf(pos),
             new Vec3(vx, vy, vz),
-            0.3f + rng.nextFloat() * 0.4f, 0.7f + rng.nextFloat() * 0.3f, 0.1f,
+            type.r * shade, type.g * shade, type.b * shade,
             0.15f + rng.nextFloat() * 0.1f, 30 + rng.nextInt(40), pos
         );
         particles.put(p.id, p);
@@ -331,13 +339,16 @@ public class RadiationManager extends SavedData {
         double vy    = speed * Math.cos(phi);
         double vz    = speed * Math.sin(phi) * Math.sin(theta);
 
-        float r = rng.nextFloat(), g = rng.nextFloat(), b = rng.nextFloat();
+        // A core making power throws out neutrons, the more the harder it runs
+        RadiationType type = rng.nextFloat() < NEUTRON_SHARE * Math.sqrt(Math.min(1f, fission.getOrDefault(pos, 0f))) ? RadiationType.NEUTRON
+                : rng.nextFloat() < RadiationDose.BETA_SHARE ? RadiationType.BETA : RadiationType.GAMMA;
+        float shade = 0.75f + rng.nextFloat() * 0.25f;
         float energy = 1.0f;
-        int lifetime = 80 + rng.nextInt(120);
+        int lifetime = type.lifetime(rng);
 
         RadiationParticle p = new RadiationParticle(
-            UUID.randomUUID(), Vec3.atCenterOf(pos),
-            new Vec3(vx, vy, vz), r, g, b, energy, lifetime, pos
+            type, UUID.randomUUID(), Vec3.atCenterOf(pos),
+            new Vec3(vx, vy, vz), type.r * shade, type.g * shade, type.b * shade, energy, lifetime, pos
         );
         particles.put(p.id, p);
         pendingBroadcast.add(p);
@@ -361,15 +372,16 @@ public class RadiationManager extends SavedData {
             }
         }
 
-        // Water slows the particle down (moderation), making the next rod it hits absorb it properly
         BlockState state = level.getBlockState(at);
-        if (!p.moderated && state.getFluidState().getType() == Fluids.WATER)
-            p.moderated = true;
+        if (state.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && rng.nextFloat() < p.type.inWater()) {
+            p.ticksLeft = 0;
+            return;
+        }
 
         if (!isPointInSolid(level, at, state, next)) { p.pos = next; return; }
 
         BlockState hitState = movingBoron.contains(at) ? Criticality.BORON_CONTROL_ROD.get().defaultBlockState() : state;
-        if (rng.nextFloat() < getAbsorption(hitState)) {
+        if (rng.nextFloat() < p.type.absorption(hitState)) {
             p.ticksLeft = 0;
             return;
         }
@@ -380,21 +392,6 @@ public class RadiationManager extends SavedData {
         if (isPointInSolid(level, new Vec3(p.pos.x,            p.pos.y,            p.pos.z + p.vel.z))) vz = -vz;
         if (vx == p.vel.x && vy == p.vel.y && vz == p.vel.z) { vx = -vx; vy = -vy; vz = -vz; }
         p.vel = new Vec3(vx, vy, vz);
-    }
-
-    static float getAbsorption(BlockState state) {
-        Block b = state.getBlock();
-        // The reactor shell stops everything; a gap in it lets radiation out
-        if (ReactorStructure.isShell(b)) return 1f;
-        if (b instanceof BoronControlRod) return 0.6f;
-        if (b == Blocks.IRON_BLOCK || b instanceof UraniumFuelRod) return 0f;
-        if (b == Blocks.GOLD_BLOCK || b == Blocks.DIAMOND_BLOCK || b == Blocks.NETHERITE_BLOCK) return 0.05f;
-        if (b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN) return 0.4f;
-        if (b == Blocks.STONE || b == Blocks.COBBLESTONE || b == Blocks.DEEPSLATE
-                || b == Blocks.STONE_BRICKS || b == Blocks.BRICKS || b == Blocks.SANDSTONE) return 0.15f;
-        if (b == Blocks.SAND || b == Blocks.RED_SAND || b == Blocks.GRAVEL
-                || b == Blocks.DIRT || b == Blocks.GRASS_BLOCK) return 0.25f;
-        return 0.1f;
     }
 
     private static boolean isPointInSolid(ServerLevel level, Vec3 point) {

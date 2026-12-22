@@ -339,8 +339,8 @@ public final class FuelTransfer {
         @Override
         public void emit(RadiationSources.Sink sink) {
             // The port is a cask: a tenth gets out. The tube walls let out a twentieth
-            sink.add(Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * 0.1f);
-            for (Carriage c : carriages) sink.add(carriageAt(c), RadiationSources.rate(c.stack) * 0.05f);
+            sink.leak(Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * 0.1f);
+            for (Carriage c : carriages) sink.leak(carriageAt(c), RadiationSources.rate(c.stack) * 0.05f);
         }
 
         @Override

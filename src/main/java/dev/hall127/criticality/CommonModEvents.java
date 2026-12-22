@@ -26,7 +26,7 @@ public class CommonModEvents {
     // The client class in the handler is only loaded when a client receives one.
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("2").playToClient(
+        event.registrar("3").playToClient(
                 RadiationBirthsPacket.TYPE,
                 RadiationBirthsPacket.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> ClientRadiationRenderer.handleBirths(pkt)));

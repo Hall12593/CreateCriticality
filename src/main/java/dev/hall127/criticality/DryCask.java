@@ -188,7 +188,7 @@ public final class DryCask {
 
         @Override
         public void emit(RadiationSources.Sink sink) {
-            sink.add(Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * LEAK);
+            sink.leak(Vec3.atCenterOf(worldPosition), RadiationSources.rate(inventory) * LEAK);
         }
 
         @Override

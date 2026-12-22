@@ -13,10 +13,10 @@ public class RadiationParticle {
     public final float energy; // 0.0–1.0; used by radiation damage, chain reactions, etc.
     public int ticksLeft;
     public final BlockPos source;
-    /** Set once the particle passes through water, which slows it enough to be absorbed properly. */
-    public boolean moderated = false;
+    final RadiationType type;
 
-    public RadiationParticle(UUID id, Vec3 pos, Vec3 vel, float r, float g, float b, float energy, int ticksLeft, BlockPos source) {
+    RadiationParticle(RadiationType type, UUID id, Vec3 pos, Vec3 vel, float r, float g, float b, float energy, int ticksLeft, BlockPos source) {
+        this.type = type;
         this.id = id;
         this.pos = pos;
         this.vel = vel;

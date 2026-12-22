@@ -12,7 +12,8 @@ public record RadiationBirth(
     float r, float g, float b,
     float energy,
     int lifetime,
-    long sourcePos
+    long sourcePos,
+    int type
 ) {
 
     public static final StreamCodec<FriendlyByteBuf, RadiationBirth> STREAM_CODEC = StreamCodec.of(
@@ -24,6 +25,7 @@ public record RadiationBirth(
             buf.writeFloat(p.energy);
             buf.writeInt(p.lifetime);
             buf.writeLong(p.sourcePos);
+            buf.writeByte(p.type);
         },
         buf -> new RadiationBirth(
             buf.readUUID(),
@@ -32,7 +34,8 @@ public record RadiationBirth(
             buf.readFloat(),  buf.readFloat(),  buf.readFloat(),
             buf.readFloat(),
             buf.readInt(),
-            buf.readLong()
+            buf.readLong(),
+            buf.readByte()
         )
     );
 }

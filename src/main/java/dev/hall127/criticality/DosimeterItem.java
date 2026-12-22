@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** Worn outside the suit: totals the dose around its carrier. Right-click reads it, sneak + right-click resets it. */
+/** Worn outside the suit: totals the dose around its carrier and what they breathe in. Right-click reads it, sneak + right-click resets it. */
 public class DosimeterItem extends Item {
 
     public DosimeterItem(Properties properties) {
@@ -24,7 +24,7 @@ public class DosimeterItem extends Item {
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (!(entity instanceof ServerPlayer player) || level.getGameTime() % 20 != 0) return;
-        float gained = RadiationDose.doseOver(RadiationDose.fieldRate(player), 1f);
+        float gained = RadiationDose.doseOver(RadiationDose.fieldRate(player), 1f) + RadiationDose.intakeRate(player);
         if (gained > 0f)
             stack.set(Criticality.DOSE, stack.getOrDefault(Criticality.DOSE, 0f) + gained);
     }
@@ -34,7 +34,11 @@ public class DosimeterItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide()) {
             if (player.isShiftKeyDown()) stack.set(Criticality.DOSE, 0f);
-            player.displayClientMessage(reading(stack), true);
+            InternalDose inside = player.getData(Criticality.INTERNAL_DOSE);
+            player.displayClientMessage(inside.total() < 1f ? reading(stack)
+                    : reading(stack).copy().append(Component.translatable("item.criticality.dosimeter.inside",
+                            RadiationDose.formatDose(inside.iodine()), RadiationDose.formatDose(inside.caesium()),
+                            RadiationDose.formatDose(inside.dust())).withStyle(ChatFormatting.GOLD)), true);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
