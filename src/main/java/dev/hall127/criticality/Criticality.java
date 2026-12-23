@@ -1132,9 +1132,10 @@ public class Criticality {
     public static final DeferredHolder<SoundEvent, SoundEvent> LOCATOR_BEEP_SOUND =
             SOUNDS.register("locator_beep", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(MODID, "locator_beep")));
-    /** Tones of the annunciator windows: scram, breach, heat, pressure, water, pump, surge, chime. */
+    /** Tones of the annunciator windows: scram, breach, heat, pressure, water, pump, surge, chime and so on. New ones go last: saved panels keep their number. */
     public static final List<DeferredHolder<SoundEvent, SoundEvent>> ANNUNCIATOR_SOUNDS =
-            java.util.stream.Stream.of("scram", "breach", "heat", "pressure", "water", "pump", "surge", "chime").map(n -> SOUNDS.register("annunciator_" + n,
+            java.util.stream.Stream.of("scram", "breach", "heat", "pressure", "water", "pump", "surge", "chime",
+                    "turbine", "overspeed", "valve", "rod", "electric", "bypass", "level", "exhaust", "signal").map(n -> SOUNDS.register("annunciator_" + n,
                     () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "annunciator_" + n), 48f))).toList();
     /** In the order of ReactorAlarm.Tone. */
     public static final List<DeferredHolder<SoundEvent, SoundEvent>> ALARM_SOUNDS =

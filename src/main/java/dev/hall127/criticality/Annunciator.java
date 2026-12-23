@@ -98,27 +98,27 @@ public final class Annunciator {
         WATER_LOW("RX LEVEL", "LO LO", AMBER, 4),
         PUMP_TRIP("MCP", "TRIP", AMBER, 5),
         PERIOD_SHORT("PERIOD", "SHORT", AMBER, 6),
-        RELIEF_OPEN("RELIEF VLV", "OPEN", AMBER, 6),
-        ROD_STUCK("ROD", "STUCK", AMBER, 6),
-        TRIP_BYPASS("TRIP", "BYPASSED", AMBER, 7),
+        RELIEF_OPEN("RELIEF VLV", "OPEN", AMBER, 10),
+        ROD_STUCK("ROD", "STUCK", AMBER, 11),
+        TRIP_BYPASS("TRIP", "BYPASSED", AMBER, 13),
         XENON_HIGH("XENON", "HIGH", WHITE, 7),
         AUTO_OFF("AUTO ROD", "OFF", WHITE, 7),
-        NO_COMPUTER("NO", "COMPUTER", WHITE, 7),
-        SIGNAL_LOST("SIGNAL", "LOST", WHITE, 7),
-        ROD_DROP("ROD", "DROP", AMBER, 5),
-        TRIP_BREAKER("TRIP BKR", "OPEN", AMBER, 5),
+        NO_COMPUTER("NO", "COMPUTER", WHITE, 16),
+        SIGNAL_LOST("SIGNAL", "LOST", WHITE, 16),
+        ROD_DROP("ROD", "DROP", AMBER, 11),
+        TRIP_BREAKER("TRIP BKR", "OPEN", AMBER, 13),
         // Last, so panels saved before it keep their windows in place
-        LEVEL_LOW("RX LEVEL", "LOW", AMBER, 6),
+        LEVEL_LOW("RX LEVEL", "LOW", AMBER, 14),
         // The fuel is near the end of its rated life: plan a refuel before it coasts down
         FUEL_BURNUP("FUEL", "BURNUP HI", WHITE, 7),
         // The plant's own electricity, with Create: Power Grid
-        UNDERVOLTAGE("BUS", "UNDERVOLT", AMBER, 5),
-        BREAKER_OPEN("GRID BKR", "OPEN", AMBER, 6),
+        UNDERVOLTAGE("BUS", "UNDERVOLT", AMBER, 12),
+        BREAKER_OPEN("GRID BKR", "OPEN", AMBER, 12),
         // The turbines and what goes round them
-        TURBINE_TRIP("TURBINE", "TRIP", RED, 1),
-        LOAD_LOST("LOSS OF", "LOAD", RED, 2),
-        EXHAUST_HIGH("EXHAUST", "HIGH", AMBER, 5),
-        DUMP_OPEN("STEAM DUMP", "OPEN", WHITE, 7);
+        TURBINE_TRIP("TURBINE", "TRIP", RED, 8),
+        LOAD_LOST("LOSS OF", "LOAD", RED, 9),
+        EXHAUST_HIGH("EXHAUST", "HIGH", AMBER, 15),
+        DUMP_OPEN("STEAM DUMP", "OPEN", WHITE, 10);
 
         final String top, bottom;
         final int colour, sound;
@@ -1091,7 +1091,7 @@ public final class Annunciator {
                 e.getValue().end();
                 return true;
             });
-            for (int tone = 0; tone < 8; tone++)
+            for (int tone = 0; tone < Criticality.ANNUNCIATOR_SOUNDS.size(); tone++)
                 if ((panel.horn() & (1 << tone)) != 0 && !loops.containsKey(tone) && !elsewhere(pos, tone) && LoopRetry.mayStart(new Tone(pos, tone))) {
                     Loop loop = new Loop(panel, tone);
                     loops.put(tone, loop);

@@ -142,6 +142,60 @@
       "criticality:annunciator_chime"
     ]
   },
+  "annunciator_turbine": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_turbine"
+    ]
+  },
+  "annunciator_overspeed": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_overspeed"
+    ]
+  },
+  "annunciator_valve": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_valve"
+    ]
+  },
+  "annunciator_rod": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_rod"
+    ]
+  },
+  "annunciator_electric": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_electric"
+    ]
+  },
+  "annunciator_bypass": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_bypass"
+    ]
+  },
+  "annunciator_level": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_level"
+    ]
+  },
+  "annunciator_exhaust": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_exhaust"
+    ]
+  },
+  "annunciator_signal": {
+    "subtitle": "criticality.subtitle.annunciator",
+    "sounds": [
+      "criticality:annunciator_signal"
+    ]
+  },
   "reactor_explosion_far": {
     "subtitle": "criticality.subtitle.reactor_explosion_far",
     "sounds": [

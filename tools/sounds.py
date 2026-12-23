@@ -9,7 +9,7 @@ import tempfile
 
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import butter, sosfilt
+from scipy.signal import butter, fftconvolve, sosfilt
 
 RATE = 44100
 OUT = 'src/main/resources/assets/criticality/sounds/'
@@ -334,7 +334,7 @@ def room(x, wet=0.22, t60=0.45):
     n = int(t60 * RATE)
     ir = rng.standard_normal(n) * np.exp(-6.9 * np.arange(n) / n)
     ir = lowpass(ir, 5000)
-    tail = np.concatenate([np.convolve(x, ir), [0.0]])[:len(x) + n]
+    tail = np.concatenate([fftconvolve(x, ir), [0.0]])[:len(x) + n]
     dry = np.concatenate([x, np.zeros(n)])
     return dry + wet * tail / (np.max(np.abs(tail)) + 1e-9) * np.max(np.abs(x))
 
@@ -465,6 +465,160 @@ def ann_chime():
     x = np.sin(2 * np.pi * 1006 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 129 * t))
     x *= gate(t, [(0, 0.57)], attack=0.004, release=0.006)
     return alarm(x, 1.0) * 0.7
+
+
+# ── Annunciator tones, second set: the hardware itself ─────────────────────────
+#
+# What stands in a real control room: vibrating horns, buzzers, electric bells and plain tone
+# modules, told apart by pitch and rhythm. The horns and buzzers are a steel diaphragm pulled by a
+# coil on the mains and slamming into its stop, worked out step by step; the bells a clapper striking
+# all the modes of a gong. They go through the same old loudspeaker as the first eight.
+
+MAINS = 60
+
+
+def diaphragm(seconds, natural, gap, damping, bias=0.0, wobble=0.004):
+    """The acceleration of a diaphragm pulled twice every cycle of the mains, hitting its stop at gap."""
+    step, n = 1 / (2 * RATE), int(seconds * RATE) * 2
+    drift = 1 + wobble * lowpass(rng.standard_normal(n), 6, 2) * 40
+    pull = np.sin(np.pi * 2 * MAINS * np.arange(n) * step) ** 2 * drift + bias * np.sin(2 * np.pi * MAINS * np.arange(n) * step)
+    w2, c, stop = (2 * np.pi * natural) ** 2, 2 * damping * 2 * np.pi * natural, (2 * np.pi * 2600) ** 2
+    x = v = 0.0
+    out = np.empty(n)
+    for i in range(n):
+        a = w2 * (pull[i] - x) - c * v
+        if x > gap: a -= stop * (x - gap) + 2500 * v
+        v += a * step
+        x += v * step
+        out[i] = a
+    return lowpass(out / np.std(out), 12000)[::2]
+
+
+def modes(x, partials, seconds):
+    """x through a body that rings: (Hz, strength, seconds to die down) each, split in two as no casting is even."""
+    t = t_of(seconds)
+    ir = np.zeros_like(t)
+    for f, a, d in partials:
+        for g, half in ((f * 0.9988, 0.6), (f * 1.0011, 0.4)):
+            ir += half * a * np.exp(-t / d) * np.sin(2 * np.pi * g * t + rng.random() * 6.28)
+    return fftconvolve(x, ir)
+
+
+def announced(x, level=0.9, wet=0.35, t60=0.7):
+    """x, one exact turn of a loop, through the old loudspeaker and the room, with its own end still ringing at the start."""
+    n = len(x)
+    y = room(speaker(np.tile(x, 3)), wet, t60)[n:2 * n]
+    return loud(y, drive=1.2) * level
+
+
+def unbroken(make, seconds, seam=0.12):
+    """One turn of a sound without a pause: the end is blended into what came before the start."""
+    n, k = int(seconds * RATE), int(seam * RATE)
+    y = make(seconds + 0.8)[int(0.6 * RATE):][:n + k]
+    ramp = np.linspace(0, 1, k)
+    out = y[k:n + k].copy()
+    out[-k:] = out[-k:] * np.sqrt(1 - ramp) + y[:k] * np.sqrt(ramp)
+    return out
+
+
+def big_horn(seconds):
+    """A die-cast panel horn on 120 V: broad, hard and rasping."""
+    x = diaphragm(seconds, 210, 0.42, 0.06, bias=0.05)
+    return x * 0.25 + modes(x, ((495, 0.8, 0.004), (860, 1.0, 0.005), (1420, 0.9, 0.004), (2350, 0.8, 0.003), (3300, 0.4, 0.002)), 0.05)[:len(x)] * 0.05
+
+
+def small_horn(seconds):
+    """A smaller one, higher and thinner."""
+    x = diaphragm(seconds, 330, 0.3, 0.05, bias=0.12)
+    return x * 0.15 + modes(x, ((980, 0.8, 0.004), (1730, 1.0, 0.005), (2680, 0.9, 0.003), (3900, 0.4, 0.002)), 0.05)[:len(x)] * 0.05
+
+
+def panel_buzzer(seconds):
+    """A buzzer screwed to the back of the panel: the whole sheet of steel hums with it."""
+    x = diaphragm(seconds, 150, 0.6, 0.12, bias=0.3)
+    return lowpass(x, 2600, 2) * 0.5 + modes(x, ((240, 1.0, 0.03), (361, 0.8, 0.025), (610, 0.6, 0.015), (1130, 0.4, 0.008)), 0.12)[:len(x)] * 0.02
+
+
+def clapper(seconds, on, rate, partials, ring=1.6, unevenness=0.05):
+    """An electric bell: strikes rate times a second for as long as it is on, none quite like another."""
+    x = np.zeros(int(seconds * RATE))
+    for start, length in on:
+        at = start
+        while at < start + length:
+            i = int(at * RATE)
+            hit = np.hanning(int(0.0005 * RATE)) * (1 + 0.25 * rng.standard_normal())
+            if i + len(hit) < len(x): x[i:i + len(hit)] += hit
+            at += (1 + unevenness * rng.standard_normal()) / rate
+    # The clapper and its armature are heard as well as the gong
+    knock = bandpass(x + 0.3 * x * rng.standard_normal(len(x)), 700, 3000)
+    return modes(x, partials, ring)[:len(x) + int(ring * RATE)] + 3 * np.concatenate([knock, np.zeros(int(ring * RATE) - 1)])
+
+
+def module(t, f, spans, edge=0.003):
+    """A solid-state tone module: a square wave through a small cone."""
+    ph = 2 * np.pi * f * t
+    x = np.tanh(3 * np.sin(ph)) + 0.12 * np.sin(2 * ph)
+    x = x * gate(t, spans, attack=edge, release=edge * 2)
+    return 0.5 * x + 0.6 * bandpass(x, 700, 1500) + 0.35 * bandpass(x, 2200, 3200)
+
+
+def ann_turbine():
+    """Turbine trip: a tone module trilling between two high notes, nine changes a second and no pause. 1.76 s."""
+    t = t_of(1.76)
+    f = np.where((t // 0.11).astype(int) % 2 == 0, 1390.0, 1110.0)
+    ph = 2 * np.pi * np.cumsum(f) / RATE
+    x = np.tanh(3 * np.sin(ph)) + 0.15 * np.sin(2 * ph)
+    return announced(x * (0.9 + 0.1 * np.sin(2 * np.pi * 125 * t)), 0.75)
+
+
+def ann_overspeed():
+    """Loss of load: the big panel horn, broken up fast by a flasher. 2.4 s."""
+    t = t_of(2.4)
+    return announced(big_horn(2.4) * gate(t, [(k * 0.6, 0.34) for k in range(4)], attack=0.012, release=0.03))
+
+
+def ann_valve():
+    """Steam let out: a small horn, one second on and one off. 2 s."""
+    return announced(small_horn(2.0) * gate(t_of(2.0), [(0, 1.0)], attack=0.01, release=0.025), 0.85)
+
+
+def ann_rod():
+    """Rod trouble: a small, dry bell, ringing in bursts. 2 s."""
+    x = clapper(2.0, [(0, 0.9)], 17, ((1480, 1.0, 0.22), (2230, 0.5, 0.15), (3890, 0.6, 0.12), (5600, 0.25, 0.06)), 1.0)
+    return announced(wrap(x, 2 * RATE), 0.85)
+
+
+def ann_electric():
+    """Electricity: the panel buzzer, without a break. 3 s."""
+    return announced(unbroken(panel_buzzer, 3.0), 0.8, wet=0.25)
+
+
+def ann_bypass():
+    """The trip chain is open or bypassed: a tone module by turns at 800 and 640 Hz. 2 s."""
+    t = t_of(2.0)
+    return announced(module(t, 800, [(0, 0.5), (1.0, 0.5)]) + module(t, 640, [(0.5, 0.5), (1.5, 0.5)]), 0.75)
+
+
+def ann_level():
+    """Reactor level low: a plain 560 Hz horn, two pulls and a wait. 1.9 s."""
+    t = t_of(1.9)
+    x = horn(t, 560, [(1120, 110, 0.6), (2240, 180, 0.4)])
+    return announced(x * gate(t, [(0, 0.3), (0.45, 0.5)], attack=0.01, release=0.03))
+
+
+def ann_exhaust():
+    """Exhaust backing up: the panel buzzer in two short pulls. 2.2 s."""
+    return announced(panel_buzzer(2.2) * gate(t_of(2.2), [(0, 0.4), (0.6, 0.4)], attack=0.015, release=0.04), 0.85, wet=0.25)
+
+
+def ann_signal():
+    """Nothing on the line: a rough tone, short and quick, two and a half times a second. 2 s."""
+    t = t_of(2.0)
+    x = np.sign(np.sin(2 * np.pi * 370 * t)) * (0.7 + 0.3 * np.sign(np.sin(2 * np.pi * 55 * t)))
+    return announced(x * gate(t, [(k * 0.4, 0.17) for k in range(5)], attack=0.004, release=0.008), 0.65)
+
+
+NEW_TONES = ('turbine', 'overspeed', 'valve', 'rod', 'electric', 'bypass', 'level', 'exhaust', 'signal')
 
 # ── The Reactor Trip Breaker: an old, rusty switchgear cabinet ──────────────────
 
@@ -948,6 +1102,8 @@ if __name__ == '__main__':
     save('locator_beep', locator_beep())
 
     for name in ('scram', 'breach', 'heat', 'pressure', 'water', 'pump', 'surge', 'chime'):
+        save('annunciator_' + name, globals()['ann_' + name]())
+    for name in NEW_TONES:
         save('annunciator_' + name, globals()['ann_' + name]())
     for name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel'):
         save_variants(name)

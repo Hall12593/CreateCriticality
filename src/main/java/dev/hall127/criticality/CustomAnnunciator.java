@@ -77,7 +77,10 @@ public final class CustomAnnunciator {
     private CustomAnnunciator() {}
 
     static final int COLS = 2, ROWS = 4, WINDOWS = COLS * ROWS;
-    static final int MAX_TEXT = 16, MAX_LINKS = 32, TONES = 8, COLOURS_COUNT = 5;
+    private static final int CHIME = 7;
+    /** How "none" is saved: there were eight tones once, and it came after them. Later tones are saved one higher. */
+    private static final int SAVED_NONE = 8;
+    static final int MAX_TEXT = 16, MAX_LINKS = 32, TONES = 17, COLOURS_COUNT = 5;
     private static final int MOST_BLOCKS = 256, MOST_MACHINES = 400;
     /** Half seconds a machine must be out of reach to count as lost: chunks load in their own time. */
     private static final int LOST_AFTER = 6;
@@ -112,7 +115,7 @@ public final class CustomAnnunciator {
         String top = "", bottom = "";
         int colour = 1;
         /** Its tone, or TONES for none. */
-        int tone = TONES - 1;
+        int tone = CHIME;
         /** Only lights, with nothing to acknowledge. */
         boolean status;
         /** Every machine must meet the condition, not just one. */
@@ -139,7 +142,7 @@ public final class CustomAnnunciator {
             tag.putString("Top", top);
             tag.putString("Bottom", bottom);
             tag.putByte("Colour", (byte) colour);
-            tag.putByte("Tone", (byte) tone);
+            tag.putByte("Tone", (byte) (tone == TONES ? SAVED_NONE : tone < SAVED_NONE ? tone : tone + 1));
             tag.putBoolean("Status", status);
             tag.putBoolean("All", all);
             tag.putString("When", when.name());
@@ -157,7 +160,8 @@ public final class CustomAnnunciator {
             w.top = cut(tag.getString("Top"));
             w.bottom = cut(tag.getString("Bottom"));
             w.colour = Mth.clamp(tag.getByte("Colour"), 0, COLOURS_COUNT - 1);
-            w.tone = Mth.clamp(tag.getByte("Tone"), 0, TONES);
+            int tone = Mth.clamp(tag.getByte("Tone"), 0, TONES);
+            w.tone = tone == SAVED_NONE ? TONES : tone < SAVED_NONE ? tone : tone - 1;
             w.status = tag.getBoolean("Status");
             w.all = tag.getBoolean("All");
             for (When when : When.values()) if (when.name().equals(tag.getString("When"))) w.when = when;
