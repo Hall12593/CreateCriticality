@@ -103,6 +103,8 @@ final class GasCentrifuge {
         public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
             super.onPlace(state, level, pos, old, moving);
             IndustrialPipes.changed();
+            // Turned with a wrench, its ends are elsewhere: pipes have to ask for them again
+            if (old.is(this)) level.invalidateCapabilities(pos);
         }
 
         @Override
