@@ -50,9 +50,18 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
      * A rod's history, as it rides on the item. Fresh rods carry none. Iodine and xenon are as
      * they stood at decayAt, and decay on from there.
      */
-    public record Fuel(float burnup, float decay, long decayAt, float iodine, float xenon, boolean mox) {
+    public record Fuel(float burnup, float decay, long decayAt, float iodine, float xenon, boolean mox, int grade) {
+        public Fuel {
+            grade = Math.clamp(grade, Enrichment.LOWEST, Enrichment.HIGHEST);
+        }
+
         public Fuel(float burnup, float decay, long decayAt) {
-            this(burnup, decay, decayAt, 0f, 0f, false);
+            this(burnup, decay, decayAt, 0f, 0f, false, Enrichment.LOWEST);
+        }
+
+        /** An unused rod of a grade: always the same, so such rods stack. */
+        static Fuel fresh(int grade) {
+            return new Fuel(0f, 0f, 0L, 0f, 0f, false, grade);
         }
 
         public static final Codec<Fuel> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -61,10 +70,16 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
                 Codec.LONG.fieldOf("decay_at").forGetter(Fuel::decayAt),
                 Codec.FLOAT.optionalFieldOf("iodine", 0f).forGetter(Fuel::iodine),
                 Codec.FLOAT.optionalFieldOf("xenon", 0f).forGetter(Fuel::xenon),
-                Codec.BOOL.optionalFieldOf("mox", false).forGetter(Fuel::mox)).apply(i, Fuel::new));
-        public static final StreamCodec<ByteBuf, Fuel> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.FLOAT, Fuel::burnup, ByteBufCodecs.FLOAT, Fuel::decay, ByteBufCodecs.VAR_LONG, Fuel::decayAt,
-                ByteBufCodecs.FLOAT, Fuel::iodine, ByteBufCodecs.FLOAT, Fuel::xenon, ByteBufCodecs.BOOL, Fuel::mox, Fuel::new);
+                Codec.BOOL.optionalFieldOf("mox", false).forGetter(Fuel::mox),
+                // Rods from before there were grades have none written, and are of the lowest
+                Codec.INT.optionalFieldOf("grade", Enrichment.LOWEST).forGetter(Fuel::grade)).apply(i, Fuel::new));
+        // By hand: composite takes six fields at most
+        public static final StreamCodec<ByteBuf, Fuel> STREAM_CODEC = StreamCodec.of((buf, fuel) -> {
+            buf.writeFloat(fuel.burnup).writeFloat(fuel.decay);
+            ByteBufCodecs.VAR_LONG.encode(buf, fuel.decayAt);
+            buf.writeFloat(fuel.iodine).writeFloat(fuel.xenon).writeBoolean(fuel.mox).writeByte(fuel.grade);
+        }, buf -> new Fuel(buf.readFloat(), buf.readFloat(), ByteBufCodecs.VAR_LONG.decode(buf),
+                buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readByte()));
 
         /** Decay heat at game time now. */
         public float decayAt(long now) {
@@ -92,6 +107,8 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
      * neutrons from the control rods and the xenon, and is hotter and more radioactive spent.
      */
     boolean mox;
+    /** How far its uranium is enriched, in percent: 3, 4 or 5 (Enrichment). MOX has no grades. */
+    int grade = Enrichment.LOWEST;
     /** What the client was last sent, so a rod is synced only when the goggles would show a change. */
     private int sentBurnup = -1, sentDecay = -1;
 
@@ -128,8 +145,16 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
 
     /** MOX loses less as it burns: the uranium in it breeds new plutonium as the old burns away. */
     static float reactivity(float burnup, boolean mox) {
-        float slope = mox ? 0.02f : 0.03f;
-        if (burnup <= 1f) return 1f - slope * burnup;
+        return reactivity(burnup, mox, Enrichment.LOWEST);
+    }
+
+    /**
+     * Fuel of a higher grade starts out stronger, and has burnt down to the same as any other by the
+     * end of its longer life. The control rods have to hold what it has more until then.
+     */
+    static float reactivity(float burnup, boolean mox, int grade) {
+        float slope = mox ? 0.02f : 0.03f, extra = Enrichment.extra(grade);
+        if (burnup <= 1f) return 1f + extra - (slope + extra) * burnup;
         return Math.max(0.45f, 1f - slope - 0.15f * (burnup - 1f));
     }
 
@@ -149,7 +174,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
             xenon = Math.max(0f, x + dt * (ReactorControllerBlockEntity.XENON_MADE * l + ReactorControllerBlockEntity.IODINE_DECAY * i
                     - (ReactorControllerBlockEntity.XENON_DECAY + ReactorControllerBlockEntity.XENON_BURN * l) * x));
         }
-        burnup += Math.max(0f, load) * ticks / lifeTicks();
+        burnup += Math.max(0f, load) * ticks / (lifeTicks() * Enrichment.life(grade));
         float d = decayNow(decay, decayAt, now, mox);
         if (load > d) d += (load - d) * Math.min(1f, ticks / DECAY_BUILD);
         decay = d;
@@ -194,7 +219,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
     }
 
     Fuel fuel() {
-        return new Fuel(burnup, decay, decayAt, iodine, xenon, mox);
+        return new Fuel(burnup, decay, decayAt, iodine, xenon, mox, grade);
     }
 
     // ── Saving, syncing and the item ─────────────────────────────────────────
@@ -208,6 +233,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         tag.putFloat("Iodine", iodine);
         tag.putFloat("Xenon", xenon);
         if (mox) tag.putBoolean("Mox", true);
+        if (grade != Enrichment.LOWEST) tag.putInt("Grade", grade);
     }
 
     @Override
@@ -220,6 +246,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         xenon = tag.getFloat("Xenon");
         poisonKnown = tag.contains("Xenon");
         mox = tag.getBoolean("Mox");
+        grade = tag.contains("Grade") ? Math.clamp(tag.getInt("Grade"), Enrichment.LOWEST, Enrichment.HIGHEST) : Enrichment.LOWEST;
     }
 
     @Override
@@ -245,6 +272,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         iodine = fuel.iodine();
         xenon = fuel.xenon();
         mox = fuel.mox();
+        grade = fuel.grade();
         poisonKnown = true;
     }
 
@@ -252,6 +280,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         if (irradiated()) components.set(Criticality.FUEL.get(), fuel());
+        else if (grade != Enrichment.LOWEST) components.set(Criticality.FUEL.get(), Fuel.fresh(grade));
     }
 
     /**
@@ -271,6 +300,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         tag.remove("Iodine");
         tag.remove("Xenon");
         tag.remove("Mox");
+        tag.remove("Grade");
     }
 
     // ── Reading it ───────────────────────────────────────────────────────────
@@ -285,11 +315,12 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
     /** Burnup, what is left and decay heat, for the goggles and the item's tooltip. */
     static void describe(List<Component> lines, Fuel fuel, long now, String indent) {
         if (fuel.mox()) lines.add(Component.literal(indent).append(Component.translatable("criticality.fuel.mox").withStyle(ChatFormatting.GOLD)));
+        else lines.add(Component.literal(indent).append(Component.translatable("criticality.fuel.grade", fuel.grade()).withStyle(ChatFormatting.AQUA)));
         int percent = Math.round(fuel.burnup() * 100f);
         ChatFormatting colour = fuel.burnup() >= 1f ? ChatFormatting.RED : fuel.burnup() >= 0.85f ? ChatFormatting.GOLD : ChatFormatting.GREEN;
         lines.add(Component.literal(indent).append(Component.translatable("criticality.fuel.burnup", percent).withStyle(colour)));
         if (fuel.burnup() < 1f) {
-            float days = (1f - fuel.burnup()) * Realism.shownFuelLife();
+            float days = (1f - fuel.burnup()) * Realism.shownFuelLife() * Enrichment.life(fuel.grade());
             lines.add(Component.literal(indent).append(Component.translatable("criticality.fuel.left",
                     String.format("%.0f", days), String.format("%.1f", days / 3f)).withStyle(ChatFormatting.GRAY)));
         } else {

@@ -1,0 +1,15 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    {
+      "type": "neoforge:single",
+      "amount": 1000,
+      "fluid": "criticality:uranium_hexafluoride_7"
+    }
+  ],
+  "results": [
+    {
+      "id": "criticality:enriched_uranium_5"
+    }
+  ]
+}

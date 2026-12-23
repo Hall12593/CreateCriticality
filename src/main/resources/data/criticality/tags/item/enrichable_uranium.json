@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "criticality:yellowcake",
+    "criticality:reprocessed_uranium"
+  ]
+}

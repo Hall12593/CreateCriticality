@@ -86,7 +86,10 @@ public class UraniumFuelRod extends Block implements SimpleWaterloggedBlock, IBE
     /** Picking a rod keeps its history, so a spent one is not passed off as fresh. */
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
-        return itemFor(state);
+        ItemStack stack = itemFor(state);
+        if (level.getBlockEntity(pos) instanceof FuelRodBlockEntity rod && rod.grade != Enrichment.LOWEST)
+            stack.set(Criticality.FUEL.get(), state.getValue(SPENT) ? rod.fuel() : FuelRodBlockEntity.Fuel.fresh(rod.grade));
+        return stack;
     }
 
     @Override

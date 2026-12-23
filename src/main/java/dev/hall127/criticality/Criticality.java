@@ -1238,10 +1238,15 @@ public class Criticality {
                 output.accept(CRUSHED_URANIUM.get());
                 output.accept(YELLOWCAKE.get());
                 output.accept(BORON_CARBIDE.get());
-                output.accept(ENRICHED_URANIUM_NUGGET.get());
+                output.accept(Enrichment.FLUORITE.get());
+                output.accept(Enrichment.GAS_CENTRIFUGE_ITEM.get());
                 output.accept(ENRICHED_URANIUM.get());
+                output.accept(Enrichment.ENRICHED_URANIUM_4.get());
+                output.accept(Enrichment.ENRICHED_URANIUM_5.get());
                 output.accept(DEPLETED_URANIUM.get());
                 output.accept(URANIUM_FUEL_ROD_ITEM.get());
+                output.accept(Enrichment.rod(4));
+                output.accept(Enrichment.rod(5));
                 output.accept(MOX_FUEL_ROD_ITEM.get());
                 output.accept(COOLED_SPENT_FUEL.get());
                 output.accept(SPENT_FUEL_PELLETS.get());
@@ -1372,6 +1377,7 @@ public class Criticality {
     // The constructor for the mod class is the first code that is run when your mod is loaded.
     // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
     public Criticality(IEventBus modEventBus, ModContainer modContainer) {
+        Enrichment.init();
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener((net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent event) ->

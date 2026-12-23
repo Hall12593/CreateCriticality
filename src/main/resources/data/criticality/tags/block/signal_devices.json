@@ -7,6 +7,7 @@
     "criticality:pressurizer",
     "criticality:steam_generator",
     "criticality:pressurizer_heater",
+    "criticality:gas_centrifuge",
     "criticality:rod_lever",
     "criticality:control_rod_drive",
     "criticality:reactor_computer",

@@ -1,0 +1,15 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    {
+      "item": "minecraft:calcite"
+    }
+  ],
+  "processing_time": 250,
+  "results": [
+    {
+      "id": "criticality:fluorite",
+      "chance": 0.4
+    }
+  ]
+}

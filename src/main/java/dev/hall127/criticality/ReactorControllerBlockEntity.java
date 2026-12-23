@@ -210,6 +210,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private float[] share = new float[0];
     /** Burnup of the fuel, in rated lives: the average and the most burnt rod (synced). */
     float burnupAverage, burnupMost;
+    /** The fuel's rated life on average, in lives of 3 percent rods (Enrichment.life). */
+    private float ratedLife = 1f;
     /** Average burnup past which the FUEL BURNUP window lights: time to plan a refuel. */
     static final float BURNUP_WARN = 0.9f;
     private float[] solvedStrength;
@@ -993,15 +995,17 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         float[] strength = new float[cells.length];
         boolean[] mox = new boolean[cells.length];
         java.util.Arrays.fill(strength, 1f);
-        float burnSum = 0f, burnMost = 0f;
+        float burnSum = 0f, burnMost = 0f, lives = 0f;
         for (BlockPos pos : fuel) {
             if (!(level.getBlockEntity(pos) instanceof FuelRodBlockEntity rod)) continue;
-            strength[index(pos, ny, nz)] = Math.round(FuelRodBlockEntity.reactivity(rod.burnup, rod.mox) * 1000f) / 1000f;
+            strength[index(pos, ny, nz)] = Math.round(FuelRodBlockEntity.reactivity(rod.burnup, rod.mox, rod.grade) * 1000f) / 1000f;
             mox[index(pos, ny, nz)] = rod.mox;
             burnSum += rod.burnup;
+            lives += Enrichment.life(rod.grade);
             burnMost = Math.max(burnMost, rod.burnup);
         }
         burnupAverage = fuel.isEmpty() ? 0f : burnSum / fuel.size();
+        ratedLife = lives > 0f ? lives / fuel.size() : 1f;
         if (fuel.isEmpty()) iodine = xenon = 0f;
         burnupMost = burnMost;
         // Rods held or moving by a drive are an entity, not blocks, and can stop between two
@@ -1143,7 +1147,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     /** MC days of full power the fuel has left before its average reaches its rated life. */
     float fuelDaysLeft() {
-        return Math.max(0f, 1f - burnupAverage) * Realism.shownFuelLife();
+        return Math.max(0f, 1f - burnupAverage) * Realism.shownFuelLife() * ratedLife;
     }
 
     /** Kind of each column seen from above, and for rod columns how far the rods are in. */
@@ -1771,6 +1775,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             tag.putFloat("BurnupAverage", burnupAverage);
             tag.putFloat("BurnupMost", burnupMost);
             tag.putFloat("MoxShare", moxShare);
+            tag.putFloat("RatedLife", ratedLife);
         }
         tag.putFloat("WaterTemp", waterTemp);
         tag.putFloat("WaterHeight", waterHeight);
@@ -1855,6 +1860,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             burnupAverage = tag.getFloat("BurnupAverage");
             burnupMost = tag.getFloat("BurnupMost");
             moxShare = tag.getFloat("MoxShare");
+            ratedLife = tag.getFloat("RatedLife");
             keptCapped = tag.getBoolean("KeptCapped");
         }
         if (!clientPacket) {

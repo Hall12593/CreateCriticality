@@ -44,6 +44,7 @@
     "criticality:pressurizer",
     "criticality:steam_generator",
     "criticality:pressurizer_heater",
+    "criticality:gas_centrifuge",
     "criticality:check_valve",
     "criticality:relief_valve",
     "criticality:reactor_data_port",

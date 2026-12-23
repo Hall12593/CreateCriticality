@@ -1,0 +1,83 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "c:plates/iron"
+  },
+  "loops": 1,
+  "results": [
+    {
+      "id": "criticality:uranium_fuel_rod",
+      "components": {
+        "criticality:fuel": {
+          "burnup": 0.0,
+          "decay": 0.0,
+          "decay_at": 0,
+          "grade": 5
+        }
+      }
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_uranium_fuel_rod"
+        },
+        {
+          "item": "criticality:enriched_uranium_5"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_uranium_fuel_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_uranium_fuel_rod"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_uranium_fuel_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_uranium_fuel_rod"
+        },
+        {
+          "tag": "c:plates/iron"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_uranium_fuel_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "criticality:incomplete_uranium_fuel_rod"
+        }
+      ],
+      "results": [
+        {
+          "id": "criticality:incomplete_uranium_fuel_rod"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "criticality:incomplete_uranium_fuel_rod"
+  }
+}

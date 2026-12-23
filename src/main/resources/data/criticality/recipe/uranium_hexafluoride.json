@@ -1,0 +1,27 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "heated",
+  "ingredients": [
+    {
+      "item": "criticality:fluorite"
+    },
+    {
+      "tag": "criticality:enrichable_uranium"
+    },
+    {
+      "tag": "criticality:enrichable_uranium"
+    },
+    {
+      "tag": "criticality:enrichable_uranium"
+    },
+    {
+      "tag": "criticality:enrichable_uranium"
+    }
+  ],
+  "results": [
+    {
+      "id": "criticality:uranium_hexafluoride",
+      "amount": 400
+    }
+  ]
+}

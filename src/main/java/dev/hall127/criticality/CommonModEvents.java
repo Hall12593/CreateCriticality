@@ -133,6 +133,10 @@ public class CommonModEvents {
                 (be, side) -> be.handler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.NITROGEN_GENERATOR_BE.get(),
                 (be, side) -> be.handler(side));
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Enrichment.GAS_CENTRIFUGE_BE.get(),
+                (be, side) -> be.handler(side));
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, Enrichment.GAS_CENTRIFUGE_BE.get(),
+                (be, side) -> be.items);
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.DECONTAMINATION_SHOWER_BE.get(),
                 (be, side) -> be.handler());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, Criticality.PRESSURE_TANK_BE.get(),
@@ -184,6 +188,7 @@ public class CommonModEvents {
             BlockStressValues.IMPACTS.register(Criticality.PLANT_ANCHOR.get(), () -> 16.0);
             BlockStressValues.IMPACTS.register(Criticality.NITROGEN_GENERATOR.get(), () -> NitrogenGenerator.STRESS);
             BlockStressValues.IMPACTS.register(Criticality.PRESSURIZER_HEATER.get(), () -> Pressurizer.HeaterBlockEntity.STRESS);
+            BlockStressValues.IMPACTS.register(Enrichment.GAS_CENTRIFUGE.get(), () -> GasCentrifuge.STRESS);
             BlockStressValues.IMPACTS.register(Criticality.RADIO_BASE.get(), () -> 8.0);
         });
     }

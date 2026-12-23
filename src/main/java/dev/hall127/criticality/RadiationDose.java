@@ -277,7 +277,7 @@ public final class RadiationDose {
                 : stack.is(Criticality.YELLOWCAKE.get()) ? 0.5f
                 : stack.is(Criticality.CRUSHED_URANIUM.get()) ? 1f
                 : stack.is(Criticality.DEPLETED_URANIUM.get()) ? 0.5f
-                : stack.is(Criticality.ENRICHED_URANIUM.get()) ? 18f
+                : stack.is(Criticality.ENRICHED_URANIUM.get()) || stack.is(Enrichment.ENRICHED_URANIUM_4.get()) || stack.is(Enrichment.ENRICHED_URANIUM_5.get()) ? 18f
                 : stack.is(Criticality.ENRICHED_URANIUM_NUGGET.get()) ? 2f
                 : stack.is(Criticality.SOLID_CORIUM_ITEM.get()) ? 50f * SolidCoriumBlock.strength(stack)
                 // Reprocessing: a rod's 120 shared out between what it is split into

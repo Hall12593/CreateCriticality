@@ -50,6 +50,8 @@ public class FuelRodItem extends BlockItem {
     public Component getName(ItemStack stack) {
         FuelRodBlockEntity.Fuel fuel = stack.get(Criticality.FUEL.get());
         if (spent && fuel != null && fuel.mox()) return Component.translatable("item." + Criticality.MODID + ".spent_mox_fuel_rod");
+        if (!spent && !mox && fuel != null && fuel.grade() > Enrichment.LOWEST)
+            return Component.translatable("item." + Criticality.MODID + ".graded_fuel_rod", super.getName(stack), fuel.grade());
         return super.getName(stack);
     }
 
@@ -59,8 +61,11 @@ public class FuelRodItem extends BlockItem {
         FuelRodBlockEntity.Fuel fuel = stack.get(Criticality.FUEL.get());
         if (fuel == null && spent) fuel = new FuelRodBlockEntity.Fuel(1f, 0f, 0L);
         if (fuel == null && mox) lines.add(Component.translatable("criticality.fuel.mox").withStyle(net.minecraft.ChatFormatting.GOLD));
-        if (fuel == null) {
-            float days = Realism.shownFuelLife();
+        // A new rod of a higher grade carries a history too, for the grade alone
+        int grade = fuel == null ? Enrichment.LOWEST : fuel.grade();
+        if (fuel == null || fuel.equals(FuelRodBlockEntity.Fuel.fresh(grade))) {
+            if (!mox) lines.add(Component.translatable("criticality.fuel.grade", grade).withStyle(net.minecraft.ChatFormatting.AQUA));
+            float days = Realism.shownFuelLife() * Enrichment.life(grade);
             lines.add(Component.translatable("criticality.fuel.fresh",
                     String.format("%.0f", days), String.format("%.0f", days / 3f)).withStyle(net.minecraft.ChatFormatting.GRAY));
             return;
@@ -79,7 +84,8 @@ public class FuelRodItem extends BlockItem {
         // plain) is a fresh rod again, so it stacks
         if (!spent && fuel.burnup() < 1e-5f
                 && fuel.decayAt(level.getGameTime()) < 1e-3f && fuel.xenon() < 0.01f && fuel.iodine() < 0.01f) {
-            stack.remove(Criticality.FUEL.get());
+            if (fuel.grade() == Enrichment.LOWEST) stack.remove(Criticality.FUEL.get());
+            else if (!fuel.equals(FuelRodBlockEntity.Fuel.fresh(fuel.grade()))) stack.set(Criticality.FUEL.get(), FuelRodBlockEntity.Fuel.fresh(fuel.grade()));
             return;
         }
         if (!(entity instanceof ServerPlayer player) || player.isCreative() || player.isSpectator()) return;
