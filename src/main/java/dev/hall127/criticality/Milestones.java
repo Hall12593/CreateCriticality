@@ -111,6 +111,10 @@ public final class Milestones {
         boolean suit = true;
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) suit &= Criticality.isHazmat(player.getItemBySlot(slot));
         if (suit) reached(player, "suit");
+        if (!player.isSpectator() && Contamination.enabled()) {
+            float[] ground = Contamination.measure(player, player.position().add(0, player.getBbHeight() * 0.6, 0));
+            if (ground[0] + ground[1] >= Contamination.DEADLY_TO_PLANTS) reached(player, "metal_taste");
+        }
         if (player.isCreative() || player.isSpectator() || !player.isAlive()) {
             FEET.remove(player);
             return;

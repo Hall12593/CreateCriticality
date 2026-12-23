@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:geiger",
+  "display": {
+    "icon": {
+      "id": "criticality:lead_nugget"
+    },
+    "title": {
+      "translate": "advancement.criticality.metal_taste"
+    },
+    "description": {
+      "translate": "advancement.criticality.metal_taste.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "metal_taste"
+      }
+    }
+  }
+}

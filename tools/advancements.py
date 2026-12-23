@@ -27,9 +27,9 @@ ALL = {
     'reprocessed': ('fuel_pool', 'reprocessed_uranium', "Waste Not, Want Not!", "Get uranium back out of spent fuel. It was still good!", has('reprocessed_uranium'), 'goal', 50, False),
     # Reactor
     'reactor': ('root', 'reactor_controller', "Some Assembly Required", "Finish building a reactor. Any parts left over? Hopefully not...", reached('reactor'), 'task', 0, False),
-    'critical': ('reactor', 'boron_control_rod', "It's Supposed to Do That!", "Bring a reactor to criticality. Relax, that's the good kind!", reached('critical'), 'task', 0, False),
+    'critical': ('reactor', 'boron_control_rod', "Is it supposed to do that?", "Bring a reactor to criticality. Relax, that's the good kind!", reached('critical'), 'task', 0, False),
     'steam': ('critical', 'steam_bucket', "The World's Most Expensive Kettle", "Make steam in a reactor. All of this just to boil water?!", reached('steam'), 'task', 0, False),
-    'steady': ('steam', 'reactor_computer', "Look, Mom, No Hands!", "Let the automatic rods hold the steam on target for a whole minute. Don't touch anything!", reached('steady'), 'challenge', 100, False),
+    'steady': ('steam', 'reactor_computer', "Look Mom! No hands!", "Let the automatic rods hold the steam on target for a whole minute. Don't touch anything!", reached('steady'), 'challenge', 100, False),
     'scram': ('critical', 'scram_button', "NOPE!", "Be there when a reactor SCRAMs. Rods in, everybody breathe...", reached('scram'), 'task', 0, False),
     # Turbine
     'turbine': ('steam', 'turbine_bearing', "Blade Runner", "Finish building a turbine. Mind your fingers!", reached('turbine'), 'task', 0, False),
@@ -47,6 +47,7 @@ ALL = {
     'geiger': ('root', 'geiger_counter', "Click. Click. Clickclickclick!", "Make a Geiger Counter. If it gets louder, walk the other way!", has('geiger_counter'), 'task', 0, False),
     'suit': ('geiger', 'hazmat_helmet', "Dressed to Not Kill", "Put on a full hazmat suit. Yellow really is your colour!", reached('suit'), 'task', 0, False),
     'iodine': ('geiger', 'potassium_iodide', "Doctor's Orders!", "Have a Potassium Iodide tablet in you before the radioactive iodine gets there. Good thinking!", reached('iodine'), 'goal', 50, False),
+    'metal_taste': ('geiger', 'lead_nugget', "Mmmm metal taste", "Walk into a contaminated zone. Why does the air taste like coins?!", reached('metal_taste'), 'task', 0, False),
     'clean': ('suit', 'contamination_monitor', "Squeaky Clean!", "Pass a Contamination Monitor. No glowing? Off you go!", reached('clean'), 'task', 0, False),
     'washed': ('clean', 'decontamination_shower', "Rub-a-Dub-Dub!", "Wash every last bit of radioactive dust off in a Decontamination Shower. Behind the ears too!", reached('washed'), 'task', 0, False),
     # Not shown until they are done
