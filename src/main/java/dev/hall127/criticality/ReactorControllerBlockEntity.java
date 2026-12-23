@@ -1287,6 +1287,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             }
         }
         pumpsRunning = running;
+        // The pumps of its loops push the water through the core on its way round
+        for (float coolant : loop.generators.values()) pumped += coolant / IndustrialPumpBlockEntity.FULL_FLOW;
         float targetFlow = wetFuel > 0 ? Math.min(1f, pumped * PUMP_FUEL / wetFuel) : 0f;
         flow += (targetFlow - flow) * 0.02f;
         float boiling = loop.generators.isEmpty() && !loop.pressurised() ? steamRate : bubbles;
