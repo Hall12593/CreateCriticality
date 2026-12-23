@@ -11,10 +11,15 @@ it isn't.
 Create's in-game Ponder documentation (hold **W** over a machine's item) walks you through it,
 from the first fuel rod to the full plant.
 
+A reactor can boil its own water and send the steam straight to the turbines, or stay under pressure
+with a Pressurizer and make clean steam in Steam Generators. Its fuel comes from uranium you enrich in
+rows of Gas Centrifuges, to 3, 4 or 5 percent.
+
 Requires Minecraft 1.21.1, NeoForge and Create 6.0.10 or newer.
 
-Works with Create: Power Grid (0.6.2 or a later 0.6), which is optional: with it, pump motors have terminals and run
-from your electric grid, and the control room reads its generators, transformers, batteries and breakers.
+Works with Create: Power Grid (0.6.2 or a later 0.6), which is optional: with it, pumps, control rod drives,
+Pressurizer Heaters and the plant's other motors have terminals and run from your electric grid, and the
+control room reads its generators, transformers, batteries and breakers.
 
 ## Contributing
 
