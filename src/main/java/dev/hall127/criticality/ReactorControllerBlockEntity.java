@@ -165,6 +165,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     int mode = MODE_SHUTDOWN;
     // Its settings, set on the computer itself
     boolean autoControl = true, autoScram = true, tripPrompt = true, tripFuel = true, tripWater = true, tripPressure = true;
+    /** Seconds the automatic rods have held the steam on target. */
+    int steadyFor;
     int fuelLimit = 900, waterLimit = 50, pressureLimit = 100;
     /** Steam made per tick the auto rods steer for in Running; 0 holds the power where it is. */
     int powerTarget;
@@ -885,6 +887,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         driveAuto();
         if (level.getGameTime() % 20 == 0) countDropped();
         if (level.getGameTime() % 20 == 5) reliefOpen = relief();
+        if (level.getGameTime() % 20 == 6) Milestones.look(this);
         int signal = Math.min(15, (int) (fuelTemp / MELTDOWN_TEMP * 15));
         if (signal != lastSignal) {
             lastSignal = signal;

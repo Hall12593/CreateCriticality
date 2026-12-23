@@ -1,0 +1,24 @@
+{
+  "parent": "criticality:printout",
+  "display": {
+    "icon": {
+      "id": "criticality:log_recorder"
+    },
+    "title": {
+      "translate": "advancement.criticality.not_me"
+    },
+    "description": {
+      "translate": "advancement.criticality.not_me.description"
+    },
+    "frame": "task",
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "not_me"
+      }
+    }
+  }
+}

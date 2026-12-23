@@ -475,7 +475,10 @@ public final class RadiationDose {
         float unfiltered = (1f - Hazmat.filter(player)) * seconds * scale;
         float iodine = (fumes * FUMES_IODINE + fluid * FLUID_IODINE) * unfiltered;
         // A thyroid full of ordinary iodine has no room for more
-        if (player.hasEffect(Criticality.IODINE_PROTECTION)) iodine *= 0.02f;
+        if (player.hasEffect(Criticality.IODINE_PROTECTION)) {
+            if (iodine > 0f) Milestones.reached(player, "iodine");
+            iodine *= 0.02f;
+        }
         float caesium = (fumes * FUMES_CAESIUM + fluid * FLUID_CAESIUM + r.ground * GROUND_CAESIUM
                 + BodyDust.total(player) * BODY_CAESIUM) * unfiltered;
         float dust = dustAround(player) * unfiltered;

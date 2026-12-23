@@ -1,0 +1,27 @@
+{
+  "parent": "criticality:suit",
+  "display": {
+    "icon": {
+      "id": "criticality:corium_bucket"
+    },
+    "title": {
+      "translate": "advancement.criticality.elephants_foot"
+    },
+    "description": {
+      "translate": "advancement.criticality.elephants_foot.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "elephants_foot"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

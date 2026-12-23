@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:clean",
+  "display": {
+    "icon": {
+      "id": "criticality:decontamination_shower"
+    },
+    "title": {
+      "translate": "advancement.criticality.washed"
+    },
+    "description": {
+      "translate": "advancement.criticality.washed.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "washed"
+      }
+    }
+  }
+}

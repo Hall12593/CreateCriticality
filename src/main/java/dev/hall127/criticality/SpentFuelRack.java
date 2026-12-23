@@ -178,6 +178,7 @@ public final class SpentFuelRack {
 
             @Override
             protected void onContentsChanged(int slot) {
+                if (level != null && getStackInSlot(slot).is(Criticality.SPENT_FUEL_ROD.get())) Milestones.near(level, worldPosition, "fuel_pool");
                 changed();
             }
         };

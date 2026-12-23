@@ -1,0 +1,26 @@
+{
+  "parent": "criticality:fuel_pool",
+  "display": {
+    "icon": {
+      "id": "criticality:dry_cask"
+    },
+    "title": {
+      "translate": "advancement.criticality.dry_cask"
+    },
+    "description": {
+      "translate": "advancement.criticality.dry_cask.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "dry_cask"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

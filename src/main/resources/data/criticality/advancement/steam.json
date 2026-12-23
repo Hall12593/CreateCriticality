@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:critical",
+  "display": {
+    "icon": {
+      "id": "criticality:steam_bucket"
+    },
+    "title": {
+      "translate": "advancement.criticality.steam"
+    },
+    "description": {
+      "translate": "advancement.criticality.steam.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "steam"
+      }
+    }
+  }
+}

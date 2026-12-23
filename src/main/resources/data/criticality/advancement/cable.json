@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:reactor",
+  "display": {
+    "icon": {
+      "id": "criticality:signal_cable"
+    },
+    "title": {
+      "translate": "advancement.criticality.cable"
+    },
+    "description": {
+      "translate": "advancement.criticality.cable.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "cable"
+      }
+    }
+  }
+}

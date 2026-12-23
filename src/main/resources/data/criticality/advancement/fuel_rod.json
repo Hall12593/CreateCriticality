@@ -1,0 +1,27 @@
+{
+  "parent": "criticality:root",
+  "display": {
+    "icon": {
+      "id": "criticality:uranium_fuel_rod"
+    },
+    "title": {
+      "translate": "advancement.criticality.fuel_rod"
+    },
+    "description": {
+      "translate": "advancement.criticality.fuel_rod.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "criticality:uranium_fuel_rod"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "parent": "criticality:full_speed",
+  "display": {
+    "icon": {
+      "id": "criticality:precision_turbine_rotor_blade"
+    },
+    "title": {
+      "translate": "advancement.criticality.big_turbine"
+    },
+    "description": {
+      "translate": "advancement.criticality.big_turbine.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "big_turbine"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

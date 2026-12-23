@@ -1,0 +1,28 @@
+{
+  "parent": "criticality:cable",
+  "display": {
+    "icon": {
+      "id": "criticality:mimic_board"
+    },
+    "title": {
+      "translate": "advancement.criticality.mimic_board"
+    },
+    "description": {
+      "translate": "advancement.criticality.mimic_board.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "criticality:mimic_board"
+          }
+        ]
+      }
+    }
+  }
+}

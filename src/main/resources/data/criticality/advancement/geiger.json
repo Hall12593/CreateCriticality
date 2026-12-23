@@ -1,0 +1,27 @@
+{
+  "parent": "criticality:root",
+  "display": {
+    "icon": {
+      "id": "criticality:geiger_counter"
+    },
+    "title": {
+      "translate": "advancement.criticality.geiger"
+    },
+    "description": {
+      "translate": "advancement.criticality.geiger.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "criticality:geiger_counter"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -135,6 +135,11 @@ public final class LogRecorder {
 
     // ── The clock ─────────────────────────────────────────────────────────────
 
+    /** The world's time of day, or with the sun held still by doDaylightCycle, its age: a clock that stands is no use in a log. */
+    static long time(Level level) {
+        return level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT) ? level.getDayTime() : level.getGameTime();
+    }
+
     /** The day, which turns at midnight as the hours do. */
     static long day(long time) {
         return Math.floorDiv(time + 6000, 24000L);
@@ -169,6 +174,7 @@ public final class LogRecorder {
     }
 
     static void scram(ReactorControllerBlockEntity reactor) {
+        Milestones.near(reactor.getLevel(), net.minecraft.world.phys.AABB.encapsulatingFullBlocks(reactor.minCorner(), reactor.maxCorner()), "scram");
         event(reactor, Component.translatable("criticality.log.scram", Component.translatable("criticality.scram." + reactor.scram)));
     }
 
@@ -263,6 +269,7 @@ public final class LogRecorder {
         public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             ItemStack stack = player.getItemInHand(hand);
             if (level.isClientSide()) LogScreen.open(log(stack));
+            else Milestones.read(player, lines(log(stack), level.registryAccess()));
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
 
@@ -286,6 +293,7 @@ public final class LogRecorder {
             player.displayClientMessage(Component.translatable("criticality.log.no_paper").withStyle(ChatFormatting.RED), true);
             return;
         }
+        Milestones.reached(player, "printout");
         player.getInventory().placeItemBackInInventory(printout(write(panel.lines, PRINTED, player.registryAccess())));
         player.level().playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 0.7f, 1.2f);
     }
@@ -417,9 +425,9 @@ public final class LogRecorder {
             long now = level.getGameTime();
             Line last = lines.isEmpty() ? null : lines.getLast();
             if (key != null && last != null && key.equals(lastKey) && who.equals(last.who) && now - lastAt <= MERGE)
-                lines.set(lines.size() - 1, new Line(last.number, level.getDayTime(), kind, who, what, last.before, after));
+                lines.set(lines.size() - 1, new Line(last.number, time(level), kind, who, what, last.before, after));
             else {
-                lines.add(new Line(count++, level.getDayTime(), kind, who, what, before, after));
+                lines.add(new Line(count++, time(level), kind, who, what, before, after));
                 if (lines.size() > KEPT) lines.removeFirst();
                 if (now - soundAt >= 6 || now < soundAt) {
                     soundAt = now;
@@ -445,7 +453,7 @@ public final class LogRecorder {
                 wired = cable;
                 look(server);
                 ranAt = now;
-                ranTime = level.getDayTime();
+                ranTime = time(level);
                 setChanged();
             }
             if (!dirty) return;

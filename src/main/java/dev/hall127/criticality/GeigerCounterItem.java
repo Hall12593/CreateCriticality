@@ -46,6 +46,7 @@ public class GeigerCounterItem extends Item {
         if (level.getGameTime() % 10 == 0) {
             ChatFormatting color = rate < 10f ? ChatFormatting.GREEN
                     : rate < 1000f ? ChatFormatting.YELLOW : ChatFormatting.RED;
+            if (rate >= 1f) Milestones.read(player, RadiationDose.formatRate(rate + background));
             player.displayClientMessage(
                     Component.literal("\u2622 " + RadiationDose.formatRate(rate + background)).withStyle(color), true);
         }

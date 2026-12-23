@@ -1,0 +1,26 @@
+{
+  "parent": "criticality:mimic_board",
+  "display": {
+    "icon": {
+      "id": "criticality:switch_lever"
+    },
+    "title": {
+      "translate": "advancement.criticality.many"
+    },
+    "description": {
+      "translate": "advancement.criticality.many.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "many"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

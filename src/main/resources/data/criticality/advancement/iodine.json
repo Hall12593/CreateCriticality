@@ -1,0 +1,26 @@
+{
+  "parent": "criticality:geiger",
+  "display": {
+    "icon": {
+      "id": "criticality:potassium_iodide"
+    },
+    "title": {
+      "translate": "advancement.criticality.iodine"
+    },
+    "description": {
+      "translate": "advancement.criticality.iodine.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "iodine"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

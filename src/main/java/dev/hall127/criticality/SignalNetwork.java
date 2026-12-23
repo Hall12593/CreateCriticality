@@ -746,6 +746,7 @@ public final class SignalNetwork extends SavedData {
             setFrom(stack, null);
             if (player == null || !player.getAbilities().instabuild) stack.shrink(wire.cost());
             net.add(wire);
+            Milestones.reached(player, "cable");
             level.playSound(null, pos, SoundEvents.LEASH_KNOT_PLACE, SoundSource.BLOCKS, 0.8f, 1f);
             tell(player, "connected", ChatFormatting.GREEN, wire.cost());
             return InteractionResult.SUCCESS;

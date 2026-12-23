@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:fuel_rod",
+  "display": {
+    "icon": {
+      "id": "criticality:spent_fuel_rack"
+    },
+    "title": {
+      "translate": "advancement.criticality.fuel_pool"
+    },
+    "description": {
+      "translate": "advancement.criticality.fuel_pool.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "fuel_pool"
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "parent": "criticality:scram",
+  "display": {
+    "icon": {
+      "id": "criticality:solid_corium"
+    },
+    "title": {
+      "translate": "advancement.criticality.safety_test"
+    },
+    "description": {
+      "translate": "advancement.criticality.safety_test.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "safety_test"
+      }
+    }
+  }
+}

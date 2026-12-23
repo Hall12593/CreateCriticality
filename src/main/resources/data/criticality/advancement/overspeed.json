@@ -1,0 +1,24 @@
+{
+  "parent": "criticality:trip",
+  "display": {
+    "icon": {
+      "id": "criticality:turbine_stator_blade"
+    },
+    "title": {
+      "translate": "advancement.criticality.overspeed"
+    },
+    "description": {
+      "translate": "advancement.criticality.overspeed.description"
+    },
+    "frame": "task",
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "overspeed"
+      }
+    }
+  }
+}

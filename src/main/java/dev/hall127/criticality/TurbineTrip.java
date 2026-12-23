@@ -152,6 +152,7 @@ final class TurbineTrip {
             be.getLevel().playSound(null, be.getBlockPos(), SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 2f, 0.5f);
         // By hand, whoever did it is on the paper already
         if (why != Cause.HAND) report(why);
+        Milestones.near(be.getLevel(), be.getBlockPos(), "trip");
         be.tripChanged();
     }
 
@@ -297,6 +298,7 @@ final class TurbineTrip {
         if (be.rpm >= TRIP_RPM && (guarded() || damage() == Damage.TRIPS)) trip(Cause.LOAD);
         else if (be.rpm >= BREAK_RPM) {
             trip(Cause.LOAD);
+            Milestones.near(be.getLevel(), be.getBlockPos(), "overspeed");
             wreck(spare >= 0.75f);
         }
     }

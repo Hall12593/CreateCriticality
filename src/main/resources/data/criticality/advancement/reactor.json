@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:root",
+  "display": {
+    "icon": {
+      "id": "criticality:reactor_controller"
+    },
+    "title": {
+      "translate": "advancement.criticality.reactor"
+    },
+    "description": {
+      "translate": "advancement.criticality.reactor.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "reactor"
+      }
+    }
+  }
+}

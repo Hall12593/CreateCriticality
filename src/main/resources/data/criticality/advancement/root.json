@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "criticality:uranium_ore"
+    },
+    "title": {
+      "translate": "advancement.criticality.root"
+    },
+    "description": {
+      "translate": "advancement.criticality.root.description"
+    },
+    "frame": "task",
+    "background": "criticality:textures/block/reactor_casing.png",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "criticality:uranium_ore"
+          }
+        ]
+      }
+    }
+  }
+}

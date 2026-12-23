@@ -1,0 +1,30 @@
+{
+  "parent": "criticality:fuel_pool",
+  "display": {
+    "icon": {
+      "id": "criticality:reprocessed_uranium"
+    },
+    "title": {
+      "translate": "advancement.criticality.reprocessed"
+    },
+    "description": {
+      "translate": "advancement.criticality.reprocessed.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "criticality:reprocessed_uranium"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

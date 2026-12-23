@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:turbine",
+  "display": {
+    "icon": {
+      "id": "criticality:turbine_rotor_blade"
+    },
+    "title": {
+      "translate": "advancement.criticality.full_speed"
+    },
+    "description": {
+      "translate": "advancement.criticality.full_speed.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "full_speed"
+      }
+    }
+  }
+}

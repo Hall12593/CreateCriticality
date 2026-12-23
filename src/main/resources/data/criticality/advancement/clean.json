@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:suit",
+  "display": {
+    "icon": {
+      "id": "criticality:contamination_monitor"
+    },
+    "title": {
+      "translate": "advancement.criticality.clean"
+    },
+    "description": {
+      "translate": "advancement.criticality.clean.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "clean"
+      }
+    }
+  }
+}

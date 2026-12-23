@@ -491,6 +491,8 @@ public class Criticality {
                     (pos, state) -> new RodLeverBlockEntity(Criticality.ROD_LEVER_BE.get(), pos, state),
                     ROD_LEVER.get()).build(null));
 
+    public static final DeferredRegister<net.minecraft.advancements.CriterionTrigger<?>> TRIGGERS = DeferredRegister.create(Registries.TRIGGER_TYPE, MODID);
+    public static final DeferredHolder<net.minecraft.advancements.CriterionTrigger<?>, Milestones.Trigger> MILESTONE = TRIGGERS.register("milestone", Milestones.Trigger::new);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<ReactorMenu>> REACTOR_MENU =
             MENUS.register("reactor", () -> IMenuTypeExtension.create(
@@ -1348,6 +1350,7 @@ public class Criticality {
         DISPLAY_SOURCES.register(modEventBus);
         ARM_POINTS.register(modEventBus);
         MENUS.register(modEventBus);
+        TRIGGERS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
         // Register block entity types

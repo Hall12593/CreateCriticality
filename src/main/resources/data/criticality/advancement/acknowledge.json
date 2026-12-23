@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:cable",
+  "display": {
+    "icon": {
+      "id": "criticality:annunciator_controls"
+    },
+    "title": {
+      "translate": "advancement.criticality.acknowledge"
+    },
+    "description": {
+      "translate": "advancement.criticality.acknowledge.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "acknowledge"
+      }
+    }
+  }
+}

@@ -257,6 +257,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
             }
         }
         if (level.getGameTime() % 20 == 0) sendData();
+        if (level.getGameTime() % 20 == 7 && formed()) Milestones.look(this);
     }
 
     /**

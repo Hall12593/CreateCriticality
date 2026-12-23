@@ -166,6 +166,7 @@ public final class DryCask {
 
             @Override
             protected void onContentsChanged(int slot) {
+                if (level != null && !getStackInSlot(slot).isEmpty()) Milestones.near(level, worldPosition, "dry_cask");
                 setChanged();
                 if (level != null && !level.isClientSide())
                     level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);

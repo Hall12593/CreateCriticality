@@ -1,0 +1,24 @@
+{
+  "parent": "criticality:geiger",
+  "display": {
+    "icon": {
+      "id": "criticality:dosimeter"
+    },
+    "title": {
+      "translate": "advancement.criticality.not_great"
+    },
+    "description": {
+      "translate": "advancement.criticality.not_great.description"
+    },
+    "frame": "task",
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "not_great"
+      }
+    }
+  }
+}

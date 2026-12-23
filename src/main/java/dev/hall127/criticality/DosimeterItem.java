@@ -35,6 +35,7 @@ public class DosimeterItem extends Item {
         if (!level.isClientSide()) {
             if (player.isShiftKeyDown()) stack.set(Criticality.DOSE, 0f);
             player.displayClientMessage(reading(stack), true);
+            Milestones.read(player, RadiationDose.formatDose(stack.getOrDefault(Criticality.DOSE, 0f)));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }

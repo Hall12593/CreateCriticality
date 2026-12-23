@@ -91,6 +91,7 @@ public final class BlackBox {
     static void reactorDestroyed(ReactorControllerBlockEntity reactor, boolean meltdown, float pressure) {
         Level level = reactor.getLevel();
         if (!(level instanceof ServerLevel server)) return;
+        Milestones.near(level, net.minecraft.world.phys.AABB.encapsulatingFullBlocks(reactor.minCorner(), reactor.maxCorner()), "safety_test");
         LogRecorder.event(reactor, Component.translatable(meltdown ? "criticality.log.meltdown" : "criticality.log.burst"));
         BlockPos min = reactor.minCorner(), max = reactor.maxCorner();
         Vec3 centre = Vec3.atLowerCornerOf(min).add(Vec3.atLowerCornerOf(max)).add(1, 1, 1).scale(0.5);

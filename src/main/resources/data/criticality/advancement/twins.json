@@ -1,0 +1,26 @@
+{
+  "parent": "criticality:full_speed",
+  "display": {
+    "icon": {
+      "id": "criticality:turbine_shaft"
+    },
+    "title": {
+      "translate": "advancement.criticality.twins"
+    },
+    "description": {
+      "translate": "advancement.criticality.twins.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "twins"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

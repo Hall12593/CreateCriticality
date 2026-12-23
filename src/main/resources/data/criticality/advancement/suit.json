@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:geiger",
+  "display": {
+    "icon": {
+      "id": "criticality:hazmat_helmet"
+    },
+    "title": {
+      "translate": "advancement.criticality.suit"
+    },
+    "description": {
+      "translate": "advancement.criticality.suit.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "suit"
+      }
+    }
+  }
+}

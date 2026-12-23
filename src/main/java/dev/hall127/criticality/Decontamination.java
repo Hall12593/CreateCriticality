@@ -317,7 +317,8 @@ final class Decontamination {
                     RadiationDose.formatDose(inside.caesium()), RadiationDose.formatDose(inside.dust())).withStyle(ChatFormatting.GOLD));
             if (dirty || carries) LogRecorder.alarm(level, List.of(worldPosition), player, dirty ? Component.translatable("criticality.log.dirty", RadiationDose.formatRate(highest)) : Component.translatable("criticality.log.carries"));
             if (dirty || carries) sound(ReactorAlarm.Tone.BUZZER.event(), 0.25f, 1.2f);
-            else sound(Criticality.ANNUNCIATOR_SOUNDS.get(7).get(), 0.3f, 1f);
+            else Milestones.reached(player, "clean");
+            if (!dirty && !carries) sound(Criticality.ANNUNCIATOR_SOUNDS.get(7).get(), 0.3f, 1f);
             setChanged();
         }
 
@@ -411,7 +412,14 @@ final class Decontamination {
                 used.fill(new FluidStack(Criticality.LIGHT_WATER_STILL.get(), FLOW), IFluidHandler.FluidAction.EXECUTE);
                 setChanged();
                 player.clearFire();
-                if (level.getGameTime() % 20 == 0) for (int part = 0; part < BodyDust.PARTS; part++) BodyDust.wash(player, part, WASHED);
+                if (level.getGameTime() % 20 == 0) {
+                    float off = 0f, left = 0f;
+                    for (int part = 0; part < BodyDust.PARTS; part++) {
+                        off += BodyDust.wash(player, part, WASHED);
+                        left += BodyDust.all(player, part);
+                    }
+                    if (off > 0f && left <= 0f) Milestones.reached(player, "washed");
+                }
                 if (level.getGameTime() % 8 == 0)
                     level.playSound(null, worldPosition.above(), SoundEvents.WEATHER_RAIN, SoundSource.BLOCKS, 0.35f, 1.3f);
             } else if (player != null && level.getGameTime() % 20 == 0) {

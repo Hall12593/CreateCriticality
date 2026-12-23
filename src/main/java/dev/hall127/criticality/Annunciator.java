@@ -747,6 +747,7 @@ public final class Annunciator {
 
     /** Tells the Log Recorders that a player worked the alarms. */
     static void worked(Level level, java.util.Collection<BlockPos> from, Player player, Button button) {
+        if (button == Button.ACKNOWLEDGE) Milestones.reached(player, "acknowledge");
         LogRecorder.action(level, from, player, Component.translatable("criticality.log.alarms"), null, Component.translatable("criticality.log." + button.name().toLowerCase(java.util.Locale.ROOT)), null);
     }
 
@@ -811,7 +812,9 @@ public final class Annunciator {
             Level level = be.getLevel();
             level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.6f);
             List<Working> panels = panels(level, be.from().getFirst());
-            if (!panels.isEmpty()) worked(level, be.from(), player, button);
+            // Pressed with nothing for it to do, it is not worth a line
+            byte waits = button == Button.RESET ? CLEARED : NEW;
+            if (panels.stream().anyMatch(panel -> panel.any(waits))) worked(level, be.from(), player, button);
             for (Working panel : panels) {
                 panel.act(button);
                 panel.changed();

@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:reactor",
+  "display": {
+    "icon": {
+      "id": "criticality:boron_control_rod"
+    },
+    "title": {
+      "translate": "advancement.criticality.critical"
+    },
+    "description": {
+      "translate": "advancement.criticality.critical.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "critical"
+      }
+    }
+  }
+}

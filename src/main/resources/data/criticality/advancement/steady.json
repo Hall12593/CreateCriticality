@@ -1,0 +1,26 @@
+{
+  "parent": "criticality:steam",
+  "display": {
+    "icon": {
+      "id": "criticality:reactor_computer"
+    },
+    "title": {
+      "translate": "advancement.criticality.steady"
+    },
+    "description": {
+      "translate": "advancement.criticality.steady.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "steady"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

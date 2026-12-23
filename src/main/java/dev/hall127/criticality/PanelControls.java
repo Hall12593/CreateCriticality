@@ -618,6 +618,7 @@ public final class PanelControls {
 
         /** Tells the Log Recorders what was worked, and from what to what. */
         private void report(Slot slot, int index, Player player, List<Target> targets, int stood, boolean ran, boolean down) {
+            if (targets.size() >= 10) Milestones.reached(player, "many");
             Component before = null, after;
             boolean toggles = targets.stream().anyMatch(Target::toggles);
             switch (slot.kind) {

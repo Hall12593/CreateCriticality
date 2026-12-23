@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:critical",
+  "display": {
+    "icon": {
+      "id": "criticality:scram_button"
+    },
+    "title": {
+      "translate": "advancement.criticality.scram"
+    },
+    "description": {
+      "translate": "advancement.criticality.scram.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "scram"
+      }
+    }
+  }
+}

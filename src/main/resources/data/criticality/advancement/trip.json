@@ -1,0 +1,23 @@
+{
+  "parent": "criticality:turbine",
+  "display": {
+    "icon": {
+      "id": "criticality:trip_breaker"
+    },
+    "title": {
+      "translate": "advancement.criticality.trip"
+    },
+    "description": {
+      "translate": "advancement.criticality.trip.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "trip"
+      }
+    }
+  }
+}
