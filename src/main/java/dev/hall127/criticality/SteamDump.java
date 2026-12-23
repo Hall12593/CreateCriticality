@@ -153,6 +153,8 @@ final class SteamDump {
         /** What it opens to by itself, and whether it reads a reactor at all (synced). */
         private int auto;
         private boolean latched, reads;
+        /** Looks in a row that found no reactor. Just loaded, it stays as it was until the reactor is there too. */
+        private int blind;
         private long tick = -1;
         private int passed, movedLately, flow;
         private boolean forwarding;
@@ -208,6 +210,8 @@ final class SteamDump {
                 ReactorControllerBlockEntity near = ReactorControllerBlockEntity.nearest(level, worldPosition, 128);
                 reactors = near == null ? List.of() : List.of(near);
             }
+            if (!reactors.isEmpty()) blind = 0;
+            else if (++blind < 20) return;
             float most = 0;
             for (ReactorControllerBlockEntity r : reactors) most = Math.max(most, r.pressure() * 100f / Math.max(1, r.pressureLimit));
             float opens = tripped ? OPENS_TRIPPED : OPENS;
@@ -305,8 +309,9 @@ final class SteamDump {
             tag.putInt("Setting", setting);
             tag.putFloat("Opening", opening);
             tag.putInt("Redstone", redstone);
-            if (!clientPacket) return;
             tag.putInt("Auto", auto);
+            tag.putBoolean("Latched", latched);
+            if (!clientPacket) return;
             tag.putInt("Flow", flow);
             tag.putBoolean("Reads", reads);
         }
@@ -317,8 +322,9 @@ final class SteamDump {
             setting = tag.getInt("Setting");
             opening = tag.getFloat("Opening");
             redstone = tag.getInt("Redstone");
-            if (!clientPacket) return;
             auto = tag.getInt("Auto");
+            latched = tag.getBoolean("Latched");
+            if (!clientPacket) return;
             flow = tag.getInt("Flow");
             reads = tag.getBoolean("Reads");
         }

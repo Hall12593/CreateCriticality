@@ -51,6 +51,8 @@ public class RadiationEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onBlockPlaced(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
+        // Into a hole left by a blast or a drill, whose dust went with the block
+        if (event.getBlockSnapshot().getState().isAir()) Contamination.remove(serverLevel, event.getPos(), Contamination.MAX);
         Block placed = event.getPlacedBlock().getBlock();
         if (placed instanceof UraniumFuelRod) {
             RadiationManager.get(serverLevel).registerRod(event.getPos(), serverLevel);
@@ -60,6 +62,7 @@ public class RadiationEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onBlockBroken(BlockEvent.BreakEvent event) {
         if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
+        Contamination.remove(serverLevel, event.getPos(), Contamination.MAX);
         Block broken = event.getState().getBlock();
         if (broken instanceof UraniumFuelRod) {
             RadiationManager.get(serverLevel).removeRod(event.getPos(), serverLevel);

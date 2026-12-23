@@ -77,6 +77,8 @@ final class TurbineTrip {
     boolean exhaustHigh;
     /** Ticks it still burns for, only to look at. */
     int burning;
+    /** Where it lost blades. Until each gap is filled it cannot be reset. */
+    private long[] gaps = {};
     /** Its size when it broke: taken apart, it no longer has one. */
     private int wide, along;
     private final List<FallingBlockEntity> flying = new ArrayList<>();
@@ -161,11 +163,24 @@ final class TurbineTrip {
                 net.minecraft.network.chat.Component.translatable("criticality.turbine.trip." + why.name().toLowerCase(java.util.Locale.ROOT))));
     }
 
+    /** Whether it is whole again: a turbine, with none of the blades it lost still missing. Built smaller since, only what is left of it counts. */
+    boolean mended() {
+        if (!be.formed()) return false;
+        if (cause != Cause.BROKEN || gaps.length == 0) return true;
+        AABB now = around(be.length(), be.width());
+        for (long gap : gaps) {
+            BlockPos p = BlockPos.of(gap);
+            if (now.contains(p.getCenter()) && !(be.getLevel().getBlockState(p).getBlock() instanceof TurbinePartBlock)) return false;
+        }
+        return true;
+    }
+
     /** Opens the inlets again. False if there is a turbine to mend first. */
     boolean reset() {
-        if (!be.formed()) return false;
+        if (!mended()) return false;
         if (!tripped()) return true;
         cause = Cause.NONE;
+        gaps = new long[0];
         be.getLevel().playSound(null, be.getBlockPos(), SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 1.2f, 0.7f);
         be.tripChanged();
         return true;
@@ -318,7 +333,9 @@ final class TurbineTrip {
                 && be.steamTank.getFluidAmount() > be.steamTank.getCapacity() * 0.9f && guarded()) trip(Cause.EXHAUST);
         if (be.getLevel().getGameTime() % 10 != 0) return;
         // The core goes on making steam after a SCRAM: with no other way out for it, the turbine is left to take it
-        boolean now = Config.TURBINE_SCRAM_TRIP.get() && computers().stream().anyMatch(r -> !r.scram.isEmpty() && (r.reliefOpen || dumped()));
+        List<ReactorControllerBlockEntity> down = Config.TURBINE_SCRAM_TRIP.get() ? computers().stream().filter(r -> !r.scram.isEmpty()).toList() : List.of();
+        // Once for each SCRAM: reset while it stands, the turbine may use the steam left, however often the vent opens
+        boolean now = !down.isEmpty() && (scrammed || dumped() || down.stream().anyMatch(r -> r.reliefOpen));
         if (now && !scrammed && !tripped() && be.rpm >= 1f && sinceLoad >= 100) trip(Cause.SCRAM);
         scrammed = now;
     }
@@ -327,9 +344,13 @@ final class TurbineTrip {
 
     /** The turbine's box, corner to corner, bearing's wall included. */
     private AABB box() {
+        return burning > 0 ? around(along, wide) : around(be.length(), be.width());
+    }
+
+    private AABB around(int length, int width) {
         Direction in = be.getBlockState().getValue(BlockStateProperties.FACING).getOpposite();
-        BlockPos far = be.getBlockPos().relative(in, Math.max(0, (burning > 0 ? along : be.length()) - 1));
-        double r = ((burning > 0 ? wide : be.width()) - 1) / 2.0;
+        BlockPos far = be.getBlockPos().relative(in, Math.max(0, length - 1));
+        double r = (width - 1) / 2.0;
         return AABB.encapsulatingFullBlocks(be.getBlockPos(), far).inflate(in.getAxis() == Direction.Axis.X ? 0 : r,
                 in.getAxis() == Direction.Axis.Y ? 0 : r, in.getAxis() == Direction.Axis.Z ? 0 : r);
     }
@@ -358,12 +379,14 @@ final class TurbineTrip {
         shuffle(blades, random);
         shuffle(casing, random);
         int gone = Math.max(Math.min(2, blades.size()), blades.size() / 4);
+        List<BlockPos> lostBlades = new ArrayList<>(blades.subList(0, gone));
         for (BlockPos p : blades.subList(0, gone)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         if (thrown) {
             List<BlockPos> pieces = new ArrayList<>(casing.subList(0, Math.min(60, casing.size() * 55 / 100)));
             pieces.addAll(blades.subList(gone, Math.min(blades.size(), gone + Math.min(40, blades.size() / 2))));
             // From the top down, so that nothing falls into the gap under it before it is thrown
             pieces.sort((a, b) -> b.getY() - a.getY());
+            pieces.stream().filter(blades::contains).forEach(lostBlades::add);
             for (BlockPos p : pieces) fling(level, p, centre, random);
             blast(level, centre, box);
         }
@@ -372,6 +395,7 @@ final class TurbineTrip {
         level.sendParticles(ParticleTypes.EXPLOSION, centre.x, centre.y, centre.z, thrown ? 20 : 6, box.getXsize() / 3, box.getYsize() / 3, box.getZsize() / 3, 0);
         level.sendParticles(ParticleTypes.CLOUD, centre.x, centre.y, centre.z, thrown ? 200 : 60, box.getXsize() / 3, box.getYsize() / 3, box.getZsize() / 3, thrown ? 0.35 : 0.1);
         cause = Cause.BROKEN;
+        gaps = lostBlades.stream().mapToLong(BlockPos::asLong).toArray();
         report(cause);
         burning = thrown ? 600 : 400;
         be.rpm = thrown ? 0f : Math.min(be.rpm, 60f);
@@ -458,6 +482,7 @@ final class TurbineTrip {
         tag.putFloat("Gave", gave);
         tag.putBoolean("Exhaust", exhaustHigh);
         tag.putInt("Burning", burning);
+        tag.putLongArray("Gaps", gaps);
         tag.putInt("Wide", wide);
         tag.putInt("Along", along);
         tag.putInt("Settled", settled);
@@ -475,6 +500,7 @@ final class TurbineTrip {
         gave = tag.getFloat("Gave");
         exhaustHigh = tag.getBoolean("Exhaust");
         burning = tag.getInt("Burning");
+        gaps = tag.getLongArray("Gaps");
         wide = tag.getInt("Wide");
         along = tag.getInt("Along");
         settled = tag.getInt("Settled");

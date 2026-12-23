@@ -414,7 +414,7 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
         tooltip.add(Component.literal("    ").append(status()));
         if (trip.tripped()) {
             tooltip.add(line("tripped", ChatFormatting.RED, Component.translatable(trip.cause.key())));
-            tooltip.add(line(formed() ? "trip_reset" : "trip_repair", ChatFormatting.GOLD));
+            tooltip.add(line(trip.mended() ? "trip_reset" : "trip_repair", ChatFormatting.GOLD));
         } else if (trip.runaway) tooltip.add(line("runaway", ChatFormatting.RED));
         else if (trip.waiting) tooltip.add(line("too_heavy", ChatFormatting.GOLD));
         if (!formed()) return GoggleText.wrap(tooltip);

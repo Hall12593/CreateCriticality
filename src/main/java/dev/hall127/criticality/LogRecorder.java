@@ -475,10 +475,11 @@ public final class LogRecorder {
             if (!reached && unreached >= LOST) plant(Component.translatable("criticality.log.signal"), Component.translatable("criticality.log.back"));
             reached = true;
             unreached = 0;
-            Set<String> openNow = new TreeSet<>();
+            Set<String> openNow = new TreeSet<>(), unseen = new TreeSet<>();
             for (ReactorControllerBlockEntity r : reactors) {
                 Annunciator.Grid grid = Annunciator.Grid.of(level, r, points());
                 openNow.addAll(grid.open());
+                unseen.addAll(grid.unseen());
                 long at = r.getBlockPos().asLong(), stood = standing.getOrDefault(at, 0L), stand = stood;
                 int[] off = quiet.computeIfAbsent(at, k -> new int[Annunciator.Window.values().length]);
                 for (Annunciator.Window w : Annunciator.Window.values()) {
@@ -493,6 +494,8 @@ public final class LogRecorder {
                 }
                 standing.put(at, stand);
             }
+            // One in a chunk that is not loaded stands as it was last seen
+            for (String name : open) if (unseen.contains(name)) openNow.add(name);
             for (String name : openNow) if (!open.contains(name)) plant(Component.literal(name), Component.translatable("criticality.log.breaker_open"));
             for (String name : open) if (!openNow.contains(name)) plant(Component.literal(name), Component.translatable("criticality.log.breaker_closed"));
             open.clear();
@@ -517,6 +520,7 @@ public final class LogRecorder {
             tag.merge(write(lines, KEPT, registries));
             tag.putInt("Count", count);
             tag.putBoolean("Reached", reached);
+            tag.putInt("Unreached", unreached);
             if (ranAt != Long.MIN_VALUE) {
                 tag.putLong("RanAt", ranAt);
                 tag.putLong("RanTime", ranTime);
@@ -543,6 +547,7 @@ public final class LogRecorder {
             wired = tag.getBoolean("Wired");
             revision++;
             reached = tag.getBoolean("Reached");
+            unreached = tag.getInt("Unreached");
             ranAt = tag.contains("RanAt") ? tag.getLong("RanAt") : Long.MIN_VALUE;
             ranTime = tag.getLong("RanTime");
             standing.clear();

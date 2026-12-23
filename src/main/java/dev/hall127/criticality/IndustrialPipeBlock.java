@@ -190,7 +190,8 @@ public class IndustrialPipeBlock extends PipeBlock {
     /** A block a valve or pump lines up with: a pipe, a valve or a pump. */
     static boolean pipeLike(BlockState state) {
         return state.getBlock() instanceof IndustrialPipeBlock || state.getBlock() instanceof IndustrialValve.ValveBlock
-                || state.getBlock() instanceof IndustrialPumpBlock || state.getBlock() instanceof CheckValve.CheckBlock;
+                || state.getBlock() instanceof IndustrialPumpBlock || state.getBlock() instanceof CheckValve.CheckBlock
+                || state.getBlock() instanceof SteamDump.DumpBlock;
     }
 
     /**

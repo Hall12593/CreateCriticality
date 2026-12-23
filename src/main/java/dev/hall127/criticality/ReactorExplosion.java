@@ -111,6 +111,8 @@ public final class ReactorExplosion {
     private boolean waved;
     /** Chunks round it already dusted with fallout. */
     private int dusted;
+    /** Those chunks, from the wreck outwards: the ones nearest are dusted while the blast still holds them. */
+    private List<ChunkPos> dust;
     /** Keeps the crater's chunks loaded until the blast is done with them; runs out by itself. */
     private static final TicketType<ChunkPos> TICKET = TicketType.create(Criticality.MODID + "_explosion",
             java.util.Comparator.comparingLong(ChunkPos::toLong), 100);
@@ -690,8 +692,13 @@ public final class ReactorExplosion {
         // As far as the plume reaches before it is too thin to count: downwind that is well past the range
         int across = Mth.ceil(range * 2.7f / 16f) * 2 + 1;
         double wind = (seed & 0xFFFF) / 65536.0 * Math.PI * 2, wx = Math.cos(wind), wz = Math.sin(wind);
-        for (int n = 0; n < FALLOUT_CHUNKS_PER_TICK && dusted < across * across; n++, dusted++) {
-            int cx = (origin.getX() >> 4) + dusted % across - across / 2, cz = (origin.getZ() >> 4) + dusted / across - across / 2;
+        if (dust == null) {
+            ChunkPos at = new ChunkPos(origin);
+            dust = ChunkPos.rangeClosed(at, across / 2).sorted(java.util.Comparator.comparingInt((ChunkPos c) -> (c.x - at.x) * (c.x - at.x) + (c.z - at.z) * (c.z - at.z))
+                    .thenComparingLong(ChunkPos::toLong)).toList();
+        }
+        for (int n = 0; n < FALLOUT_CHUNKS_PER_TICK && dusted < dust.size(); n++, dusted++) {
+            int cx = dust.get(dusted).x, cz = dust.get(dusted).z;
             if (level.getChunkSource().getChunkNow(cx, cz) == null) continue;
             for (int x = cx << 4; x < (cx << 4) + 16; x++)
                 for (int z = cz << 4; z < (cz << 4) + 16; z++) {

@@ -289,17 +289,16 @@ final class PressureTank {
 
         private Group group() {
             int wanted = version;
-            if (group == null || group.version != wanted) group = new Group(wanted, search());
+            if (group == null || group.version != wanted) group = search(wanted);
             Group g = group;
             long now = level.getGameTime();
             if (g.tick == now && !g.blocks.isEmpty()) return g;
             g.tick = now;
-            boolean shared = g.at.size() < MOST_BLOCKS;
             List<TankBlockEntity> found = new ArrayList<>(g.at.size());
             for (BlockPos p : g.at)
                 if (level.isLoaded(p) && level.getBlockEntity(p) instanceof TankBlockEntity tank) {
                     found.add(tank);
-                    if (shared) tank.group = g;
+                    tank.group = g;
                 }
             if (found.isEmpty()) found = List.of(this);
             if (found.equals(g.blocks)) return g;
@@ -325,7 +324,11 @@ final class PressureTank {
             g.charge(nitrogen);
         }
 
-        private List<BlockPos> search() {
+        /**
+         * The tank this block is part of. Touching blocks that others have taken into a tank already, of
+         * as many as one can have, are left to it; one that this block was in, before it was loaded again, takes it back.
+         */
+        private Group search(int wanted) {
             Set<BlockPos> seen = new HashSet<>(Set.of(worldPosition));
             ArrayDeque<BlockPos> queue = new ArrayDeque<>(seen);
             while (!queue.isEmpty() && seen.size() < MOST_BLOCKS) {
@@ -336,10 +339,18 @@ final class PressureTank {
                         cutShort = true;
                         continue;
                     }
-                    if (seen.size() < MOST_BLOCKS && level.getBlockState(next).getBlock() instanceof TankBlock && seen.add(next)) queue.add(next);
+                    if (seen.contains(next) || !(level.getBlockState(next).getBlock() instanceof TankBlock)) continue;
+                    if (level.getBlockEntity(next) instanceof TankBlockEntity tank && tank.group != null && tank.group.version == wanted) {
+                        if (tank.group.at.contains(worldPosition)) return tank.group;
+                        continue;
+                    }
+                    if (seen.size() < MOST_BLOCKS) {
+                        seen.add(next);
+                        queue.add(next);
+                    }
                 }
             }
-            return seen.stream().sorted(BlockPos::compareTo).toList();
+            return new Group(wanted, seen.stream().sorted(BlockPos::compareTo).toList());
         }
 
         float pressure() {
@@ -381,7 +392,8 @@ final class PressureTank {
             Set<BlockPos> own = new HashSet<>(g.at);
             for (TankBlockEntity tank : g.blocks)
                 for (Direction d : Direction.values()) {
-                    if (!(level.getBlockState(tank.worldPosition.relative(d)).getBlock() instanceof IndustrialPipeBlock)) continue;
+                    BlockPos next = tank.worldPosition.relative(d);
+                    if (!level.isLoaded(next) || !(level.getBlockState(next).getBlock() instanceof IndustrialPipeBlock)) continue;
                     g.joints++;
                     for (IndustrialPipes.Outlet o : IndustrialPipes.outlets(level, tank.worldPosition, d)) if (!own.contains(o.pos())) all.add(o);
                 }

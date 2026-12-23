@@ -90,7 +90,7 @@ public final class Milestones {
         if (t.shaftSpeed() < TurbineBearingBlockEntity.TOP_SPEED) return;
         near(t.getLevel(), t.getBlockPos(), "full_speed");
         if (t.capacityGiven() * TurbineBearingBlockEntity.TOP_SPEED >= BIG_TURBINE) near(t.getLevel(), t.getBlockPos(), "big_turbine");
-        if (t.hasNetwork() && t.getOrCreateNetwork().sources.keySet().stream().filter(s -> s instanceof TurbineBearingBlockEntity o && !o.isRemoved() && o.capacityGiven() > 0f).count() >= 2)
+        if (t.hasNetwork() && t.getOrCreateNetwork().sources.keySet().stream().filter(s -> s instanceof TurbineBearingBlockEntity o && !o.isRemoved() && o.shaftSpeed() >= TurbineBearingBlockEntity.TOP_SPEED && o.capacityGiven() > 0f).count() >= 2)
             near(t.getLevel(), t.getBlockPos(), "twins");
     }
 

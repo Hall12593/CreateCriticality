@@ -211,20 +211,23 @@ public final class Annunciator {
      * The turbines and the electricity of the plant, from what is cabled to the panel's network or the
      * reactor's: a turbine tripped, without its load or with its exhaust backing up, a Steam Dump
      * Valve open, a motor with wires that gets too little voltage, and the essential high voltage
-     * breakers standing open, by name.
+     * breakers standing open, by name. Unseen are the names of what is not loaded.
      */
-    record Grid(boolean undervoltage, List<String> open, boolean trip, boolean loadLost, boolean exhaust, boolean dump) {
-        static final Grid FINE = new Grid(false, List.of(), false, false, false, false);
+    record Grid(boolean undervoltage, List<String> open, List<String> unseen, boolean trip, boolean loadLost, boolean exhaust, boolean dump) {
+        static final Grid FINE = new Grid(false, List.of(), List.of(), false, false, false, false);
 
         static Grid of(Level level, ReactorControllerBlockEntity reactor, List<BlockPos> panel) {
             if (!SignalNetwork.required() || !(level instanceof net.minecraft.server.level.ServerLevel server)) return FINE;
             boolean low = false, trip = false, lost = false, exhaust = false, dump = false;
             SignalNetwork net = SignalNetwork.of(server);
-            Set<String> open = new java.util.TreeSet<>();
+            Set<String> open = new java.util.TreeSet<>(), unseen = new java.util.TreeSet<>();
             for (List<BlockPos> network : SignalNetwork.groups(server)) {
                 if (network.stream().noneMatch(p -> reactor.isWallBlock(p) || panel.contains(p))) continue;
                 for (BlockPos p : network) {
-                    if (!level.isLoaded(p)) continue;
+                    if (!level.isLoaded(p)) {
+                        unseen.add(net.name(p));
+                        continue;
+                    }
                     BlockEntity be = level.getBlockEntity(p);
                     if (be instanceof TurbineBearingBlockEntity turbine) {
                         trip |= turbine.trip.tripped();
@@ -241,7 +244,7 @@ public final class Annunciator {
                     if (be != null && GridMachines.openBreaker(be)) open.add(net.name(p));
                 }
             }
-            return new Grid(low, List.copyOf(open), trip, lost, exhaust, dump);
+            return new Grid(low, List.copyOf(open), List.copyOf(unseen), trip, lost, exhaust, dump);
         }
     }
 

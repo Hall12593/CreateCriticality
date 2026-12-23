@@ -1653,7 +1653,7 @@
   "criticality.steam_dump.blind": "Not cabled to a reactor: opens only by hand",
   "criticality.turbine.tripped": "TRIPPED: %s",
   "criticality.turbine.trip_reset": "Right-click the bearing to reset it",
-  "criticality.turbine.trip_repair": "Repair the turbine before you reset it",
+  "criticality.turbine.trip_repair": "Replace the broken blades and casing before you reset it",
   "criticality.turbine.trip_done": "Turbine tripped",
   "criticality.turbine.trip_was_reset": "Turbine reset",
   "criticality.turbine.runaway": "OVERSPEED! Cut the steam",
