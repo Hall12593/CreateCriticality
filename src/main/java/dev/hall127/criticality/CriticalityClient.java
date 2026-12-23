@@ -15,6 +15,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public class CriticalityClient {
     public CriticalityClient(ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, ClientConfig.SPEC);
         if (MotorSupply.AVAILABLE) MotorTerminalRenderer.init();
         net.createmod.ponder.foundation.PonderIndex.addPlugin(new NuclearPonderPlugin());
     }

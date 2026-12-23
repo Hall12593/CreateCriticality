@@ -7,6 +7,7 @@ drawn from scratch, always the same for the same name. A brass ring always marks
 `finish` is for older flat textures: it streaks their single-colour areas and leaves their shapes.
 Run it once on a newly drawn texture, not again on one it has been over."""
 import math
+import os
 import random
 from PIL import Image
 
@@ -477,6 +478,39 @@ def log_recorder():
     for y, runs, c in ((3, ((5, 8), (9, 11)), '#27407e'), (5, ((5, 7), (8, 11)), '#b3241a'), (7, ((5, 9),), '#27407e'), (9, ((5, 7), (8, 10)), '#1c1c1c'), (11, ((5, 10),), '#b3241a')):
         for x0, x1 in runs: a.rect(x0, y, x1, y + 1, c)
     a.im.save(ITEMS + a.name + '.png')
+
+
+def grey_rods():
+    """The fuel rods as they are in a real plant, for the resource pack the greyFuelRods setting puts on: a bundle of thin
+    metal tubes in spacer grids. MOX has an orange ring, spent fuel is stained from its time in the core."""
+    out = 'src/main/resources/resourcepacks/grey_fuel_rods/assets/criticality/textures/'
+    os.makedirs(out + 'block', exist_ok=True); os.makedirs(out + 'item', exist_ok=True)
+    clean = ('#c3c9ce', '#8d959c', '#6a7178', '#dfe4e7', '#4b5157')
+    stained = ('#7b7670', '#57524d', '#3f3b38', '#8c867e', '#2b2826')
+    for name, (lit, shade, dark, edge, gap) in (('uranium_fuel_rod', clean), ('mox_fuel_rod', clean), ('spent_fuel_rod', stained)):
+        a = Tile(name)
+        for y in range(16):
+            for x in range(4, 12):
+                # Four tubes side by side, each with a lit side and one in shadow, the last one turning away
+                a.set(x, y, (lit if x < 10 else shade) if x % 2 == 0 else (shade if x < 11 else dark))
+            if y % 8 == 3:
+                for x in range(4, 12): a.set(x, y, edge if x < 11 else shade)
+            if y % 8 == 4:
+                for x in range(4, 12): a.set(x, y, dark if x % 2 else shade)
+            if y % 8 == 5:
+                for x in range(4, 12): a.set(x, y, gap if x % 2 else dark)
+        if name == 'mox_fuel_rod':
+            for x in range(4, 12): a.set(x, 1, '#e8922a' if x < 10 else '#b86a18')
+        if name == 'spent_fuel_rod':
+            for x, y, c in ((4, 1, '#5d4a38'), (6, 7, '#5d4a38'), (6, 8, '#4d3d30'), (8, 0, '#4d3d30'), (8, 14, '#5d4a38'), (10, 9, '#3d322a'), (4, 10, '#4d3d30'), (4, 15, '#5d4a38'), (10, 1, '#3d322a')): a.set(x, y, c)
+        a.im.save(out + 'block/' + name + '.png')
+    # The unfinished MOX rod: its orange turned grey, all but a ring of it
+    a = Tile('incomplete_mox_fuel_rod', Image.open(ITEMS + 'incomplete_mox_fuel_rod.png').convert('RGBA'))
+    grey = Image.open(ITEMS + 'incomplete_uranium_fuel_rod.png').convert('RGBA').load()
+    orange = [(x, y) for y in range(16) for x in range(16) if a.px[x, y][3] and a.px[x, y][0] > a.px[x, y][2] + 60]
+    for x, y in orange:
+        if y != min(q for _, q in orange) + 1: a.px[x, y] = grey[x, y]
+    a.im.save(out + 'item/incomplete_mox_fuel_rod.png')
 
 
 def booths():
