@@ -377,7 +377,11 @@ public final class SignalNetwork extends SavedData {
         if (hubs.remove(pos) != null) changed();
     }
 
+    /** Goes up with every change to any network, for those that keep where their cables are for a while. */
+    static int changes;
+
     private void changed() {
+        changes++;
         component = null;
         members = null;
         reactorsOn.clear();

@@ -640,7 +640,20 @@ def recorders():
     write('control_room/recorders', b)
 
 
+def log_recorder():
+    """A Log Recorder and a control panel on a wall of casing, with a Cable Hub; the scene gives it lines."""
+    b = {}
+    plate(b, 4, 4)
+    for x in range(4):
+        for y in (1, 2):
+            b[(x, y, 3)] = 'create:andesite_casing'
+    b[(3, 2, 2)] = M + 'log_recorder[face=wall,facing=north]'
+    b[(1, 2, 2)] = M + 'control_panel[face=wall,facing=north]'
+    b[(0, 1, 2)] = M + 'cable_hub'
+    write('control_room/log_recorder', b)
+
+
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator(); recorders()
+    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator(); recorders(); log_recorder()

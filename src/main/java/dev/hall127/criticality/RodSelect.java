@@ -338,7 +338,9 @@ public final class RodSelect {
                 player.displayClientMessage(noReactor.get(), true);
                 return;
             }
-            String refused = reactor.selectRod(column);
+            String[] why = {null};
+            LogRecorder.watched(reactor, player, () -> why[0] = reactor.selectRod(column));
+            String refused = why[0];
             if (refused != null) player.displayClientMessage(Component.translatable("criticality.rod_select." + refused,
                     name(column, depth), MAX_SELECTED).withStyle(ChatFormatting.GOLD), true);
             changed.run();
@@ -456,10 +458,11 @@ public final class RodSelect {
                 return;
             }
             if (control == Control.DESELECT) {
-                reactor.selectedRods.clear();
+                LogRecorder.watched(reactor, player, reactor.selectedRods::clear);
                 return;
             }
             String refused = reactor.moveSelected(control.direction, fresh);
+            if (refused == null && fresh) LogRecorder.moved(reactor, player, control.direction < 0);
             if (refused != null && fresh) player.displayClientMessage(Component.translatable("criticality.rod_motion." + refused)
                     .withStyle(ChatFormatting.GOLD), true);
         }

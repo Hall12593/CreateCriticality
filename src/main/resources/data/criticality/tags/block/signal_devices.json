@@ -26,6 +26,7 @@
     "criticality:computer_terminal",
     "criticality:plotter",
     "criticality:chart_recorder",
+    "criticality:log_recorder",
     "criticality:drum_gauge",
     "criticality:mode_panel",
     "criticality:radio_base",

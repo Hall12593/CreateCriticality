@@ -487,6 +487,7 @@ public final class Annunciator {
                     be.testUntil = level.getGameTime() + 60;
                     level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5f, 1.2f);
                 } else {
+                    if (be.any(NEW) || be.any(CLEARED)) worked(level, wired(level, screen(level, pos, state).blocks(state)), player, Button.ACKNOWLEDGE);
                     be.acknowledge();
                     level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.6f, 1.5f);
                 }
@@ -744,6 +745,11 @@ public final class Annunciator {
         }
     }
 
+    /** Tells the Log Recorders that a player worked the alarms. */
+    static void worked(Level level, java.util.Collection<BlockPos> from, Player player, Button button) {
+        LogRecorder.action(level, from, player, Component.translatable("criticality.log.alarms"), null, Component.translatable("criticality.log." + button.name().toLowerCase(java.util.Locale.ROOT)), null);
+    }
+
     /** The panels a control at pos works: every loaded one on the same reactor, or on its network without one; Custom Annunciators too. */
     static List<Working> panels(Level level, BlockPos pos) {
         ReactorControllerBlockEntity reactor = ControlRoom.reactor(level, pos);
@@ -805,6 +811,7 @@ public final class Annunciator {
             Level level = be.getLevel();
             level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.6f);
             List<Working> panels = panels(level, be.from().getFirst());
+            if (!panels.isEmpty()) worked(level, be.from(), player, button);
             for (Working panel : panels) {
                 panel.act(button);
                 panel.changed();

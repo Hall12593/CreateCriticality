@@ -315,6 +315,7 @@ final class Decontamination {
             // Nothing outside washes this off, so it is told but holds nobody back
             if (internal >= 1f) player.sendSystemMessage(Component.translatable("criticality.contamination_monitor.inside", RadiationDose.formatDose(inside.iodine()),
                     RadiationDose.formatDose(inside.caesium()), RadiationDose.formatDose(inside.dust())).withStyle(ChatFormatting.GOLD));
+            if (dirty || carries) LogRecorder.alarm(level, List.of(worldPosition), player, dirty ? Component.translatable("criticality.log.dirty", RadiationDose.formatRate(highest)) : Component.translatable("criticality.log.carries"));
             if (dirty || carries) sound(ReactorAlarm.Tone.BUZZER.event(), 0.25f, 1.2f);
             else sound(Criticality.ANNUNCIATOR_SOUNDS.get(7).get(), 0.3f, 1f);
             setChanged();

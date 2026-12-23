@@ -586,6 +586,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (level == null || !formed()) return;
         if (scram.isEmpty()) {
             scram = "manual";
+            LogRecorder.scram(this);
             level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BELL_BLOCK,
                     net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.7f);
         }
@@ -702,6 +703,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             String reason = tripReason();
             if (reason != null) {
                 scram = reason;
+                LogRecorder.scram(this);
                 mode = MODE_SHUTDOWN;
                 level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BELL_BLOCK,
                         net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.7f);

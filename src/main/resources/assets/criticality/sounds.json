@@ -301,6 +301,14 @@
       "criticality:control_switch_3"
     ]
   },
+  "log_print": {
+    "subtitle": "criticality.subtitle.log_print",
+    "sounds": [
+      "criticality:log_print_1",
+      "criticality:log_print_2",
+      "criticality:log_print_3"
+    ]
+  },
   "control_knob": {
     "subtitle": "criticality.subtitle.control_knob",
     "sounds": [

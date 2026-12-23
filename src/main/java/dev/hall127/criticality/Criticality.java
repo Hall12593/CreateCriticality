@@ -692,6 +692,16 @@ public class Criticality {
             BLOCK_ENTITY_TYPES.register("recorder", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new Recorder.PanelBlockEntity(Criticality.RECORDER_BE.get(), pos, state),
                     CHART_RECORDER.get(), DRUM_GAUGE.get()).build(null));
+    public static final DeferredBlock<LogRecorder.PanelBlock> LOG_RECORDER = BLOCKS.registerBlock("log_recorder",
+            LogRecorder.PanelBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> LOG_RECORDER_ITEM = ITEMS.registerSimpleBlockItem("log_recorder", LOG_RECORDER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LogRecorder.PanelBlockEntity>> LOG_RECORDER_BE =
+            BLOCK_ENTITY_TYPES.register("log_recorder", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new LogRecorder.PanelBlockEntity(Criticality.LOG_RECORDER_BE.get(), pos, state),
+                    LOG_RECORDER.get()).build(null));
+    public static final DeferredItem<LogRecorder.PrintoutItem> LOG_PRINTOUT = ITEMS.register("log_printout",
+            () -> new LogRecorder.PrintoutItem(new Item.Properties().stacksTo(1).fireResistant()));
     public static final DeferredBlock<LevelTransmitter.TransmitterBlock> LEVEL_TRANSMITTER = BLOCKS.registerBlock("level_transmitter",
             LevelTransmitter.TransmitterBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE)
                     .strength(1.5f, 6.0f).noOcclusion().sound(net.minecraft.world.level.block.SoundType.COPPER)
@@ -1118,6 +1128,8 @@ public class Criticality {
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_knob")));
     public static final DeferredHolder<SoundEvent, SoundEvent> CONTROL_BUTTON_SOUND = SOUNDS.register("control_button",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "control_button")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> LOG_PRINT_SOUND = SOUNDS.register("log_print",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "log_print")));
     public static final DeferredHolder<SoundEvent, SoundEvent> SOURCE_RANGE_CLICK_SOUND = SOUNDS.register("source_range_click",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "source_range_click")));
     public static final DeferredHolder<SoundEvent, SoundEvent> TRIP_BREAKER_CHARGE_SOUND = SOUNDS.register("trip_breaker_charge",
@@ -1253,6 +1265,7 @@ public class Criticality {
                 output.accept(COMPUTER_TERMINAL_ITEM.get());
                 output.accept(PLOTTER_ITEM.get());
                 output.accept(CHART_RECORDER_ITEM.get());
+                output.accept(LOG_RECORDER_ITEM.get());
                 output.accept(DRUM_GAUGE_ITEM.get());
                 output.accept(REACTOR_COMPUTER_ITEM.get());
                 output.accept(REACTOR_DATA_PORT_ITEM.get());

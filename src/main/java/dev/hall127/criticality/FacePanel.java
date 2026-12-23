@@ -624,11 +624,13 @@ abstract class FacePanel {
         void use(MimicBoard.BoardBlockEntity host, Player player, float x, float y) {
             int next = Math.max(0, Math.min(2, position + (player.isShiftKeyDown() ? -1 : 1)));
             if (next == position) return;
+            int was = position;
             position = next;
             RodLeverBlockEntity be = look(host);
             be.setBlockState(state());
             host.getLevel().playSound(null, host.getBlockPos(), SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 0.5f + next * 0.15f);
             be.links.transmit();
+            LogRecorder.lever(host.getLevel(), host.points(), player, be.links, was, next);
             host.sync();
         }
 

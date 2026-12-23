@@ -452,6 +452,33 @@ def recorders():
     for a in out: a.im.save(ITEMS + a.name + '.png')
 
 
+def log_recorder():
+    """Icons of the Log Recorder, as it hangs on a wall, and of the paper torn off it."""
+    a = Tile('log_recorder')
+    for y in range(16):
+        for x in range(16):
+            low = y == 15 or x == 15 and y > 0
+            a.set(x, y, tone(IRON, 1 if low else 4.6 if x == 0 or y == 0 else 2.6 + .25 * ((y * 5) % 3 - 1)))
+    a.rect(1, 2, 15, 11, '#17181b'); a.rect(2, 3, 14, 10, CREAM[6])
+    for y, runs, c in ((3, ((3, 8), (9, 12)), '#27407e'), (5, ((3, 6), (7, 13)), '#b3241a'), (7, ((3, 9), (10, 12)), '#27407e'), (9, ((3, 7),), '#1c1c1c')):
+        for x0, x1 in runs: a.rect(x0, y, x1, y + 1, c)
+    a.rect(1, 10, 15, 13, '#1e1f22'); a.rect(2, 11, 14, 12, '#8a9096'); a.rect(7, 10, 10, 13, '#2c3036'); a.rect(7, 10, 10, 11, '#b3241a')
+    a.rect(2, 13, 4, 15, '#17181b'); a.set(2, 13, '#7be05a'); a.rect(12, 13, 14, 15, '#5a6068')
+    a.im.save(ITEMS + a.name + '.png')
+    a = Tile('log_printout')
+    for y in range(1, 15):
+        x0 = 3
+        for x in range(x0, 13): a.set(x, y, tone(CREAM, 5.6 if y % 4 in (1, 2) else 5) if x not in (3, 12) else CREAM[4])
+        if y % 2: a.set(3, y, '#6b6454'); a.set(12, y, '#6b6454')
+    # Torn along the top and bottom
+    for x in range(3, 13):
+        if x % 2: a.px[x, 1] = (0, 0, 0, 0)
+        elif x % 4: a.px[x, 14] = (0, 0, 0, 0)
+    for y, runs, c in ((3, ((5, 8), (9, 11)), '#27407e'), (5, ((5, 7), (8, 11)), '#b3241a'), (7, ((5, 9),), '#27407e'), (9, ((5, 7), (8, 10)), '#1c1c1c'), (11, ((5, 10),), '#b3241a')):
+        for x0, x1 in runs: a.rect(x0, y, x1, y + 1, c)
+    a.im.save(ITEMS + a.name + '.png')
+
+
 def booths():
     """The contamination monitor and the decontamination shower."""
     out = []

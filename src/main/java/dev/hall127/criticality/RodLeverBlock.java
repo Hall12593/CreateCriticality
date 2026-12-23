@@ -79,7 +79,10 @@ public class RodLeverBlock extends FaceAttachedHorizontalDirectionalBlock implem
         if (next != state.getValue(POSITION) && !level.isClientSide()) {
             level.setBlock(pos, state.setValue(POSITION, next), 3);
             level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 0.5f + next * 0.15f);
-            withBlockEntityDo(level, pos, be -> be.links.transmit());
+            withBlockEntityDo(level, pos, be -> {
+                be.links.transmit();
+                LogRecorder.lever(level, java.util.List.of(pos), player, be.links, state.getValue(POSITION), next);
+            });
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }

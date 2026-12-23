@@ -274,6 +274,7 @@ public final class ControlRoom {
                 player.displayClientMessage(noReactor(level, pos), true);
                 return InteractionResult.SUCCESS;
             }
+            LogRecorder.action(level, List.of(pos), player, getName(), null, Component.translatable("criticality.log.pressed"), null);
             reactor.manualScram();
             player.displayClientMessage(Component.translatable("criticality.scram_button.pressed")
                     .withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
@@ -449,7 +450,7 @@ public final class ControlRoom {
                         .withStyle(ChatFormatting.RED), true);
                 return;
             }
-            reactor.computerAction(sw.action());
+            LogRecorder.watched(reactor, player, () -> reactor.computerAction(sw.action()));
             be.tickNow();
         }
     }

@@ -150,7 +150,14 @@ final class TurbineTrip {
         be.getLevel().playSound(null, be.getBlockPos(), SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 1.5f, 0.6f);
         if (why == Cause.LOAD || why == Cause.OVERSTRESS)
             be.getLevel().playSound(null, be.getBlockPos(), SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 2f, 0.5f);
+        // By hand, whoever did it is on the paper already
+        if (why != Cause.HAND) report(why);
         be.tripChanged();
+    }
+
+    private void report(Cause why) {
+        LogRecorder.event(be.getLevel(), be.getBlockPos(), LogRecorder.named(be.getLevel(), be.getBlockPos()), net.minecraft.network.chat.Component.translatable("criticality.log.trip",
+                net.minecraft.network.chat.Component.translatable("criticality.turbine.trip." + why.name().toLowerCase(java.util.Locale.ROOT))));
     }
 
     /** Opens the inlets again. False if there is a turbine to mend first. */
@@ -363,6 +370,7 @@ final class TurbineTrip {
         level.sendParticles(ParticleTypes.EXPLOSION, centre.x, centre.y, centre.z, thrown ? 20 : 6, box.getXsize() / 3, box.getYsize() / 3, box.getZsize() / 3, 0);
         level.sendParticles(ParticleTypes.CLOUD, centre.x, centre.y, centre.z, thrown ? 200 : 60, box.getXsize() / 3, box.getYsize() / 3, box.getZsize() / 3, thrown ? 0.35 : 0.1);
         cause = Cause.BROKEN;
+        report(cause);
         burning = thrown ? 600 : 400;
         be.rpm = thrown ? 0f : Math.min(be.rpm, 60f);
         be.flow = 0f;

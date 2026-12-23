@@ -77,6 +77,7 @@ public final class TripBreaker {
             if (!(level.getBlockEntity(pos) instanceof TripBreakerBlockEntity be)) return InteractionResult.PASS;
             if (state.getValue(CLOSED)) {
                 if (player.isShiftKeyDown()) {
+                    LogRecorder.action(level, java.util.List.of(pos), player, LogRecorder.named(level, pos), Component.translatable("criticality.log.closed"), Component.translatable("criticality.log.opened"), null);
                     be.trip(true);
                     player.displayClientMessage(Component.translatable("criticality.trip_breaker.tripped_by_hand")
                             .withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
@@ -94,6 +95,7 @@ public final class TripBreaker {
                 return InteractionResult.SUCCESS;
             }
             be.startCharge();
+            LogRecorder.action(level, java.util.List.of(pos), player, LogRecorder.named(level, pos), Component.translatable("criticality.log.opened"), Component.translatable("criticality.log.closed"), null);
             return InteractionResult.SUCCESS;
         }
 

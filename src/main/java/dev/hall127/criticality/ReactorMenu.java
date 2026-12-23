@@ -102,8 +102,10 @@ public class ReactorMenu extends AbstractContainerMenu {
             if (id >= ReactorControllerBlockEntity.FUEL_HEIGHT_ACTION) {
                 int code = id - ReactorControllerBlockEntity.FUEL_HEIGHT_ACTION;
                 be.setFuelHeight(code / 32, code % 32);
-            } else if (id < ACTIONS) be.toggleAutoRod(id);
-            else be.computerAction(id - ACTIONS);
+            } else LogRecorder.watched(be, player, () -> {
+                if (id < ACTIONS) be.toggleAutoRod(id);
+                else be.computerAction(id - ACTIONS);
+            });
         }
         return true;
     }

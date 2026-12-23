@@ -236,6 +236,9 @@ public final class PanelControls {
         int state = UNLINKED;
         /** Client: when the knob was last turned and which way, and when the button was pressed, for the animation. */
         long movedAt = -1000;
+        /** Steps a knob was turned in one go, for the Log Recorders, and when last. */
+        int turned;
+        long turnedAt = -100;
         int moved;
 
         /** Where the things it works are. */
@@ -566,6 +569,8 @@ public final class PanelControls {
                 return;
             }
             List<Target> all = slot.look(level, points()), targets = all.stream().filter(Objects::nonNull).toList();
+            int stood = slot.position;
+            boolean ran = targets.stream().anyMatch(Target::on);
             switch (slot.kind) {
                 case SPEED_LEVER -> {
                     int next = Math.max(0, Math.min(NOTCHES, slot.position + (down ? -1 : 1)));
@@ -599,14 +604,55 @@ public final class PanelControls {
                     for (Target target : targets) target.set(down ? 0 : 100);
                 }
             }
+            report(slot, index, player, targets, stood, ran, down);
             for (int i = 0; i < all.size(); i++) slot.links.get(i).behind = all.get(i) == null;
             if (slot.state != OK && player != null)
                 player.displayClientMessage((slot.state == PARTLY ? Component.translatable("criticality.control.partly", slot.links.size() - slot.reached, slot.links.size())
                         : Component.translatable(slot.state == UNLINKED ? "criticality.control.unlinked" : "criticality.control.cut_off")).withStyle(ChatFormatting.RED), true);
             else if (player != null && (slot.kind == Kind.BREAKER ? !down : slot.kind.stays() && slot.position > 0) && targets.stream().anyMatch(target -> !target.follows() && !target.on()))
-                player.displayClientMessage(Component.translatable("criticality.mimic.not_charged").withStyle(ChatFormatting.RED), true);
+                player.displayClientMessage(Component.translatable(targets.stream().anyMatch(target -> target instanceof TurbineBearingBlockEntity && !target.on())
+                        ? "criticality.turbine.trip_repair" : "criticality.mimic.not_charged").withStyle(ChatFormatting.RED), true);
             setChanged();
             sync();
+        }
+
+        /** Tells the Log Recorders what was worked, and from what to what. */
+        private void report(Slot slot, int index, Player player, List<Target> targets, int stood, boolean ran, boolean down) {
+            Component before = null, after;
+            boolean toggles = targets.stream().anyMatch(Target::toggles);
+            switch (slot.kind) {
+                case SPEED_LEVER -> {
+                    before = Component.literal(percent(slot.kind, stood) + "%");
+                    after = Component.literal(percent(slot.kind, slot.position) + "%");
+                }
+                case SWITCH -> {
+                    before = LogRecorder.onOff(stood > 0);
+                    after = LogRecorder.onOff(slot.position > 0);
+                }
+                case KNOB -> {
+                    slot.turned = level.getGameTime() - slot.turnedAt <= 60 ? slot.turned + slot.moved : slot.moved;
+                    slot.turnedAt = level.getGameTime();
+                    after = Component.translatable("criticality.log.steps", (slot.turned > 0 ? "+" : "") + slot.turned);
+                }
+                case BUTTON -> {
+                    before = toggles ? LogRecorder.onOff(ran) : null;
+                    after = toggles ? LogRecorder.onOff(!ran) : Component.translatable("criticality.log.pressed");
+                }
+                default -> {
+                    before = targets.isEmpty() ? null : LogRecorder.onOff(ran);
+                    after = LogRecorder.onOff(!down);
+                }
+            }
+            if (targets.isEmpty()) after = Component.translatable("criticality.log.no_signal", after);
+            else if (slot.kind == Kind.BREAKER && !down && targets.stream().noneMatch(Target::on)) after = Component.translatable("criticality.log.refused", after);
+            Component what = Component.literal(slot.name);
+            if (slot.name.isBlank()) {
+                what = slot.links.isEmpty() ? Component.translatable("item.criticality." + slot.kind.id())
+                        : LogRecorder.named(level, slot.links.getFirst().at, targets.isEmpty() ? Component.translatable("item.criticality." + slot.kind.id()) : targets.getFirst().targetName());
+                if (slot.links.size() > 1) what = Component.translatable("criticality.log.more", what, slot.links.size() - 1);
+            }
+            LogRecorder.action(level, points(), player, what, before, after,
+                    slot.kind == Kind.SPEED_LEVER || slot.kind == Kind.KNOB ? "control" + worldPosition.asLong() + "." + index : null);
         }
 
         /** A SCRAM Button set into a quarter, pressed with its cover up. */
@@ -617,6 +663,7 @@ public final class PanelControls {
             if (reactor == null) {
                 if (player != null) player.displayClientMessage(ControlRoom.noReactor(level, points()), true);
             } else {
+                LogRecorder.action(level, points(), player, Component.translatable("block.criticality.scram_button"), null, Component.translatable("criticality.log.pressed"), null);
                 reactor.manualScram();
                 if (player != null) player.displayClientMessage(Component.translatable("criticality.scram_button.pressed")
                         .withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);

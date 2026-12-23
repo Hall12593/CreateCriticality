@@ -123,8 +123,10 @@ public final class IndustrialValve {
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             withBlockEntityDo(level, pos, be -> {
+                int was = be.setting;
                 be.step(player.isShiftKeyDown() ? -1 : 1);
                 be.byHand();
+                if (be.setting != was) LogRecorder.action(level, java.util.List.of(pos), player, LogRecorder.named(level, pos), Component.literal(was + "%"), Component.literal(be.setting + "%"), "valve" + pos.asLong());
                 player.displayClientMessage(Component.translatable("criticality.valve.set", be.setting), true);
                 level.playSound(null, pos, Criticality.VALVE_HANDWHEEL_SOUND.get(), SoundSource.BLOCKS, 0.8f,
                         0.94f + 0.12f * level.random.nextFloat());

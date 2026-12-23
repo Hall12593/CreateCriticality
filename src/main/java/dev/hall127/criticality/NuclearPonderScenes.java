@@ -10,6 +10,7 @@ import net.createmod.ponder.api.scene.SceneBuildingUtil;
 import net.createmod.ponder.api.scene.Selection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -2309,6 +2310,65 @@ public final class NuclearPonderScenes {
             scene.idle(4);
         }
         scene.idle(40);
+    }
+
+    public static void logRecorder(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("log_recorder", "Who Did What, and When");
+        scene.configureBasePlate(0, 0, 4);
+        scene.scaleSceneView(1.3f);
+        scene.showBasePlate();
+        scene.world().showSection(util.select().fromTo(0, 1, 3, 3, 2, 3), Direction.DOWN);
+        scene.idle(15);
+        BlockPos log = util.grid().at(3, 2, 2), panel = util.grid().at(1, 2, 2), hub = util.grid().at(0, 1, 2);
+        net.minecraft.world.phys.Vec3 under = util.vector().blockSurface(log.below(), Direction.NORTH);
+        scene.world().modifyBlockEntity(log, LogRecorder.PanelBlockEntity.class, be -> be.wired = true);
+        scene.world().modifyBlockEntity(panel, PanelControls.PanelBlockEntity.class, be -> {
+            PanelControls.Slot lever = new PanelControls.Slot();
+            lever.kind = PanelControls.Kind.SWITCH;
+            be.slots[0] = lever;
+        });
+        scene.world().showSection(util.select().position(log), Direction.SOUTH);
+        scene.world().showSection(util.select().fromTo(hub, panel), Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A Log Recorder prints what happens in your plant. Connect it by Signal Cable, or set it beside a Mimic Board that has one.")
+                .pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showControls(util.vector().blockSurface(panel, Direction.NORTH), Pointing.DOWN, 40).rightClick();
+        logShows(scene, log, LogRecorder.Kind.ACTION, "Hall127", "Feed Pump 1", "ON");
+        scene.overlay().showText(100)
+                .text("Every control a player works is printed in blue, with the time and their name: levers, switches, valves, rods and the settings of the reactor.")
+                .colored(PonderPalette.BLUE).pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(50);
+        logShows(scene, log, LogRecorder.Kind.ACTION, "Hall127", "Reactor mode", "Running");
+        scene.idle(60);
+        scene.overlay().showText(100)
+                .text("Alarms are red, when they come and when they clear. Trips, SCRAMs and breakers are black.")
+                .colored(PonderPalette.RED).pointAt(under).placeNearTarget().attachKeyFrame();
+        logShows(scene, log, LogRecorder.Kind.ALARM, "", "ALARM", "RX PRESS HIGH");
+        scene.idle(30);
+        logShows(scene, log, LogRecorder.Kind.EVENT, "", "Reactor", "SCRAM: pressure too high");
+        scene.idle(30);
+        logShows(scene, log, LogRecorder.Kind.EVENT, "", "Turbine 1", "TRIP: reactor SCRAM");
+        scene.idle(50);
+        scene.overlay().showControls(util.vector().blockSurface(log, Direction.NORTH), Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(110)
+                .text("Right-click it to read the last 500 lines. With a sheet of paper on you, Tear Off gives you a Printout to keep or to show.")
+                .pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.overlay().showText(100)
+                .text("If it is destroyed, it drops a Printout of its last lines, which does not burn.")
+                .pointAt(under).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+    }
+
+    private static void logShows(CreateSceneBuilder scene, BlockPos at, LogRecorder.Kind kind, String who, String what, String detail) {
+        scene.world().modifyBlockEntity(at, LogRecorder.PanelBlockEntity.class, be -> {
+            be.lines.add(new LogRecorder.Line(be.count, 8532 + be.count * 9L, kind, who, Component.literal(what), null, Component.literal(detail)));
+            be.count++;
+            be.revision++;
+        });
     }
 
     /** Draws a made-up tank level on the chart in the scene, moved on by so many samples. */

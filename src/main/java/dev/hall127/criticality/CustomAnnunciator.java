@@ -469,6 +469,7 @@ public final class CustomAnnunciator {
                 open(level, pos, i, player);
                 return InteractionResult.CONSUME;
             }
+            if (waiting) Annunciator.worked(level, panels.getFirst().points(), player, Annunciator.Button.ACKNOWLEDGE);
             group.act(Annunciator.Button.ACKNOWLEDGE);
             group.act(Annunciator.Button.RESET);
             group.changed();
@@ -607,6 +608,11 @@ public final class CustomAnnunciator {
                     w.silenced = false;
                 } else if (!on && (w.state == Annunciator.NEW || w.state == Annunciator.LIT)) next = Annunciator.CLEARED;
                 dirty |= next != w.state || !was.equals(w.found);
+                if (!w.status && w.set() && next != w.state && (next == Annunciator.NEW || next == Annunciator.CLEARED)) {
+                    String text = (w.top + " " + w.bottom).strip();
+                    Component name = text.isEmpty() ? getBlockState().getBlock().getName() : Component.literal(text);
+                    LogRecorder.alarm(level, points(), null, next == Annunciator.NEW ? name : Component.translatable("criticality.log.cleared", name));
+                }
                 w.state = next;
             }
             return dirty;

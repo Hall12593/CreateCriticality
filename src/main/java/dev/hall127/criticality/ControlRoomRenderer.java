@@ -321,6 +321,7 @@ public class ControlRoomRenderer implements BlockEntityRenderer<ControlRoom.Link
         if (mc.level == null || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
         BlockState state = mc.level.getBlockState(hit.getBlockPos());
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Plotter.PlotterBlockEntity plotter) return Plotter.label(plotter);
+        if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof LogRecorder.PanelBlockEntity log) return LogRecorder.label(log);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Recorder.PanelBlockEntity recorder) return Recorder.label(recorder, state, hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof Annunciator.PanelBlockEntity panel) return Annunciator.label(panel, state, hit);
         if (mc.level.getBlockEntity(hit.getBlockPos()) instanceof CustomAnnunciator.PanelBlockEntity panel) return CustomAnnunciator.label(panel, state, hit);

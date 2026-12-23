@@ -951,6 +951,7 @@ public final class MimicBoard {
         private ListTag marksRead;
         private List<BlockPos> points = List.of();
         private long pointsAt = Long.MIN_VALUE;
+        private int pointsOf;
         /** In a corner: the second face, kept by the block's own entity, and for that face the entity it belongs to. */
         private BoardBlockEntity side;
         private BoardBlockEntity owner;
@@ -1062,8 +1063,9 @@ public final class MimicBoard {
         /** The blocks of this board with a cable, so one cable serves everything on it; this block if there are none. Looked up every two seconds. */
         List<BlockPos> points() {
             if (level == null || !SignalNetwork.required()) return List.of(worldPosition);
-            if (pointsAt != Long.MIN_VALUE && level.getGameTime() - pointsAt < 40 && level.getGameTime() >= pointsAt) return points;
+            if (pointsAt != Long.MIN_VALUE && level.getGameTime() - pointsAt < 40 && level.getGameTime() >= pointsAt && pointsOf == SignalNetwork.changes) return points;
             pointsAt = level.getGameTime();
+            pointsOf = SignalNetwork.changes;
             // Round inside corners too: the board goes on there
             List<BlockPos> found = new ArrayList<>();
             for (BoardBlockEntity face : faces(this, MOST_BLOCKS).keySet())

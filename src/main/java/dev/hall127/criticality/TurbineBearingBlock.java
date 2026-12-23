@@ -51,6 +51,8 @@ public class TurbineBearingBlock extends DirectionalKineticBlock implements IBE<
         if (tripped == player.isShiftKeyDown()) return net.minecraft.world.InteractionResult.PASS;
         if (!level.isClientSide()) {
             String said = "trip_done";
+            if (!tripped || be.formed()) LogRecorder.action(level, java.util.List.of(pos), player, LogRecorder.named(level, pos), null,
+                    net.minecraft.network.chat.Component.translatable(tripped ? "criticality.log.reset" : "criticality.log.tripped"), null);
             if (!tripped) be.trip.trip(TurbineTrip.Cause.HAND);
             else said = be.trip.reset() ? "trip_was_reset" : "trip_repair";
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable("criticality.turbine." + said), true);

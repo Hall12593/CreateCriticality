@@ -71,6 +71,14 @@ public class CommonModEvents {
                 MimicLinkPacket.Set.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> MimicLinkPacket.Set.handle(pkt, ctx)));
         event.registrar("2").playToClient(
+                LogPacket.Open.TYPE,
+                LogPacket.Open.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> LogScreen.open(pkt)));
+        event.registrar("2").playToServer(
+                LogPacket.Tear.TYPE,
+                LogPacket.Tear.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> LogPacket.Tear.handle(pkt, ctx)));
+        event.registrar("2").playToClient(
                 CustomAnnunciatorPacket.Open.TYPE,
                 CustomAnnunciatorPacket.Open.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> CustomAnnunciatorScreen.open(pkt)));

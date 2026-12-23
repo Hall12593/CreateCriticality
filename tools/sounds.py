@@ -1068,6 +1068,25 @@ def turbine_knock():
     return y
 
 
+def log_print(v=0):
+    """A line on an old dot matrix printer: the head runs across and its pins hammer the ribbon in
+    words, with the platen ringing under them, then the ratchet feeds the paper one line."""
+    n = int(0.62 * RATE)
+    pins, t, end = np.zeros(n), 0.012, 0.36 + 0.05 * prng.random()
+    while t < end:
+        word = min(end, t + 0.03 + 0.06 * prng.random())
+        while t < word:
+            if prng.random() < 0.85:
+                pins += strike(n, t, 0.00025, 0.35 + 0.4 * prng.random())
+            t += 0.0021 * (1 + 0.05 * prng.random())
+        t += 0.006 + 0.008 * prng.random()
+    x = resonate(pins, ((1180, 0.006, 0.7), (2350, 0.004, 0.6), (3900, 0.003, 0.35))) + resonate(pins, CAST[:2]) * 0.35 + resonate(pins, DESK[:4]) * 0.25
+    for i in range(3):
+        tooth = bounce(n, end + 0.05 + i * 0.024 + 0.003 * prng.random(), 0.9 - 0.15 * i, 2, 0.0011, 0.0002)
+        x += (resonate(tooth, LATCH) * 0.6 + resonate(tooth, BAKELITE) * 0.7 + resonate(tooth, DESK) * 0.5) * 2.2
+    return finish(lowpass(x, 5200), 0.7)
+
+
 def save_variants(name):
     """Saves a few takes of a mechanical sound, name_1, name_2..., so no two presses are alike."""
     for v in range(1, VARIANTS + 1):
@@ -1079,7 +1098,7 @@ if __name__ == '__main__':
     only = sys.argv[1:]
     if only:
         for name in only:
-            if name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel'):
+            if name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel', 'log_print'):
                 save_variants(name)
             else:
                 save(name, globals()[name]())
@@ -1105,7 +1124,7 @@ if __name__ == '__main__':
         save('annunciator_' + name, globals()['ann_' + name]())
     for name in NEW_TONES:
         save('annunciator_' + name, globals()['ann_' + name]())
-    for name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel'):
+    for name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel', 'log_print'):
         save_variants(name)
     for name in ('valve_motor', 'steam_vent', 'pump_motor'):
         save(name, globals()[name]())

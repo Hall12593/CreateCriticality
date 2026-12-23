@@ -255,14 +255,14 @@ public final class SetpointKeypad {
             entry = "";
             // Sneaking, SET makes the number the tolerance instead
             if (player.isShiftKeyDown()) {
-                reactor.setTargetBand(value);
+                LogRecorder.watched(reactor, player, () -> reactor.setTargetBand(value));
                 level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.6f);
                 player.displayClientMessage(reactor.targetBand > 0
                         ? Component.translatable("criticality.keypad.band", reactor.targetBand).withStyle(ChatFormatting.GREEN)
                         : Component.translatable("criticality.keypad.band_auto").withStyle(ChatFormatting.AQUA), true);
                 return;
             }
-            reactor.setPowerTarget(value);
+            LogRecorder.watched(reactor, player, () -> reactor.setPowerTarget(value));
             level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.4f);
             player.displayClientMessage(reactor.powerTarget > 0
                     ? Component.translatable(value > reactor.powerTarget ? "criticality.keypad.set_max"
