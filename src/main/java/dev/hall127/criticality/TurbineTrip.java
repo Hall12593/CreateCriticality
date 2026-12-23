@@ -81,7 +81,8 @@ final class TurbineTrip {
     private int wide, along;
     private final List<FallingBlockEntity> flying = new ArrayList<>();
     private int heldFor, settled, overFor, lostFor, exhaustFor, sinceLoad;
-    private float lost;
+    /** What hung on the whole shaft before it was lost, and what this turbine gave then, for each RPM. */
+    private float lost, gave;
     /** Steam used per tick, over about a second. */
     private float steamNow;
     private boolean scrammed, guarded;
@@ -259,16 +260,21 @@ final class TurbineTrip {
 
     private void loseLoad() {
         float then = before(own), now = now(own);
-        lostFor = running() && then >= 0.4f * be.capacityGiven() && now < then * 0.5f ? lostFor + 1 : 0;
+        // Another turbine taking some of it over is no loss: the load on the shaft has to be gone as well
+        boolean gone = now < then * 0.5f && now(whole) < before(whole) * 0.5f;
+        lostFor = running() && then >= 0.4f * be.capacityGiven() && gone ? lostFor + 1 : 0;
         if (lostFor < 5) return;
         runaway = true;
-        lost = then;
+        lost = before(whole);
+        gave = be.capacityGiven();
         lostFor = 0;
         be.sendData();
     }
 
     private void runAway() {
-        float spare = Mth.clamp((steamNow * be.perSteam() - now(own)) / Math.max(1e-3f, lost), -1f, 1.2f);
+        float back = now(whole) / Math.max(1e-3f, lost);
+        // With most of the load back it holds the rotor again, whoever shares it
+        float spare = back >= 0.5f ? -1f : Mth.clamp(steamNow * be.perSteam() / Math.max(1e-3f, gave) - back, -1f, 1f);
         if (spare > 0.1f) be.rpm += RUNAWAY * spare;
         else {
             be.rpm -= RUNAWAY;
@@ -439,6 +445,7 @@ final class TurbineTrip {
         tag.putBoolean("Waiting", waiting);
         tag.putBoolean("Runaway", runaway);
         tag.putFloat("Lost", lost);
+        tag.putFloat("Gave", gave);
         tag.putBoolean("Exhaust", exhaustHigh);
         tag.putInt("Burning", burning);
         tag.putInt("Wide", wide);
@@ -455,6 +462,7 @@ final class TurbineTrip {
         waiting = tag.getBoolean("Waiting");
         runaway = tag.getBoolean("Runaway");
         lost = tag.getFloat("Lost");
+        gave = tag.getFloat("Gave");
         exhaustHigh = tag.getBoolean("Exhaust");
         burning = tag.getInt("Burning");
         wide = tag.getInt("Wide");
