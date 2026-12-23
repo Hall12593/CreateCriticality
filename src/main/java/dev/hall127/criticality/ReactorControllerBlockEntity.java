@@ -633,6 +633,10 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (tripFuel && fuelTemp >= fuelLimit) return "fuel";
         if (tripWater && waterCapacity > 0 && water * 100f / waterCapacity <= waterLimit) return "water";
         if (tripPressure && pressure() * 100f >= pressureLimit) return "pressure";
+        if (mode == MODE_RUNNING) {
+            if (tripPressure && loop.pressurised() && pressure() < PrimaryLoop.TRIP) return "pressure_low";
+            if (tripWater && loop.worstLevel() < PrimaryLoop.DRY_TRIP) return "generator_low";
+        }
         return null;
     }
 
@@ -1238,6 +1242,16 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         return loop.pressurised() ? loop.pressure : steam / steamCapacity();
     }
 
+    /** Close enough to its limit to warn of: a pressurised reactor runs right under it, and steadier. */
+    boolean pressureNearLimit() {
+        return pressure() * 100f >= pressureLimit * (loop.pressurised() ? 0.96f : ReactorAlarm.WARN_FRACTION);
+    }
+
+    /** Pressure of the steam that goes to the turbines: its own, or its Steam Generators'. */
+    float steamPressure() {
+        return loop.pressurised() ? loop.steamPressure : pressure();
+    }
+
     /** Fission power as a share of full power, 0 with no fuel. What the neutron detectors see. */
     float powerShare() {
         return fuel.isEmpty() ? 0f : power / (FULL_POWER_PER_FUEL * fuel.size());
@@ -1678,7 +1692,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             if (loop.size == 0) tooltip.add(line("pwr_no_generators", ChatFormatting.GOLD));
         }
         if (loop.size > 0) tooltip.add(line("generators", ChatFormatting.GRAY, loop.size, Math.round(loop.generators.values().stream().reduce(0f, Float::sum))));
-        tooltip.add(line("steam", pressure > 1f ? ChatFormatting.RED : ChatFormatting.GRAY,
+        tooltip.add(line(loop.pressurised() ? "steam_pwr" : "steam", pressure > 1f ? ChatFormatting.RED : ChatFormatting.GRAY,
                 Math.round(steamRate), Math.round(pressure * 100)));
         if (pumpCount > 0)
             tooltip.add(line("flow", pumpsRunning < pumpCount ? ChatFormatting.GOLD : ChatFormatting.GRAY,

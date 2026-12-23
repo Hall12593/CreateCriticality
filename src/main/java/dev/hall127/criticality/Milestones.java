@@ -79,6 +79,10 @@ public final class Milestones {
         near(r.getLevel(), box, "reactor");
         if (r.k >= 1f) near(r.getLevel(), box, "critical");
         if (r.steamRate >= 1f) near(r.getLevel(), box, "steam");
+        if (r.loop.pressurised() && r.pressure() >= 0.85f && r.loop.made >= 1f) near(r.getLevel(), box, "pressurised");
+        // The level looks fine, the core is not: what the operators at Three Mile Island had before them
+        Pressurizer.PressurizerBlockEntity vessel = r.loop.vessel();
+        if (vessel != null && vessel.level() > 0.9f && r.steam > 1f && r.water < r.waterCapacity() * 0.85f) near(r.getLevel(), box, "bubble");
         boolean steady = r.computers > 0 && r.mode == ReactorControllerBlockEntity.MODE_RUNNING && r.autoControl && !r.autoRods.isEmpty()
                 && r.powerTarget > 0 && Math.abs(r.steamRate - r.powerTarget) <= Math.max(r.targetBandNow(), r.powerTarget * 0.03f);
         r.steadyFor = steady ? r.steadyFor + 1 : 0;

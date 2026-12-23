@@ -1,0 +1,26 @@
+{
+  "parent": "criticality:steam",
+  "display": {
+    "icon": {
+      "id": "criticality:pressurizer"
+    },
+    "title": {
+      "translate": "advancement.criticality.pressurised"
+    },
+    "description": {
+      "translate": "advancement.criticality.pressurised.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "pressurised"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

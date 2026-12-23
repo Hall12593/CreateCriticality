@@ -30,6 +30,7 @@ ALL = {
     'critical': ('reactor', 'boron_control_rod', "Is it supposed to do that?", "Bring a reactor to criticality. Relax, that's the good kind!", reached('critical'), 'task', 0, False),
     'steam': ('critical', 'steam_bucket', "The World's Most Expensive Kettle", "Make steam in a reactor. All of this just to boil water?!", reached('steam'), 'task', 0, False),
     'steady': ('steam', 'reactor_computer', "Look Mom! No hands!", "Let the automatic rods hold the steam on target for a whole minute. Don't touch anything!", reached('steady'), 'challenge', 100, False),
+    'pressurised': ('steam', 'pressurizer', "Under Pressure!", "Make steam with a pressurised water reactor. 155 bar in there. Don't sneeze!", reached('pressurised'), 'goal', 50, False),
     'scram': ('critical', 'scram_button', "NOPE!", "Be there when a reactor SCRAMs. Rods in, everybody breathe...", reached('scram'), 'task', 0, False),
     # Turbine
     'turbine': ('steam', 'turbine_bearing', "Blade Runner", "Finish building a turbine. Mind your fingers!", reached('turbine'), 'task', 0, False),
@@ -52,6 +53,7 @@ ALL = {
     'washed': ('clean', 'decontamination_shower', "Rub-a-Dub-Dub!", "Wash every last bit of radioactive dust off in a Decontamination Shower. Behind the ears too!", reached('washed'), 'task', 0, False),
     # Not shown until they are done
     'safety_test': ('scram', 'solid_corium', "1:23:45", "Finish the safety test. Well... it's finished now", reached('safety_test'), 'challenge', 0, True),
+    'bubble': ('pressurised', 'relief_valve', "But the Gauge Says It's Full!", "Have a Pressurizer nearly full while the core under it runs dry. Harrisburg says hi!", reached('bubble'), 'task', 0, True),
     'not_great': ('geiger', 'dosimeter', "Not Great, Not Terrible", "Read exactly 3.6 on a Dosimeter or a Geiger Counter. Probably fine!", reached('not_great'), 'task', 0, True),
     'overspeed': ('trip', 'turbine_stator_blade', "It Was Like That When I Got Here!", "Break a turbine by overspeed. Was that a blade?!", reached('overspeed'), 'task', 0, True),
     'not_me': ('printout', 'log_recorder', "It Wasn't Me!", "Read a Printout that says it was, in fact, you: the last to touch anything before a SCRAM", reached('not_me'), 'task', 0, True),

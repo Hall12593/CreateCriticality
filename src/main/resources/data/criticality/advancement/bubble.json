@@ -1,0 +1,24 @@
+{
+  "parent": "criticality:pressurised",
+  "display": {
+    "icon": {
+      "id": "criticality:relief_valve"
+    },
+    "title": {
+      "translate": "advancement.criticality.bubble"
+    },
+    "description": {
+      "translate": "advancement.criticality.bubble.description"
+    },
+    "frame": "task",
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "criticality:milestone",
+      "conditions": {
+        "milestone": "bubble"
+      }
+    }
+  }
+}

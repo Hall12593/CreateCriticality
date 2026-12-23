@@ -61,6 +61,11 @@ final class PrimaryLoop {
     float pressure;
     /** Heat the generators took last tick, and the steam they made, for the panel. */
     float taken, made;
+    /** The highest steam pressure and the lowest feed water level of its generators, and whether any leaks. */
+    float steamPressure, lowest = 1f;
+    boolean leaking;
+    /** Below this a running reactor trips, and below the other its generators' water does it: well before anything boils or cracks. */
+    static final float TRIP = 0.7f, LOW = 0.8f, DRY_TRIP = 0.2f;
     /** For the client. */
     int size, volume;
     float level;
@@ -168,6 +173,11 @@ final class PrimaryLoop {
             if (be != null) generators.put(pos, round(level, be));
         }
         if (vessel == null) pressure = 0f;
+        if (generators.isEmpty()) {
+            leaking = false;
+            lowest = 1f;
+            steamPressure = 0f;
+        }
     }
 
     /** Coolant round the loop from a port through this generator and back, 0 with only one pipe to it. */
@@ -196,19 +206,30 @@ final class PrimaryLoop {
         return best;
     }
 
+    float worstLevel() {
+        return generators.isEmpty() ? 1f : lowest;
+    }
+
     // ── Heat and pressure ────────────────────────────────────────────────────
 
     /** The heat the generators take out of water this warm in one tick; cracked tubes take some of the water too. */
     float cool(float temp) {
-        float heat = 0f, steam = 0f, lost = 0f;
+        float heat = 0f, steam = 0f, lost = 0f, press = 0f, low = 1f;
+        boolean leak = false;
         for (var e : generators.entrySet()) {
             SteamGenerator.GeneratorBlockEntity be = generator(e.getKey());
             if (be == null || e.getValue() <= 0f) continue;
             heat += be.take(temp, e.getValue(), e.getValue() * ReactorControllerBlockEntity.WATER_HEAT_CAPACITY * CARRIES);
             lost += be.seep(pressurised() ? pressure : reactor.pressure() / TO_STEAM_SIDE);
             steam += be.made;
+            press = Math.max(press, be.pressure());
+            low = Math.min(low, be.level());
+            leak |= be.leaking();
         }
         if (lost > 0f) reactor.water = Math.max(0f, reactor.water - lost);
+        steamPressure = press;
+        lowest = low;
+        leaking = leak;
         taken = heat;
         made = steam;
         return heat;

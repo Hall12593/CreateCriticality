@@ -213,7 +213,7 @@ final class SteamDump {
             if (!reactors.isEmpty()) blind = 0;
             else if (++blind < 20) return;
             float most = 0;
-            for (ReactorControllerBlockEntity r : reactors) most = Math.max(most, r.pressure() * 100f / Math.max(1, r.pressureLimit));
+            for (ReactorControllerBlockEntity r : reactors) most = Math.max(most, r.steamPressure() * 100f / Math.max(1, r.pressureLimit));
             float opens = tripped ? OPENS_TRIPPED : OPENS;
             if (most >= opens) latched = true;
             else if (most <= opens - BAND) latched = false;

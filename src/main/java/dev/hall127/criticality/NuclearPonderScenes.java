@@ -2823,6 +2823,93 @@ public final class NuclearPonderScenes {
         scene.idle(130);
     }
 
+    public static void pressurisedReactor(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("pwr", "Pressurised Water Reactors");
+        scene.scaleSceneView(0.7f);
+        scene.configureBasePlate(0, 0, 13);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos heater = util.grid().at(1, 1, 2), relief = util.grid().at(1, 5, 3), pump = util.grid().at(8, 1, 4);
+        Vec3 vessel = util.vector().blockSurface(util.grid().at(5, 3, 2), Direction.NORTH), tall = util.vector().topOf(1, 4, 3),
+                tubes = util.vector().blockSurface(util.grid().at(10, 3, 2), Direction.NORTH);
+        Selection loop = util.select().fromTo(7, 1, 2, 9, 1, 2), back = util.select().fromTo(7, 1, 4, 10, 1, 4).add(util.select().fromTo(8, 1, 5, 8, 1, 6)),
+                heating = util.select().fromTo(0, 1, 2, 1, 1, 2);
+        scene.world().showSection(util.select().fromTo(4, 1, 2, 6, 4, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A reactor normally boils its own water, and its steam carries radioactivity to the turbines. Under enough pressure the water cannot boil, and only carries the heat.")
+                .pointAt(vessel).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().fromTo(1, 1, 3, 3, 4, 3), Direction.EAST);
+        scene.idle(15);
+        scene.overlay().showText(120)
+                .text("The pressure comes from a Pressurizer: a solid box, 3 to 16 blocks tall, half full of water with steam over it. Its bottom layer is piped to a High-Flow Reactor Port. About a tenth of the reactor's size is enough.")
+                .pointAt(vessel).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        scene.world().setKineticSpeed(heating, 128);
+        scene.world().showSection(heating, Direction.SOUTH);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Pressurizer Heaters against the bottom layer boil a little of its water to raise the pressure. They stop by themselves at 90 percent, where water boils at 345 degrees.")
+                .pointAt(tall).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(1, 1, 4, 1, 4, 4), Direction.NORTH);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Cold water pumped into the top layer sprays through the steam and lowers the pressure. The spray opens by itself when it is needed, but its pump has to run.")
+                .pointAt(util.vector().blockSurface(util.grid().at(1, 4, 3), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(10, 1, 2, 11, 5, 3), Direction.DOWN);
+        scene.idle(5);
+        scene.world().showSection(loop, Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("The heat goes to a Steam Generator, also a solid box as big as you need. The reactor's water comes in at the bottom layer and runs through its tubes.")
+                .pointAt(util.vector().blockSurface(util.grid().at(10, 1, 2), Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().setKineticSpeed(util.select().fromTo(8, 1, 4, 8, 1, 6), 128);
+        scene.world().showSection(back, Direction.NORTH);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("A second pipe on the bottom layer takes it back to another port, through an Industrial Pump. If the pump stops, a little water still drifts round: enough after a SCRAM, not at full power.")
+                .pointAt(util.vector().topOf(pump)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.world().showSection(util.select().fromTo(12, 1, 2, 12, 3, 2), Direction.WEST);
+        scene.idle(5);
+        scene.world().showSection(util.select().fromTo(10, 6, 1, 10, 6, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+                .text("Feed water goes in between, and clean steam leaves at the top layer. The turbines and condensers behind it stay clean too, and give back plain water.")
+                .pointAt(tubes).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.overlay().showText(120)
+                .text("Never let the feed water run out: hot, dry tubes crack, and reactor water gets into the clean steam. Right-click with Copper Sheets to plug them.")
+                .colored(PonderPalette.RED).pointAt(tubes).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        scene.world().showSection(util.select().position(relief), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(100)
+                .text("A Relief Valve on top of the Pressurizer lets steam out at 105 percent and shuts again at 98.")
+                .pointAt(util.vector().centerOf(relief)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.overlay().showText(140)
+                .text("If steam keeps leaving there, the pressure falls and the reactor boils after all. The bubble pushes water into the Pressurizer: its level goes up while the fuel runs dry. Watch the pressure, not only the level.")
+                .colored(PonderPalette.RED).pointAt(tall).placeNearTarget().attachKeyFrame();
+        scene.idle(150);
+        scene.markAsFinished();
+    }
+
     public static void pressureTank(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
         scene.title("pressure_tank", "Pressure Tanks and Emergency Cooling");

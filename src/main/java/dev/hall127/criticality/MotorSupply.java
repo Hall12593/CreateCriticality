@@ -250,6 +250,8 @@ final class MotorSupply {
     /** The face the terminals stand on: the one the shaft goes in at, unless that is out of reach or has no room. */
     static Direction terminalFace(BlockState state) {
         if (state.getBlock() instanceof NitrogenGenerator.GeneratorBlock) return Direction.UP;
+        // On the cabinet at its back
+        if (state.getBlock() instanceof Pressurizer.HeaterBlock) return state.getValue(Pressurizer.HeaterBlock.HORIZONTAL_FACING).getOpposite();
         if (!(state.getBlock() instanceof IndustrialPumpBlock)) {
             // A Control Rod Drive has no facing: its shaft always goes in on top
             Direction shaft = state.getOptionalValue(DirectionalKineticBlock.FACING).orElse(Direction.UP);
@@ -267,7 +269,7 @@ final class MotorSupply {
 
     /** How far, in pixels, the surface they stand on lies under the block's face. */
     static int terminalDepth(BlockState state) {
-        return state.getBlock() instanceof NitrogenGenerator.GeneratorBlock ? 4 : state.getBlock() instanceof IndustrialPumpBlock ? 2 : 0;
+        return state.getBlock() instanceof NitrogenGenerator.GeneratorBlock ? 4 : state.getBlock() instanceof Pressurizer.HeaterBlock ? 1 : state.getBlock() instanceof IndustrialPumpBlock ? 2 : 0;
     }
 
     /** Where terminal 0 (red) or 1 (blue) sits on that face, from the middle of the block, in blocks. */
@@ -284,6 +286,7 @@ final class MotorSupply {
             // In the corners, clear of the shaft
             Vec3 up = Vec3.atLowerCornerOf((face.getAxis() == Direction.Axis.Y ? Direction.NORTH : Direction.UP).getNormal());
             Vec3 across = Vec3.atLowerCornerOf((face.getAxis() == Direction.Axis.Y ? Direction.EAST : face.getClockWise()).getNormal());
+            if (state.getBlock() instanceof Pressurizer.HeaterBlock) return up.scale(1.5 / 16.0).add(across.scale(side * 3.5 / 16.0));
             return up.scale(5 / 16.0).add(across.scale(side * 5 / 16.0));
         }
         Direction.Axis shaft = ((IndustrialPumpBlock) state.getBlock()).getRotationAxis(state);

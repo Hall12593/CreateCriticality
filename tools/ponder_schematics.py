@@ -445,6 +445,45 @@ def pressure_tank():
     write('pipes/pressure_tank', b)
 
 
+def pwr():
+    """A piece of reactor with a Pressurizer and its heater on one side, and on the other a Steam Generator in a loop
+    with an Industrial Pump; above it all a Relief Valve, and the pipes for spray, feed water and steam."""
+    b = {}
+    plate(b, 13, 7)
+    for x in range(4, 7):
+        for y in range(1, 5):
+            for z in range(2, 5):
+                b[(x, y, z)] = M + 'reactor_casing'
+    b[(5, 2, 2)] = M + 'reactor_controller[facing=north]'
+    for p in ((4, 1, 3), (6, 1, 2), (6, 1, 4)):
+        b[p] = M + 'high_flow_reactor_port'
+    for y, part in ((1, 'bottom'), (2, 'middle'), (3, 'middle'), (4, 'top')):
+        b[(1, y, 3)] = M + 'pressurizer[part=%s]' % part
+    b[(2, 1, 3)] = b[(3, 1, 3)] = pipe(['east', 'west'])
+    b[(1, 1, 2)] = M + 'pressurizer_heater[facing=south]'
+    b[(0, 1, 2)] = 'create:shaft[axis=x,waterlogged=false]'
+    b[(1, 5, 3)] = M + 'relief_valve[facing=up]'
+    b[(1, 4, 4)] = pipe(['north', 'down'])
+    b[(1, 3, 4)] = b[(1, 2, 4)] = pipe(['up', 'down'])
+    b[(1, 1, 4)] = pipe(['up', 'south'])
+    for x in (10, 11):
+        for z in (2, 3):
+            for y in range(1, 6):
+                b[(x, y, z)] = M + 'steam_generator[part=%s]' % ('bottom' if y == 1 else 'top' if y == 5 else 'middle')
+    for x in (7, 8, 9):
+        b[(x, 1, 2)] = pipe(['east', 'west'])
+    b[(10, 1, 4)] = pipe(['north', 'west'])
+    b[(9, 1, 4)] = b[(7, 1, 4)] = pipe(['east', 'west'])
+    b[(8, 1, 4)] = M + 'industrial_pump[facing=west,axis_along_first=false]'
+    b[(8, 1, 5)] = b[(8, 1, 6)] = 'create:shaft[axis=z,waterlogged=false]'
+    b[(12, 3, 2)] = pipe(['west', 'down'])
+    b[(12, 2, 2)] = pipe(['up', 'down'])
+    b[(12, 1, 2)] = pipe(['up', 'north'])
+    b[(10, 6, 2)] = pipe(['down', 'north'])
+    b[(10, 6, 1)] = pipe(['south', 'north'])
+    write('reactor/pwr', b)
+
+
 def tank_level():
     """A tank three high with a Level Transmitter on it, a copper pump turned from behind, a Cable
     Hub and a Mimic Board on a wall."""
@@ -656,4 +695,4 @@ def log_recorder():
 if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
-    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator(); recorders(); log_recorder()
+    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); pwr(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator(); recorders(); log_recorder()

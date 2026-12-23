@@ -299,7 +299,7 @@ public final class ReactorAlarm {
             if (reactor == null || !reactor.hasComputer(link) || !reaches(link)) return false;
             boolean water = reactor.waterCapacity() > 0
                     && reactor.water * 100f / reactor.waterCapacity() <= reactor.waterLimit + WATER_MARGIN;
-            boolean pressure = reactor.pressure() * 100f >= reactor.pressureLimit * WARN_FRACTION;
+            boolean pressure = reactor.pressureNearLimit();
             boolean fuel = reactor.fuelTemp >= reactor.fuelLimit * WARN_FRACTION;
             boolean scram = !reactor.scram.isEmpty();
             return switch (t) {

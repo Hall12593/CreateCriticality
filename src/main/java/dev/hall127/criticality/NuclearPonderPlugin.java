@@ -32,7 +32,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
         if (MotorSupply.AVAILABLE) {
             List<Scene> pumps = new ArrayList<>(topics.get(2));
             pumps.add(1, new Scene("pumps/water_pump", NuclearPonderScenes::electricMotors, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM,
-                    INDUSTRIAL_PUMP_ITEM, NITROGEN_GENERATOR_ITEM, CONTROL_ROD_DRIVE_ITEM, FUEL_HANDLING_MACHINE_ITEM, POOL_CRANE_ITEM,
+                    INDUSTRIAL_PUMP_ITEM, NITROGEN_GENERATOR_ITEM, PRESSURIZER_HEATER_ITEM, CONTROL_ROD_DRIVE_ITEM, FUEL_HANDLING_MACHINE_ITEM, POOL_CRANE_ITEM,
                     PLANT_ANCHOR_ITEM, RADIO_BASE_ITEM));
             topics.set(2, pumps);
         }
@@ -55,6 +55,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
                                 URANIUM_FUEL_ROD_ITEM, SPENT_FUEL_ROD),
                         new Scene("reactor/rods", NuclearPonderScenes::rods, CONTROL_ROD_DRIVE_ITEM, ROD_LEVER_ITEM, BORON_CONTROL_ROD_ITEM),
                         new Scene("reactor/internal_pump", NuclearPonderScenes::internalPump, REACTOR_INTERNAL_PUMP_ITEM, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM),
+                        new Scene("reactor/pwr", NuclearPonderScenes::pressurisedReactor, PRESSURIZER_ITEM, PRESSURIZER_HEATER_ITEM, STEAM_GENERATOR_ITEM),
                         new Scene("reactor/computer", NuclearPonderScenes::computer, REACTOR_COMPUTER_ITEM, REACTOR_CONTROLLER_ITEM)),
                 List.of(new Scene("turbine/big_turbine", NuclearPonderScenes::bigTurbine, TURBINE_BEARING_ITEM, TURBINE_CASING_ITEM, TURBINE_SHAFT_ITEM,
                                 TURBINE_STEAM_INLET_ITEM, TURBINE_EXHAUST_ITEM),

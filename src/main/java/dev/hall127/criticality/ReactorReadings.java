@@ -67,7 +67,7 @@ enum ReactorReadings {
             case K -> net.minecraft.util.Mth.clamp((reactor.k - 0.95f) / 0.1f, 0f, 1f);
             case FUEL_TEMP -> reactor.fuelTemp / ReactorControllerBlockEntity.MELTDOWN_TEMP;
             case WATER -> reactor.waterCapacity() <= 0 ? 0f : reactor.water / reactor.waterCapacity();
-            case WATER_TEMP -> reactor.waterTemp / 285f;
+            case WATER_TEMP -> reactor.waterTemp / (reactor.loop.pressurised() ? 345f : 285f);
             case PRESSURE -> reactor.pressure() / 1.25f;
             case XENON -> reactor.xenonWorth() / 0.06f;
             case RODS -> reactor.averageRod() / 100f;

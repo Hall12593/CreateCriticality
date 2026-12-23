@@ -118,7 +118,11 @@ public final class Annunciator {
         TURBINE_TRIP("TURBINE", "TRIP", RED, 8),
         LOAD_LOST("LOSS OF", "LOAD", RED, 9),
         EXHAUST_HIGH("EXHAUST", "HIGH", AMBER, 15),
-        DUMP_OPEN("STEAM DUMP", "OPEN", WHITE, 10);
+        DUMP_OPEN("STEAM DUMP", "OPEN", WHITE, 10),
+        // Pressurised water reactors
+        PRESSURE_LOW("PRESS", "LOW", RED, 3),
+        GENERATOR_LOW("SG LEVEL", "LOW", AMBER, 4),
+        GENERATOR_LEAK("SG TUBE", "LEAK", RED, 1);
 
         final String top, bottom;
         final int colour, sound;
@@ -146,7 +150,7 @@ public final class Annunciator {
                 case SCRAM -> !r.scram.isEmpty();
                 case BREACH -> r.breachCount > 0;
                 case FUEL_HOT -> r.fuelTemp >= r.fuelLimit * ReactorAlarm.WARN_FRACTION;
-                case PRESSURE_HIGH -> r.pressure() * 100f >= r.pressureLimit * ReactorAlarm.WARN_FRACTION;
+                case PRESSURE_HIGH -> r.pressureNearLimit();
                 case WATER_LOW -> r.waterCapacity() > 0
                         && r.water * 100f / r.waterCapacity() <= r.waterLimit + ReactorAlarm.WATER_MARGIN;
                 // Below the normal band, well before the trip: time to add feedwater
@@ -169,6 +173,10 @@ public final class Annunciator {
                 case LOAD_LOST -> grid.loadLost;
                 case EXHAUST_HIGH -> grid.exhaust;
                 case DUMP_OPEN -> grid.dump;
+                // Only once it runs: on the way up from cold it is low for good reason
+                case PRESSURE_LOW -> r.loop.pressurised() && r.mode == ReactorControllerBlockEntity.MODE_RUNNING && r.pressure() < PrimaryLoop.LOW;
+                case GENERATOR_LOW -> r.loop.worstLevel() < 0.4f;
+                case GENERATOR_LEAK -> r.loop.leaking;
                 default -> false;
             };
         }
@@ -183,7 +191,8 @@ public final class Annunciator {
         ALL("ALL ALARMS", Window.values()),
         REACTOR("REACTOR", Window.SCRAM, Window.FUEL_HOT, Window.PERIOD_SHORT, Window.ROD_DROP, Window.ROD_STUCK, Window.TRIP_BREAKER,
                 Window.TRIP_BYPASS, Window.AUTO_OFF, Window.XENON_HIGH, Window.FUEL_BURNUP, Window.NO_COMPUTER, Window.SIGNAL_LOST),
-        COOLANT("COOLANT", Window.BREACH, Window.PRESSURE_HIGH, Window.WATER_LOW, Window.LEVEL_LOW, Window.PUMP_TRIP, Window.RELIEF_OPEN, Window.SIGNAL_LOST),
+        COOLANT("COOLANT", Window.BREACH, Window.PRESSURE_HIGH, Window.WATER_LOW, Window.LEVEL_LOW, Window.PUMP_TRIP, Window.RELIEF_OPEN,
+                Window.PRESSURE_LOW, Window.GENERATOR_LOW, Window.GENERATOR_LEAK, Window.SIGNAL_LOST),
         GRID("TURBINE & GRID", Window.TURBINE_TRIP, Window.LOAD_LOST, Window.EXHAUST_HIGH, Window.DUMP_OPEN, Window.UNDERVOLTAGE, Window.BREAKER_OPEN, Window.SIGNAL_LOST);
 
         final String text;
@@ -258,7 +267,7 @@ public final class Annunciator {
      * the whole panel from its top left.
      */
     record Layout(Group group, int cols, int rows, int width, int height) {
-        static final int[][] GRIDS = {{6, 4}, {5, 5}, {4, 6}, {12, 2}, {8, 3}, {3, 8}, {24, 1}, {2, 12}, {1, 24}};
+        static final int[][] GRIDS = {{7, 4}, {6, 5}, {5, 6}, {4, 7}, {14, 2}, {9, 3}, {3, 9}, {27, 1}, {2, 14}, {1, 27}};
         static final float ASPECT = 1.15f;
 
         static Layout of(Group group, int width, int height) {
