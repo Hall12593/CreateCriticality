@@ -59,6 +59,7 @@ public final class IndustrialPipes {
         chunkLoaded();
         CondenserBlockEntity.chunkLoaded();
         PressureTank.chunkLoaded();
+        BoxVessel.chunkLoaded();
     }
 
     /** A chunk loaded: a network that ended at the edge of the loaded world may go on further now. */
@@ -77,6 +78,33 @@ public final class IndustrialPipes {
         int count = 0;
         for (Outlet o : outlets) if (!level.shouldTickBlocksAt(o.pos())) count++;
         return count;
+    }
+
+    /** For a face that takes a pipe but gives and takes nothing through it: the reactor's water runs there without being counted. */
+    static final IFluidHandler NOTHING = new IFluidHandler() {
+        @Override public int getTanks() { return 0; }
+        @Override public FluidStack getFluidInTank(int tank) { return FluidStack.EMPTY; }
+        @Override public int getTankCapacity(int tank) { return 0; }
+        @Override public boolean isFluidValid(int tank, FluidStack stack) { return false; }
+        @Override public int fill(FluidStack resource, FluidAction action) { return 0; }
+        @Override public FluidStack drain(FluidStack resource, FluidAction action) { return FluidStack.EMPTY; }
+        @Override public FluidStack drain(int maxDrain, FluidAction action) { return FluidStack.EMPTY; }
+    };
+
+    /** Every pipe joined to this one, itself included. */
+    static Set<BlockPos> network(Level level, BlockPos pipe) {
+        Set<BlockPos> seen = new LinkedHashSet<>(Set.of(pipe.immutable()));
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>(seen);
+        while (!queue.isEmpty() && seen.size() <= MAX_PIPES) {
+            BlockPos at = queue.poll();
+            BlockState state = level.getBlockState(at);
+            for (Direction d : Direction.values()) {
+                BlockPos next = at.relative(d);
+                if (state.getValue(IndustrialPipeBlock.PROPERTY_BY_DIRECTION.get(d)) && level.isLoaded(next)
+                        && level.getBlockState(next).getBlock() instanceof IndustrialPipeBlock && seen.add(next)) queue.add(next);
+            }
+        }
+        return seen;
     }
 
     /** True when an industrial pipe touches this block. */

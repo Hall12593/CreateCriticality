@@ -47,7 +47,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     private static final float SEAMS = 1.1f;
     private static final float AMBIENT = 20f, BOILING = 100f, PRESSURISED_BOILING = 285f;
     private static final float FUEL_HEAT_CAPACITY = 0.5f;   // HU per °C per fuel block
-    private static final float WATER_HEAT_CAPACITY = 0.0185f; // HU per °C per mB
+    static final float WATER_HEAT_CAPACITY = 0.0185f; // HU per °C per mB
     private static final float TRANSFER = 0.015f;           // HU per tick per °C per wet fuel block
     private static final float WALL_LOSS = 0.0005f;          // HU per tick per °C per face of wall
     private static final float PUMP_FUEL = 256f;              // wet fuel blocks one pump serves at full speed
@@ -84,6 +84,18 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     static final float XENON_BURN = 7f * XENON_DECAY;
     static final float IODINE_MADE = 0.95f * 8f * XENON_DECAY, XENON_MADE = 0.05f * 8f * XENON_DECAY;
     private static final float XENON_WORTH = 0.03f;                // k lost at the full-power amount
+
+    /** The Pressurizer and Steam Generators on its ports, if it has any. */
+    final PrimaryLoop loop = new PrimaryLoop(this);
+    /** Steam bubbles made in the core each tick, smoothed: what steamRate is while it boils its own steam. */
+    private float bubbles;
+    /** It lost its Pressurizer while too hot for a boiling water reactor: the steam blows out until it is not. */
+    private boolean blowdown;
+
+    /** Where water boils in a boiling water reactor, and in a Steam Generator: 285 degrees at full pressure. */
+    static float boilingPoint(float pressure) {
+        return BOILING + (PRESSURISED_BOILING - BOILING) * Mth.clamp(pressure, 0f, 1f);
+    }
 
     private String problem = "unchecked";
     private BlockPos where = BlockPos.ZERO;
@@ -296,6 +308,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                     return false;
                 }
             }
+        if (!loop.awake(server)) {
+            waitingSince = -1;
+            settled = 0;
+            return false;
+        }
         if (ready()) return true;
         if (waitingSince < 0) waitingSince = level.getGameTime();
         if (level.getGameTime() - waitingSince >= PLANT_WAIT) return true;
@@ -873,13 +890,17 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             waitingSince = -1;
             settled = 0;
             // Its ports and pumps are not saved: until it has looked, no steam would leave and no pump would count
-            if (resumed) check();
+            if (resumed) {
+                check();
+                if (formed()) lookAtLoop(true);
+            }
         }
         super.tick();
         if (level == null || level.isClientSide()) return;
         // Before waiting on the chunks round it: holding them is what lets it go on
         keepAlive();
         if (!formed() || !ready()) return;
+        lookAtLoop(false);
         if (level.getGameTime() % 10 == 0) update();
         if (level.getGameTime() % 10 == 0) burnFuel(10);
         step();
@@ -1012,7 +1033,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             }
 
         // Fill from the bottom: each layer holds 1000 mB per free cell, less what rods take
-        float left = water;
+        float left = loop.pressurised() ? water * PrimaryLoop.swell(waterTemp) : water;
         float height = 0;
         waterCapacity = 0;
         for (int y = 0; y < ny; y++) {
@@ -1214,7 +1235,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     }
 
     float pressure() {
-        return steam / steamCapacity();
+        return loop.pressurised() ? loop.pressure : steam / steamCapacity();
     }
 
     /** Fission power as a share of full power, 0 with no fuel. What the neutron detectors see. */
@@ -1254,7 +1275,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         pumpsRunning = running;
         float targetFlow = wetFuel > 0 ? Math.min(1f, pumped * PUMP_FUEL / wetFuel) : 0f;
         flow += (targetFlow - flow) * 0.02f;
-        float voidShare = wetFuel > 0 ? steamRate / (steamRate + BUBBLES * wetFuel * (1f + 3f * flow)) : 1f;
+        float boiling = loop.generators.isEmpty() && !loop.pressurised() ? steamRate : bubbles;
+        float voidShare = wetFuel > 0 ? boiling / (boiling + BUBBLES * wetFuel * (1f + 3f * flow)) : 1f;
         float moderator = density * (1f - voidShare);
         float load = fuelCount > 0 ? power / (FULL_POWER_PER_FUEL * fuelCount) : 0f;
         k = wetFuel == 0 ? 0f : Math.max(0f, (kDense + (moderator - 1f) * (kDense - kLight) / 0.4f)
@@ -1272,6 +1294,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         if (fuelCount > 0) fuelTemp += (power + decay - transfer) / (FUEL_HEAT_CAPACITY * fuelCount);
 
         float made = 0f;
+        Pressurizer.PressurizerBlockEntity pressurizer = loop.vessel();
+        float drawn = loop.cool(waterTemp);
         // The walls cool the steam held in the vessel, a little at a time
         float wallCondensed = steam * 0.0005f;
         steam -= wallCondensed;
@@ -1287,29 +1311,116 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             int nx = max.getX() - min.getX() + 1, ny = max.getY() - min.getY() + 1, nz = max.getZ() - min.getZ() + 1;
             float walls = footprint != null ? footprintEdges * ny + 2f * footprintArea : 2f * (nx * ny + ny * nz + nx * nz);
             float heatCapacity = Math.max(1f, water * WATER_HEAT_CAPACITY);
-            waterTemp += (transfer - WALL_LOSS * walls * (waterTemp - AMBIENT)) / heatCapacity;
+            waterTemp += (transfer - drawn - WALL_LOSS * walls * (waterTemp - AMBIENT)) / heatCapacity;
+            if (pressurizer != null) made = pressurised(pressurizer, heatCapacity);
+            else {
             // Steam held in the vessel raises the pressure, and with it the boiling point. Water and
             // steam settle together in one step: boiling cools the water and raises the boiling
             // point, condensing warms it and lowers the boiling point, until both meet.
             float capacity = steamCapacity();
-            float boiling = BOILING + (PRESSURISED_BOILING - BOILING) * Math.min(1f, steam / capacity);
+            float boils = boilingPoint(steam / capacity);
             float slope = steam < capacity ? (PRESSURISED_BOILING - BOILING) / capacity : 0f;
-            float change = (waterTemp - boiling) / (1f / heatCapacity + slope);
+            float change = (waterTemp - boils) / (1f / heatCapacity + slope);
             change = change > 0f ? Math.min(change, water * SteamFluid.STEAM_PER_WATER) : Math.max(change, -steam);
             waterTemp -= change / heatCapacity;
             water -= change / SteamFluid.STEAM_PER_WATER;
             steam += change;
             made = Math.max(0f, change);
+            if (blowdown) blowDown(capacity);
+            }
         }
-        steamRate += (made - steamRate) * 0.2f;
+        bubbles += (made - bubbles) * 0.2f;
+        steamRate += ((loop.pressurised() ? loop.made : made + loop.made) - steamRate) * 0.2f;
         if (!breaches.isEmpty()) leak();
 
         if (fuelTemp >= DOOM_TEMP && doomed < 0) doomed = 0;
         if (doomed >= 0) doomed++;
         if (fuelTemp >= MELTDOWN_TEMP || doomed >= DOOM_TICKS) meltdown();
-        else if (steam > RUPTURE * steamCapacity()) rupture();
+        else if (pressure() > RUPTURE) rupture();
         else if (doomed >= 0) seams(0.3f + 0.7f * doomed / (float) DOOM_TICKS);
-        else if (steam > SEAMS * steamCapacity()) seams(Math.min(1f, (steam / steamCapacity() - SEAMS) / (RUPTURE - SEAMS)));
+        else if (pressure() > SEAMS) seams(Math.min(1f, (pressure() - SEAMS) / (RUPTURE - SEAMS)));
+    }
+
+    private void lookAtLoop(boolean now) {
+        boolean was = loop.pressurised();
+        loop.look(now);
+        if (was && !loop.pressurised() && waterTemp > PRESSURISED_BOILING - 5f) blowdown = true;
+        else if (loop.pressurised()) blowdown = false;
+    }
+
+    /**
+     * One tick of the water in a pressurised reactor and of the Pressurizer on it, which share one
+     * pressure. Below the boiling point of that pressure nothing boils; let the pressure fall, or
+     * the water get too hot, and a bubble of steam grows in the core and pushes the water out into
+     * the Pressurizer, whose level then rises while the fuel runs dry. Returns the steam made in the core.
+     */
+    private float pressurised(Pressurizer.PressurizerBlockEntity vessel, float heatCapacity) {
+        float made = 0f, p = loop.measure(vessel), boils = PrimaryLoop.boilingPoint(p);
+        float slope = PrimaryLoop.boilingSlope(p) / (loop.space(vessel) * PrimaryLoop.STEAM_ROOM);
+        float change = (waterTemp - boils) / (1f / heatCapacity + slope);
+        // Half of the way each tick, so the two never swing; in water below its boiling point a bubble is gone within a second
+        change = change > 0f ? Math.min(change * 0.5f, water * SteamFluid.STEAM_PER_WATER) : steam < 1f ? -steam : Math.max(change, -steam * 0.1f);
+        waterTemp -= change / heatCapacity;
+        water -= change / SteamFluid.STEAM_PER_WATER;
+        steam += change;
+        made = Math.max(0f, change);
+
+        // The Pressurizer: heaters, what its walls lose, and the spray, which takes its warmth out of the steam
+        float holds = Math.max(1f, vessel.water * WATER_HEAT_CAPACITY);
+        vessel.pressure = p;
+        float heat = vessel.heat();
+        if (vessel.water > 1f) vessel.temp += (heat - 0.001f * vessel.volume() * (vessel.temp - AMBIENT)) / holds;
+        if (vessel.spray > 0f) {
+            float in = vessel.spray, gone = Math.min(vessel.steam, in * (boils - AMBIENT) * WATER_HEAT_CAPACITY);
+            vessel.spray = 0f;
+            vessel.temp = (vessel.temp * vessel.water + boils * in) / (vessel.water + in);
+            vessel.steam -= gone;
+            vessel.water += in + gone / SteamFluid.STEAM_PER_WATER;
+        }
+        if (vessel.water > 1f) {
+            p = loop.measure(vessel);
+            holds = Math.max(1f, vessel.water * WATER_HEAT_CAPACITY);
+            slope = PrimaryLoop.boilingSlope(p) / (loop.space(vessel) * PrimaryLoop.STEAM_ROOM);
+            change = (vessel.temp - PrimaryLoop.boilingPoint(p)) / (1f / holds + slope);
+            // Colder water lies still under the steam and takes little of it
+            change = change > 0f ? Math.min(change * 0.5f, vessel.water * SteamFluid.STEAM_PER_WATER) : Math.max(change * 0.005f, -vessel.steam);
+            vessel.temp -= change / holds;
+            vessel.water -= change / SteamFluid.STEAM_PER_WATER;
+            vessel.steam += change;
+        }
+
+        // Water moves between the two until the vessel is full
+        float over = water - loop.fullOf(vessel);
+        if (over > 0f) {
+            float moved = Math.min(over, Math.max(0f, vessel.room() / PrimaryLoop.swell(vessel.temp) - vessel.water));
+            if (moved > 0f) vessel.temp = (vessel.temp * vessel.water + waterTemp * moved) / (vessel.water + moved);
+            vessel.water += moved;
+            water -= moved;
+        } else {
+            float moved = Math.min(-over, vessel.water);
+            if (moved > 0f) waterTemp = (waterTemp * water + vessel.temp * moved) / (water + moved);
+            vessel.water -= moved;
+            water += moved;
+        }
+        loop.pressure = loop.measure(vessel);
+        vessel.joined(loop.pressure);
+        return made;
+    }
+
+    /** Water at 300 degrees and more with nothing to hold it down: it flashes to steam and leaves where the Pressurizer was. */
+    private void blowDown(float capacity) {
+        float over = steam - 0.95f * capacity;
+        if (waterTemp < PRESSURISED_BOILING - 8f && over <= 0f) {
+            blowdown = false;
+            return;
+        }
+        if (over <= 0f) return;
+        steam -= over;
+        if (!(level instanceof ServerLevel server) || ports.isEmpty() || level.getGameTime() % 4 != 0) return;
+        BlockPos at = ports.get(0);
+        server.sendParticles(Criticality.STEAM_JET_PARTICLE.get(), at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 20, 1, 1, 1, 0.5);
+        if (level.getGameTime() % 12 == 0) level.playSound(null, at, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.5f);
+        if (level.getGameTime() % 40 == 0) Contamination.settleNear(server, at, 6, 0.5f, 80f);
     }
 
     /**
@@ -1380,7 +1491,8 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
                 steamShare = waterHeight > 0f ? 0f : 1f;
                 factor = 2f;
             } else if (h >= ny) {
-                head = 0f;
+                // Under a pressurised reactor's lid there is water
+                head = loop.pressurised() && waterHeight > ny - 0.05f ? 0.01f : 0f;
                 steamShare = 1f;
             } else {
                 head = waterHeight - (h + 0.5f);
@@ -1436,7 +1548,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** The fuel melts into corium and the steam blows the vessel apart. */
     private void meltdown() {
         ServerLevel server = (ServerLevel) level;
-        float pressure = steam / steamCapacity();
+        float pressure = pressure();
         List<BlockPos> melted = new ArrayList<>(fuel);
         BlackBox.reactorDestroyed(this, true, pressure);
         resetAfterAccident();
@@ -1446,7 +1558,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     /** Steam with nowhere to go bursts the vessel. */
     private void rupture() {
         ServerLevel server = (ServerLevel) level;
-        float pressure = steam / steamCapacity();
+        float pressure = pressure();
         int fuelCount = fuel.size();
         BlackBox.reactorDestroyed(this, false, pressure);
         resetAfterAccident();
@@ -1454,6 +1566,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
     }
 
     private void resetAfterAccident() {
+        Pressurizer.PressurizerBlockEntity vessel = loop.vessel();
+        if (vessel != null) vessel.open();
+        loop.pressure = 0f;
+        blowdown = false;
+        bubbles = 0f;
         water = steam = power = decay = steamRate = 0;
         fuelTemp = waterTemp = AMBIENT;
         chill = 0f;
@@ -1481,7 +1598,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
      */
     int fillWater(int amount, boolean simulate) {
         if (!ready()) return 0;
-        int added = Math.max(0, Math.min(amount, waterCapacity - (int) Math.ceil(water)));
+        int added = Math.max(0, Math.min(amount, loop.pressurised() ? loop.room() : waterCapacity - (int) Math.ceil(water)));
         if (!simulate && added > 0) {
             water += added;
             chill += (waterTemp - AMBIENT) * added;
@@ -1554,7 +1671,13 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         }
         tooltip.add(line("water", water <= 0 ? ChatFormatting.RED : ChatFormatting.AQUA,
                 String.format("%.1f", water / 1000f), waterCapacity / 1000, Math.round(waterTemp)));
-        float pressure = steam / steamCapacity();
+        float pressure = pressure();
+        if (loop.pressurised()) {
+            tooltip.add(line("pwr", ChatFormatting.AQUA, Math.round(loop.level * 100f)));
+            if (loop.volume * Pressurizer.ROOM < PrimaryLoop.SMALL * waterCapacity) tooltip.add(line("pwr_small", ChatFormatting.GOLD));
+            if (loop.size == 0) tooltip.add(line("pwr_no_generators", ChatFormatting.GOLD));
+        }
+        if (loop.size > 0) tooltip.add(line("generators", ChatFormatting.GRAY, loop.size, Math.round(loop.generators.values().stream().reduce(0f, Float::sum))));
         tooltip.add(line("steam", pressure > 1f ? ChatFormatting.RED : ChatFormatting.GRAY,
                 Math.round(steamRate), Math.round(pressure * 100)));
         if (pumpCount > 0)
@@ -1587,6 +1710,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
         tag.putFloat("Power", power);
         tag.putFloat("Decay", decay);
         tag.putFloat("SteamRate", steamRate);
+        loop.write(tag, clientPacket);
+        if (!clientPacket) {
+            tag.putFloat("Bubbles", bubbles);
+            tag.putBoolean("Blowdown", blowdown);
+        }
         tag.putFloat("Flow", flow);
         tag.putIntArray("AutoRods", autoRods.stream().mapToInt(Integer::intValue).toArray());
         tag.putIntArray("FuelPlan", fuelPlan.stream().mapToInt(Integer::intValue).toArray());
@@ -1673,6 +1801,11 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
             leakSteam = tag.getFloat("LeakSteam");
         }
         steamRate = tag.getFloat("SteamRate");
+        loop.read(tag);
+        if (!clientPacket) {
+            bubbles = tag.getFloat("Bubbles");
+            blowdown = tag.getBoolean("Blowdown");
+        }
         flow = tag.getFloat("Flow");
         autoRods.clear();
         for (int column : tag.getIntArray("AutoRods")) autoRods.add(column);

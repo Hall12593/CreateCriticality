@@ -113,6 +113,23 @@ public class Criticality {
     public static final DeferredHolder<Fluid, SteamFluid.Flowing> NITROGEN_FLOWING =
             FLUIDS.register("flowing_nitrogen", () -> new SteamFluid.Flowing(SteamFluid.NITROGEN_PROPERTIES));
 
+    // ── Steam from a Steam Generator: never been near the fuel. Only in tanks and pipes ─
+
+    public static final DeferredHolder<FluidType, SteamFluidType> CLEAN_STEAM_FLUID_TYPE =
+            FLUID_TYPES.register("clean_steam", () -> new SteamFluidType(
+                    FluidType.Properties.create().density(-200).viscosity(200).temperature(400)));
+    public static final DeferredHolder<Fluid, SteamFluid.Still> CLEAN_STEAM_STILL =
+            FLUIDS.register("clean_steam", () -> new SteamFluid.Still(SteamFluid.CLEAN_PROPERTIES));
+    public static final DeferredHolder<Fluid, SteamFluid.Flowing> CLEAN_STEAM_FLOWING =
+            FLUIDS.register("flowing_clean_steam", () -> new SteamFluid.Flowing(SteamFluid.CLEAN_PROPERTIES));
+    public static final DeferredHolder<FluidType, SteamFluidType> CLEAN_EXHAUST_FLUID_TYPE =
+            FLUID_TYPES.register("clean_exhaust_steam", () -> new SteamFluidType(
+                    FluidType.Properties.create().density(-100).viscosity(200).temperature(373)));
+    public static final DeferredHolder<Fluid, SteamFluid.Still> CLEAN_EXHAUST_STILL =
+            FLUIDS.register("clean_exhaust_steam", () -> new SteamFluid.Still(SteamFluid.CLEAN_EXHAUST_PROPERTIES));
+    public static final DeferredHolder<Fluid, SteamFluid.Flowing> CLEAN_EXHAUST_FLOWING =
+            FLUIDS.register("flowing_clean_exhaust_steam", () -> new SteamFluid.Flowing(SteamFluid.CLEAN_EXHAUST_PROPERTIES));
+
     // ── Exhaust steam (turbine output) ────────────────────────────────────────
 
     public static final DeferredHolder<FluidType, SteamFluidType> EXHAUST_STEAM_FLUID_TYPE =
@@ -415,6 +432,27 @@ public class Criticality {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NitrogenGenerator.GeneratorBlockEntity>> NITROGEN_GENERATOR_BE =
             BLOCK_ENTITY_TYPES.register("nitrogen_generator", () -> BlockEntityType.Builder.of(
                     MotorSupply::nitrogen, NITROGEN_GENERATOR.get()).build(null));
+    // ── Pressurised water reactor ────────────────────────────────────────────
+
+    public static final DeferredBlock<Pressurizer.PressurizerBlock> PRESSURIZER = BLOCKS.registerBlock("pressurizer",
+            Pressurizer.PressurizerBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> PRESSURIZER_ITEM = ITEMS.registerSimpleBlockItem("pressurizer", PRESSURIZER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Pressurizer.PressurizerBlockEntity>> PRESSURIZER_BE =
+            BLOCK_ENTITY_TYPES.register("pressurizer", () -> BlockEntityType.Builder.of(Pressurizer.PressurizerBlockEntity::new, PRESSURIZER.get()).build(null));
+    public static final DeferredBlock<Pressurizer.HeaterBlock> PRESSURIZER_HEATER = BLOCKS.registerBlock("pressurizer_heater",
+            Pressurizer.HeaterBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> PRESSURIZER_HEATER_ITEM = ITEMS.registerSimpleBlockItem("pressurizer_heater", PRESSURIZER_HEATER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Pressurizer.HeaterBlockEntity>> PRESSURIZER_HEATER_BE =
+            BLOCK_ENTITY_TYPES.register("pressurizer_heater", () -> BlockEntityType.Builder.of(MotorSupply::heater, PRESSURIZER_HEATER.get()).build(null));
+    public static final DeferredBlock<SteamGenerator.GeneratorBlock> STEAM_GENERATOR = BLOCKS.registerBlock("steam_generator",
+            SteamGenerator.GeneratorBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0f, 8.0f).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
+    public static final DeferredItem<BlockItem> STEAM_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem("steam_generator", STEAM_GENERATOR);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SteamGenerator.GeneratorBlockEntity>> STEAM_GENERATOR_BE =
+            BLOCK_ENTITY_TYPES.register("steam_generator", () -> BlockEntityType.Builder.of(SteamGenerator.GeneratorBlockEntity::new, STEAM_GENERATOR.get()).build(null));
+
     public static final DeferredBlock<SteamVent.VentBlock> STEAM_VENT = BLOCKS.registerBlock("steam_vent",
             SteamVent.VentBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f)
                     .requiresCorrectToolForDrops().noOcclusion().sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK));
@@ -1240,6 +1278,9 @@ public class Criticality {
                 output.accept(PUMP_MOTOR_DRIVE_ITEM.get());
                 output.accept(INDUSTRIAL_VALVE_ITEM.get());
                 output.accept(CHECK_VALVE_ITEM.get());
+                output.accept(PRESSURIZER_ITEM.get());
+                output.accept(PRESSURIZER_HEATER_ITEM.get());
+                output.accept(STEAM_GENERATOR_ITEM.get());
                 output.accept(PRESSURE_TANK_ITEM.get());
                 output.accept(RELIEF_VALVE_ITEM.get());
                 output.accept(NITROGEN_GENERATOR_ITEM.get());

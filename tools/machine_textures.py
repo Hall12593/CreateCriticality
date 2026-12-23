@@ -570,10 +570,96 @@ def steam_dump():
     a.rect(0, 2, 16, 3, paint[0]); a.save()
 
 
+HOT, FEED, STEAM, SPRAY, HEAT = (['#4a2c12', '#754719', '#9c6424', '#bd8132', '#d09746', '#e0b268', '#f2d6a0'],
+                                 ['#182c46', '#244264', '#325a85', '#4473a3', '#5b8ab8', '#7ea7ce', '#b0cde4'],
+                                 ['#77797a', '#94979a', '#b0b3b4', '#c8cbcb', '#dadcdb', '#e9eae8', '#fafaf7'],
+                                 ['#2f5d74', '#467f99', '#639fb8', '#82bbd0', '#9dcfe0', '#bae0ec', '#def3f8'],
+                                 ['#48190f', '#6c2817', '#8f3b20', '#af4f2c', '#c5653f', '#d98863', '#efb698'])
+
+
+def reactor_vessels():
+    """The Pressurizer, the Steam Generator and the Pressurizer Heater. The vessels' sides have no frame: every
+    column keeps one shade from top to bottom and the joints fall on the block's edge, so blocks run together."""
+    out = []
+
+    def cladding(name, m, columns, rivets):
+        a = Tile(name)
+        for x in range(16):
+            for y in range(16): a.set(x, y, tone(m, columns[x]))
+        # A slight wear, kept off the edges
+        for _ in range(3):
+            x, y, n = a.rnd.choice([k for k in range(1, 15) if abs(columns[k] - columns[k - 1]) < .5]), a.rnd.randint(2, 8), a.rnd.randint(3, 5)
+            for k in range(n): a.set(x, y + k, tone(m, columns[x] + .3))
+        for x in rivets:
+            for y in (3, 11): a.set(x, y, tone(m, 5.6)); a.set(x, y + 1, tone(m, .8))
+        return a
+
+    def band(a, m, y0, y1, columns, mid):
+        """Paint round the vessel: it takes the cladding's relief, with a lit upper edge and a shadow below."""
+        for x in range(16):
+            for y in range(y0, y1):
+                a.set(x, y, tone(m, 3.6 + (columns[x] - mid) * .8 + (1.1 if y == y0 else -1.3 if y == y1 - 1 else 0)))
+        return a
+
+    def plate(name, m, s):
+        """The vessel's end: plain plate, one seam on the block's edge."""
+        a = Tile(name)
+        for y in range(16):
+            for x in range(16):
+                k = -1.1 if 15 in (x, y) else .5 if 0 in (x, y) else .15 * (y // 3 % 2)
+                a.set(x, y, tone(m, s + k))
+        for x in (2, 12):
+            for y in (2, 12): a.set(x, y, tone(m, s + 1.8)); a.set(x + 1, y + 1, tone(m, s - 1))
+        return a
+
+    # Steam Generator: insulated cladding in half-block sheets
+    sheet = [3.3, 2.6, 2.4, 2.4, 2.3, 2.3, 2.1, .9]
+    cols = sheet + [k + (.12 if 0 < i < 7 else 0) for i, k in enumerate(sheet)]
+    for part, m, y0, y1 in (('side', None, 0, 0), ('bottom', HOT, 5, 10), ('middle', FEED, 6, 9), ('top', STEAM, 5, 10)):
+        a = cladding('steam_generator_' + part, ANDESITE, cols, (1, 9))
+        out.append(band(a, m, y0, y1, cols, 2.4) if m else a)
+    out.append(plate('steam_generator_plate', ANDESITE, 2.4))
+
+    # Pressurizer: thick forged shell, one plate to a block, hooped
+    cols = [3.7, 3.1, 2.8, 2.8, 2.9, 2.9, 2.9, 2.8, 2.8, 2.7, 2.7, 2.6, 2.6, 2.5, 2.3, .8]
+    for part, m, y0, y1 in (('side', None, 0, 0), ('bottom', HEAT, 5, 10), ('middle', None, 0, 0), ('top', SPRAY, 5, 10)):
+        a = cladding('pressurizer_' + part, BLUED, cols, (1, 13))
+        if m: band(a, m, y0, y1, cols, 2.8)
+        if part == 'middle':
+            band(a, IRON, 6, 10, cols, 2.4)
+            for x in (3, 7, 11): a.set(x, 7, IRON[6]); a.set(x, 8, IRON[1])
+        out.append(a)
+    out.append(plate('pressurizer_plate', BLUED, 2.8))
+
+    # Heater. Its model shows 12 by 11 of the front, 12 by 9 of the housing, 10 by 8 of the cabinet
+    a = Tile('pressurizer_heater_front').panel(IRON, IRON, (2, 2, 14, 13), lo=4, hi=5)
+    for x in (3, 7, 11):
+        for y in (5, 9):
+            a.rect(x, y, x + 2, y + 2, COPPER[3]); a.set(x, y, COPPER[6]); a.set(x + 1, y + 1, COPPER[1])
+    for x in (5, 9): a.rivets(ANDESITE, (x, 3), (x, 11))
+    out.append(a)
+    a = Tile('pressurizer_heater_side').panel(IRON, IRON, (2, 4, 14, 13), grain='h', lo=4, hi=5)
+    for x in range(3, 13): a.set(x, 6, HEAT[5]); a.set(x, 7, HEAT[3]); a.set(x, 8, HEAT[1])
+    a.rivets(ANDESITE, (4, 10), (11, 10)); out.append(a)
+    a = Tile('pressurizer_heater_top').panel(IRON, IRON, (2, 5, 14, 13), grain='h', lo=4, hi=5); out.append(a)
+    a = Tile('pressurizer_heater_hub').panel(IRON, IRON, (4, 4, 12, 13), grain='h', lo=4, hi=5); a.rect(5, 5, 11, 11, IRON[0]); out.append(a)
+    a = Tile('pressurizer_heater_cabinet').panel(ANDESITE, IRON, (3, 5, 13, 13), lo=3, hi=4).louvres(5, 9, 11, 12, IRON)
+    a.set(5, 7, AMBER[1]); a.set(6, 7, AMBER[0]); a.rect(8, 7, 11, 8, BRASS[4]); a.set(10, 7, BRASS[2]); out.append(a)
+    # Small parts: copper upright (0, 0) and lying (4, 0), its end (13, 0), and the ceramic of the terminals (0, 10)
+    a = Tile('pressurizer_heater_parts').fill(0, 0, 16, 16, COPPER, 'h', 3, 4)
+    for i in range(8):
+        w = .3 if i % 4 == 1 else 0
+        a.set(0, i, tone(COPPER, 5 - w)); a.set(1, i, tone(COPPER, 2.8 - w)); a.set(4 + i, 0, tone(COPPER, 5 - w)); a.set(4 + i, 1, tone(COPPER, 2.8 - w))
+    a.rect(13, 0, 15, 2, COPPER[4]); a.set(13, 0, COPPER[6]); a.set(14, 1, COPPER[2])
+    a.set(0, 10, PALE[6]); a.set(1, 10, PALE[4]); a.set(0, 11, PALE[3]); a.set(1, 11, PALE[1]); out.append(a)
+    for a in out: a.save()
+
+
 if __name__ == '__main__':
     machines()
     booths()
     steam_dump()
+    reactor_vessels()
     rod_drive_top()
     controls()
     recorders()

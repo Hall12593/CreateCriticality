@@ -44,7 +44,7 @@ public class TurbinePortBlockEntity extends BlockEntity {
 
         @Override
         public boolean isFluidValid(int tank, FluidStack stack) {
-            return !isExhaust() && stack.getFluid() == Criticality.STEAM_STILL.get();
+            return !isExhaust() && SteamFluid.live(stack.getFluid());
         }
 
         @Override

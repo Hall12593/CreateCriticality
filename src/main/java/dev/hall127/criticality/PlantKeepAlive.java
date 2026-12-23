@@ -132,7 +132,7 @@ final class PlantKeepAlive {
 
     /** The blocks that carry the circuit on to others of their kind they touch. */
     private enum Part {
-        NONE, PIPE, INLINE, CONDENSER, PUMP, TANK, BASIN, SPRAYER, TURBINE;
+        NONE, PIPE, INLINE, CONDENSER, PUMP, TANK, BASIN, SPRAYER, TURBINE, PRESSURIZER, GENERATOR;
 
         static Part of(BlockState state) {
             Block block = state.getBlock();
@@ -145,6 +145,8 @@ final class PlantKeepAlive {
             if (block instanceof CoolingTower.BasinBlock) return BASIN;
             if (block instanceof CoolingTower.SprayerBlock) return SPRAYER;
             if (block instanceof TurbinePortBlock) return TURBINE;
+            if (block instanceof Pressurizer.PressurizerBlock) return PRESSURIZER;
+            if (block instanceof SteamGenerator.GeneratorBlock) return GENERATOR;
             return NONE;
         }
     }
@@ -176,6 +178,8 @@ final class PlantKeepAlive {
                     }
                 }
                 case CONDENSER -> around(chunks, at, CondenserBlockEntity.FAN_REACH + 1);
+                // Its heaters stand beside it
+                case PRESSURIZER -> around(chunks, at, 1);
                 case SPRAYER -> {
                     BlockPos basin = CoolingTower.scan(level, at).basin();
                     if (basin != null && seen.add(basin)) queue.add(basin);

@@ -326,6 +326,10 @@ final class MotorSupply {
         return AVAILABLE ? ElectricMotors.nitrogen(pos, state) : new NitrogenGenerator.GeneratorBlockEntity(pos, state);
     }
 
+    static Pressurizer.HeaterBlockEntity heater(BlockPos pos, BlockState state) {
+        return AVAILABLE ? ElectricMotors.heater(pos, state) : new Pressurizer.HeaterBlockEntity(pos, state);
+    }
+
     static IndustrialPumpBlockEntity pump(BlockPos pos, BlockState state) {
         return AVAILABLE ? ElectricMotors.pump(pos, state)
                 : new IndustrialPumpBlockEntity(Criticality.INDUSTRIAL_PUMP_BE.get(), pos, state);

@@ -54,6 +54,11 @@ public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Pan
         return supply == null ? shaft : Math.max(shaft, supply.share);
     }
 
+    /** Water it drives round a reactor's loop, which no tank gives and none takes; for as many ticks ahead. */
+    void circulates(int perTick, int ticks) {
+        movedThisSecond += perTick * ticks;
+    }
+
     int capacity() {
         return Math.round(FULL_FLOW * speedShare() * throttle / 100f);
     }

@@ -56,10 +56,10 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
 
     private static int clusterVersion;
 
-    private final FluidTank steamTank = new FluidTank(STEAM_CAPACITY, stack -> isSteam(stack.getFluid()));
-    /** What the steam condenses into: water that has been through the reactor. */
-    private final FluidTank waterTank = new FluidTank(WATER_CAPACITY,
-            stack -> stack.getFluid() == Criticality.CONTAMINATED_WATER_STILL.get());
+    private final FluidTank steamTank = new SteamFluid.MixTank(STEAM_CAPACITY, stack -> isSteam(stack.getFluid()));
+    /** What the steam condenses into: water that has been through the reactor, or clean water where the steam was clean. */
+    private final FluidTank waterTank = new SteamFluid.MixTank(WATER_CAPACITY,
+            stack -> stack.getFluid() == Criticality.CONTAMINATED_WATER_STILL.get() || stack.getFluid() == Fluids.WATER);
     private final FluidTank coolantTank = new FluidTank(COOLANT_CAPACITY, stack -> stack.getFluid() == Fluids.WATER);
     private final FluidTank warmTank = new FluidTank(COOLANT_CAPACITY,
             stack -> stack.getFluid() == Criticality.WARM_WATER_STILL.get());
@@ -155,7 +155,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         }
 
         @Override public FluidStack drain(FluidStack resource, FluidAction action) {
-            Function<CondenserBlockEntity, FluidTank> which = resource.getFluid() == contaminated() ? be -> be.waterTank
+            Function<CondenserBlockEntity, FluidTank> which = resource.getFluid() == contaminated() || resource.getFluid() == Fluids.WATER ? be -> be.waterTank
                     : resource.getFluid() == Criticality.WARM_WATER_STILL.get() ? be -> be.warmTank : null;
             if (which == null || resource.isEmpty()) return FluidStack.EMPTY;
             // Fullest first, so the blocks stay level: a block left full of warm water can't use its
@@ -176,7 +176,9 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
             // Asked for no fluid in particular, it hands out condensed water and warm water in turn
             boolean warmFirst = level != null && level.getGameTime() % 2 == 0;
             Fluid warm = Criticality.WARM_WATER_STILL.get();
-            Fluid first = warmFirst ? warm : contaminated(), second = warmFirst ? contaminated() : warm;
+            FluidStack held = getFluidInTank(1);
+            Fluid made = held.isEmpty() ? contaminated() : held.getFluid();
+            Fluid first = warmFirst ? warm : made, second = warmFirst ? made : warm;
             FluidStack drained = drain(new FluidStack(first, maxDrain), action);
             return drained.isEmpty() ? drain(new FluidStack(second, maxDrain), action) : drained;
         }
@@ -204,8 +206,7 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
     }
 
     static boolean isSteam(Fluid fluid) {
-        return fluid == Criticality.STEAM_STILL.get()
-                || fluid == Criticality.EXHAUST_STEAM_STILL.get();
+        return SteamFluid.live(fluid) || fluid == Criticality.EXHAUST_STEAM_STILL.get() || SteamFluid.clean(fluid);
     }
 
     private FluidTank tank(int index) {
@@ -289,8 +290,8 @@ public class CondenserBlockEntity extends BlockEntity implements IHaveGoggleInfo
         carry = steamTank.getFluidAmount() - steam >= SteamFluid.STEAM_PER_WATER
                 ? Math.min(budget - steam, SteamFluid.STEAM_PER_WATER) : 0f;
         if (water > 0) {
-            steamTank.drain(steam, IFluidHandler.FluidAction.EXECUTE);
-            waterTank.fill(new FluidStack(contaminated(), water), IFluidHandler.FluidAction.EXECUTE);
+            FluidStack condensed = steamTank.drain(steam, IFluidHandler.FluidAction.EXECUTE);
+            waterTank.fill(new FluidStack(SteamFluid.waterOf(condensed.getFluid()), water), IFluidHandler.FluidAction.EXECUTE);
             // Air takes the heat first, carried-over air included; the cooling water carries off the rest,
             // and only cooling water that was there comes out warm
             int warmed = Math.round(Math.max(0f, steam - air - Math.max(0f, budget - air - byCoolant)) * COOLANT_PER_STEAM);

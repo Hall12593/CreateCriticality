@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "part=none": {
+      "model": "criticality:block/pressurizer"
+    },
+    "part=bottom": {
+      "model": "criticality:block/pressurizer_bottom"
+    },
+    "part=middle": {
+      "model": "criticality:block/pressurizer_middle"
+    },
+    "part=top": {
+      "model": "criticality:block/pressurizer_top"
+    }
+  }
+}

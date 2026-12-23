@@ -225,7 +225,7 @@ final class SteamDump {
         }
 
         private int pass(FluidStack resource, IFluidHandler.FluidAction action) {
-            if (level == null || level.isClientSide() || resource.getFluid() != Criticality.STEAM_STILL.get() || forwarding) return 0;
+            if (level == null || level.isClientSide() || !SteamFluid.live(resource.getFluid()) || forwarding) return 0;
             long now = level.getGameTime();
             if (now != tick) {
                 tick = now;
@@ -236,7 +236,7 @@ final class SteamDump {
             List<IndustrialPipes.Outlet> out = IndustrialPipes.outlets(level, worldPosition, getBlockState().getValue(DirectionalBlock.FACING));
             forwarding = true;
             try {
-                int moved = IndustrialPipes.through(level, out, new FluidStack(Criticality.EXHAUST_STEAM_STILL.get(), amount), action);
+                int moved = IndustrialPipes.through(level, out, new FluidStack(SteamFluid.exhaustOf(resource.getFluid()), amount), action);
                 if (action.execute()) {
                     passed += moved;
                     movedLately += moved;
@@ -339,7 +339,7 @@ final class SteamDump {
             @Override public int getTanks() { return 1; }
             @Override public FluidStack getFluidInTank(int tank) { return FluidStack.EMPTY; }
             @Override public int getTankCapacity(int tank) { return FULL_FLOW; }
-            @Override public boolean isFluidValid(int tank, FluidStack stack) { return in && stack.getFluid() == Criticality.STEAM_STILL.get(); }
+            @Override public boolean isFluidValid(int tank, FluidStack stack) { return in && SteamFluid.live(stack.getFluid()); }
             @Override public int fill(FluidStack resource, FluidAction action) { return in ? pass(resource, action) : 0; }
             @Override public FluidStack drain(FluidStack resource, FluidAction action) { return FluidStack.EMPTY; }
             @Override public FluidStack drain(int maxDrain, FluidAction action) { return FluidStack.EMPTY; }

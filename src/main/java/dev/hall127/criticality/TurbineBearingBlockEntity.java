@@ -60,13 +60,13 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
     float power;
     int throughput;
 
-    final FluidTank steamTank = new FluidTank(4000, stack -> stack.getFluid() == Criticality.STEAM_STILL.get()) {
+    final FluidTank steamTank = new SteamFluid.MixTank(4000, stack -> SteamFluid.live(stack.getFluid())) {
         @Override
         protected void onContentsChanged() {
             setChanged();
         }
     };
-    final FluidTank exhaustTank = new FluidTank(4000) {
+    final FluidTank exhaustTank = new SteamFluid.MixTank(4000, stack -> true) {
         @Override
         protected void onContentsChanged() {
             setChanged();
@@ -222,8 +222,8 @@ public class TurbineBearingBlockEntity extends GeneratingKineticBlockEntity impl
             int room = exhaustTank.getCapacity() - exhaustTank.getFluidAmount();
             used = Math.min(Math.min(throughput, room), steamTank.getFluidAmount());
             if (used > 0) {
-                steamTank.drain(used, IFluidHandler.FluidAction.EXECUTE);
-                exhaustTank.fill(new FluidStack(Criticality.EXHAUST_STEAM_STILL.get(), used),
+                FluidStack steam = steamTank.drain(used, IFluidHandler.FluidAction.EXECUTE);
+                exhaustTank.fill(new FluidStack(SteamFluid.exhaustOf(steam.getFluid()), used),
                         IFluidHandler.FluidAction.EXECUTE);
             }
         }

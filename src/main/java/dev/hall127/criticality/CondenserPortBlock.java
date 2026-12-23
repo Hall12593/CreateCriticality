@@ -100,8 +100,12 @@ public class CondenserPortBlock extends Block implements IWrenchable {
         }
 
         private Fluid gives() {
-            return mode == Mode.WARM_OUT ? Criticality.WARM_WATER_STILL.get()
-                    : mode == Mode.WATER_OUT ? Criticality.CONTAMINATED_WATER_STILL.get() : null;
+            return switch (mode) {
+                case WARM_OUT -> Criticality.WARM_WATER_STILL.get();
+                // Clean or contaminated, as the steam was
+                case WATER_OUT -> group.getFluidInTank(1).isEmpty() ? null : group.getFluidInTank(1).getFluid();
+                default -> null;
+            };
         }
 
         @Override public int getTanks() { return 1; }

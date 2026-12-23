@@ -80,6 +80,9 @@ public class ClientModEvents {
             registerTooltip(Criticality.PRESSURE_TANK_ITEM.get());
             registerTooltip(Criticality.RELIEF_VALVE_ITEM.get());
             registerTooltip(Criticality.NITROGEN_GENERATOR_ITEM.get());
+            registerTooltip(Criticality.PRESSURIZER_ITEM.get());
+            registerTooltip(Criticality.PRESSURIZER_HEATER_ITEM.get());
+            registerTooltip(Criticality.STEAM_GENERATOR_ITEM.get());
             registerTooltip(Criticality.STEAM_VENT_ITEM.get());
             registerTooltip(Criticality.STEAM_DUMP_ITEM.get());
             registerTooltip(Criticality.HEAT_DISPLAY_ITEM.get());
@@ -193,6 +196,7 @@ public class ClientModEvents {
                 ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.NITROGEN_GENERATOR_BE.get(), IndustrialPumpRenderer::new);
+        event.registerBlockEntityRenderer(Criticality.PRESSURIZER_HEATER_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(Criticality.RADIO_BASE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_SELECT_PANEL_BE.get(), RodSelect.PanelRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_MOTION_CONTROLS_BE.get(), RodSelect.MotionRenderer::new);

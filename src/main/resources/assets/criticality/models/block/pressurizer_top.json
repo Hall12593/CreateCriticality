@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "criticality:block/pressurizer_plate",
+    "bottom": "criticality:block/pressurizer_plate",
+    "side": "criticality:block/pressurizer_top"
+  }
+}

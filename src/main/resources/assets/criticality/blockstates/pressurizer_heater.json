@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "criticality:block/pressurizer_heater"
+    },
+    "facing=east": {
+      "model": "criticality:block/pressurizer_heater",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "criticality:block/pressurizer_heater",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "criticality:block/pressurizer_heater",
+      "y": 270
+    }
+  }
+}

@@ -28,11 +28,11 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
     private static final float CAPACITY_EPSILON = 0.1f;
 
     /** Steam fed in by pipes. */
-    private final FluidTank steamInputTank = new FluidTank(TANK_CAPACITY,
-            stack -> stack.getFluid() == Criticality.STEAM_STILL.get());
+    private final FluidTank steamInputTank = new SteamFluid.MixTank(TANK_CAPACITY,
+            stack -> SteamFluid.live(stack.getFluid()));
 
     /** Spent steam pushed out to pipes. */
-    private final FluidTank steamOutputTank = new FluidTank(TANK_CAPACITY);
+    private final FluidTank steamOutputTank = new SteamFluid.MixTank(TANK_CAPACITY, stack -> true);
 
     /**
      * Fill-only handler exposed on the back face (steam enters here).
@@ -123,9 +123,9 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity {
         int processed = Math.min(Math.min(MAX_THROUGHPUT, exhaustRoom), steamInputTank.getFluidAmount());
 
         if (processed > 0) {
-            steamInputTank.drain(processed, IFluidHandler.FluidAction.EXECUTE);
+            FluidStack steam = steamInputTank.drain(processed, IFluidHandler.FluidAction.EXECUTE);
             steamOutputTank.fill(
-                    new FluidStack(Criticality.EXHAUST_STEAM_STILL.get(), processed),
+                    new FluidStack(SteamFluid.exhaustOf(steam.getFluid()), processed),
                     IFluidHandler.FluidAction.EXECUTE);
             setChanged();
         }

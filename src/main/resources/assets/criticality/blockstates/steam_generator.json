@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "part=none": {
+      "model": "criticality:block/steam_generator"
+    },
+    "part=bottom": {
+      "model": "criticality:block/steam_generator_bottom"
+    },
+    "part=middle": {
+      "model": "criticality:block/steam_generator_middle"
+    },
+    "part=top": {
+      "model": "criticality:block/steam_generator_top"
+    }
+  }
+}

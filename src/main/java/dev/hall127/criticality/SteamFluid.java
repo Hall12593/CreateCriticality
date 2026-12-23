@@ -3,7 +3,10 @@ package dev.hall127.criticality;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 /**
  * Steam fluid — source and flowing variants.
@@ -46,6 +49,68 @@ public abstract class SteamFluid extends BaseFlowingFluid {
             () -> Criticality.NITROGEN_FLUID_TYPE.get(),
             () -> Criticality.NITROGEN_STILL.get(),
             () -> Criticality.NITROGEN_FLOWING.get());
+
+    /** Made in a Steam Generator out of clean water, so it carries nothing from the reactor. */
+    static final BaseFlowingFluid.Properties CLEAN_PROPERTIES = new BaseFlowingFluid.Properties(
+            () -> Criticality.CLEAN_STEAM_FLUID_TYPE.get(),
+            () -> Criticality.CLEAN_STEAM_STILL.get(),
+            () -> Criticality.CLEAN_STEAM_FLOWING.get());
+    static final BaseFlowingFluid.Properties CLEAN_EXHAUST_PROPERTIES = new BaseFlowingFluid.Properties(
+            () -> Criticality.CLEAN_EXHAUST_FLUID_TYPE.get(),
+            () -> Criticality.CLEAN_EXHAUST_STILL.get(),
+            () -> Criticality.CLEAN_EXHAUST_FLOWING.get());
+
+    /** Steam that can still turn a turbine, clean or from the reactor. */
+    static boolean live(Fluid fluid) {
+        return fluid == Criticality.STEAM_STILL.get() || fluid == Criticality.CLEAN_STEAM_STILL.get();
+    }
+
+    static boolean clean(Fluid fluid) {
+        return fluid == Criticality.CLEAN_STEAM_STILL.get() || fluid == Criticality.CLEAN_EXHAUST_STILL.get();
+    }
+
+    /** What a turbine makes of this steam. */
+    static Fluid exhaustOf(Fluid steam) {
+        return clean(steam) ? Criticality.CLEAN_EXHAUST_STILL.get() : Criticality.EXHAUST_STEAM_STILL.get();
+    }
+
+    /** What it condenses into: clean water, or water that has been through the reactor. */
+    static Fluid waterOf(Fluid steam) {
+        return clean(steam) ? Fluids.WATER : Criticality.CONTAMINATED_WATER_STILL.get();
+    }
+
+    /** What clean and contaminated make together, or null if the two are not one fluid in either state. */
+    private static Fluid together(Fluid a, Fluid b) {
+        for (Fluid[] pair : new Fluid[][]{
+                {Criticality.CLEAN_STEAM_STILL.get(), Criticality.STEAM_STILL.get()},
+                {Criticality.CLEAN_EXHAUST_STILL.get(), Criticality.EXHAUST_STEAM_STILL.get()},
+                {Fluids.WATER, Criticality.CONTAMINATED_WATER_STILL.get()}})
+            if (a == pair[0] && b == pair[1] || a == pair[1] && b == pair[0]) return pair[1];
+        return null;
+    }
+
+    /**
+     * A tank where clean and contaminated run together: a little from the reactor makes all of it
+     * contaminated. Kept apart, a turbine full of one would turn the other away and stop for good
+     * the moment a Steam Generator starts to leak.
+     */
+    static class MixTank extends FluidTank {
+        MixTank(int capacity, java.util.function.Predicate<FluidStack> validator) {
+            super(capacity, validator);
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            Fluid both = fluid.isEmpty() || resource.isEmpty() ? null : together(fluid.getFluid(), resource.getFluid());
+            if (both == null) return super.fill(resource, action);
+            int in = Math.min(capacity - fluid.getAmount(), resource.getAmount());
+            if (in > 0 && action.execute()) {
+                fluid = new FluidStack(both, fluid.getAmount() + in);
+                onContentsChanged();
+            }
+            return Math.max(0, in);
+        }
+    }
 
     protected SteamFluid(BaseFlowingFluid.Properties properties) {
         super(properties);

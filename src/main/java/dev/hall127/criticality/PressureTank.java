@@ -746,6 +746,12 @@ final class PressureTank {
         private void tick() {
             Direction way = getBlockState().getValue(DirectionalBlock.FACING);
             BlockPos on = worldPosition.relative(way.getOpposite());
+            if (level.isLoaded(on) && level.getBlockEntity(on) instanceof Pressurizer.PressurizerBlockEntity be && be.core() != null && be.part() == BoxVessel.Part.TOP) {
+                Pressurizer.PressurizerBlockEntity vessel = be.core();
+                open = open ? vessel.pressure > Pressurizer.RESEAT : vessel.pressure >= Pressurizer.RELIEF;
+                if (open && vessel.release(Math.max(40, vessel.volume() * 10)) > 0) blow(way, true);
+                return;
+            }
             if (!level.isLoaded(on) || !(level.getBlockEntity(on) instanceof TankBlockEntity tank)) {
                 open = false;
                 return;
@@ -754,10 +760,14 @@ final class PressureTank {
             open = open ? pressure > RESEAT : pressure >= RELIEF;
             if (!open) return;
             int out = tank.release((int) Pressure.FULL_FLOW, RESEAT);
-            if (out == 0 || !(level instanceof ServerLevel server)) return;
+            if (out > 0) blow(way, tank.steams());
+        }
+
+        private void blow(Direction way, boolean steam) {
+            if (!(level instanceof ServerLevel server)) return;
             Vec3 mouth = Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(way.getNormal()).scale(0.35));
             for (int i = 0; i < 2; i++)
-                server.sendParticles(tank.steams() ? Criticality.STEAM_JET_PARTICLE.get() : net.minecraft.core.particles.ParticleTypes.CLOUD, mouth.x, mouth.y, mouth.z, 0,
+                server.sendParticles(steam ? Criticality.STEAM_JET_PARTICLE.get() : net.minecraft.core.particles.ParticleTypes.CLOUD, mouth.x, mouth.y, mouth.z, 0,
                         way.getStepX() + (level.random.nextFloat() - 0.5) * 0.2, way.getStepY() + (level.random.nextFloat() - 0.5) * 0.2, way.getStepZ() + (level.random.nextFloat() - 0.5) * 0.2, 0.7);
             if (level.getGameTime() % 8 == 0) level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.2f, 0.8f);
         }

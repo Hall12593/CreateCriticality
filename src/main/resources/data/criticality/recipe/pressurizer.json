@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "ISI",
+    "STS",
+    "ISI"
+  ],
+  "key": {
+    "I": {
+      "item": "create:industrial_iron_block"
+    },
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "T": {
+      "item": "criticality:pressure_tank"
+    }
+  },
+  "result": {
+    "id": "criticality:pressurizer",
+    "count": 4
+  }
+}
