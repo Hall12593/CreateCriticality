@@ -10,5 +10,9 @@
       "translation": [0, 0, 0],
       "scale": [0.625, 0.625, 0.625]
     }
-  }
+  },
+  "overrides": [
+    {"predicate": {"criticality:grade": 1}, "model": "criticality:item/uranium_fuel_rod_4"},
+    {"predicate": {"criticality:grade": 2}, "model": "criticality:item/uranium_fuel_rod_5"}
+  ]
 }

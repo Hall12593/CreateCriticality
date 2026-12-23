@@ -653,6 +653,19 @@ def reactor_vessels():
     a.rect(13, 0, 15, 2, COPPER[4]); a.set(13, 0, COPPER[6]); a.set(14, 1, COPPER[2])
     a.set(0, 10, PALE[6]); a.set(1, 10, PALE[4]); a.set(0, 11, PALE[3]); a.set(1, 11, PALE[1]); out.append(a)
     for a in out: a.save()
+def gas_centrifuge():
+    """The Gas Centrifuge: a polished drum held by two hoops, an arrow the way the gas goes, and its cap. Its
+    foot, pipe ends and shaft bearings are those of the Nitrogen Generator."""
+    a = Tile('gas_centrifuge_drum')
+    # The drum is 10 wide on the tile, from 3 to 13, and 9 high, from 3 to 12
+    for x in range(16):
+        s = [1.6, 2.6, 3.8, 5, 5.4, 4.8, 4.2, 3.6, 2.9, 2.1][min(9, max(0, x - 3))]
+        for y in range(16): a.set(x, y, tone(PALE, s - (.5 if y in (3, 6, 12) else 0)))
+        for y, k in ((4, .4), (5, -.9), (10, .4), (11, -.9)): a.set(x, y, tone(BLUED, s * .75 + 1 + k))
+    a.save()
+    b = Tile('gas_centrifuge_side', a.im)
+    b.word(['...X..', 'XXXXX.', '...X..'], 6, 7, GREEN[0]); b.save()
+    a = Tile('gas_centrifuge_cap').panel(BLUED, BLUED, (3, 3, 13, 13), grain='h', lo=2, hi=4); a.save()
 
 
 if __name__ == '__main__':
@@ -660,6 +673,7 @@ if __name__ == '__main__':
     booths()
     steam_dump()
     reactor_vessels()
+    gas_centrifuge()
     rod_drive_top()
     controls()
     recorders()

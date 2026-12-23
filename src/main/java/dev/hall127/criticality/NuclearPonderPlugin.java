@@ -50,6 +50,8 @@ public class NuclearPonderPlugin implements PonderPlugin {
                         new Scene("fuel/dry_cask", NuclearPonderScenes::dryCask, DRY_CASK_ITEM, LEAD_BLOCK_ITEM, COOLED_SPENT_FUEL, VITRIFIED_WASTE),
                         new Scene("fuel/reprocessing", NuclearPonderScenes::reprocessing, COOLED_SPENT_FUEL, SPENT_FUEL_PELLETS, NITRIC_ACID_BUCKET,
                                 DISSOLVED_FUEL_BUCKET, REPROCESSED_URANIUM, PLUTONIUM_DIOXIDE, MOX_FUEL, MOX_FUEL_ROD_ITEM, HIGH_LEVEL_WASTE, VITRIFIED_WASTE),
+                        new Scene("fuel/enrichment", NuclearPonderScenes::enrichment, Enrichment.GAS_CENTRIFUGE_ITEM, Enrichment.FLUORITE, YELLOWCAKE,
+                                DEPLETED_URANIUM, ENRICHED_URANIUM, Enrichment.ENRICHED_URANIUM_4, Enrichment.ENRICHED_URANIUM_5),
                         new Scene("fuel/transfer_tube", NuclearPonderScenes::transferTube, FUEL_TRANSFER_TUBE_ITEM, FUEL_TRANSFER_PORT_ITEM),
                         new Scene("fuel/refuelling", NuclearPonderScenes::refuelling, FUEL_HANDLING_MACHINE_ITEM, REFUELLING_HATCH_ITEM,
                                 URANIUM_FUEL_ROD_ITEM, SPENT_FUEL_ROD),

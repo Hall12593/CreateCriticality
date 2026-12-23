@@ -736,7 +736,7 @@ public final class NuclearPonderScenes {
                 .pointAt(util.vector().blockSurface(mox, Direction.WEST)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(90)
-                .text("Reprocessed uranium left over is like yellowcake: six of it make an enriched uranium nugget.")
+                .text("Reprocessed uranium left over is like yellowcake: mixed with Fluorite it becomes a gas that Gas Centrifuges enrich again.")
                 .pointAt(util.vector().topOf(mox)).placeNearTarget();
         scene.idle(100);
 
@@ -749,6 +749,75 @@ public final class NuclearPonderScenes {
                 .text("The High-Level Waste does not go away. Melted into glass with sand and boron carbide over a superheated burner, it goes into a Dry Cask for good.")
                 .pointAt(util.vector().topOf(cask)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
+    }
+
+    public static void enrichment(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("gas_centrifuge", "Enriching Uranium");
+        scene.configureBasePlate(0, 0, 9);
+        scene.scaleSceneView(0.85f);
+        scene.world().showSection(util.select().layer(0), Direction.UP);
+        scene.idle(10);
+
+        BlockPos basin = util.grid().at(7, 2, 2), first = util.grid().at(5, 2, 2), third = util.grid().at(3, 2, 2), tank = util.grid().at(0, 2, 2);
+        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 4, 2).add(util.select().position(8, 4, 2)), Direction.DOWN);
+        scene.world().setKineticSpeed(util.select().position(7, 4, 2), 64);
+        scene.world().setKineticSpeed(util.select().position(8, 4, 2), -64);
+        scene.idle(10);
+        scene.overlay().showControls(util.vector().topOf(basin), Pointing.DOWN, 60)
+                .withItem(new ItemStack(Enrichment.FLUORITE.get()));
+        scene.overlay().showText(120)
+                .text("Only a gas can be enriched. Over a heated burner, 4 Yellowcake and 1 Fluorite become 400 mB of Uranium Hexafluoride. Fluorite comes from crushing Limestone, Calcite or Granite.")
+                .pointAt(util.vector().blockSurface(basin, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        // Meshed cogwheels turn against each other, so every second one goes the other way
+        for (int x = 1; x <= 5; x++) scene.world().setKineticSpeed(util.select().fromTo(x, 1, 2, x, 2, 2), x % 2 == 0 ? -128 : 128);
+        scene.world().setKineticSpeed(util.select().position(6, 2, 2), 64);
+        scene.world().setKineticSpeed(util.select().position(6, 2, 3), -64);
+        scene.world().showSection(util.select().fromTo(6, 2, 2, 6, 2, 3).add(util.select().fromTo(5, 1, 2, 5, 2, 2)), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(120)
+                .text("A Gas Centrifuge takes it in at the back, enriches it one step and passes it on at the front. It turns from below or above, at 128 RPM or more. Faster means more gas.")
+                .pointAt(util.vector().blockSurface(first, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(130);
+
+        for (int x = 4; x >= 1; x--) {
+            scene.world().showSection(util.select().fromTo(x, 1, 2, x, 2, 2), Direction.DOWN);
+            scene.idle(5);
+        }
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("One step is little, so put several in a row, each feeding the next. Cogwheels side by side under them turn the whole row.")
+                .pointAt(util.vector().blockSurface(third, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.overlay().showOutline(PonderPalette.GREEN, third, util.select().fromTo(3, 2, 2, 5, 2, 2), 110);
+        scene.overlay().showText(110)
+                .text("The number of centrifuges sets the grade: 3 in a row give gas for 3 percent fuel, 5 for 4 percent and 7 for 5 percent. Goggles show how far the gas is.")
+                .pointAt(util.vector().topOf(third)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+
+        scene.overlay().showControls(util.vector().topOf(first), Pointing.DOWN, 60)
+                .withItem(new ItemStack(Criticality.DEPLETED_URANIUM.get()));
+        scene.overlay().showText(100)
+                .text("Depleted Uranium stays behind in each. Take it out by hand or with a funnel: a centrifuge that holds 64 stops.")
+                .pointAt(util.vector().blockSurface(first, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 2, 0, 2, 2), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showControls(util.vector().topOf(tank), Pointing.DOWN, 60)
+                .withItem(new ItemStack(Enrichment.ENRICHED_URANIUM_4.get()));
+        scene.overlay().showText(100)
+                .text("A Mechanical Press over a Basin turns 1000 mB of the finished gas into Enriched Uranium of its grade, for a Uranium Fuel Rod.")
+                .pointAt(util.vector().blockSurface(tank, Direction.NORTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.overlay().showText(100)
+                .colored(PonderPalette.RED)
+                .text("Rods of 4 or 5 percent last longer, but react more strongly. A reactor needs more control rods to shut them down.")
+                .pointAt(util.vector().topOf(tank)).placeNearTarget();
+        scene.idle(110);
     }
 
     // ── Big turbine: 7x7x16 along x, bearing at x = 1, rings in slices x = 2..15 ──

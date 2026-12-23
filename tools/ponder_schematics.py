@@ -249,6 +249,24 @@ def reprocessing():
     write('fuel/reprocessing', b)
 
 
+def enrichment():
+    """The mixer that makes the gas, a pump, five Gas Centrifuges in a row over cogwheels, flowing west, and a tank."""
+    b = {}
+    plate(b, 9, 5)
+    b[(7, 1, 2)] = 'create:blaze_burner[blaze=kindled]'
+    b[(7, 2, 2)] = 'create:basin'
+    b[(7, 4, 2)] = 'create:mechanical_mixer'
+    b[(8, 4, 2)] = 'create:cogwheel[axis=y]'
+    b[(6, 2, 2)] = 'create:mechanical_pump[facing=west,waterlogged=false]'
+    b[(6, 2, 3)] = 'create:cogwheel[axis=x,waterlogged=false]'
+    for x in range(1, 6):
+        b[(x, 1, 2)] = 'create:cogwheel[axis=y]'
+        b[(x, 2, 2)] = M + 'gas_centrifuge[facing=west]'
+    b[(0, 1, 2)] = 'create:andesite_casing'
+    b[(0, 2, 2)] = 'create:fluid_tank[bottom=true,shape=window,top=true]'
+    write('fuel/enrichment', b)
+
+
 # Rotor rings of the expert layout in the turbine scenes, one per odd slice from the bearing on.
 # Each has 20 to 80 percent more blades than the one before, so all stages score 100 percent.
 EXPERT_RINGS = [5, 7, 9, 11, 14, 18, 24]
@@ -696,3 +714,4 @@ if __name__ == '__main__':
     vessel(); core(); rods(); steam(); radiation(); turbine()
     piping(); condensers(); cooling_tower(); computer(); gauges(); round_vessel()
     water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); pwr(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); rod_select(); mimic_board(); control_desk(); custom_annunciator(); recorders(); log_recorder()
+    water_pump(); internal_pump(); painting(); plant_gauges(); tank_level(); pressure_tank(); spent_fuel(); refuelling(); transfer_tube(); pool_crane(); dry_cask(); reprocessing(); enrichment(); rod_select(); mimic_board(); control_desk(); custom_annunciator(); recorders(); log_recorder()

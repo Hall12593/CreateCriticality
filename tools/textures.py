@@ -1059,6 +1059,37 @@ def medicine():
     icon.save(os.path.join(base, 'mob_effect', 'caesium_binding.png'))
 
 
+def enrichment():
+    """Fluorite, a cluster of cubes from violet to green, and the enriched uranium of 4 and 5 percent: that of
+    3 percent, gone teal and blue. The rings on the rods of those grades (rod_grade) have the same colours."""
+    out_item = os.path.join(ROOT, 'src/main/resources/assets/criticality/textures/item')
+    TEAL = ['#0c3a34', '#14564c', '#1d7768', '#2a9c87', '#45c2a6', '#7be0c4', '#b9f7e2']
+    BLUE = ['#10294f', '#183d74', '#24569c', '#3575c4', '#5598e4', '#8abef6', '#c4e2ff']
+    enriched = Image.open(os.path.join(out_item, 'enriched_uranium.png')).convert('RGBA')
+    for grade, pal in ((4, TEAL), (5, BLUE)):
+        recolour([enriched], pal, pal)[0].save(os.path.join(out_item, 'enriched_uranium_%d.png' % grade))
+        c = Canvas(blank())
+        for y in range(16):
+            c.rect(0, y, 15, y, pal[[5, 4, 3, 2][y % 4]])
+        save(c.im, 'rod_grade_%d' % grade)
+    VIOLET = ['#2a1440', '#46226a', '#6a3a9a', '#9160c4', '#b78ae2', '#e0c4fb']
+    MINT = ['#143a30', '#22604c', '#38896a', '#5cb48e', '#8fd9b4', '#d2f7e2']
+    c = Canvas(blank())
+
+    def cube(x, y, n, pal):
+        """A cube seen from a corner above: a lit top, a side in light and one in shade, a dark outline."""
+        c.rect(x, y, x + 2 * n + 1, y + 2 * n, pal[0])
+        for i in range(n):
+            c.rect(x + 1, y + 1 + n // 2 + i, x + n, y + 1 + n // 2 + i, pal[3])
+            c.rect(x + n + 1, y + 1 + n // 2 + i, x + 2 * n, y + 1 + n // 2 + i, pal[2])
+        c.rect(x + 1, y + 1, x + 2 * n, y + n // 2, pal[4])
+        c.rect(x + 1, y + 1, x + n, y + 1, pal[5])
+        c.rect(x + 1, y + 1 + n // 2 + n, x + n, y + 2 * n - 1, pal[2]); c.rect(x + n + 1, y + 1 + n // 2 + n, x + 2 * n, y + 2 * n - 1, pal[1])
+        c.set(x + 1, y + 2 + n // 2, pal[4])
+    cube(6, 1, 4, VIOLET); cube(1, 6, 3, MINT); cube(7, 8, 3, VIOLET)
+    c.im.save(os.path.join(out_item, 'fluorite.png'))
+
+
 def main():
     global jar
     jar = zipfile.ZipFile(sys.argv[1])
@@ -1081,6 +1112,7 @@ def main():
     control_desk()
     trace_pen()
     pressure_tank()
+    enrichment()
 
 
 if __name__ == '__main__':
