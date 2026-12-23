@@ -1,0 +1,31 @@
+{
+  "parent": "criticality:root",
+  "display": {
+    "icon": {
+      "id": "criticality:gas_centrifuge"
+    },
+    "title": {
+      "translate": "advancement.criticality.enriched"
+    },
+    "description": {
+      "translate": "advancement.criticality.enriched.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "criticality:enriched_uranium",
+              "criticality:enriched_uranium_4",
+              "criticality:enriched_uranium_5"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

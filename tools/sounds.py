@@ -948,6 +948,33 @@ def pump_motor():
     return out * 0.8
 
 
+def gas_centrifuge():
+    """A loop of a row of gas centrifuges at full speed: many light rotors, each a hair off the
+    others, so their tones beat slowly against one another. A soft, hollow drone through steel
+    casings, with the vacuum pumps' rough hum below it and gas hissing faintly in the pipes. The
+    game lowers its pitch with the speed."""
+    length, blend = 6.0, 1.0
+    t = t_of(length + blend)
+    crng = np.random.default_rng(1940)
+    x = np.zeros_like(t)
+    # The offsets are sixths of a hertz, so every tone makes whole cycles in the loop
+    for f, g in ((210, 0.7), (420, 1.0), (630, 0.28), (840, 0.12)):
+        for off in (-4, -1, 0, 3, 5):
+            x += np.sin(2 * np.pi * (f + off / 6) * t + crng.random() * 6) * g * (0.5 + 0.5 * crng.random())
+    x /= np.std(x)
+    hum = sum(np.sin(2 * np.pi * f * t + crng.random() * 6) * g for f, g in ((50, 0.7), (100, 1.0), (150, 0.4), (200, 0.3)))
+    noise_ = lambda: crng.standard_normal(len(t))
+    rough = bandpass(noise_(), 60, 320)
+    gas = bandpass(noise_(), 700, 2600)
+    x = x * 0.5 + hum / np.std(hum) * 0.4 + rough / np.std(rough) * 0.35 + gas / np.std(gas) * 0.09
+    x = room(lowpass(x, 3000), 0.2, 0.6)[:len(t)]
+    n, nb = int(length * RATE), int(blend * RATE)
+    out = x[:n].copy()
+    ramp = np.linspace(0, 1, nb)
+    out[:nb] = out[:nb] * ramp + x[n:n + nb] * (1 - ramp)
+    return out / (np.max(np.abs(out)) + 1e-9) * 0.7
+
+
 def source_range_click():
     """One count through the source range monitor's tired little speaker: a sharp pop off the
     amplifier, rung through a small paper cone in a tin box, rattling a hair."""
@@ -1126,7 +1153,7 @@ if __name__ == '__main__':
         save('annunciator_' + name, globals()['ann_' + name]())
     for name in ('control_lever', 'control_switch', 'control_knob', 'control_button', 'valve_handwheel', 'log_print'):
         save_variants(name)
-    for name in ('valve_motor', 'steam_vent', 'pump_motor'):
+    for name in ('valve_motor', 'steam_vent', 'pump_motor', 'gas_centrifuge'):
         save(name, globals()[name]())
     save('source_range_click', source_range_click())
     for name in ('turbine_roar', 'turbine_whine', 'turbine_knock'):

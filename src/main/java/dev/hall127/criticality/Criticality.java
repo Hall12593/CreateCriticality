@@ -1150,6 +1150,8 @@ public class Criticality {
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "valve_motor")));
     public static final DeferredHolder<SoundEvent, SoundEvent> PUMP_MOTOR_SOUND = SOUNDS.register("pump_motor",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "pump_motor")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> GAS_CENTRIFUGE_SOUND = SOUNDS.register("gas_centrifuge",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "gas_centrifuge")));
     public static final DeferredHolder<SoundEvent, SoundEvent> TURBINE_ROAR_SOUND = SOUNDS.register("turbine_roar",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "turbine_roar")));
     public static final DeferredHolder<SoundEvent, SoundEvent> TURBINE_WHINE_SOUND = SOUNDS.register("turbine_whine",

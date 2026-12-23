@@ -155,7 +155,7 @@ public class Config {
 
     public static final ModConfigSpec.BooleanValue ELECTRICITY_REQUIRED = BUILDER
             .comment("With Create: Power Grid installed, whether the machines with terminals (pumps, rod drives, cranes, the",
-                    "Plant Anchor, the Radio Base and the Nitrogen Generator) run only from electricity. Off, a shaft",
+                    "Plant Anchor, Radio Base, Nitrogen Generator, Pressurizer Heater and Gas Centrifuge) run only from electricity. Off, a shaft",
                     "turns them as well, as it does without that mod.",
                     "Only used when realismLevel is CUSTOM.")
             .define("electricityRequired", false);

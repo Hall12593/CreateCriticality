@@ -363,6 +363,15 @@
       }
     ]
   },
+  "gas_centrifuge": {
+    "subtitle": "criticality.subtitle.gas_centrifuge",
+    "sounds": [
+      {
+        "name": "criticality:gas_centrifuge",
+        "stream": false
+      }
+    ]
+  },
   "turbine_roar": {
     "subtitle": "criticality.subtitle.turbine_roar",
     "sounds": [

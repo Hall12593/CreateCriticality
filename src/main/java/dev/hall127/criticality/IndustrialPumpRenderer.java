@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 
-/** The shaft runs right through the machine, sideways to the flow: an Industrial Pump, or a Nitrogen Generator. */
+/** The shaft runs right through the machine: an Industrial Pump, a Nitrogen Generator, a Gas Centrifuge. */
 public class IndustrialPumpRenderer<T extends KineticBlockEntity & MotorSupply.Wired> implements BlockEntityRenderer<T> {
 
     public IndustrialPumpRenderer(BlockEntityRendererProvider.Context context) {}

@@ -200,7 +200,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(Criticality.PLANT_ANCHOR_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.NITROGEN_GENERATOR_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(Criticality.PRESSURIZER_HEATER_BE.get(), IndustrialPumpRenderer::new);
-        event.registerBlockEntityRenderer(Enrichment.GAS_CENTRIFUGE_BE.get(), EnrichmentClient.CentrifugeRenderer::new);
+        event.registerBlockEntityRenderer(Enrichment.GAS_CENTRIFUGE_BE.get(), IndustrialPumpRenderer::new);
         event.registerBlockEntityRenderer(Criticality.RADIO_BASE_BE.get(), ShaftRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_SELECT_PANEL_BE.get(), RodSelect.PanelRenderer::new);
         event.registerBlockEntityRenderer(Criticality.ROD_MOTION_CONTROLS_BE.get(), RodSelect.MotionRenderer::new);

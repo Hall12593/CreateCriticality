@@ -1,5 +1,5 @@
 {
-  "parent": "criticality:root",
+  "parent": "criticality:enriched",
   "display": {
     "icon": {
       "id": "criticality:uranium_fuel_rod"

@@ -1,0 +1,30 @@
+{
+  "parent": "criticality:enriched",
+  "display": {
+    "icon": {
+      "id": "criticality:enriched_uranium_5"
+    },
+    "title": {
+      "translate": "advancement.criticality.five"
+    },
+    "description": {
+      "translate": "advancement.criticality.five.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "criticality:enriched_uranium_5"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

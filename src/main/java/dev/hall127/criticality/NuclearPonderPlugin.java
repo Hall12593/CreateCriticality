@@ -32,7 +32,7 @@ public class NuclearPonderPlugin implements PonderPlugin {
         if (MotorSupply.AVAILABLE) {
             List<Scene> pumps = new ArrayList<>(topics.get(2));
             pumps.add(1, new Scene("pumps/water_pump", NuclearPonderScenes::electricMotors, PUMP_MOTOR_DRIVE_ITEM, PUMP_MOTOR_CASING_ITEM,
-                    INDUSTRIAL_PUMP_ITEM, NITROGEN_GENERATOR_ITEM, PRESSURIZER_HEATER_ITEM, CONTROL_ROD_DRIVE_ITEM, FUEL_HANDLING_MACHINE_ITEM, POOL_CRANE_ITEM,
+                    INDUSTRIAL_PUMP_ITEM, NITROGEN_GENERATOR_ITEM, PRESSURIZER_HEATER_ITEM, Enrichment.GAS_CENTRIFUGE_ITEM, CONTROL_ROD_DRIVE_ITEM, FUEL_HANDLING_MACHINE_ITEM, POOL_CRANE_ITEM,
                     PLANT_ANCHOR_ITEM, RADIO_BASE_ITEM));
             topics.set(2, pumps);
         }

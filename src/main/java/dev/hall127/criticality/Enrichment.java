@@ -100,7 +100,7 @@ public final class Enrichment {
     public static final DeferredItem<BlockItem> GAS_CENTRIFUGE_ITEM = Criticality.ITEMS.registerSimpleBlockItem("gas_centrifuge", GAS_CENTRIFUGE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GasCentrifuge.CentrifugeBlockEntity>> GAS_CENTRIFUGE_BE =
             Criticality.BLOCK_ENTITY_TYPES.register("gas_centrifuge", () -> BlockEntityType.Builder.of(
-                    GasCentrifuge.CentrifugeBlockEntity::new, GAS_CENTRIFUGE.get()).build(null));
+                    MotorSupply::centrifuge, GAS_CENTRIFUGE.get()).build(null));
 
     public static final DeferredItem<Item> FLUORITE = Criticality.ITEMS.registerSimpleItem("fluorite", new Item.Properties());
     /** Fuel for the higher grades. The enriched uranium there always was is the 3 percent one. */

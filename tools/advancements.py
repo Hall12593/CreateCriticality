@@ -21,7 +21,9 @@ def reached(name):
 ALL = {
     'root': (None, 'uranium_ore', "Criticality", "Find raw uranium. Why is it warm?", has('uranium_ore'), 'task', 0, False),
     # Fuel
-    'fuel_rod': ('root', 'uranium_fuel_rod', "Hot Rod!", "Make a Uranium Fuel Rod. Please don't lick it", has('uranium_fuel_rod'), 'task', 0, False),
+    'enriched': ('root', 'gas_centrifuge', "Spin Cycle!", "Enrich uranium in a row of Gas Centrifuges. Just like laundry, but please don't mix the colours", has('enriched_uranium', 'enriched_uranium_4', 'enriched_uranium_5'), 'task', 0, False),
+    'five': ('enriched', 'enriched_uranium_5', "These Go to Five!", "Make 5 percent Enriched Uranium. Well, it's one more than four, isn't it?", has('enriched_uranium_5'), 'goal', 50, False),
+    'fuel_rod': ('enriched', 'uranium_fuel_rod', "Hot Rod!", "Make a Uranium Fuel Rod. Please don't lick it", has('uranium_fuel_rod'), 'task', 0, False),
     'fuel_pool': ('fuel_rod', 'spent_fuel_rack', "Pool Party!", "Drop a spent rod in a Spent Fuel Rack. No swimming!", reached('fuel_pool'), 'task', 0, False),
     'dry_cask': ('fuel_pool', 'dry_cask', "Somebody Else's Problem", "Lock cooled fuel in a Dry Cask and never think about it again", reached('dry_cask'), 'goal', 50, False),
     'reprocessed': ('fuel_pool', 'reprocessed_uranium', "Waste Not, Want Not!", "Get uranium back out of spent fuel. It was still good!", has('reprocessed_uranium'), 'goal', 50, False),

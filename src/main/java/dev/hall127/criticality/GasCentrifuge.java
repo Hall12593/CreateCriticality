@@ -124,7 +124,8 @@ final class GasCentrifuge {
         }
     }
 
-    public static class CentrifugeBlockEntity extends KineticBlockEntity implements Metered {
+    public static class CentrifugeBlockEntity extends KineticBlockEntity implements Metered, MotorSupply.Wired {
+        final MotorSupply supply = MotorSupply.of(STRESS);
         final FluidTank in = new FluidTank(TANK, stack -> {
             int stage = Enrichment.stage(stack.getFluid());
             return stage >= 0 && stage < Enrichment.STAGES;
@@ -147,14 +148,20 @@ final class GasCentrifuge {
             return getBlockState().getValue(HorizontalKineticBlock.HORIZONTAL_FACING);
         }
 
-        float rpm() {
-            return isOverStressed() ? 0f : Math.abs(getSpeed());
+        @Override
+        public MotorSupply supply() {
+            return supply;
         }
 
         @Override
         public void tick() {
             super.tick();
-            if (level == null || level.isClientSide()) return;
+            if (level == null) return;
+            if (level.isClientSide()) {
+                if (supply != null) supply.spin();
+                if (motorRpm() > 0f) CentrifugeSounds.update(this);
+                return;
+            }
             // Out before in: a row passes gas along at the pace of its slowest
             if (!out.isEmpty()) IndustrialPipes.push(level, IndustrialPipes.outlets(level, worldPosition, front()), outlet, out.getFluidAmount());
             spin();
@@ -168,7 +175,7 @@ final class GasCentrifuge {
         }
 
         private void spin() {
-            int stage = stageIn(), n = Math.min(flowAt(rpm()), in.getFluidAmount());
+            int stage = stageIn(), n = Math.min(flowAt(motorRpm()), in.getFluidAmount());
             if (n <= 0 || stage < 0 || depleted >= 64) return;
             // Gas of another enrichment still in the outlet has to leave first: they never mix
             if (!out.isEmpty() && stageOut() != stage + 1) return;
@@ -280,7 +287,7 @@ final class GasCentrifuge {
 
         @Override
         public boolean running() {
-            return flowAt(rpm()) > 0;
+            return flowAt(motorRpm()) > 0;
         }
 
         @Override
@@ -290,7 +297,9 @@ final class GasCentrifuge {
 
         @Override
         public List<Meter> meters() {
-            return List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Scale.LOAD), Metered.rpm(rpm(), FULL_SPEED));
+            List<Meter> all = new java.util.ArrayList<>(List.of(Metered.rate("pump_flow", "FLOW", flow, FULL_FLOW, Scale.LOAD), Metered.rpm(motorRpm(), FULL_SPEED)));
+            if (supply != null) all.addAll(supply.meters());
+            return all;
         }
 
         @Override
@@ -305,13 +314,14 @@ final class GasCentrifuge {
         @Override
         public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
             super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+            if (supply != null) supply.addToGoggles(tooltip, shaftRpm() > 0f);
             if (in.isEmpty()) tooltip.add(line("empty", ChatFormatting.GRAY));
             else tooltip.add(line("in", ChatFormatting.GRAY, Enrichment.assay(stageIn()), in.getFluidAmount()));
             if (!out.isEmpty()) tooltip.add(line("out", ChatFormatting.GREEN, Enrichment.assay(stageOut()), out.getFluidAmount()));
-            tooltip.add(line("flow", ChatFormatting.GRAY, flow, flowAt(rpm())));
+            tooltip.add(line("flow", ChatFormatting.GRAY, flow, flowAt(motorRpm())));
             if (depleted > 0) tooltip.add(line("depleted", ChatFormatting.GRAY, depleted));
             // Why it stands still, the first reason that holds
-            if (rpm() < LEAST_SPEED) tooltip.add(line("slow", ChatFormatting.GOLD, Math.round(LEAST_SPEED)));
+            if (motorRpm() < LEAST_SPEED) tooltip.add(line("slow", ChatFormatting.GOLD, Math.round(LEAST_SPEED)));
             else if (depleted >= 64) tooltip.add(line("full", ChatFormatting.RED));
             else if (!in.isEmpty() && !out.isEmpty() && stageOut() != stageIn() + 1) tooltip.add(line("other", ChatFormatting.GOLD));
             else if (out.getSpace() == 0) tooltip.add(line("blocked", ChatFormatting.GOLD));
@@ -321,6 +331,7 @@ final class GasCentrifuge {
         @Override
         protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.write(tag, registries, clientPacket);
+            if (supply != null) supply.write(tag, clientPacket);
             tag.put("In", in.writeToNBT(registries, new CompoundTag()));
             tag.put("Out", out.writeToNBT(registries, new CompoundTag()));
             tag.putInt("Depleted", depleted);
@@ -332,6 +343,7 @@ final class GasCentrifuge {
         @Override
         protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
             super.read(tag, registries, clientPacket);
+            if (supply != null) supply.read(tag, clientPacket);
             in.readFromNBT(registries, tag.getCompound("In"));
             out.readFromNBT(registries, tag.getCompound("Out"));
             depleted = tag.getInt("Depleted");

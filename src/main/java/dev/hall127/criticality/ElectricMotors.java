@@ -75,6 +75,10 @@ final class ElectricMotors {
         return new Heater(pos, state);
     }
 
+    static GasCentrifuge.CentrifugeBlockEntity centrifuge(BlockPos pos, BlockState state) {
+        return new Centrifuge(pos, state);
+    }
+
     private static ElectricWire coil(IElectricEntity.CircuitBuilder builder) {
         builder.setTerminalCount(2);
         return builder.connect(100_000f, builder.terminalNode(0), builder.terminalNode(1));
@@ -484,6 +488,44 @@ final class ElectricMotors {
         private Wiring wiring;
 
         Heater(BlockPos pos, BlockState state) {
+            super(pos, state);
+        }
+
+        @Override
+        public Wiring wiring() {
+            return wiring;
+        }
+
+        @Override
+        public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+            super.addBehaviours(behaviours);
+            Wiring.of(this, w -> wiring = w, behaviours);
+        }
+
+        @Override
+        public void tick() {
+            turn();
+            super.tick();
+        }
+
+        @Override
+        public void remove() {
+            super.remove();
+            wiring.electric.remove();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setBlockState(BlockState state) {
+            super.setBlockState(state);
+            turned();
+        }
+    }
+
+    private static final class Centrifuge extends GasCentrifuge.CentrifugeBlockEntity implements Motor {
+        private Wiring wiring;
+
+        Centrifuge(BlockPos pos, BlockState state) {
             super(pos, state);
         }
 
