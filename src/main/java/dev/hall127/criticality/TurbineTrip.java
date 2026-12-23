@@ -96,7 +96,7 @@ final class TurbineTrip {
     }
 
     static Damage damage() {
-        return Config.TURBINE_DAMAGE.get();
+        return Realism.turbineDamage();
     }
 
     boolean tripped() {

@@ -27,7 +27,7 @@ final class Hazmat {
 
     /** Fraction of gamma the lead in it stops, 0 to 1. */
     static float gammaProtection(Player player) {
-        return soundness(player) * Config.HAZMAT_GAMMA.get() / 100f;
+        return soundness(player) * Realism.hazmatGammaPercent() / 100f;
     }
 
     /** Fraction of dust and vapour the helmet's filter keeps out of the lungs, 0 to 1. */

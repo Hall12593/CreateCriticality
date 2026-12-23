@@ -30,6 +30,10 @@ public class CommonModEvents {
                 RadiationBirthsPacket.TYPE,
                 RadiationBirthsPacket.STREAM_CODEC,
                 (pkt, ctx) -> ctx.enqueueWork(() -> ClientRadiationRenderer.handleBirths(pkt)));
+        event.registrar("1").playToClient(
+                Realism.FuelLifePacket.TYPE,
+                Realism.FuelLifePacket.STREAM_CODEC,
+                (pkt, ctx) -> ctx.enqueueWork(() -> Realism.serverFuelLife = pkt.days()));
         event.registrar("2").playToClient(
                 BlastPacket.TYPE,
                 BlastPacket.STREAM_CODEC,

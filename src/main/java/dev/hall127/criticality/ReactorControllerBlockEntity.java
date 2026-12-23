@@ -1118,7 +1118,7 @@ public class ReactorControllerBlockEntity extends SmartBlockEntity implements IH
 
     /** MC days of full power the fuel has left before its average reaches its rated life. */
     float fuelDaysLeft() {
-        return Math.max(0f, 1f - burnupAverage) * Config.FUEL_LIFE_DAYS.get();
+        return Math.max(0f, 1f - burnupAverage) * Realism.shownFuelLife();
     }
 
     /** Kind of each column seen from above, and for rod columns how far the rods are in. */

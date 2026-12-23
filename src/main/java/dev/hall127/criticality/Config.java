@@ -6,6 +6,17 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
+    public static final ModConfigSpec.EnumValue<Realism> REALISM_LEVEL = BUILDER
+            .comment("How realistic the mod is, in one setting. CUSTOM uses the settings below as they are.",
+                    "The others stand in for turbineDamage, fuelLifeDays, radiationDosePercent, hazmatGammaPercent,",
+                    "contaminationHalfLifeDays, electricityRequired and realisticBlood, and leave what you set there alone.",
+                    "RELAXED: turbines only trip, half the dose, better suits, contamination fades sooner.",
+                    "NORMAL: all of them at their defaults.",
+                    "REALISTIC: fuel lasts three Minecraft years, suits stop hardly any gamma, contamination stays longer,",
+                    "machines need electricity if Create: Power Grid is installed, red blood and grey fuel rods.",
+                    "On a server its own setting counts; only the look of the fuel rods is each player's.")
+            .defineEnum("realismLevel", Realism.CUSTOM);
+
     public static final ModConfigSpec.IntValue MAX_PARTICLES = BUILDER
             .comment("Most radiation particles alive at once in one dimension. Lower values lag less,",
                     "but very large reactors then heat more slowly.")
@@ -16,11 +27,13 @@ public class Config {
             .defineInRange("particleSyncRadius", 64, 16, 256);
 
     public static final ModConfigSpec.IntValue RADIATION_DOSE_PERCENT = BUILDER
-            .comment("How much dose radiation gives players. 0 disables sickness.")
+            .comment("How much dose radiation gives players. 0 disables sickness.",
+                    "Only used when realismLevel is CUSTOM.")
             .defineInRange("radiationDosePercent", 100, 0, 1000);
 
     public static final ModConfigSpec.BooleanValue REALISTIC_BLOOD = BUILDER
-            .comment("Severe radiation sickness sprays red instead of coloured specks")
+            .comment("Severe radiation sickness sprays red instead of coloured specks",
+                    "Only used when realismLevel is CUSTOM.")
             .define("realisticBlood", false);
 
     public static final ModConfigSpec.BooleanValue MELTDOWN_EXPLOSIONS = BUILDER
@@ -52,7 +65,8 @@ public class Config {
 
     public static final ModConfigSpec.EnumValue<TurbineTrip.Damage> TURBINE_DAMAGE = BUILDER
             .comment("What a big turbine suffers when it loses its load at once or is overstressed at speed.",
-                    "FULL: it can break its blades, burn or be thrown apart. Nothing else is broken. TRIPS: it only trips. OFF: neither, and no trips at all.")
+                    "FULL: it can break its blades, burn or be thrown apart. Nothing else is broken. TRIPS: it only trips. OFF: neither, and no trips at all.",
+                    "Only used when realismLevel is CUSTOM.")
             .defineEnum("turbineDamage", TurbineTrip.Damage.FULL);
 
     public static final ModConfigSpec.BooleanValue TURBINE_SCRAM_TRIP = BUILDER
@@ -69,7 +83,8 @@ public class Config {
             .defineInRange("hazmatProtectionPercent", 98, 0, 100);
 
     public static final ModConfigSpec.IntValue HAZMAT_GAMMA = BUILDER
-            .comment("Percent of gamma radiation stopped by the lead in a full, undamaged hazmat suit. Nothing worn stops neutrons.")
+            .comment("Percent of gamma radiation stopped by the lead in a full, undamaged hazmat suit. Nothing worn stops neutrons.",
+                    "Only used when realismLevel is CUSTOM.")
             .defineInRange("hazmatGammaPercent", 30, 0, 100);
 
     public static final ModConfigSpec.BooleanValue SIGNAL_CABLES_REQUIRED = BUILDER
@@ -134,18 +149,21 @@ public class Config {
                     "Burnup counts the energy made: nothing burns while a reactor is shut down or its world is off,",
                     "and at half power a rod lasts twice as long. Past its rated life a rod's reactor coasts down",
                     "rather than stopping. 365 is one Minecraft year, about 122 hours of play at full power;",
-                    "1095 (three years) is closer to a real reactor's cycle and leaves a plant alone for longer.")
+                    "1095 (three years) is closer to a real reactor's cycle and leaves a plant alone for longer.",
+                    "Only used when realismLevel is CUSTOM.")
             .defineInRange("fuelLifeDays", 365, 1, 100000);
 
     public static final ModConfigSpec.BooleanValue ELECTRICITY_REQUIRED = BUILDER
             .comment("With Create: Power Grid installed, whether the machines with terminals (pumps, rod drives, cranes, the",
                     "Plant Anchor, the Radio Base and the Nitrogen Generator) run only from electricity. Off, a shaft",
-                    "turns them as well, as it does without that mod.")
+                    "turns them as well, as it does without that mod.",
+                    "Only used when realismLevel is CUSTOM.")
             .define("electricityRequired", false);
 
     public static final ModConfigSpec.IntValue CONTAMINATION_HALF_LIFE = BUILDER
             .comment("Minecraft days in which radioactive dust on the ground fades to half. Around exposed fuel, leaks, corium",
-                    "and a wrecked reactor the ground becomes contaminated. 0 turns contamination off.")
+                    "and a wrecked reactor the ground becomes contaminated. 0 turns contamination off.",
+                    "Only used when realismLevel is CUSTOM.")
             .defineInRange("contaminationHalfLifeDays", 20, 0, 100000);
 
     public static final ModConfigSpec.BooleanValue CONTAMINATION_KILLS_PLANTS = BUILDER

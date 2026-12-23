@@ -112,7 +112,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
     }
 
     static long lifeTicks() {
-        return Math.max(1L, Config.FUEL_LIFE_DAYS.get() * 24000L);
+        return Math.max(1L, Realism.fuelLifeDays() * 24000L);
     }
 
     /**
@@ -289,7 +289,7 @@ public class FuelRodBlockEntity extends BlockEntity implements IHaveGoggleInform
         ChatFormatting colour = fuel.burnup() >= 1f ? ChatFormatting.RED : fuel.burnup() >= 0.85f ? ChatFormatting.GOLD : ChatFormatting.GREEN;
         lines.add(Component.literal(indent).append(Component.translatable("criticality.fuel.burnup", percent).withStyle(colour)));
         if (fuel.burnup() < 1f) {
-            float days = (1f - fuel.burnup()) * Config.FUEL_LIFE_DAYS.get();
+            float days = (1f - fuel.burnup()) * Realism.shownFuelLife();
             lines.add(Component.literal(indent).append(Component.translatable("criticality.fuel.left",
                     String.format("%.0f", days), String.format("%.1f", days / 3f)).withStyle(ChatFormatting.GRAY)));
         } else {

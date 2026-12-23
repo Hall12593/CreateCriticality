@@ -442,7 +442,7 @@ public final class RadiationDose {
         if (player.isCreative() || player.isSpectator()) return;
 
         float seconds = INTERVAL / 20f;
-        float scale = Config.RADIATION_DOSE_PERCENT.get() / 100f;
+        float scale = Realism.radiationDosePercent() / 100f;
 
         if (submerged(player)) {
             // Cooking: every piece loses durability fast, whatever the dose
@@ -540,7 +540,7 @@ public final class RadiationDose {
         Vec3 look = player.getLookAngle();
         Vec3 mouth = player.getEyePosition().add(look.scale(0.35)).add(0, -0.2, 0);
         for (int i = 0; i < 8; i++) {
-            Block block = Config.REALISTIC_BLOOD.get() ? Blocks.REDSTONE_BLOCK
+            Block block = Realism.realisticBlood() ? Blocks.REDSTONE_BLOCK
                     : VOMIT_COLORS[player.getRandom().nextInt(VOMIT_COLORS.length)];
             // Count 0 sends the offsets as the particle's velocity; block crumbs then fall
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, block.defaultBlockState()),

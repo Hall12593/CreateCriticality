@@ -29,7 +29,7 @@ public class SolidCoriumBlock extends Block {
 
     /** Ticks in which its radiation halves. */
     static long halfLife() {
-        return Math.max(20L, Config.FUEL_LIFE_DAYS.get() * 24000L / OLDEST);
+        return Math.max(20L, Realism.fuelLifeDays() * 24000L / OLDEST);
     }
 
     /** What is left of its radiation, 1 when fresh. */

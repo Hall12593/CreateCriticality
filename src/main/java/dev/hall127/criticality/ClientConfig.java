@@ -15,6 +15,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 
@@ -30,7 +31,7 @@ public final class ClientConfig {
 
     public static final ModConfigSpec.BooleanValue GREY_FUEL_RODS = BUILDER
             .comment("Fuel rods look as they do in a real plant: bundles of thin grey metal tubes, with an orange ring on MOX.",
-                    "Only for you. Changing it reloads the textures, which takes a few seconds.")
+                    "Also on when your own realismLevel is REALISTIC. Only for you. Changing it reloads the textures, which takes a few seconds.")
             .define("greyFuelRods", false);
 
     static final ModConfigSpec SPEC = BUILDER.build();
@@ -38,6 +39,10 @@ public final class ClientConfig {
     private static final String GREY_PACK = "resourcepacks/grey_fuel_rods";
     /** Whether the textures in use are the grey ones. */
     private static boolean grey;
+
+    private static boolean wanted() {
+        return SPEC.isLoaded() && GREY_FUEL_RODS.get() || Config.SPEC.isLoaded() && Config.REALISM_LEVEL.get() == Realism.REALISTIC;
+    }
 
     /** The grey textures are a pack that is only there while the setting is on; the game asks again at every reload. */
     @SubscribeEvent
@@ -47,7 +52,7 @@ public final class ClientConfig {
         var place = new PackLocationInfo(ResourceLocation.fromNamespaceAndPath(Criticality.MODID, "grey_fuel_rods").toString(),
                 Component.translatable("criticality.pack.grey_fuel_rods"), PackSource.BUILT_IN, Optional.empty());
         event.addRepositorySource(packs -> {
-            grey = SPEC.isLoaded() && GREY_FUEL_RODS.get();
+            grey = wanted();
             if (!grey) return;
             Pack pack = Pack.readMetaAndCreate(place, BuiltInPackSource.fromName(info -> new PathPackResources(info, path)),
                     PackType.CLIENT_RESOURCES, new PackSelectionConfig(true, Pack.Position.TOP, false));
@@ -57,10 +62,15 @@ public final class ClientConfig {
 
     @SubscribeEvent
     static void onChange(ModConfigEvent.Reloading event) {
-        if (event.getConfig().getSpec() != SPEC) return;
+        if (event.getConfig().getSpec() != SPEC && event.getConfig().getSpec() != Config.SPEC) return;
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
-            if (GREY_FUEL_RODS.get() != grey) mc.reloadResourcePacks();
+            if (wanted() != grey) mc.reloadResourcePacks();
         });
+    }
+
+    @SubscribeEvent
+    static void onLeave(ClientPlayerNetworkEvent.LoggingOut event) {
+        Realism.serverFuelLife = 0;
     }
 }

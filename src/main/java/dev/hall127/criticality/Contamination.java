@@ -70,7 +70,7 @@ final class Contamination {
     }
 
     static boolean enabled() {
-        return Config.CONTAMINATION_HALF_LIFE.get() > 0;
+        return Realism.contaminationHalfLifeDays() > 0;
     }
 
     /** The chunk's dust as of now, or null if it is clean or not loaded. */
@@ -100,7 +100,7 @@ final class Contamination {
 
     /** What is left of an amount after some ticks. */
     static float faded(float amount, long ticks) {
-        double halfLife = Config.CONTAMINATION_HALF_LIFE.get();
+        double halfLife = Realism.contaminationHalfLifeDays();
         if (halfLife <= 0) return 0f;
         double days = ticks / (double) DAY, rate = Math.log(2) / halfLife, steady = WEATHERING / rate;
         return (float) Math.max(0, (amount + steady) * Math.exp(-rate * days) - steady);

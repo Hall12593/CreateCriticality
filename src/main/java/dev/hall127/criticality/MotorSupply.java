@@ -125,7 +125,7 @@ final class MotorSupply {
      * @return the resistance to show the circuit until the next tick
      */
     double tick(double measured, double current, boolean wanted, float throttle) {
-        shaftAllowed = !Config.ELECTRICITY_REQUIRED.get();
+        shaftAllowed = !Realism.electricityRequired();
         wired = !Double.isNaN(measured);
         if (age < LOAD_GRACE && !wired) {
             age++;

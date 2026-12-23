@@ -60,7 +60,7 @@ public class FuelRodItem extends BlockItem {
         if (fuel == null && spent) fuel = new FuelRodBlockEntity.Fuel(1f, 0f, 0L);
         if (fuel == null && mox) lines.add(Component.translatable("criticality.fuel.mox").withStyle(net.minecraft.ChatFormatting.GOLD));
         if (fuel == null) {
-            float days = Config.FUEL_LIFE_DAYS.get();
+            float days = Realism.shownFuelLife();
             lines.add(Component.translatable("criticality.fuel.fresh",
                     String.format("%.0f", days), String.format("%.0f", days / 3f)).withStyle(net.minecraft.ChatFormatting.GRAY));
             return;
